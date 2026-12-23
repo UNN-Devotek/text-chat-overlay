@@ -1,0 +1,60 @@
+import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
+import type { ChatSpan, Row } from '../ipc/types'
+import { NAMES } from './channels'
+import { readable, type Palette } from './contrast'
+import { splitMentions } from './text'
+import { timeText } from './time'
+
+/** Stays the same object while the feed is mounted, so that rows never render again without a change. */
+export type RowActions = {
+  openChannel: (id: number) => void
+  mention: (name: string) => void
+  openLink: (key: string, span: number) => void
+  menu: (row: Row, x: number, y: number) => void
+}
+type Props = {
+  row: Row, chip: string, palette: Palette, timestamps: '12h' | '24h' | null, actions: RowActions
+}
+
+export const tint = (color: string) => ({ '--tint': color }) as CSSProperties
+
+const onKeys = (run: () => void) => (event: KeyboardEvent) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  run()
+}
+
+function Span({ span, open }: { span: ChatSpan, open: () => void }) {
+  if (span.kind === 'break') return <br />
+  if (span.kind === 'link') {
+    return <span role="link" tabIndex={0} className="link" title={span.url} onClick={open} onKeyDown={onKeys(open)}>{span.label}</span>
+  }
+  return splitMentions(span.value).map((part, i) => i % 2 ? <b key={i} className="mention">{part}</b> : part)
+}
+
+export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions }: Props) {
+  const { key, channel, sender, tag, tagColor, color, spans } = row
+  const time = timestamps && timeText(row.timestamp, timestamps)
+  const mention = () => actions.mention(sender)
+  const openMenu = (event: MouseEvent) => {
+    event.preventDefault()
+    actions.menu(row, event.clientX, event.clientY)
+  }
+  return (
+    <div className={`row${row.mention || row.keyword ? ' row-marked' : ''}`} data-key={key} onContextMenu={openMenu}>
+      {channel === 2
+        ? <span className="chip tint" style={tint(chip)}>[{NAMES[channel]}]</span>
+        : <button type="button" className="chip tint" tabIndex={-1} style={tint(chip)}
+          onClick={() => actions.openChannel(channel)}>[{NAMES[channel]}]</button>}
+      {time && <time className="time">{time}</time>}
+      {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}>[{tag}]</span>}
+      {sender && (channel === 2
+        ? <b className="sender tint" style={tint(readable(color, palette))}>{sender}:</b>
+        : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}
+          onClick={mention} onKeyDown={onKeys(mention)}>{sender}:</b>)}
+      <span className="body">
+        {spans.map((span, i) => <Span key={i} span={span} open={() => actions.openLink(key, i)} />)}
+      </span>
+    </div>
+  )
+})
