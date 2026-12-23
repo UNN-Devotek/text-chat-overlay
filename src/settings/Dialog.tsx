@@ -52,7 +52,7 @@ export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = t
       }}
     >
       <div ref={panel} className="tco-panel" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-        <div className="tco-head">
+        <div className="tco-head" data-drag="">
           <h2 id={titleId} className="tco-title">{title}</h2>
           {detail && <span className="tco-ver">{detail}</span>}
           <button type="button" className="tco-head-close" aria-label={closeLabel} onClick={onClose}>×</button>

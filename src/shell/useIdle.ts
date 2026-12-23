@@ -1,12 +1,10 @@
 import { useEffect } from 'react'
 import { sameView, useProjection, useStore } from '../ipc/store'
+import { isEditable } from './geometry'
 import { gestureActive } from './gesture'
 import type { Surface } from './surface'
 
 const TICK_MS = 1000
-
-export const isEditable = (element: Element | null) =>
-  element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'))
 
 export function useIdle(surface: Surface, collapse: () => void) {
   const store = useStore()

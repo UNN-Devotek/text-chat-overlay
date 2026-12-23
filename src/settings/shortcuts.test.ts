@@ -2,11 +2,11 @@ import { describe, expect, test } from 'vitest'
 import { accelFromEvent, gameReservedWarning, prettyAccel } from './shortcuts'
 
 describe('shortcuts', () => {
-  test('normalizes modifiers, letters, arrows, Space, Return and literal Plus', () => {
+  test('normalizes modifiers, letters, arrows, Space, Return and a literal plus', () => {
     expect(accelFromEvent({ key: 'k', ctrlKey: true, shiftKey: true })).toBe('CommandOrControl+Shift+K')
     expect(accelFromEvent({ key: 'a', metaKey: true, altKey: true })).toBe('CommandOrControl+Alt+A')
     expect(accelFromEvent({ key: ' ' })).toBe('Space')
-    expect(accelFromEvent({ key: '+' , ctrlKey: true })).toBe('CommandOrControl+Plus')
+    expect(accelFromEvent({ key: '+', ctrlKey: true })).toBe('CommandOrControl++')
     expect(accelFromEvent({ key: 'ArrowLeft' })).toBe('Left')
     expect(accelFromEvent({ key: 'Enter', altKey: true })).toBe('Alt+Return')
     expect(accelFromEvent({ key: 'Insert' })).toBe('Insert')

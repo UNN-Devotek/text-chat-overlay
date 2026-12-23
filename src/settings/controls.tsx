@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { Binding, BindingTarget, Key } from '../ipc/types'
 import { useStore } from '../ipc/store'
+import { useShell } from '../shell/surface'
 import { formatFault, isFault } from './faults'
 import { accelFromEvent, gameReservedWarning, prettyAccel } from './shortcuts'
 
@@ -88,14 +89,18 @@ export function SelectPopover<T extends string>({
   options: readonly { id: T, label: string }[]
   onChange: (id: T) => void
 }) {
+  const { surface } = useShell()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
   const listId = useId()
   const labelId = useId()
 
   const selectedLabel = options.find(opt => opt.id === value)?.label ?? value
+
+  useLayoutEffect(() => open ? surface.open(listRef.current!, 'picker') : undefined, [surface, open])
 
   useEffect(() => {
     if (!open) return
@@ -169,7 +174,7 @@ export function SelectPopover<T extends string>({
           <span className="tco-select-caret" aria-hidden="true">▾</span>
         </button>
         {open && (
-          <div id={listId} role="listbox" aria-label={ariaLabel} className="tco-select-pop">
+          <div ref={listRef} id={listId} role="listbox" aria-label={ariaLabel} className="tco-select-pop">
             {options.map((opt, index) => (
               <button
                 key={opt.id}

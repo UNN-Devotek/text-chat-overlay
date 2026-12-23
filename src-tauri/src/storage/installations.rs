@@ -152,7 +152,8 @@ fn from_root(root: PathBuf) -> Installation {
     }
 }
 
-fn steam_installations(steam: &[PathBuf]) -> Vec<Installation> {
+/// The roots and the libraries that they list.
+pub fn steam_libraries(steam: &[PathBuf]) -> Vec<PathBuf> {
     let mut libraries: Vec<PathBuf> = Vec::new();
     let mut add = |path: &Path| {
         if let Some(path) = canonical_folder(path)
@@ -171,6 +172,10 @@ fn steam_installations(steam: &[PathBuf]) -> Vec<Installation> {
         }
     }
     libraries
+}
+
+fn steam_installations(steam: &[PathBuf]) -> Vec<Installation> {
+    steam_libraries(steam)
         .into_iter()
         .filter_map(|library| {
             let steamapps = library.join("steamapps");

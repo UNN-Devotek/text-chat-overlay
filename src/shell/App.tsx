@@ -4,14 +4,15 @@ import { Chat } from '../chat/Chat'
 import { useProjection, useStore } from '../ipc/store'
 import { Panels } from '../settings/Panels'
 import { useAppearance } from '../styles/useAppearance'
+import { isEditable } from './geometry'
 import { Hints } from './Hints'
 import { faultMessage } from './messages'
-import { Notice, useActionNotices, useAlertNotices, useToast } from './Notice'
+import { Notice, useActionNotices, useAlertNotices, useClickThroughNotice, useToast } from './Notice'
 import { ResizeHandles } from './ResizeHandles'
 import { ShellContext, createSurface, type Shell } from './surface'
 import { useCollapse } from './useCollapse'
 import { useComposerFocus } from './useComposerFocus'
-import { isEditable, useIdle } from './useIdle'
+import { useIdle } from './useIdle'
 
 function useEscape() {
   const store = useStore()
@@ -51,6 +52,7 @@ export function App() {
   useAppearance()
   useActionNotices(notify)
   useAlertNotices(notify)
+  useClickThroughNotice(notify)
   useComposerFocus()
   useEscape()
   const collapse = useCollapse(surface)
