@@ -11,7 +11,6 @@ let unmount: () => void
 
 beforeEach(async () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
-  vi.stubGlobal('matchMedia', () => ({ matches: false }))
   document.body.innerHTML = '<div id="root"></div>'
   fake = createFake(20)
   vi.spyOn(fake.backend, 'call')
@@ -153,6 +152,19 @@ test('any scroll of the player leaves the newest rows, and a return to the end f
   expect(feed.scrollTop).toBe(2000)
 })
 
+test('a row that arrives in the frame of a drag does not take the player back to the end', async () => {
+  let content = 2000
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { get: () => content } })
+  fireEvent.pointerDown(feed.firstElementChild!)
+  content = 2020
+  feed.scrollTop = 1500
+  await act(async () => { fireEvent.scroll(feed) })
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(1500)
+  fireEvent.pointerUp(feed)
+})
+
 test('the last snap of a scroll to the end keeps following', async () => {
   const feed = screen.getByRole('log')
   Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
@@ -185,6 +197,31 @@ test('nothing moves the feed behind a panel', async () => {
   await act(async () => fake.set('window', { panel: 'settings' }))
   await scroll(300)
   expect(feed.scrollTop).toBe(700)
+})
+
+test('the place of the player holds after a jump and after a long scroll while the oldest rows leave', async () => {
+  const height = 20
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height)
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return fake.rows().findIndex(({ key }) => key === this.dataset.key) * height
+  })
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { get: () => fake.rows().length * height } })
+  const template = fake.rows().find(({ channel }) => channel === 1)!
+  await act(async () => fake.feed(
+    Array.from({ length: 1000 }, (_, i) => ({ ...template, key: String(1000 + i) })), fake.rows().map(({ key }) => key)))
+  const evict = () => act(async () => fake.feed([], [fake.rows()[0].key]))
+
+  await act(async () => fake.set('chat', { jump: '1950' }))
+  await act(async () => screen.getByRole('button', { name: 'Jump to mention' }).click())
+  expect(feed.scrollTop).toBe(950 * height - 190)
+  await evict()
+  expect(feed.scrollTop).toBe(949 * height - 190)
+
+  feed.scrollTop = 200 * height
+  await act(async () => { fireEvent.scroll(feed) })
+  await evict()
+  expect(feed.scrollTop).toBe(199 * height)
 })
 
 test('a new font size keeps the row that the player reads', async () => {

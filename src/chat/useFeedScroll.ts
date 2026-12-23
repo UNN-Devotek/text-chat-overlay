@@ -61,14 +61,17 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
   const hold = useCallback((feed: HTMLElement) => {
     const held = anchor.current
     const row = held && rowsIn(feed).find(({ dataset }) => compareKeys(dataset.key!, held.key) >= 0)
-    if (!row) return false
+    if (!row) {
+      record(feed)
+      return false
+    }
     const lost = row.dataset.key === held.key ? 0 : heights.between(held.key, row.dataset.key!)
     const moved = row.offsetTop - held.top - lost
     const scroll = held.scroll + moved
     if (moved) scrollTo(feed, scroll)
     anchor.current = { key: row.dataset.key!, top: row.offsetTop, scroll }
     return moved !== 0
-  }, [heights, scrollTo])
+  }, [heights, record, scrollTo])
 
   const settle = useCallback((feed: HTMLElement) => {
     if (!feed.clientHeight) return
@@ -96,17 +99,15 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     }
     const feed = ref.current!
     const row = feed.querySelector<HTMLElement>(`[data-key="${center}"]`)!
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    scrollTo(feed, row.offsetTop - (feed.clientHeight - row.offsetHeight) / 2)
     record(feed)
-    feed.scrollTo({
-      top: row.offsetTop - (feed.clientHeight - row.offsetHeight) / 2, behavior: reduced ? 'auto' : 'smooth',
-    })
     onCentered()
   })
 
   useEffect(() => {
     const feed = ref.current!
     let gestureUntil = 0
+    let pressed = false
     let dragging = false
     let width = feed.clientWidth
     let height = feed.clientHeight
@@ -149,9 +150,10 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
         return
       }
       const input = dragging || Date.now() < gestureUntil
-      if (input || !(own || resized)) {
+      // A row can arrive in the same frame as a scroll by the scrollbar or by a text selection.
+      if (input || pressed || !(own || resized)) {
         if (returning && follow(input ? NEAR_BOTTOM : AT_END)) return
-        if (!resized && belowView(feed) > AT_END) reading()
+        if ((pressed || !resized) && belowView(feed) > AT_END) reading()
       }
       if (latest.current.first === null) return
       if (!own) record(feed)
@@ -163,11 +165,13 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       if (up || DOWN_KEYS.includes(event.key)) gesture(up)
     }
     const press = (event: PointerEvent) => {
+      pressed = true
       // The content fills the feed, so only the scrollbar leaves the feed itself as the target. An
       // overlay scrollbar takes no width that could be measured.
       dragging = event.pointerType === 'touch' || event.target === feed
     }
     const release = () => {
+      pressed = false
       if (!dragging) return
       dragging = false
       gestureUntil = Date.now() + GESTURE_MS
