@@ -1,1 +1,256 @@
+pub mod bindings;
+mod edit;
+mod load;
 pub mod model;
+mod persistence;
+
+use crate::{
+    ids::{Id, Now},
+    ipc::types::{Binding, Code, Fault, Key, PreferenceOp, Preferences},
+};
+use model::*;
+pub use persistence::{Write, load};
+use serde_json::Value;
+use std::{sync::Arc, time::Duration};
+
+pub enum Event {
+    Preference(PreferenceOp),
+    Setup(Setup),
+    Desktop(Desktop),
+    ExpandedBounds(Bounds),
+    Ignore { sender: String, ignored: bool },
+    Recent(String),
+    Binding(Binding),
+    Finish(Vec<Binding>),
+    Tick,
+    Flush,
+    Written(Id, Result<(), Code>),
+}
+
+pub enum Effect {
+    Save(Id, Write),
+    Recall(Bounds),
+    Rejected(Fault),
+}
+
+pub struct Store {
+    current: Arc<Settings>,
+    saved: Option<Arc<Settings>>,
+    writing: Option<Arc<Settings>>,
+    original: Arc<Value>,
+    generation: Id,
+    due: Option<Duration>,
+    problem: Option<Code>,
+    blocked: bool,
+}
+
+impl Default for Store {
+    fn default() -> Self {
+        let mut defaults = Settings::default();
+        defaults.desktop.auto_launch = !crate::config::PORTABLE;
+        Self::new(defaults, Value::Null, None, false)
+    }
+}
+
+impl Store {
+    fn new(settings: Settings, original: Value, problem: Option<Code>, migrate: bool) -> Self {
+        let current = Arc::new(settings);
+        Self {
+            saved: (!migrate).then(|| current.clone()),
+            current,
+            writing: None,
+            original: Arc::new(original),
+            generation: Id(0),
+            due: migrate.then_some(Duration::ZERO),
+            problem,
+            blocked: false,
+        }
+    }
+
+    fn blocked(code: Code) -> Self {
+        Self {
+            blocked: true,
+            problem: Some(code),
+            ..Self::default()
+        }
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.current
+    }
+
+    pub fn deadline(&self) -> Option<Duration> {
+        if self.writing.is_some() {
+            None
+        } else {
+            self.due
+        }
+    }
+
+    pub fn projection(&self, keys: Vec<Key>) -> Preferences {
+        let s = self.settings();
+        Preferences {
+            idle: s.window.idle,
+            appearance: s.appearance.clone(),
+            notifications: s.notifications.clone(),
+            layout: s
+                .setup
+                .active_account
+                .filter(|_| !s.setup.signed_out)
+                .map(|account| s.accounts.get(&account.id).cloned().unwrap_or_default()),
+            presets: s.shortcuts.presets.to_vec(),
+            keys,
+            dirty: self.writing.is_some() || self.saved.as_ref() != Some(&self.current),
+            problem: self.problem,
+        }
+    }
+
+    pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
+        match event {
+            Event::Written(id, result) => {
+                if self.generation != id {
+                    return vec![];
+                }
+                let Some(written) = self.writing.take() else {
+                    return vec![];
+                };
+                match result {
+                    Ok(()) => {
+                        self.saved = Some(written);
+                        self.problem = None;
+                    }
+                    Err(code) => {
+                        self.problem = Some(code);
+                        self.due = None;
+                        return vec![];
+                    }
+                }
+            }
+            Event::Tick => {}
+            Event::Preference(PreferenceOp::RecallPreset { slot }) => {
+                return vec![match preset(&self.current, slot)
+                    .and_then(|p| p.bounds.ok_or(Code::Unavailable))
+                {
+                    Ok(bounds) => Effect::Recall(bounds),
+                    Err(code) => Effect::Rejected(code.into()),
+                }];
+            }
+            _ if self.blocked => {
+                return vec![Effect::Rejected(
+                    self.problem.unwrap_or(Code::ReadOnly).into(),
+                )];
+            }
+            Event::Flush | Event::Preference(PreferenceOp::RetrySave) => self.due = Some(now.mono),
+            event => {
+                let mut next = (*self.current).clone();
+                let continuous = match apply(&mut next, event) {
+                    Ok(continuous) => continuous,
+                    Err(fault) => return vec![Effect::Rejected(fault)],
+                };
+                if next != *self.current {
+                    self.current = Arc::new(next);
+                    let delay = if continuous {
+                        Duration::from_millis(400)
+                    } else {
+                        Duration::ZERO
+                    };
+                    if self.due.is_none_or(|t| t > now.mono) {
+                        self.due = Some(now.mono + delay)
+                    }
+                }
+            }
+        }
+        if self.writing.is_some() || self.due.is_none_or(|t| t > now.mono) {
+            return vec![];
+        }
+        self.due = None;
+        if self.saved.as_ref() == Some(&self.current) {
+            return vec![];
+        }
+        self.generation.0 += 1;
+        self.writing = Some(self.current.clone());
+        vec![Effect::Save(
+            self.generation,
+            Write {
+                settings: self.current.clone(),
+                original: self.original.clone(),
+            },
+        )]
+    }
+}
+
+fn preset(s: &Settings, slot: u32) -> Result<&Preset, Code> {
+    s.shortcuts
+        .presets
+        .get(slot.checked_sub(1).ok_or(Code::Invalid)? as usize)
+        .ok_or(Code::Invalid)
+}
+
+fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
+    match event {
+        Event::Preference(op) => match op {
+            PreferenceOp::Edit { change } => return Ok(edit::change(s, change)?),
+            PreferenceOp::ResetDefaults => {
+                s.appearance = Appearance::default();
+                s.notifications = Notifications::default();
+                s.window.idle = WindowPrefs::default().idle;
+                s.shortcuts = Shortcuts::default();
+            }
+            PreferenceOp::ResetLayout => {
+                let layout = edit::layout(s)?;
+                layout.orders.clear();
+                layout.hidden.clear();
+                layout.default_key = None;
+            }
+            PreferenceOp::SavePreset { slot } => {
+                preset(s, slot)?;
+                let b = s.window.bounds;
+                if b.x.is_none() || b.y.is_none() {
+                    return Err(Code::Unavailable.into());
+                }
+                s.shortcuts.presets[slot as usize - 1].bounds = Some(b);
+            }
+            _ => return Err(Code::Invalid.into()),
+        },
+        Event::Setup(setup) => {
+            if setup.game_directory.as_ref().is_some_and(|p| {
+                !p.is_absolute()
+                    || p.to_str().is_none()
+                    || p.as_os_str().as_encoded_bytes().contains(&0)
+            }) || (setup.onboarded && !s.setup.onboarded)
+            {
+                return Err(Code::Invalid.into());
+            }
+            s.setup = setup;
+        }
+        Event::Desktop(desktop) => s.desktop = desktop,
+        Event::ExpandedBounds(b) if b.width > 0 && b.height > 0 => {
+            s.window.bounds = b;
+            return Ok(true);
+        }
+        Event::Ignore { sender, ignored } if !sender.trim().is_empty() => {
+            let names = &mut edit::layout(s)?.ignored_senders;
+            if ignored {
+                names.insert(sender.trim().to_string());
+            } else {
+                names.remove(sender.trim());
+            }
+        }
+        Event::Recent(token) if edit::emoji(&token) => {
+            let recent = &mut edit::layout(s)?.recent_emoji;
+            recent.retain(|s| s != &token);
+            recent.insert(0, token);
+            recent.truncate(16);
+        }
+        Event::Binding(binding) => s.shortcuts = bindings::plan(&s.shortcuts, vec![binding])?,
+        Event::Finish(bindings) if s.setup.active_account.is_some() && !s.setup.signed_out => {
+            s.shortcuts = bindings::plan(&s.shortcuts, bindings)?;
+            s.setup.onboarded = true;
+        }
+        _ => return Err(Code::Invalid.into()),
+    }
+    Ok(false)
+}
+
+#[cfg(test)]
+mod tests;

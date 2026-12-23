@@ -11,3 +11,243 @@ pub struct Snapshot {
     /// Monotonic time of the oldest list.
     pub observed_at: Duration,
 }
+
+mod cursor;
+mod export;
+mod paths;
+mod sender;
+use crate::{
+    ids::{Channel, Id, Now},
+    ipc::types::{self, BridgeStatus},
+    relay::wire::GameContext,
+};
+use cursor::{Cursor, Live};
+pub use export::{Export, Provider, parse};
+pub use paths::{Candidate, Fallback, discover, read};
+use sender::Sender;
+
+pub struct Reading {
+    pub started: Duration,
+    pub export: Option<Export>,
+}
+
+pub enum Event {
+    Start,
+    AccountChanged,
+    Stop,
+    Tick,
+    Discovered(Id, Vec<Candidate>),
+    Read(Id, Vec<Reading>),
+    Connected {
+        socket: Id,
+        adopted: bool,
+    },
+    Disconnected(Id),
+    Reply {
+        socket: Id,
+        world: String,
+        channels: Vec<Channel>,
+    },
+}
+
+pub enum Effect {
+    Discover(Id),
+    Read(Id, Vec<Candidate>),
+    Updated {
+        snapshot: Snapshot,
+        age_ms: u64,
+    },
+    Cleared,
+    Context {
+        socket: Id,
+        context: Option<GameContext>,
+        at: Duration,
+    },
+}
+
+#[derive(Default)]
+pub struct Bridge {
+    running: bool,
+    generation: Id,
+    busy: bool,
+    next: Duration,
+    paths: Vec<Candidate>,
+    cursors: Vec<Cursor>,
+    selected: Option<(usize, Live)>,
+    conflict: bool,
+    expired: bool,
+    sender: Sender,
+}
+
+impl Bridge {
+    pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
+        let now = now.mono;
+        let mut effects = vec![];
+        self.expire(now, &mut effects);
+        match event {
+            Event::Start => self.running = true,
+            Event::Stop | Event::AccountChanged => {
+                let switching = matches!(event, Event::AccountChanged);
+                self.running &= switching;
+                self.busy = false;
+                self.next = now;
+                if !switching {
+                    self.paths.clear()
+                } else {
+                    self.sender = Sender::default()
+                }
+                self.cursors = (0..self.paths.len()).map(|_| Cursor::default()).collect();
+                self.clear(&mut effects);
+                self.conflict = false;
+                self.expired = false;
+            }
+            Event::Discovered(id, mut paths)
+                if self.busy && id == self.generation && self.paths.is_empty() =>
+            {
+                self.busy = false;
+                paths.truncate(64);
+                self.paths = paths;
+                self.cursors = (0..self.paths.len()).map(|_| Cursor::default()).collect();
+                self.next = if self.paths.is_empty() {
+                    now + Duration::from_secs(10)
+                } else {
+                    now
+                };
+            }
+            Event::Read(id, readings)
+                if self.busy && id == self.generation && !self.paths.is_empty() =>
+            {
+                self.busy = false;
+                self.next = now + Duration::from_secs(1);
+                for (cursor, reading) in self.cursors.iter_mut().zip(readings) {
+                    if let Some(doc) = reading.export
+                        && reading.started <= now
+                    {
+                        cursor.accept(doc, reading.started, now)
+                    }
+                }
+                self.select(now, &mut effects);
+            }
+            Event::Connected { socket, adopted } => self.sender = Sender::new(socket, adopted),
+            Event::Disconnected(id) if self.sender.socket == Some(id) => {
+                self.sender = Sender::default()
+            }
+            Event::Reply {
+                socket,
+                world,
+                channels,
+            } if self
+                .selected
+                .as_ref()
+                .is_some_and(|(_, s)| s.snapshot.world == world) =>
+            {
+                self.sender.reply(socket, &world, channels);
+            }
+            _ => {}
+        }
+        self.sender
+            .send(now, self.selected.as_ref().map(|(_, s)| s), &mut effects);
+        if self.running && !self.busy && now >= self.next {
+            self.busy = true;
+            self.generation.0 += 1;
+            effects.push(if self.paths.is_empty() {
+                Effect::Discover(self.generation)
+            } else {
+                Effect::Read(self.generation, self.paths.clone())
+            });
+        }
+        effects
+    }
+
+    fn expire(&mut self, now: Duration, effects: &mut Vec<Effect>) {
+        if self.selected.as_ref().is_some_and(|(_, s)| now >= s.until) {
+            self.clear(effects);
+        }
+    }
+
+    fn clear(&mut self, effects: &mut Vec<Effect>) {
+        if self.selected.take().is_some() {
+            self.expired = true;
+            self.sender.lost();
+            effects.push(Effect::Cleared);
+        }
+    }
+
+    fn select(&mut self, now: Duration, effects: &mut Vec<Effect>) {
+        let mut live = self
+            .cursors
+            .iter()
+            .enumerate()
+            .filter_map(|(i, c)| Some((i, c.current(now)?)));
+        let first = live.next();
+        self.conflict = live.next().is_some();
+        let Some((index, s)) = first.filter(|_| !self.conflict) else {
+            self.clear(effects);
+            return;
+        };
+        if let Some((path, old)) = &self.selected {
+            if *path == index && old.session == s.session && old.sequence == s.sequence {
+                self.selected = Some((index, s.clone()));
+                return;
+            }
+            if old.snapshot.world != s.snapshot.world {
+                self.sender.channels.clear();
+            }
+        }
+        effects.push(Effect::Updated {
+            snapshot: s.snapshot.clone(),
+            age_ms: s.age(now),
+        });
+        self.selected = Some((index, s.clone()));
+    }
+
+    /// Dispatch Tick before chat. A pending change inside the rate limit delays chat until this time.
+    pub fn before_chat(&self) -> Option<Duration> {
+        let live = self.selected.as_ref().map(|(_, s)| s);
+        self.sender.pending_change(live)
+    }
+
+    pub fn deadline(&self) -> Option<Duration> {
+        let live = self.selected.as_ref().map(|(_, s)| s);
+        [
+            self.sender.deadline(live),
+            live.map(|s| s.until),
+            (self.running && !self.busy).then_some(self.next),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+    }
+
+    pub fn projection(&self, now: Now) -> types::Bridge {
+        let mut view = types::Bridge {
+            status: if self.conflict {
+                BridgeStatus::Conflicting
+            } else if self.expired || self.selected.is_some() {
+                BridgeStatus::Expired
+            } else {
+                BridgeStatus::Waiting
+            },
+            names: vec![],
+            count: 0,
+            sendable: vec![],
+        };
+        if let Some((_, live)) = &self.selected
+            && now.mono < live.until
+        {
+            view.status = BridgeStatus::Live;
+            view.names = std::iter::once(&live.snapshot.own_name)
+                .chain(&live.snapshot.server)
+                .take(24)
+                .map(|s| s.trim().to_owned())
+                .collect();
+            view.count = view.names.len() as u32;
+            view.sendable = self.sender.channels.clone();
+        }
+        view
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/bridge/tests.rs"]
+mod tests;
