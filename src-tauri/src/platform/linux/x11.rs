@@ -181,6 +181,7 @@ impl X11 {
         found.then_some(rect).ok_or(WindowError::NotFound)
     }
 
+    /// Empty without the property, for example before the first window becomes active.
     fn window_list(&self, property: &str) -> Result<Vec<xlib::Window>, WindowError> {
         let property = self.atom(property)?;
         let (mut kind, mut format, mut count, mut rest) = (0, 0, 0, 0);
@@ -202,7 +203,7 @@ impl X11 {
                 &mut data,
             );
             if data.is_null() {
-                return Err(WindowError::NotFound);
+                return Vec::new();
             }
             let is_list = status == 0 && kind == xlib::XA_WINDOW && format == 32;
             let windows = if is_list {
@@ -211,8 +212,8 @@ impl X11 {
                 Vec::new()
             };
             (self.xlib.XFree)(data.cast());
-            Ok(windows)
-        })?
+            windows
+        })
     }
 
     fn atom(&self, name: &str) -> Result<xlib::Atom, WindowError> {
