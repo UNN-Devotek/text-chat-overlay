@@ -168,3 +168,43 @@ fn wiki_term_stays_in_one_path_segment() {
         assert!(wiki(invalid).is_none());
     }
 }
+
+#[test]
+fn a_refused_write_keeps_the_queued_message() {
+    for (refusal, retry) in [(Code::Busy, Some(now(2).mono)), (Code::Unwritten, None)] {
+        let mut c = account();
+        c.handle(now(0), submit(&c, "waiting"));
+        let (operation, _) = written(&c.handle(now(1), connect(1, vec![])));
+        let result = Err(refusal);
+        c.handle(now(1), Event::Completed { operation, result });
+        assert_eq!(c.section().queued, 1);
+        assert_eq!(c.next_deadline().filter(|at| *at < now(300).mono), retry);
+        c.handle(now(3), lost());
+        let again = c.handle(now(4), connect(2, vec![]));
+        assert_eq!(written(&again).1.message, "waiting");
+    }
+}
+
+#[test]
+fn an_opened_channel_does_not_move_a_typing_player() {
+    let mut c = account();
+    let party = View::Channel { id: Channel::Party };
+    let global = View::Channel { id: Global };
+    let layout = Layout {
+        default_key: Some(Channel::Party),
+        ..Default::default()
+    };
+    c.handle(now(0), settings(layout.clone()));
+    c.handle(now(0), connect(1, vec![]));
+    c.store(&global, "typing");
+    c.handle(now(1), live(msg(Channel::Party, "hey")));
+    assert_eq!(c.view, global);
+    c.store(&global, "");
+    c.handle(now(2), live(msg(Channel::Local, "hey")));
+    assert_eq!(c.view, global);
+
+    let mut c = account();
+    c.handle(now(0), settings(layout));
+    c.handle(now(0), connect(1, vec![msg(Channel::Party, "hey")]));
+    assert_eq!(c.view, party);
+}

@@ -2,7 +2,7 @@ import type { Row } from '../ipc/types'
 import { Menu } from '../shell/Popup'
 import { useCopy } from './copy'
 import { plainText } from './text'
-import { isOwnWhisper } from './whispers'
+import { isOwnWhisper, visibleName } from './whispers'
 
 export type MenuTarget = { row: Row, x: number, y: number }
 type Props = {
@@ -14,20 +14,21 @@ type Props = {
 
 export function MessageMenu({ target: { row, x, y }, onClose, onReply, onWhisper, onIgnore }: Props) {
   const { copied, copy } = useCopy(onClose)
-  const { sender } = row
-  const player = row.channel !== 2 && sender !== ''
-  const others = player && !isOwnWhisper(row)
+  const own = isOwnWhisper(row)
+  const name = own ? visibleName(row.peer!) : row.sender
+  const player = row.channel !== 2 && name !== ''
+  const others = player && !own
   const copyItem = (label: string, text: string) =>
     ({ label: copied === label ? '✓ COPIED' : label, keepOpen: true, run: () => void copy(label, text) })
   return (
     <Menu key={row.key} at={{ x, y }} label="Message" onClose={onClose} items={[
       ...(player ? [
-        ...(onReply ? [{ label: 'Reply', run: () => onReply(sender) }] : []),
-        ...(others ? [{ label: 'Message', run: () => onWhisper(sender) }] : []),
+        ...(onReply ? [{ label: 'Reply', run: () => onReply(name) }] : []),
+        ...(others ? [{ label: 'Message', run: () => onWhisper(name) }] : []),
       ] : []),
       copyItem('Copy Message', plainText(row)),
-      ...(sender ? [copyItem('Copy Username', sender)] : []),
-      ...(others ? [{ label: `Ignore ${sender}`, run: () => onIgnore(sender) }] : []),
+      ...(name ? [copyItem('Copy Username', name)] : []),
+      ...(others ? [{ label: `Ignore ${name}`, run: () => onIgnore(name) }] : []),
     ]} />
   )
 }

@@ -52,13 +52,13 @@ impl Chat {
         if !id.needs_game_context() {
             return;
         }
-        let first = self.revealed.insert(id);
+        let before = self.initial();
+        self.revealed.insert(id);
+        let moved = self.startup && self.initial() != before;
         let server_opened = id == Server && !std::mem::replace(&mut self.server, true);
-        let reapply = server_opened
-            && self.layout.default_key == Some(Server)
-            && self.visible(Server)
-            && !self.drafts.contains_key(&self.view);
-        if (first && self.startup) || reapply {
+        let reapply =
+            server_opened && self.layout.default_key == Some(Server) && self.visible(Server);
+        if (moved || reapply) && !self.drafts.contains_key(&self.view) {
             self.public = self.initial();
             self.view = self.public.clone();
             self.mark_read();
@@ -98,7 +98,8 @@ impl Chat {
         if self.startup || !self.valid(&self.public) {
             self.public = self.initial();
         }
-        if self.startup || !self.valid(&self.view) {
+        let at_startup = self.startup && !self.drafts.contains_key(&self.view);
+        if at_startup || !self.valid(&self.view) {
             self.view = self.public.clone();
         }
         if self

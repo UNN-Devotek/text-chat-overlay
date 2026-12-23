@@ -83,7 +83,8 @@ pub struct Bridge {
     cursors: Vec<Cursor>,
     selected: Option<(usize, Live)>,
     conflict: bool,
-    expired: bool,
+    /// The mod wrote since the game started. A file of an earlier game never changes.
+    answered: bool,
     sender: Sender,
 }
 
@@ -108,7 +109,7 @@ impl Bridge {
                 self.cursors = (0..self.paths.len()).map(|_| Cursor::default()).collect();
                 self.clear(&mut effects);
                 self.conflict = false;
-                self.expired = false;
+                self.answered = false;
             }
             Event::Discovered(id, mut paths) if self.busy && id == self.generation => {
                 self.busy = false;
@@ -138,7 +139,7 @@ impl Bridge {
                     if let Some(doc) = reading.export
                         && reading.started <= now
                     {
-                        cursor.accept(doc, reading.started, now)
+                        self.answered |= cursor.accept(doc, reading.started, now)
                     }
                 }
                 self.select(now, &mut effects);
@@ -172,7 +173,6 @@ impl Bridge {
 
     fn clear(&mut self, effects: &mut Vec<Effect>) {
         if self.selected.take().is_some() {
-            self.expired = true;
             self.sender.lost();
             effects.push(Effect::Cleared);
         }
@@ -227,7 +227,7 @@ impl Bridge {
         let mut view = types::Bridge {
             status: if self.conflict {
                 BridgeStatus::Conflicting
-            } else if self.expired || self.selected.is_some() {
+            } else if self.answered {
                 BridgeStatus::Expired
             } else {
                 BridgeStatus::Waiting

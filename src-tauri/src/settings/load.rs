@@ -193,10 +193,12 @@ impl Reader {
     fn read(&mut self, root: &Value) -> Settings {
         let mut s = Settings::default();
         let v = self.section(root, "setup");
-        s.setup.game_directory = self.checked(v, "gameDirectory", None, |p: &Option<PathBuf>| {
+        let folder = |p: &Option<PathBuf>| {
             p.as_ref()
                 .is_none_or(|p| p.is_absolute() && !p.as_os_str().as_encoded_bytes().contains(&0))
-        });
+        };
+        s.setup.game_directory = self.checked(v, "gameDirectory", None, folder);
+        s.setup.last_game_directory = self.checked(v, "lastGameDirectory", None, folder);
         if let Some(account) = v.get("activeAccount").filter(|a| !a.is_null()) {
             let source = self.field(account, "source", None);
             let id = self.field(account, "id", None);

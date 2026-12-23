@@ -153,7 +153,8 @@ pub enum Event {
 pub enum Effect {
     Discover {
         tag: Id,
-        chosen: Option<PathBuf>,
+        /// A folder to check besides the Steam libraries.
+        known: Option<PathBuf>,
     },
     PickFolder,
     Read {
@@ -170,6 +171,7 @@ pub enum Effect {
     },
     SaveSetup {
         game_directory: Option<PathBuf>,
+        last_game_directory: Option<PathBuf>,
         active_account: Option<AccountRef>,
         signed_out: bool,
     },

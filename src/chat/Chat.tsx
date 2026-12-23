@@ -63,6 +63,10 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
   const showResult = (result: Submission) => {
     if (result === 'help' || result === 'keybinds') setHelp(result)
   }
+  const closeHelp = () => {
+    setHelp(null)
+    requestAnimationFrame(() => { if (document.activeElement === document.body) focusComposer() })
+  }
   return (
     <DraftsContext value={drafts}>
       <MainTabs view={view} navigate={navigate} controls={<HeaderControls />} />
@@ -91,7 +95,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
         <MessageMenu target={menu} onClose={() => setMenu(null)} onWhisper={whisper} onIgnore={navigate.ignore}
           onReply={readOnly ? null : name => composer.current?.reply(name)} />
       )}
-      {help && <LocalHelp topic={help} onClose={() => setHelp(null)} />}
+      {help && <LocalHelp topic={help} onClose={closeHelp} />}
     </DraftsContext>
   )
 }

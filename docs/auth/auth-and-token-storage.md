@@ -9,7 +9,7 @@ Source paths in this table are relative to `cross-platform-overlay/` in the [ref
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
 | AUTH-001 | Browser sign-in | Browser sign-in requires community membership. | Use the account that the in-game mod registered. No community membership is required. The [browser sign-in](#sign-in-with-the-service) works only with the mock relay. | Adapted | `main.js` `discord:link`, `refreshDiscordStatus`, `src/onboarding.ts` `buildStepDiscord` |
-| AUTH-002 | Steam sign-in | Steam OpenID unlocks chat. | Service supports Discord only. | Dropped | `main.js` `steam:link`, `refreshSteamStatus` |
+| AUTH-002 | Steam sign-in | Steam OpenID unlocks chat. | Registration is in the in-game mod. | Dropped | `main.js` `steam:link`, `refreshSteamStatus` |
 | AUTH-003 | Link Discord | Links Discord to installation. | No install-token binding. | Dropped | `main.js` `discord:link` |
 | AUTH-004 | Link Steam | Adds Steam to the same installation. | Remove the old OpenID binding. | Dropped | `main.js` `steam:link` |
 | AUTH-005 | Unlink Discord | Unlink ends session. | No Discord binding. | Dropped | `main.js` `requestDiscordUnlink`, `finishProviderUnlink` |
@@ -51,7 +51,7 @@ The sign-in page and both frames below are proposals for that time. Only the moc
 The address is fixed at compile time. A build without an address has no **Sign in** button and offers only accounts of the mod.
 
 1. **Sign in** creates a random `state` and a PKCE verifier from 32 random bytes each. It listens on `127.0.0.1` with a port chosen by the system and opens the page in the system browser with `redirect_uri`, `state`, `code_challenge` and `code_challenge_method=S256`.
-2. The player signs in on the page with Discord. The service must not offer Steam. A new player enters a name there. The in-game name from the bridge later [replaces it](../bridge/server-bridge.md#relay-requirements). The overlay neither sees nor stores the Discord account.
+2. The player signs in on the page. The page of the mock relay asks for a name and the access code. The in-game name from the bridge later [replaces the name](../bridge/server-bridge.md#relay-requirements).
 3. The browser returns to `http://127.0.0.1:<port>/callback` with `code` and `state`. Accept one GET request with the matching `state`, answer with a bundled static page and close the listener. The same request with `error` instead of `code` ends the sign-in as failed. Answer every other request with status 404.
 4. Close the listener after 5 minutes, on Cancel, on a second **Sign in** and on Quit.
 5. Close the connection of the current account, if any. Open a new one and send `signIn` as the first message instead of `auth`. The 15-second authentication deadline applies. Adopt and save a late renewal of the previous account. If the exchange fails, reconnect with the previous account.
@@ -85,7 +85,7 @@ Rust must reuse the discovery rules in `cross-platform-overlay/local-bridge-path
 3. Canonicalize and deduplicate local directories. Read each initial root's `steamapps/libraryfolders.vdf` once. Decode escaped quotes and backslashes once. Accept only absolute local library paths.
    - Check at most 16 distinct libraries for `steamapps/appmanifest_1151340.acf`. Each metadata read has a 65,536-byte limit.
    - Require app ID `1151340` and a single nonempty `installdir` component without separators, colon, controls, `.` or `..` as path segments. Resolve under `steamapps/common`. Proton uses this installation directory. Prefix Documents and AppData are bridge fallbacks only.
-4. For multiple installations require an explicit choice. If discovery fails, show “Choose your Fallout 76 installation.” Offer **Choose game folder** through a Rust-owned native directory picker, including for Xbox/Microsoft Store or other layouts. Accept an accessible local game root with the game executable or existing fixed mod file. Never elevate, change storefront permissions, scan drives or accept a webview-supplied path. Revalidate saved roots before use. Never switch installations on a token error.
+4. Without an explicit choice use the only running installation, else the only one found, else the one used last. Remember the last one, because some launchers reveal the folder only while the game runs. In all other cases require a choice. If discovery fails, show “Choose your Fallout 76 installation.” Offer **Choose game folder** through a Rust-owned native directory picker, including for Xbox/Microsoft Store or other layouts. Accept an accessible local game root with the game executable or existing fixed mod file. Never elevate, change storefront permissions, scan drives or accept a webview-supplied path. Revalidate saved roots before use. Never switch installations on a token error.
 5. Fix the token filename at compile time. Use `textchat.json` in Prod and `textchat-dev.json` in Dev. A Dev build must never open `textchat.json`, because a Dev renewal would overwrite the Prod token.
    - For the Dev relay, register on Prod, ask the backend author to copy the token to the Dev token store and copy `textchat.json` to `textchat-dev.json` once.
    - Look for the file in `data/modsdata` under the selected root. On Linux check both `Data/modsdata` and `data/modsdata` first. Only if neither exists, search those components case-insensitively.
@@ -114,13 +114,13 @@ Rust must bind each socket, pending write and callback to the installation, sele
 
 | State | User-facing message | Required action |
 | --- | --- | --- |
-| none | “Sign in to chat.” | Wait for a sign-in or a selected account. |
+| none | “Sign in to chat.” Without a sign-in page “No account selected.” | Wait for a sign-in or a selected account. |
 | signingIn | “Finish signing in in your browser.” | Offer Cancel. |
 | unreadable | “Can’t read the Text Chat file. Check the game folder and permissions, then retry.” | Only for a selected mod account. Block authentication and writes. |
 | ready | None. `session` supplies the status. | Allow connection attempts. |
 | expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token. The local clock alone must not end a session or block an attempt. |
 | invalid | “Sign-in rejected. Sign in again.” | On `authError` code `invalid`, stop using the token. |
-| signedOut | “Signed out of the overlay. Sign in to reconnect.” | Select no account automatically, also after a restart, until the player signs in or chooses an account. |
+| signedOut | “Signed out of the overlay. Sign in to reconnect.” Without a sign-in page only the first sentence. | Select no account automatically, also after a restart, until the player signs in or chooses an account. |
 
 A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired or rejected account of the mod, a renewal by the in-game mod also restores the session. A build without a sign-in page tells the player to sign in with the in-game mod.
 

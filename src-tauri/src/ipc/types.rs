@@ -36,6 +36,7 @@ pub enum Code {
     NoReplyPeer,
     NoBridge,
     NoGameRoute,
+    NoGameChannels,
     GameNotRunning,
     NotQueueable,
     Unconfigured,

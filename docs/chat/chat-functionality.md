@@ -179,7 +179,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | CHAT-129 | Command submission | Private replies or actions. | Forward unchanged. Show notice after writing. | Adapted | `C/ChatOverlay.tsx` · `handleSend` |
 | CHAT-130 | Game shortcut | /s requires a confirmed room. | Send on 7 under the bridge send rule. Never redirect. | Adapted | `C/ChatOverlay.tsx` · `handleSend` |
 | CHAT-131 | Limit updates | Fixed composer size in shell. | Requires a versioned config definition of per-channel character limits, units and reset semantics. | Follow-up | `C/ChatOverlay.tsx` · `composerMaxLength` |
-| CHAT-132 | Exact echo attribution | FCM rows have author and message ids. | Use a text match only to clear the delivery hint (OQ-CHAT-02). | Adapted | `C/ChatOverlay.tsx` · `seenMessageIdQueueRef` |
+| CHAT-132 | Exact echo attribution | FCM rows have author and message ids. | Use a text match to clear the delivery hint and to [learn the own name](#whispers) (OQ-CHAT-02). | Adapted | `C/ChatOverlay.tsx` · `seenMessageIdQueueRef` |
 | CHAT-133 | Reliable whisper grouping | FCM threads have conversation ids and participants. | Group by name under the [whisper rule](#whispers). | Adapted | `C/ChatOverlay.tsx` · `toPrivateChatMessage` |
 | CHAT-134 | Safe formatting | Tokenized text, entities and styled mentions. | Extract typed spans in Rust under the allowlist below. | Adapted | `C/ChatOverlay.tsx` · `splitParts` |
 
@@ -260,7 +260,7 @@ Expand these shortcuts to `<event> event on this server.` on channel 6. Forward 
 2. Count Unicode scalar values without normalization. Show used and allowed counts, amber from `ceil(limit × 200 / 255)`, red from `ceil(limit × 241 / 255)`. Allow correction of overlong text. Disable submission above the limit and show the excess. Do not truncate pasted text or split a token.
 3. Rust must check the account, connection, destination, recipient and final length before writing. Use the table above for both counter and validation. Ignore `config` until CHAT-131 is defined.
 4. Write one `message` with `whisper_target` set to the peer for channel 8 and null otherwise. Never insert a local echo. Clear only the submitted draft after writing or queueing. Otherwise keep it and show “Not sent”. For a forwarded command show “Sent command to server” and the verb only after writing.
-5. Remember the last written chat message for 10 seconds. Clear it silently on a row with the same channel and decoded text or on timeout. If the socket closes first, show “Delivery unconfirmed. Check chat before sending again.” Restore the text only to its original empty composer. A match grants no identity or delivery guarantee.
+5. Remember the last written chat message for 10 seconds. Clear it silently on a row with the same channel and decoded text or on timeout. If the socket closes first, show “Delivery unconfirmed. Check chat before sending again.” Restore the text only to its original empty composer. A match does not prove delivery.
 
 ### Offline queue
 
@@ -282,7 +282,7 @@ Display Alert as a system row even when `sender` is empty. Disable ignore and re
 
 `sender` wrote the whisper and `whisper_target` receives it. If the sender is this player, the peer is the target and the row starts with “to {peer}:”. Otherwise the peer is the sender and the row starts with “{peer}:”.
 
-The relay does not tell players their own name (OQ-CHAT-02). Take it from the bridge or from the sender of an echo: a live row that repeats the channel, text and target of the last sent message. Compare names trimmed and ignoring case. Ignore an own name that is neither sender nor target of a whisper. Without an own name treat a whisper as received. Correct the stored whispers when the name becomes known.
+The relay does not tell players their own name (OQ-CHAT-02). Take it from the bridge or from the sender of an echo: a live row that repeats the channel, text and target of the last sent message. Another player can send the same public text, so a public echo gives the name only if the previous public echo has the same sender. The name in the game can differ from the name on the relay. Keep both. Compare names trimmed and ignoring case. Ignore an own name that is neither sender nor target of a whisper. Without an own name treat a whisper as received. Correct the stored whispers when the name becomes known.
 
 Keep peers with different spelling separate. Never expose whisper text in public suggestions, notices or combined history. Clear account state on sign-out or identity change.
 

@@ -4,7 +4,7 @@ use crate::{
     ids::Channel,
     ipc::{
         request::Reply,
-        types::{Code, Draft, DraftEdit, Navigation, Submission, Submit, UpdateBody, View},
+        types::{Code, Draft, DraftEdit, Fault, Navigation, Submission, Submit, UpdateBody, View},
     },
     lifecycle,
     settings::{
@@ -52,13 +52,17 @@ impl App {
             }
             Effect::ReturnFocus => self.window(window::Event::ReturnFocus),
             Effect::AutoAppear => self.lifecycle(lifecycle::Event::Mention),
-            Effect::Save(navigation) => self.save_navigation(navigation),
+            Effect::Save(navigation) => {
+                if let Err(fault) = self.save_navigation(navigation) {
+                    log::warn!(error:? = fault.code; "navigation not saved");
+                }
+            }
             // The page raises alerts from their rows.
             Effect::Alert(_) | Effect::Edited(_) | Effect::InvalidNavigation => {}
         }
     }
 
-    fn save_navigation(&mut self, navigation: Navigation) {
+    fn save_navigation(&mut self, navigation: Navigation) -> Result<(), Fault> {
         let event = match navigation {
             Navigation::Ignore { sender } => settings::Event::Ignore {
                 sender,
@@ -70,10 +74,10 @@ impl App {
             },
             Navigation::Recent { emoji } => settings::Event::Recent(emoji),
             Navigation::Select { .. } | Navigation::Jump { .. } | Navigation::Dismiss { .. } => {
-                return;
+                return Ok(());
             }
         };
-        self.event(Event::Settings(event));
+        self.settings(event)
     }
 
     pub(super) fn navigate(&mut self, navigation: Navigation, reply: Reply<()>) {
@@ -82,10 +86,16 @@ impl App {
         let is_valid = !effects
             .iter()
             .any(|effect| matches!(effect, Effect::InvalidNavigation));
+        let mut result = is_valid.then_some(()).ok_or(Code::Invalid.into());
         for effect in effects {
-            self.chat_effect(effect);
+            match effect {
+                Effect::Save(navigation) if !matches!(navigation, Navigation::Recent { .. }) => {
+                    result = result.and(self.save_navigation(navigation));
+                }
+                effect => self.chat_effect(effect),
+            }
         }
-        reply.send(is_valid.then_some(()).ok_or(Code::Invalid.into()));
+        reply.send(result);
     }
 
     pub(super) fn edit_draft(&mut self, edit: DraftEdit, reply: Reply<Draft>) {

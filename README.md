@@ -38,17 +38,23 @@ irm https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/in
 curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.sh && sh install.sh
 ```
 
-To remove the overlay on Windows, use Installed apps in the Windows settings. On Linux, run `uninstall.sh` from the
-same address. Add `--purge` to delete the settings and the sign-in too.
+### Removal
+
+| Installation | Removal |
+| --- | --- |
+| Windows setup | Installed apps in the Windows settings |
+| Windows portable | Delete the folder. It contains the settings and the sign-in |
+| AppImage from `install.sh` | Run `uninstall.sh` from the same address. Add `--purge` to delete the settings and the sign-in too |
+| AppImage from a download | Turn off **Start at login** in the tray menu, quit and delete the file |
+| Debian package | Turn off **Start at login** in the tray menu, quit and run `sudo apt remove text-chat-overlay` |
 
 ## First start
 
 Register once with the in-game Text Chat mod. The overlay then uses that account and renews
-its sign-in by itself. Remove the in-game mod before you install the bridge mod.
-Sending on Local, Party and Server awaits support in the chat service.
-Review the server bridge step, choose your chat keys and select **Finish**.
+its sign-in by itself. Review the server bridge step, choose your chat keys and select **Finish**.
 
-Only sending messages on Local, Party and Server requires the optional bridge mod.
+Sending on Local, Party and Server awaits support in the chat service. Keep the in-game mod until then.
+Afterwards sending there requires the optional bridge mod, which replaces the in-game mod.
 Install HUDModLoader 72 or later and exactly one script extender, xScal 0.2.17 or later
 or the latest ZFE. Follow the [bridge guide](bridge-mod/INSTALL.txt) to install the
 archive in `Optional Server Bridge` and add `TextChatServerBridge` to `Data/hudmodloader.ini`.
@@ -59,7 +65,8 @@ The overlay never installs the mod.
 Use Node.js 24, npm and rustup. The repository pins Rust and its components.
 On Windows x64 install the MSVC C++ build tools, Windows SDK and WebView2.
 On Ubuntu 22.04 x64 install build-essential, pkg-config, libwebkit2gtk-4.1-dev,
-libayatana-appindicator3-dev, librsvg2-dev, patchelf, xdg-utils and libfuse2.
+libayatana-appindicator3-dev, librsvg2-dev, patchelf, xdg-utils, libfuse2,
+gstreamer1.0-plugins-base, gstreamer1.0-plugins-good and gstreamer1.0-pulseaudio.
 
 Run these commands from the repository root. Generate the icons and frontend before running Cargo.
 
@@ -72,15 +79,28 @@ npm run package
 
 Dev packages go to `artifacts/`. Configure the [Dev addresses](docs/build/build-and-packaging.md#build-variables)
 before packaging. A packaged Dev build requires a relay certificate trusted by the system.
-For local tests with the [mock relay](docs/api/mock-relay.md), use `--features loopback-relay`. Only builds for the
-mock relay have a browser sign-in. See the [build guide](docs/build/build-and-packaging.md)
-for production packaging and the [documentation index](docs/README.md) for other topics.
+See the [build guide](docs/build/build-and-packaging.md) for production packaging and the
+[documentation index](docs/README.md) for other topics.
+
+`npm run dev` shows the interface with simulated data in a browser at `/dev/`. To test the whole overlay, build it for the local
+[mock relay](docs/api/mock-relay.md). Only builds for the mock relay have a browser sign-in.
+
+```sh
+npx tauri build --debug --no-bundle --features loopback-relay
+export TCO_MOCK_ACCESS_CODE=local-test-code TCO_MOCK_TOKEN_KEY="$(openssl rand -hex 32)"
+export TCO_MOCK_TLS_CERT=tests/relay/tls/localhost.pem TCO_MOCK_TLS_KEY=tests/relay/tls/localhost.key
+cargo run --locked --manifest-path tests/relay/Cargo.toml
+```
+
+Then start `src-tauri/target/debug/text-chat-overlay-dev` and sign in with any name and the access code.
+The browser warns about the test certificate.
 
 ## Privacy
 
 The overlay sends the account ID, the sign-in token, its version and the player's messages to
-the relay. With the optional bridge mod it also sends the names of the player and of the players on the
-server, in the party and nearby. It collects nothing else. Logs and crash records stay on the computer.
+the relay. Once the chat service supports Local, Party and Server, it also sends the names that the optional
+bridge mod provides: of the player and of the players on the server, in the party and nearby.
+It collects nothing else. Logs and crash records stay on the computer.
 
 ## License
 

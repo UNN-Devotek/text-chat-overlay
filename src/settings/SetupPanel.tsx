@@ -13,7 +13,7 @@ export function SetupPanel() {
   const account = useProjection(({ state }) => state.account)
   const keys = useProjection(({ state }) => state.preferences.keys)
   const presets = useProjection(({ state }) => state.preferences.presets)
-  const platform = useProjection(({ state }) => state.build.platform)
+  const { platform, gameChannels } = useProjection(({ state }) => state.build)
   const tray = useProjection(({ state }) => state.window.tray)
 
   const [step, setStep] = useState<Step>(1)
@@ -96,7 +96,9 @@ export function SetupPanel() {
             <AccountSection showFolder={!hasUsableAccount} />
             {!hasUsableAccount && (
               <p className="tco-note">
-                Sign in, or choose the game folder if you already signed in with the Text Chat mod.
+                {account.canSignIn
+                  ? 'Sign in, or choose the game folder if you already signed in with the Text Chat mod.'
+                  : 'Choose the game folder if the overlay does not find it.'}
               </p>
             )}
           </>
@@ -105,7 +107,9 @@ export function SetupPanel() {
         {step === 2 && (
           <>
             <p className="tco-note">
-              Only Local, Party and Server sends need the optional server bridge mod. All other channels work without it.
+              {gameChannels
+                ? 'Only Local, Party and Server sends need the optional server bridge mod. All other channels work without it.'
+                : 'The chat service does not accept Local, Party and Server messages from the overlay yet. You can read them and skip this step.'}
             </p>
             <FolderControls />
             {needsRootChoice && (

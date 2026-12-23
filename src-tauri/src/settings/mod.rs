@@ -238,7 +238,11 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             _ => return Err(Code::Invalid.into()),
         },
         Event::Setup(setup) => {
-            if setup.game_directory.as_ref().is_some_and(|p| {
+            let mut folders = setup
+                .game_directory
+                .iter()
+                .chain(&setup.last_game_directory);
+            if folders.any(|p| {
                 !p.is_absolute()
                     || p.to_str().is_none()
                     || p.as_os_str().as_encoded_bytes().contains(&0)

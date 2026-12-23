@@ -49,6 +49,7 @@ impl Default for Settings {
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
     pub game_directory: Option<PathBuf>,
+    pub last_game_directory: Option<PathBuf>,
     pub active_account: Option<AccountRef>,
     pub onboarded: bool,
     pub signed_out: bool,

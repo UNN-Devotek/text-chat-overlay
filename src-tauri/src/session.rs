@@ -297,6 +297,10 @@ impl Session {
             return;
         }
         if at < self.retry_after {
+            // The code of a sign-in expires before a long delay ends.
+            if self.fail_sign_in(out) {
+                self.problem = Some(Code::RateLimited);
+            }
             self.phase = Phase::Backoff;
             self.deadline = Some(self.retry_after);
             return;

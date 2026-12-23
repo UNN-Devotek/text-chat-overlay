@@ -67,16 +67,16 @@ export function useClickThroughNotice(notify: Notify) {
 
 function usePersistent(): { text: string, action?: string, run?: () => Promise<null> } | null {
   const store = useStore()
-  const { status, refreshUnsaved } = useProjection(({ state }) => state.account)
+  const { status, canSignIn, refreshUnsaved } = useProjection(({ state }) => state.account)
   const { phase, problem } = useProjection(({ state }) => state.session)
   const expiry = useExpiryWarning()
   const account = (kind: 'retry' | 'retrySave' | 'cancelSignIn') => () => store.call('account', { kind } satisfies AccountOp)
   if (phase === 'unconfigured') return { text: messageOf('unconfigured')! }
-  const text = accountText(status)
+  const text = accountText({ status, canSignIn })
   if (text) {
     if (status === 'signingIn') return { text, action: 'Cancel', run: account('cancelSignIn') }
     if (status === 'unreadable') return { text, action: 'Retry', run: account('retry') }
-    return { text, action: 'Sign in', run: () => store.call('panel', { kind: 'openAccount' }) }
+    return { text, action: canSignIn ? 'Sign in' : 'Account', run: () => store.call('panel', { kind: 'openAccount' }) }
   }
   if (refreshUnsaved) {
     return {

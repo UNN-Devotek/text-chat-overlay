@@ -6,7 +6,7 @@ use crate::relay::{
 
 impl Session {
     /// Ends an unfinished exchange. The previous account then connects again.
-    fn fail_sign_in(&mut self, out: &mut Vec<Effect>) -> bool {
+    pub(super) fn fail_sign_in(&mut self, out: &mut Vec<Effect>) -> bool {
         let attempt = match self.sign_in.take() {
             Some(SignIn::Waiting(exchange)) => exchange.attempt,
             Some(SignIn::Sent(attempt)) => attempt,

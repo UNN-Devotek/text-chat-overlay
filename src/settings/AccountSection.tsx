@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { AccountOp, Choice, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
+import { accountText } from '../shell/messages'
 import { codeMessage, formatFault, isFault } from './faults'
 
 function compareNumericId(a: string, b: string): number {
@@ -26,38 +27,24 @@ function formatExpiry(expiryMs: string | null): string {
 }
 
 export function statusMessage(account: State['account'], session: State['session']): string {
-  switch (account.status) {
-    case 'none':
-      return 'Sign in to chat.'
-    case 'signingIn':
-      return 'Finish signing in in your browser.'
-    case 'unreadable':
-      return 'Can’t read the Text Chat file. Check the game folder and permissions, then retry.'
-    case 'expired':
-      return 'Sign-in expired. Sign in again.'
-    case 'invalid':
-      return 'Sign-in rejected. Sign in again.'
-    case 'signedOut':
-      return 'Signed out of the overlay. Sign in to reconnect.'
-    case 'ready': {
-      const id = account.selected?.id ?? ''
-      switch (session.phase) {
-        case 'authenticating':
-          return `Signing in as ${id}…`
-        case 'connected':
-          return `Connected as ${id}.`
-        case 'connecting':
-          return 'Connecting…'
-        case 'backoff':
-          return 'Reconnecting…'
-        case 'reauthenticationRequired':
-          return 'Sign-in required.'
-        case 'unconfigured':
-          return 'Dev backend not configured.'
-        case 'stopped':
-          return 'Disconnected.'
-      }
-    }
+  const text = accountText(account)
+  if (text) return text
+  const id = account.selected?.id ?? ''
+  switch (session.phase) {
+    case 'authenticating':
+      return `Signing in as ${id}…`
+    case 'connected':
+      return `Connected as ${id}.`
+    case 'connecting':
+      return 'Connecting…'
+    case 'backoff':
+      return 'Reconnecting…'
+    case 'reauthenticationRequired':
+      return 'Sign-in required.'
+    case 'unconfigured':
+      return 'Dev backend not configured.'
+    case 'stopped':
+      return 'Disconnected.'
   }
 }
 
@@ -235,7 +222,7 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
       )}
 
       {mustChoose && <p className="tco-note">Choose an account below.</p>}
-      {!mustChoose && !account.canSignIn && ['none', 'expired', 'invalid', 'signedOut'].includes(account.status) && (
+      {!mustChoose && !account.canSignIn && !['ready', 'signingIn'].includes(account.status) && (
         <p className="tco-note">
           Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
             ? 'Then choose the account here.'

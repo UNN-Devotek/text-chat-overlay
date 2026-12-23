@@ -35,11 +35,11 @@ impl App {
 
     fn account_effect(&mut self, effect: Effect) {
         match effect {
-            Effect::Discover { tag, chosen } => {
+            Effect::Discover { tag, known } => {
                 let game = self.game.clone();
                 self.poster.work(move || {
                     let roots = Roots {
-                        chosen,
+                        known,
                         steam: installations::steam_roots(),
                     };
                     let installations = installations::discover(Some(&game), &roots);
@@ -79,11 +79,13 @@ impl App {
             }
             Effect::SaveSetup {
                 game_directory,
+                last_game_directory,
                 active_account,
                 signed_out,
             } => {
                 let setup = Setup {
                     game_directory,
+                    last_game_directory,
                     active_account,
                     signed_out,
                     ..self.settings.settings().setup.clone()

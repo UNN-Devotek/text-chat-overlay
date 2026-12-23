@@ -22,6 +22,7 @@ const MESSAGES: Record<Code, string | null> = {
   noReplyPeer: 'Not sent. No one has whispered to you yet.',
   noBridge: 'Not sent. No live data from the server bridge mod.',
   noGameRoute: 'Not sent. No other player found.',
+  noGameChannels: 'Not sent. The chat service does not accept this channel from the overlay yet.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
   notQueueable: 'Not sent. Only plain Global, Trade and Event messages wait for a connection.',
   unconfigured: 'Dev backend not configured.',
@@ -31,7 +32,7 @@ const MESSAGES: Record<Code, string | null> = {
   certificate: 'The relay certificate is not valid.',
   protocol: 'The relay sent an unexpected reply.',
   unsupportedMessage: 'The relay does not support that action.',
-  readOnly: 'This view is read-only.',
+  readOnly: 'Could not save. The settings file is read-only.',
   corrupt: 'Saved data was damaged. Defaults are in use.',
   incompatible: 'Saved data comes from a newer version.',
   focusDenied: 'Could not take keyboard focus. Click the overlay.',
@@ -78,4 +79,9 @@ const ACCOUNT: Record<Exclude<State['account']['status'], 'ready'>, string> = {
   invalid: 'Sign-in rejected. Sign in again.',
   signedOut: 'Signed out of the overlay. Sign in to reconnect.',
 }
-export const accountText = (status: State['account']['status']) => status === 'ready' ? null : ACCOUNT[status]
+
+export function accountText({ status, canSignIn }: Pick<State['account'], 'status' | 'canSignIn'>): string | null {
+  if (!canSignIn && status === 'none') return 'No account selected.'
+  if (!canSignIn && status === 'signedOut') return 'Signed out of the overlay.'
+  return status === 'ready' ? null : ACCOUNT[status]
+}

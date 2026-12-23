@@ -72,8 +72,28 @@ fn optional(v: &Value) -> Option<Option<String>> {
     }
 }
 
+/// Bytes of all texts of a row, far above every channel limit. Parsing time grows with the square.
+const MAX_ROW: usize = 65_536;
+
 fn row(v: &Value) -> Option<IncomingMessage> {
     if v["type"] != "message" {
+        return None;
+    }
+    let texts = [
+        "sender",
+        "message",
+        "tag",
+        "tag_color",
+        "color",
+        "whisper_target",
+    ];
+    if texts
+        .iter()
+        .filter_map(|key| v[key].as_str())
+        .map(str::len)
+        .sum::<usize>()
+        > MAX_ROW
+    {
         return None;
     }
     let channel = channel(&v["channel"])?;
@@ -156,7 +176,7 @@ mod tests {
             bad[key] = value;
             rows.push(bad);
         }
-        rows.push(valid);
+        rows.push(valid.clone());
         let Some(ServerFrame::Connected { playback }) =
             decode(&json!({"type":"connected","oldMsgs":rows}).to_string())
         else {
@@ -164,6 +184,11 @@ mod tests {
         };
         assert_eq!(playback.len(), 2);
         assert!(!playback[0].has_mention);
+        for (length, accepted) in [(MAX_ROW, true), (MAX_ROW + 1, false)] {
+            let mut long = valid.clone();
+            long["message"] = "x".repeat(length).into();
+            assert_eq!(decode(&long.to_string()).is_some(), accepted);
+        }
         for invalid in ["{", "[]", r#"{"type":"connected"}"#, r#"{"type":"future"}"#] {
             assert!(decode(invalid).is_none());
         }

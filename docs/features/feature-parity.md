@@ -14,9 +14,9 @@ Out of scope are the standalone HUD chat widget, the web dashboard and macOS.
 | [WIN](../overlay/window-and-rendering.md) | 32 | 21 | 0 | 0 | 53 |
 | [LIFE](../overlay/game-lifecycle.md) | 20 | 26 | 2 | 8 | 56 |
 | [SET](../settings/settings-reference.md) | 36 | 33 | 2 | 28 | 99 |
-| [BRG](../bridge/server-bridge.md) | 5 | 15 | 0 | 3 | 23 |
+| [BRG](../bridge/server-bridge.md) | 4 | 16 | 0 | 3 | 23 |
 | [BLD](../build/build-and-packaging.md), [publishing](../build/publishing.md) | 2 | 21 | 1 | 1 | 25 |
-| **Total** | 112 | 192 | 26 | 77 | 407 |
+| **Total** | 111 | 193 | 26 | 77 | 407 |
 
 - **Parity** works as before. **Adapted** does the same job in a different way.
 - **Follow-up** needs a backend change and ships after the first release. **Dropped** is not built.

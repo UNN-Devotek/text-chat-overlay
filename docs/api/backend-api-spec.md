@@ -247,7 +247,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `whisper_target` | string | No | Yes | DM only | Recipient, both on the sender’s echo and on the recipient’s copy. Client treats omission as null |
 | `has_mention` | boolean | No | No | Mentions receiving user | Independent of markup. Client treats omission as false |
 
-**Client.** Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
+**Client.** Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
 
 ## Channels and limits
 
