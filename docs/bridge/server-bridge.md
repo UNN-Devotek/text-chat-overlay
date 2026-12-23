@@ -61,7 +61,7 @@ The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-br
 ### Export timing
 
 - Observe the sources every two seconds and on HUD events. Export `server` while its data is younger than 30 seconds, and `party` and `nearby` while theirs is younger than 24 seconds, otherwise null. The lower limit leaves time to write and read the document before its oldest list expires.
-- A failed read does not clear a list. The list expires at its own limit.
+- A failed read of a list or of the menu does not clear a list. The list expires at its own limit and an expired `server` or `nearby` list returns only when the game publishes it again.
 - The game publishes a list only when it changes. Apply the reference rule for quiet worlds (`continueEvidence`) to `server` and `nearby`, so that an unchanged list does not expire while the player stays in the world.
 - A party does not depend on the world. Continue `party` after every clean read of the list and the menu in a world, also if the mod did not see the game publish it. A new world keeps it.
 - A loading screen blocks `nearby` until its content changes or the game publishes it again. The main menu blocks every list in the same way. After a loading screen `server` can show the earlier world for at most 30 seconds, as in the reference mod.

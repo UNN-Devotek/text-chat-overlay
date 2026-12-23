@@ -2,8 +2,6 @@ private typedef TextChatList = {names:Array<String>, at:Float};
 
 class TextChatBridgeExport {
     public static inline var VERSION:String = "1.0.0";
-    // Leaves time to write, read and relay the document before its 30-second deadline.
-    static inline var SIDE_LIST_LIMIT:Float = 24000;
     public var sequence(default, null):Int = 0;
     public var observationSequence(default, null):Int = 0;
     public var lastSuccess(default, null):Bool = false;
@@ -61,7 +59,8 @@ class TextChatBridgeExport {
         }
     }
 
-    static function expired(list:TextChatList, now:Float):Bool return list != null && now - list.at >= SIDE_LIST_LIMIT;
+    static function expired(list:TextChatList, now:Float):Bool
+        return list != null && now - list.at >= TextChatBridgeState.SIDE_LIST_LIMIT;
 
     function tooLarge(now:Float, provider:String):Bool {
         var changed = haxe.Json.stringify([world, ownName, server, party, nearby]) != lastObservation;

@@ -377,8 +377,28 @@ class TestTextChatBridgeState {
         step(50000, "Player_F");
         step(52000, "Player_F");
         check(names("PartyMenuList", 52000) == "Player_B", "an unchanged party returns after a long loading screen");
+        menu(state, {isTest:false, dataReady:false, data:null});
+        check(state.inWorld && names("PartyMenuList", 52000) == "Player_B", "an unreadable menu is not the main menu");
         menu(state, ready({menuStackA:[{menuName:"MainMenu"}]}));
         step(54000, "Player_G");
         check(names("PartyMenuList", 54000) == "none", "the main menu blocks the cached party");
+
+        var replaced = new TextChatBridgeState(function() return "replaced-" + ++worlds);
+        menu(replaced, ready({menuStackA:[]}));
+        observe(replaced, "MapMenuData", map("Player_D"), "Player_A", 0); replaced.settle(0);
+        observe(replaced, "MapMenuData", map("Player_E"), "Player_A", 2000);
+        observe(replaced, "VoiceChatAreaData", near, "Player_A", 2000); replaced.settle(2000);
+        check(replaced.list("VoiceChatAreaData", 2000, "Player_A") != null, "a replaced roster keeps a first nearby list");
+        observe(replaced, "VoiceChatAreaData", near, "Player_A", 4000, true);
+        for (tick in 2...15) {
+            var at = tick * 2000;
+            menu(replaced, ready({menuStackA:[]}));
+            observe(replaced, "MapMenuData", map("Player_E"), "Player_A", at, true);
+            if (tick < 14) replaced.readProblem("VoiceChatAreaData");
+            else observe(replaced, "VoiceChatAreaData", near, "Player_A", at);
+            replaced.settle(at);
+        }
+        check(replaced.fresh(28000) && replaced.list("VoiceChatAreaData", 28000, "Player_A") == null,
+            "an expired nearby list does not return from the cache");
     }
 }

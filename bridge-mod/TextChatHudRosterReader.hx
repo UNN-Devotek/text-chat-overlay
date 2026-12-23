@@ -29,18 +29,17 @@ class TextChatHudRosterReader {
     }
     public static function menu(provider:Dynamic):TextChatMenuObservation {
         var result = new TextChatMenuObservation();
-        result.reason = providerReason(provider);
-        if (result.reason != "") return result;
+        if (providerReason(provider) != "") return result;
         var rows = field(field(provider, "data"), "menuStackA");
         var n = count(rows, 128);
-        if (n < 0) { result.reason = "missing list"; return result; }
+        if (n < 0) return result;
         result.allowed = true;
         for (i in 0...n) try {
             var name = field(rows[i], "menuName");
             if (name == "MainMenu") result.allowed = false;
             if (name == "LoadingMenu") result.loading = true;
-        } catch (_:Dynamic) { result.allowed = false; result.reason = "read failed"; return result; }
-        result.reason = !result.allowed ? "main menu" : result.loading ? "loading" : "world allowed";
+        } catch (_:Dynamic) { return result; }
+        result.valid = true;
         return result;
     }
     public function provider(key:String, value:Dynamic, localName:String, at:Float, pushed:Bool = false):TextChatRosterObservation {
@@ -144,8 +143,8 @@ class TextChatRosterObservation {
 }
 
 class TextChatMenuObservation {
+    public var valid:Bool = false;
     public var allowed:Bool = false;
     public var loading:Bool = false;
-    public var reason:String = "not observed";
     public function new() {}
 }

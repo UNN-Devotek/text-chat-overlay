@@ -12,6 +12,9 @@ class TextChatBridgeState {
 
     static inline var PARTY:String = "PartyMenuList";
     static inline var NEARBY:String = "VoiceChatAreaData";
+    static inline var SERVER_LIMIT:Float = 30000;
+    // Leaves time to write, read and relay a document before its 30-second deadline.
+    public static inline var SIDE_LIST_LIMIT:Float = 24000;
     // A longer gap may hide a loading screen.
     static inline var SAMPLE_GAP:Float = 10000;
     static inline var CONTINUE_EVERY:Float = 12000;
@@ -39,6 +42,7 @@ class TextChatBridgeState {
         for (entry in snapshots) if (entry.key == key) entry.seen = false;
     }
     public function menu(observation:TextChatMenuObservation):Void {
+        if (!observation.valid) { readProblem("MenuStackData"); return; }
         loading = observation.loading;
         menuSeen = observation.allowed && !loading;
         if (loading || !observation.allowed) for (entry in snapshots) {
@@ -78,26 +82,28 @@ class TextChatBridgeState {
     }
     public function rosterGate():String return !inWorld ? "world gate" : loading ? "loading" : "";
     public static function cleanName(name:String):String return TextChatHudRosterReader.cleanName(name);
-    public function fresh(now:Float):Bool { return inWorld && now - observedAt < 30000; }
-    public function names(now:Float):Array<String> { return roster.sessionNames(now, 30000, lastNames); }
+    public function fresh(now:Float):Bool { return inWorld && now - observedAt < SERVER_LIMIT; }
+    public function names(now:Float):Array<String> { return roster.sessionNames(now, SERVER_LIMIT, lastNames); }
 
     public function rosterSelfName(now:Float, fallback:String):String {
-        var source = roster.sessionSource(now, 30000, lastNames);
-        for (entry in snapshots) if (!entry.blocked && now - entry.at < 30000
+        var source = roster.sessionSource(now, SERVER_LIMIT, lastNames);
+        for (entry in snapshots) if (!entry.blocked && now - entry.at < SERVER_LIMIT
                 && entry.key == source && entry.selfName.length > 0) return entry.selfName;
-        for (entry in snapshots) if (!entry.blocked && now - entry.at < 30000 && entry.selfName.length > 0) return entry.selfName;
+        for (entry in snapshots) if (!entry.blocked && now - entry.at < SERVER_LIMIT && entry.selfName.length > 0) return entry.selfName;
         return cleanName(fallback);
     }
     public function rosterSource(now:Float):String {
-        var source = roster.sessionSource(now, 30000, lastNames);
+        var source = roster.sessionSource(now, SERVER_LIMIT, lastNames);
         return source.length > 0 ? source : "none";
     }
+    static function unexpired(entry:TextChatSnapshot, now:Float):Bool
+        return now - entry.at < (auxiliary(entry.key) ? SIDE_LIST_LIMIT : SERVER_LIMIT);
     static function auxiliary(key:String):Bool {
         return key == PARTY || key == NEARBY;
     }
 
     public function list(key:String, now:Float, own:String):{names:Array<String>, at:Float} {
-        for (entry in snapshots) if (entry.key == key && !entry.blocked && now - entry.at < 30000) {
+        for (entry in snapshots) if (entry.key == key && !entry.blocked && unexpired(entry, now)) {
             var names:Array<String> = [];
             var normalized:Array<String> = [own.toLowerCase()];
             for (name in entry.names) if (normalized.indexOf(name.toLowerCase()) < 0 && names.length < 24) {
@@ -112,10 +118,10 @@ class TextChatBridgeState {
     // The HUD publishes only changes. A first read may belong to an earlier world, but a party spans worlds.
     function continueEvidence(now:Float):Void {
         if (!inWorld || loading || !menuSeen) return;
-        var source = waiting ? "" : roster.sessionSource(now, 30000, lastNames);
+        var source = waiting ? "" : roster.sessionSource(now, SERVER_LIMIT, lastNames);
         for (entry in snapshots) {
             if (entry.blocked || !entry.seen || now - entry.at < CONTINUE_EVERY) continue;
-            var sameWorld = source != "" && entry.stable && now - entry.at < 30000;
+            var sameWorld = source != "" && entry.stable && unexpired(entry, now);
             if (entry.key != PARTY && !(sameWorld && (entry.key == source || entry.key == NEARBY))) continue;
             entry.at = now;
             if (entry.key != source) continue;
@@ -126,7 +132,7 @@ class TextChatBridgeState {
 
     function rebind(now:Float, source:String):Void {
         var retained = [for (entry in snapshots) if (!entry.blocked && (entry.key == PARTY
-            || now - entry.at < 30000 && (entry.key == source || entry.key == NEARBY && entry.stable))) entry];
+            || unexpired(entry, now) && (entry.key == source || entry.key == NEARBY))) entry];
         reset();
         for (entry in retained) {
             entry.blocked = false;
@@ -149,11 +155,11 @@ class TextChatBridgeState {
         }
         if (loading) return;
         var current = names(now);
-        waiting = roster.waitForRoster(lastNames, current, now, 30000);
+        waiting = roster.waitForRoster(lastNames, current, now, SERVER_LIMIT);
         if (waiting) return;
         var namesField = current.join("|");
         if (TextChatCommand.shouldRebindRosterSession(lastNames, namesField))
-            rebind(now, roster.sessionSource(now, 30000, lastNames));
+            rebind(now, roster.sessionSource(now, SERVER_LIMIT, lastNames));
         lastNames = namesField;
     }
 
