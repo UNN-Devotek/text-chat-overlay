@@ -60,6 +60,7 @@ impl Lifecycle {
                 out.push(Effect::GameRequired)
             }
             Event::Mention if self.eligible() => self.recover(Show::Passive, out),
+            Event::Panel(Panel::None) if self.phase == Phase::Setup => self.hide(true, out),
             Event::Activity => out.push(Effect::Window(Window::Wake)),
             Event::Panel(panel) if self.phase == Phase::Ready && panel != Panel::Setup => {
                 out.push(Effect::Window(Window::Panel(panel)));

@@ -1,5 +1,6 @@
 use std::{path::PathBuf, time::Duration};
 
+use gtk::gdk;
 use tauri::WebviewWindow;
 
 pub(in crate::app) use crate::platform::linux::session::Session;
@@ -58,6 +59,10 @@ impl Surface {
         let gone = |_| WindowError::NotFound;
         let overlay = X11Window::new(window.gtk_window().map_err(gone)?, session)?;
         let composited = overlay.is_composited();
+        if let Some(screen) = gdk::Screen::default() {
+            let poster = poster.clone();
+            screen.connect_monitors_changed(move |_| poster.post(super::Event::Displays.into()));
+        }
         let poster = poster.clone();
         window
             .with_webview(move |webview| {

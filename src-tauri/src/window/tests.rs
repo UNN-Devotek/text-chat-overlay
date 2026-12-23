@@ -280,6 +280,22 @@ fn modal_drag_keeps_fractional_motion_and_preset_supersedes_restore() {
     assert_eq!(w.bounds.height, 400);
 }
 #[test]
+fn a_refused_size_answers_after_the_size_it_replaces() {
+    let mut w = window(Host::Linux);
+    let size = |width| Event::Size {
+        width,
+        height: 400,
+        modal: false,
+    };
+    w.handle(at(0), size(400));
+    let refused = w.handle(at(1), size(0));
+    assert_eq!(
+        refused[..],
+        [Effect::SizeResult(None), Effect::SizeResult(None)]
+    );
+    assert!(w.size.is_none());
+}
+#[test]
 fn size_persists_only_observed_bounds_and_rejects_late_readback() {
     let mut w = window(Host::Linux);
     let size = Event::Size {

@@ -53,6 +53,18 @@ fn presence_errors_break_streak_and_hidden_game_maintains_demand() {
     assert!(!l.user_hidden());
 }
 #[test]
+fn closing_setup_hides_the_overlay_until_the_next_recovery() {
+    let mut l = Lifecycle::new(Host::Linux);
+    l.handle(at(0), start(true));
+    l.handle(at(1), visible(true));
+    let closed = l.handle(at(2), Event::Panel(Panel::None));
+    assert!(closed.contains(&Effect::Window(Window::Hide { explicit: true })));
+    assert_eq!(l.phase(), Phase::Setup);
+    l.handle(at(2), visible(false));
+    let shown = l.handle(at(3), Event::TrayShow);
+    assert!(shown.contains(&Effect::Window(Window::Show(Show::Active))));
+}
+#[test]
 fn grace_is_confirmed_and_never_extended() {
     let mut l = Lifecycle::new(Host::Windows);
     l.handle(at(0), start(false));

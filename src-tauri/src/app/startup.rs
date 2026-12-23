@@ -17,7 +17,7 @@ use super::{
     samplers::Samplers,
 };
 use crate::{
-    account, chat, config,
+    account, config,
     desktop::tray,
     diagnostics,
     ids::Id,
@@ -30,9 +30,13 @@ use crate::{
 
 pub fn run() {
     if let Err(error) = start() {
-        native::show_failure(error.to_string());
-        std::process::exit(1);
+        fail(error.as_ref());
     }
+}
+
+fn fail(error: &dyn Error) -> ! {
+    native::show_failure(error.to_string());
+    std::process::exit(1);
 }
 
 fn start() -> Result<(), Box<dyn Error>> {
@@ -62,24 +66,23 @@ fn start() -> Result<(), Box<dyn Error>> {
         .invoke_handler(ipc::commands::handle)
         .on_window_event(|_, event| forward(event))
         .setup(move |app| {
-            let app = app.handle();
-            let profile = match portable {
-                Some(profile) => profile,
-                None => Profile::installed(app.path())?,
-            };
-            install(app, session, profile)?;
+            // Tauri panics on an error of this hook.
+            if let Err(error) = install(app.handle(), session, portable) {
+                fail(error.as_ref());
+            }
             post(Event::Started);
             Ok(())
         })
         .build(context)?
-        .run(|_, event| {
-            if let RunEvent::ExitRequested {
+        .run(|_, event| match event {
+            RunEvent::ExitRequested {
                 code: None, api, ..
-            } = event
-            {
+            } => {
                 api.prevent_exit();
                 post(Event::Lifecycle(lifecycle::Event::Quit));
             }
+            RunEvent::Exit => post(Event::Exiting),
+            _ => {}
         });
     Ok(())
 }
@@ -98,7 +101,17 @@ fn forward(event: &WindowEvent) {
     }
 }
 
-fn install(app: &AppHandle, session: Session, profile: Profile) -> Result<(), Box<dyn Error>> {
+fn install(
+    app: &AppHandle,
+    session: Session,
+    portable: Option<Profile>,
+) -> Result<(), Box<dyn Error>> {
+    let profile = match portable {
+        Some(profile) => profile,
+        None => {
+            Profile::installed(app.path()).map_err(|_| "The settings folder is not available.")?
+        }
+    };
     let clock = Clock(Instant::now());
     let settings = settings::load(profile.root(), clock.now().unix_ms);
     let saved = settings.settings();
@@ -172,6 +185,7 @@ fn open_window(app: &AppHandle, profile: &Profile) -> Result<WebviewWindow, Box<
     let mut builder = WebviewWindowBuilder::<Wry, _>::from_config(app, config)?
         .title(&app.package_info().name)
         .on_navigation(is_own_page)
+        .on_download(|_, _| false)
         .on_new_window(|_, _| NewWindowResponse::Deny);
     if let Some(folder) = profile.webview() {
         builder = builder.data_directory(folder.to_owned());
@@ -200,16 +214,10 @@ fn is_own_page(url: &tauri::Url) -> bool {
 
 impl App {
     pub(super) fn start(&mut self) {
-        self.clean_up_credentials();
         let effects = self.window.initial_effects();
         self.present(effects);
-        let active = self.account.projection(false).selected.is_some();
-        self.chat(chat::Event::Account {
-            generation: self.account_generation,
-            active,
-        });
-        self.share_chat_settings();
-        self.account(account::Event::Started);
+        self.identify_chat();
+        self.start_account();
         self.apply_login();
         self.samplers = Samplers::start(self.host_session, &self.poster);
     }

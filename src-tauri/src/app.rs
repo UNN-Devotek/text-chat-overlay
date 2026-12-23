@@ -83,6 +83,8 @@ enum Event {
     #[cfg(target_os = "linux")]
     CursorRepaired(&'static str),
     DesktopRestored,
+    /// The event loop has ended.
+    Exiting,
 }
 
 pub fn request(generation: Option<Id>, request: Request) {
@@ -230,15 +232,14 @@ impl App {
             Event::Window(event) => self.window(event),
             Event::Surface(event) => self.surface(event),
             Event::Account(event) => {
-                let is_read = matches!(event, crate::account::Event::Read { .. });
+                self.presentation.credentials_read |=
+                    matches!(event, crate::account::Event::Read { .. });
                 self.account(event);
-                if is_read {
-                    self.credentials_read();
-                }
+                self.start_presentation();
             }
             Event::Settings(event) => {
                 if let Err(fault) = self.settings(event) {
-                    log::warn!("settings change refused: {:?}", fault.code);
+                    log::warn!(error:? = fault.code; "settings change refused");
                 }
             }
             Event::Bridge(event) => self.bridge(event),
@@ -255,6 +256,7 @@ impl App {
             #[cfg(target_os = "linux")]
             Event::CursorRepaired(outcome) => self.cursor_repaired(outcome),
             Event::DesktopRestored => self.desktop_restored(),
+            Event::Exiting => self.save_at_exit(),
         }
     }
 

@@ -166,7 +166,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 - Probe Fallout76, Project76_GamePass or steam_app_1151340 geometry within 2 s. The KWin script compares outputs itself without probing.
 - Compare game-origin output to greatest overlay intersection in common coordinates. Resolve compositor output identities before comparing scaled XWayland and native geometry.
 - Withdraw special stacking on pending, unknown, ambiguous or failed probes. Ignore obsolete results.
-- Subscribe to monitor, game configure and overlay move completion events. Reconcile on launch, game exit and shutdown.
+- Subscribe to monitor and overlay move completion events. Compare the game window position with each [presence sample](game-lifecycle.md#sampling-budget). Reconcile on launch, game exit and shutdown.
 
 | Desktop | Required behavior |
 | --- | --- |

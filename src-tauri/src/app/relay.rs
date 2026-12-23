@@ -51,8 +51,13 @@ impl Link {
 impl App {
     pub(super) fn session(&mut self, event: session::Event) {
         let before = self.session.can_send();
+        let phase = self.session.projection().phase;
         let now = self.now();
         let effects = self.session.handle(now, event);
+        let current = self.session.projection().phase;
+        if current != phase {
+            log::info!(phase:? = current; "connection changed");
+        }
         if let Some(socket) = before
             && self.session.can_send() != before
         {

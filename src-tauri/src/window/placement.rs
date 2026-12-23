@@ -104,6 +104,8 @@ impl Window {
         modal: bool,
         e: &mut Vec<Effect>,
     ) {
+        // The answers follow the order of the requests.
+        self.cancel_size(e);
         if width == 0
             || height == 0
             || self.status.minimized
@@ -113,7 +115,6 @@ impl Window {
             e.push(Effect::SizeResult(None));
             return;
         }
-        self.cancel_size(e);
         self.expand(now, true, e);
         let target = self.monitor.fit(
             Bounds {

@@ -24,7 +24,7 @@ const ACTIVATION_LIMIT: Duration = Duration::from_secs(4);
 pub(super) struct Presentation {
     status: Status,
     page_ready: bool,
-    credentials_read: bool,
+    pub(super) credentials_read: bool,
     started: bool,
     /// The mode of the gesture that the current command began.
     pub(super) begun: Option<GestureMode>,
@@ -33,6 +33,7 @@ pub(super) struct Presentation {
     next_poll: Duration,
     elevated: bool,
     warned_input_grab: bool,
+    game_origin: Option<(i32, i32)>,
 }
 
 #[derive(Clone, Copy)]
@@ -56,8 +57,14 @@ impl From<native::Event> for Event {
 
 impl App {
     pub(super) fn lifecycle(&mut self, event: lifecycle::Event) {
+        let before = (self.lifecycle.phase(), self.lifecycle.intent());
         let now = self.now();
-        for effect in self.lifecycle.handle(now, event) {
+        let effects = self.lifecycle.handle(now, event);
+        let (phase, window) = (self.lifecycle.phase(), self.lifecycle.intent());
+        if (phase, window) != before {
+            log::info!(phase:?, window:?; "lifecycle changed");
+        }
+        for effect in effects {
             self.lifecycle_effect(effect);
         }
     }
@@ -98,13 +105,30 @@ impl App {
     }
 
     pub(super) fn sample_game(&mut self, sample: Result<GameSample, DetectionError>) {
-        if let Ok(sample) = &sample {
-            self.game = sample.clone();
+        match &sample {
+            Ok(sample) => {
+                log::debug!(running = !sample.pids.is_empty(); "game sampled");
+                self.game = sample.clone();
+            }
+            Err(error) => log::debug!(error:?; "game not sampled"),
         }
         self.lifecycle(lifecycle::Event::Game(sample));
         self.warn_input_grab();
+        self.follow_game_window();
         // The shell can minimize or restore the window without an event.
         self.confirm_status();
+    }
+
+    /// No event reports that the game moved to another monitor.
+    fn follow_game_window(&mut self) {
+        let origin = match self.lifecycle.running() {
+            true => self.surface.game_origin(),
+            false => None,
+        };
+        if self.presentation.game_origin != origin {
+            self.presentation.game_origin = origin;
+            self.window(window::Event::Probe);
+        }
     }
 
     fn warn_input_grab(&mut self) {
@@ -117,22 +141,23 @@ impl App {
     }
 
     pub(super) fn sample_foreground(&mut self, sample: Result<Owner, WindowError>) {
+        log::debug!(owner:? = sample; "foreground sampled");
         self.lifecycle(lifecycle::Event::Foreground(sample));
     }
 
-    pub(super) fn credentials_read(&mut self) {
-        self.presentation.credentials_read = true;
-        self.start_presentation();
-    }
-
     /// Shows nothing before the page and the first account state are ready.
-    fn start_presentation(&mut self) {
-        let presentation = &mut self.presentation;
+    pub(super) fn start_presentation(&mut self) {
+        let presentation = &self.presentation;
         if presentation.started || !presentation.page_ready || !presentation.credentials_read {
             return;
         }
-        presentation.started = true;
-        let setup = self.needs_setup();
+        let lacks_credential = !self.account.has_credential();
+        // Only the search for the game folder can still find the credential.
+        if lacks_credential && !self.needs_setup() && !self.account.is_idle() {
+            return;
+        }
+        self.presentation.started = true;
+        let setup = lacks_credential || self.needs_setup();
         let tray = self.integration.has_tray();
         self.lifecycle(lifecycle::Event::Start { setup, tray });
     }
@@ -219,7 +244,8 @@ impl App {
             }
             Effect::Observe => super::post(native::Event::Moved.into()),
             Effect::Readback(generation) => {
-                let rect = self.surface.placement().map(|(rect, _)| rect);
+                let placement = self.surface.placement();
+                let rect = placement.and_then(|(rect, temporary)| (!temporary).then_some(rect));
                 super::post(Event::Window(window::Event::Readback { generation, rect }));
             }
             Effect::SizeResult(bounds) => {
@@ -303,10 +329,16 @@ impl App {
             return;
         }
         let window = &self.surface.window;
-        report(match direction(edge) {
+        let started = match direction(edge) {
             Some(direction) => window.as_ref().window().start_resize_dragging(direction),
             None => window.start_dragging(),
-        });
+        };
+        if started.is_err() {
+            self.presentation.begun = None;
+            self.presentation.polls_gesture = false;
+            self.window(window::Event::Gesture(Gesture::Cancel));
+        }
+        report(started);
     }
 
     fn end_gesture(&mut self) {

@@ -40,6 +40,23 @@ impl App {
         }
     }
 
+    /// At the end of a session Windows stops the process without a regular quit.
+    pub(super) fn save_at_exit(&mut self) {
+        if self.closing.is_some() {
+            return;
+        }
+        self.save_expanded_bounds();
+        let now = self.now();
+        for effect in self.settings.handle(now, settings::Event::Flush) {
+            if let settings::Effect::Save(_, write) = effect
+                && write.save(self.profile.root()).is_err()
+            {
+                log::warn!("settings not saved");
+            }
+        }
+        log::logger().flush();
+    }
+
     pub(super) fn stop_workers(&mut self) {
         self.samplers = Samplers::default();
         self.bridge(bridge::Event::Stop);

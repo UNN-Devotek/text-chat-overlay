@@ -202,7 +202,7 @@ Rust must use one schema version and default map. Default missing keys once. Ret
 
 ## Setup gates
 
-Setup works without the game. Back preserves unsaved choices. Closing early leaves onboarded false.
+Setup works without the game. Back preserves unsaved choices. Closing early hides the overlay and leaves onboarded false.
 
 1. **Sign in.** Offer **Sign in** and the accounts of the mod under the [account rules](../auth/auth-and-token-storage.md#account-and-session-states). Present IDs, source, expiry and availability only. Never advance without a usable account. A network outage alone must not erase setup.
 2. **Set up the server bridge.** Explain that only Local, Party and Server sends need the [bridge mod](../bridge/server-bridge.md#bridge-mod). Allow skipping.

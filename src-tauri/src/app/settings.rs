@@ -97,7 +97,8 @@ impl App {
             return;
         };
         for saved in std::mem::take(&mut self.waiting.saved) {
-            if saved.finishes_setup && result.is_ok() {
+            // The player can sign out before the write ends.
+            if saved.finishes_setup && result.is_ok() && !self.needs_setup() {
                 self.lifecycle(lifecycle::Event::Setup(false));
             }
             saved.reply.send(result.map_err(Into::into));
