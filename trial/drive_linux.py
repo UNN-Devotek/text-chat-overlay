@@ -40,15 +40,41 @@ def shot(label):
         from PIL import Image
         Image.frombuffer("RGBA", (int(meta["width"]), int(meta["height"])), b"".join(chunks), "raw", "BGRA", int(meta["stride"]), 1).convert("RGB").save(path)
     except Exception as e: say("no screenshot:", type(e).__name__, str(e)[:200])
-def key(k, pause=1.0): say("press", k); run("xdotool", "key", k); time.sleep(pause)
-def type_text(t): run("xdotool", "type", "--delay", "40", t); time.sleep(0.5)
+import ctypes
+class Input:
+    """One client for the whole run, because KWin sets up its emulated devices for each client."""
+    def __init__(self):
+        self.x, self.t = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXtst.so.6")
+        self.x.XOpenDisplay.restype = ctypes.c_void_p; self.x.XStringToKeysym.restype = ctypes.c_ulong
+        self.d = ctypes.c_void_p(self.x.XOpenDisplay(None))
+        self.motion(5, 5); time.sleep(0.5)
+    def key(self, name, down):
+        code = self.x.XKeysymToKeycode(self.d, ctypes.c_ulong(self.x.XStringToKeysym(name.encode())))
+        self.t.XTestFakeKeyEvent(self.d, code, int(down), ctypes.c_ulong(0)); self.x.XFlush(self.d)
+    def motion(self, x, y): self.t.XTestFakeMotionEvent(self.d, -1, int(x), int(y), ctypes.c_ulong(0)); self.x.XFlush(self.d)
+    def button(self, down): self.t.XTestFakeButtonEvent(self.d, 1, int(down), ctypes.c_ulong(0)); self.x.XFlush(self.d)
+def key(k, pause=1.0, hold=0.1):
+    say("press", k, hold); inp.key(k, True); time.sleep(hold); inp.key(k, False); time.sleep(pause)
+def type_text(t):
+    for c in t: key_quiet({" ": "space"}.get(c, c))
+def key_quiet(k): inp.key(k, True); time.sleep(0.03); inp.key(k, False); time.sleep(0.03)
 def move(x, y, pause=0.6):
-    run("xdotool", "mousemove_relative", "--", -4000, -4000); time.sleep(0.05); run("xdotool", "mousemove_relative", "--", x, y); say("pointer", run("xdotool", "getmouselocation")); time.sleep(pause)
-def click(x, y, pause=1.0): move(x, y); run("xdotool", "click", "1"); time.sleep(pause)
-def drag(a, b):
-    move(*a); run("xdotool", "mousedown", "1"); time.sleep(0.2)
-    for i in range(1, 11): run("xdotool", "mousemove_relative", "--", (b[0] - a[0]) // 10, (b[1] - a[1]) // 10); time.sleep(0.05)
-    run("xdotool", "mouseup", "1"); time.sleep(1)
+    inp.motion(x - 8, y - 8); time.sleep(0.05); inp.motion(x, y); time.sleep(pause); say("pointer", (x, y), run("xdotool", "getmouselocation"))
+def click(x, y, pause=1.0): move(x, y); inp.button(True); time.sleep(0.08); inp.button(False); time.sleep(pause)
+def drag(a, b, steps=25):
+    move(*a); inp.button(True); time.sleep(0.2)
+    for i in range(1, steps + 1):
+        inp.motion(a[0] + (b[0] - a[0]) * i // steps, a[1] + (b[1] - a[1]) * i // steps); time.sleep(0.06)
+        if i % 5 == 0: say("    step", i, rect(overlay_window()))
+    time.sleep(0.2); inp.button(False); time.sleep(1)
+def focused(): return name_of(run("xdotool", "getactivewindow"))
+def visible(): i = overlay_window(); return bool(i) and "IsViewable" in run("xwininfo", "-id", i)
+bad = 0
+def expect(label, focus=None, shown=None):
+    global bad; f, v = focused(), visible()
+    ok = (focus is None or focus in f) and (shown is None or shown == v); bad += not ok
+    say("  ok  " if ok else "  WRONG", label, f"focus={f!r} visible={v}")
+OVERLAY, GAMEWIN = "Text Chat", "Fallout76"
 if len(sys.argv) > 3:
     os.environ["TRIAL_SHOTS"] = "kwin"; time.sleep(2); shot("probe"); time.sleep(1); shot("probe"); sys.exit()
 seen = 0
@@ -76,18 +102,36 @@ overlay = subprocess.Popen([exe], stderr=open(OUT / "stderr.log", "w")); wait_lo
 state("started without a game"); shot("no-game")
 game = subprocess.Popen([sys.executable, str(ROOT / "trial/game_linux.py"), str(GAME / "Fallout76.exe"), str(OUT / "game.log")]); time.sleep(10)
 state("game started"); shot("game-started"); game_log("start")
-key("w"); state("w in the game"); game_log("w")
-key("Insert"); state("Insert"); shot("insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); state("Enter"); shot("sent"); game_log("Insert, text and Enter")
+inp = Input(); time.sleep(1)
+key("w"); game_log("w"); expect("game keeps the focus", GAMEWIN, True)
+def corner(): L, T, R, B = rect(overlay_window()); return L, T, R, B
+def rounds(where):
+    say("## composer rounds,", where)
+    for hold in (0.012, 0.1, 0.1, 0.3, 0.1, 0.6, 0.1): key("Insert", hold=hold); expect(f"Insert {hold}", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
+    say("## toggle rounds from the game,", where)
+    for hold in (0.012, 0.1, 0.1, 0.3): key("Delete", hold=hold); expect(f"Delete hides {hold}", GAMEWIN, False); key("Delete", hold=hold); expect(f"Delete shows {hold}", GAMEWIN, True)
+    say("## settings rounds,", where)
+    for _ in range(2):
+        key("Home", 1.5); expect("Home", OVERLAY, True); key("Escape", 1.5); expect("Escape closes settings", None, True)
+        key("Insert"); expect("Insert", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
+    say("## toggle from the focused overlay,", where)
+    for _ in range(3):
+        key("Home", 1.5); key("Escape", 1.5); expect("settings closed", None, True)
+        key("Delete"); expect("Delete hides", GAMEWIN, False); key("Delete"); expect("Delete shows", GAMEWIN, True)
+rounds("pointer in the corner")
+L, T, R, B = corner(); move((L + R) // 2, (T + B) // 2); rounds("pointer over the overlay")
+key("Insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); expect("Enter", GAMEWIN, True); shot("sent"); game_log("everything so far")
 key("w"); game_log("w after sending")
-L, T, R, B = rect(overlay_window()); W, H = map(int, run("xdotool", "getdisplaygeometry").split()); out = (W - 30, H - 60)
-move(*out); click(*out); state("click in the game"); game_log("click"); click((L + R) // 2, (T + B) // 2); state("click on the overlay"); game_log("click on the overlay")
-key("Escape"); state("Escape"); key("Home", 2); state("Home"); shot("settings"); key("Escape", 1.5); state("Escape from settings"); game_log("Home and Escape")
-key("Next"); state("PageDown"); shot("next-channel"); key("Insert"); key("Escape"); state("Insert then Escape")
-key("Delete", 1.5); state("Delete hides"); shot("hidden"); key("Delete", 1.5); state("Delete shows"); shot("shown-again")
-key("Insert"); L, T, R, B = rect(overlay_window()); drag((L + 330, T + 12), (L + 430, T + 72)); state("dragged"); shot("dragged"); L, T, R, B = rect(overlay_window()); drag((R - 2, B - 2), (R + 60, B + 40)); state("resized"); shot("resized"); L, T, R, B = rect(overlay_window()); click(R - 34, T + 12, 2); state("collapsed with the button"); shot("collapsed"); key("Insert", 1.5); state("Insert expands"); key("Escape"); state("Escape after resize")
+W, H = map(int, run("xdotool", "getdisplaygeometry").split()); out = (W - 200, H - 200)
+click(*out); game_log("click in the game"); click((L + R) // 2, (T + B) // 2); game_log("click on the overlay")
+say("## drag"); key("Insert"); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); state("dragged"); shot("dragged")
+say("## resize"); L, T, R, B = corner(); drag((R - 2, B - 2), (R + 60, B + 40)); state("resized"); shot("resized")
+L, T, R, B = corner(); drag((L + 1, (T + B) // 2), (L - 49, (T + B) // 2)); state("resized at the left"); shot("resized-left")
+say("## collapse"); L, T, R, B = corner(); move(R - 34, T + 12); shot("header"); click(R - 34, T + 12, 2); state("collapse button"); shot("collapsed"); key("Insert", 1.5); state("Insert expands"); key("Escape"); expect("Escape after resize", GAMEWIN, True)
 other = subprocess.Popen([sys.executable, "-c", "import tkinter as t; r=t.Tk(className='other'); r.title('Other'); r.geometry('500x400+600+300'); r.mainloop()"]); time.sleep(3)
-run("xdotool", "search", "--name", "^Other$", "windowactivate"); time.sleep(3); state("another app in front"); shot("other-app"); other.kill(); time.sleep(2)
-click(*out); time.sleep(1); state("back in the game"); subprocess.run([exe], timeout=20); time.sleep(2); state("second launch"); shot("second-launch")
+run("xdotool", "search", "--name", "^Other$", "windowactivate"); time.sleep(3); expect("another app in front", "Other", False); other.kill(); time.sleep(0.6)
+say("## back in the game"); key("Insert", 1.0); expect("Insert right after the return", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
+subprocess.run([exe], timeout=20); time.sleep(2); expect("second launch", OVERLAY, True); say("WRONG count:", bad)
 data = json.loads(token_file.read_text()); mine = data["tokens"][str(number)]
 say("renewal saved:", mine["token"] != token, "note kept:", mine.get("note") == "kept", "others kept:", data["tokens"]["7"] == {"token": "other", "expiresAt": 5} and data["other"] == [1, 2], "files:", sorted(p.name for p in token_file.parent.iterdir()))
 say(run("ps", "-o", "rss=,comm=", "--ppid", str(overlay.pid)), run("ps", "-o", "rss=,comm=", "-p", str(overlay.pid)))

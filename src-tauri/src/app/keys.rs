@@ -75,6 +75,7 @@ impl App {
     fn shortcut_effect(&mut self, effect: Effect) {
         match effect {
             Effect::Apply(operation) => {
+                eprintln!("TRACE {} apply {} {} {}", crate::trace(), operation.generation, operation.key, operation.register);
                 let generation = operation.generation;
                 let submitted = match &self.shortcut_adapter {
                     Some(adapter) => adapter.submit(operation),
@@ -102,7 +103,10 @@ impl App {
             }
             // The page shows the status of each key.
             Effect::Failed(..) => log::warn!("shortcut registration failed"),
-            Effect::Idle => self.shortcuts_idle(),
+            Effect::Idle => {
+                eprintln!("TRACE {} keys idle", crate::trace());
+                self.shortcuts_idle()
+            }
         }
     }
 
