@@ -332,6 +332,11 @@ fn rate_limit_survives_manual_retry_and_permanent_failure_stops() {
     s.handle(now(1), socket(1, Wire::Closed(failure)));
     assert_eq!(s.projection().problem, Some(Code::RateLimited));
     assert!(s.handle(now(2), Event::Retry).is_empty());
+    assert!(matches!(
+        s.handle(now(3), exchange(5)).as_slice(),
+        [Effect::ExchangeFailed { attempt: Id(5) }]
+    ));
+    assert_eq!(s.projection().problem, Some(Code::RateLimited));
     assert_eq!(s.next_deadline(), Some(now(10001).mono));
     s.handle(now(10001), tick());
     s.handle(
