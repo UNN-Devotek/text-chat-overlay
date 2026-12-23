@@ -122,7 +122,7 @@ Use [LIFE-014–016](game-lifecycle.md) for foreground sampling, fallback and fo
 Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native resize. Verify restored placement. Never call ClipCursor.
 
 - Guard visible style changes against Tao’s activating ShowWindow(SW_SHOW). Temporarily subclass the window to add SWP_NOACTIVATE to WM_WINDOWPOSCHANGING.
-- Within one guard call `set_focusable(false)`, `unminimize` if minimized, `show`, then restore `set_focusable`.
+- Within one guard call `set_focusable(false)`, `show`, `unminimize` if minimized, then restore `set_focusable`. In the other order Tao shows a hidden window, hides it and shows it again.
 
 - Raise with SetWindowPos(HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE). Tao skips repeated topmost requests.
 - Only while visible, install an out-of-context SetWinEventHook for EVENT_SYSTEM_FOREGROUND on the main thread.
