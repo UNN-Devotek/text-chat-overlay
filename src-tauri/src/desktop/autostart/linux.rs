@@ -21,8 +21,11 @@ pub(super) fn login(app: &AppHandle) -> Option<Login> {
     let program = image
         .map(PathBuf::from)
         .or_else(|| std::env::current_exe().ok())?;
+    let program = program.to_str()?;
+    // Linux marks the path of a program that an update replaced.
+    let program = program.strip_suffix(" (deleted)").unwrap_or(program);
     let folder = user_config_dir().join("autostart");
-    Login::new(folder, &app.package_info().name, program.to_str()?)
+    Login::new(folder, &app.package_info().name, program)
 }
 
 impl Login {

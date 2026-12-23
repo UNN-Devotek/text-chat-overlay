@@ -315,3 +315,24 @@ fn unchanged_eligibility_does_not_restore_minimized_chat() {
     }
     assert!(l.handle(at(1), Event::SharedOutput(Some(true))).is_empty());
 }
+#[test]
+fn a_late_sample_of_the_previous_game_does_not_hide_the_overlay() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [
+        start(false),
+        Event::Detection(true),
+        game(true),
+        game(true),
+        game(false),
+        game(false),
+        game(false),
+        Event::Foreground(Ok(Owner::Other)),
+        game(true),
+        game(true),
+        visible(true),
+        Event::SharedOutput(Some(true)),
+    ] {
+        l.handle(at(0), event);
+    }
+    assert_eq!(l.intent(), Intent::Inactive);
+}

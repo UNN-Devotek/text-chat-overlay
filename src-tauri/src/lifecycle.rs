@@ -348,12 +348,15 @@ impl Lifecycle {
         }
         self.presence_streak = 0;
         self.running = !self.running;
+        if self.host == Host::Linux || !self.running {
+            // On Linux the last sample of the previous game can arrive after its end.
+            self.owner = None;
+        }
         self.seed_focus();
         if self.running {
             self.user_hidden = false
         } else {
             self.shared = None;
-            self.owner = None;
             self.stale = None
         }
         out.push(Effect::Window(Window::Running(self.running)));
