@@ -1,0 +1,70 @@
+use std::path::Path;
+
+use super::session::Session;
+use crate::platform::WindowError;
+
+const NVIDIA_DRIVER: &str = "/proc/driver/nvidia/version";
+const RENDERER_SWITCHES: [&str; 3] = [
+    "WEBKIT_DMABUF_RENDERER_FORCE_SHM",
+    "WEBKIT_DISABLE_DMABUF_RENDERER",
+    "WEBKIT_DISABLE_COMPOSITING_MODE",
+];
+
+/// Call first in `main`, before GTK or any other thread starts. Fails with `Unsupported` without
+/// an X11 or XWayland display.
+pub fn select_backend() -> Result<Session, WindowError> {
+    let session = Session::read();
+    let is_set = |name: &str| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    for (name, value) in overrides(session, is_set, Path::new(NVIDIA_DRIVER).exists())? {
+        // SAFETY: the caller runs this before it starts another thread.
+        unsafe { std::env::set_var(name, value) };
+    }
+    Ok(session)
+}
+
+fn overrides(
+    session: Session,
+    is_set: impl Fn(&str) -> bool,
+    nvidia: bool,
+) -> Result<Vec<(&'static str, &'static str)>, WindowError> {
+    if !is_set("DISPLAY") {
+        return Err(WindowError::Unsupported);
+    }
+    let mut overrides = Vec::new();
+    if !is_set("GDK_BACKEND") {
+        overrides.push(("GDK_BACKEND", "x11"));
+    }
+    if session.wayland && nvidia && !RENDERER_SWITCHES.into_iter().any(is_set) {
+        overrides.push((RENDERER_SWITCHES[0], "1"));
+    }
+    Ok(overrides)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::session::Desktop;
+    use super::*;
+
+    fn names(set: &[&str], wayland: bool) -> Result<Vec<&'static str>, WindowError> {
+        let session = Session {
+            desktop: Desktop::KwinWayland,
+            wayland,
+            plasma: true,
+        };
+        let overrides = overrides(session, |name| set.contains(&name), true)?;
+        Ok(overrides.into_iter().map(|(name, _)| name).collect())
+    }
+
+    #[test]
+    fn keeps_the_choices_of_the_user() {
+        let both = vec!["GDK_BACKEND", "WEBKIT_DMABUF_RENDERER_FORCE_SHM"];
+        assert_eq!(names(&["DISPLAY"], true), Ok(both));
+        assert_eq!(names(&["DISPLAY"], false), Ok(vec!["GDK_BACKEND"]));
+        let chosen = ["DISPLAY", "GDK_BACKEND", "WEBKIT_DISABLE_DMABUF_RENDERER"];
+        assert_eq!(names(&chosen, true), Ok(vec![]));
+        assert_eq!(
+            names(&["WAYLAND_DISPLAY"], true),
+            Err(WindowError::Unsupported)
+        );
+    }
+}

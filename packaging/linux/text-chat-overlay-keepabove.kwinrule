@@ -1,0 +1,12 @@
+# Manual window rule for KWin before 6.5. Newer versions need no rule.
+# Import: System Settings > Window Management > Window Rules > Import
+# The rule applies until you delete it in the same place.
+[Text Chat Overlay - keep above games]
+Description=Text Chat Overlay - keep above games
+wmclass=text-chat-overlay
+wmclassmatch=2
+wmclasscomplete=false
+above=true
+aboverule=3
+layer=overlay
+layerrule=2

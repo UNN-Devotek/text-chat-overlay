@@ -142,7 +142,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 ### Linux
 
 - Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Unless user-set, set GDK_BACKEND=x11 before GTK or other threads. Preserve desktop and session identity.
-- Map passively with GTK set_focus_on_map(false). Never use Tauri window focus or cursor-ignore calls on Linux.
+- Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Never use Tauri window focus or cursor-ignore calls on Linux.
 - For either activation send `_NET_ACTIVE_WINDOW` to root with source 2 and current X server timestamp. Verify target XID via root property within 500 ms.
 
 **Chat key**
@@ -188,7 +188,7 @@ KWin 6.5+ supports `workspace.constrain(below, above)`. Preserve taskbar entry a
 
 #### KWin window rule
 
-Desired rule equals game running AND confirmed same output, independent of overlay visibility. Use kreadconfig6 and kwriteconfig6 with kwinrulesrc. Preserve unrelated groups, ordering and General/rules entries. Add one owned text-chat-overlay-keepabove group, update count, then call org.kde.KWin /KWin reconfigure via qdbus, qdbus6 or qdbus-qt6. Remove only that group and list entry when undesired. Reconcile stale state at startup and remove on quit.
+Desired rule equals game running AND confirmed same output, independent of overlay visibility. Use kreadconfig6 and kwriteconfig6 with kwinrulesrc. Preserve unrelated groups, ordering and General/rules entries. Add one owned text-chat-overlay-keepabove group, update count, then call org.kde.KWin /KWin reconfigure over D-Bus. Remove only that group and list entry when undesired. Reconcile stale state at startup and remove on quit.
 
 Set wmclass=text-chat-overlay, wmclassmatch=2, wmclasscomplete=false, above=true, aboverule=3, layer=overlay and layerrule=2. Test unintended matches, live reconfiguration and layer priority. Leave game rules untouched.
 
