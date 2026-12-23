@@ -122,6 +122,17 @@ def rounds(where):
     for _ in range(3):
         key("Home", 1.5); key("Escape", 1.5); expect("settings closed", None, True)
         key("Delete"); expect("Delete hides", GAMEWIN, False); key("Delete"); expect("Delete shows", GAMEWIN, True)
+if os.environ.get("TRIAL_PART") == "resize":
+    key("Insert")
+    def attempt(name, at, by):
+        L, T, R, B = corner(); x = {"l": L, "r": R}[at[0]] + at[1]; y = {"t": T, "b": B, "m": (T + B) // 2}[at[2]] + at[3]
+        say("## resize", name); drag((x, y), (x + by[0], y + by[1])); after = corner()
+        want = (by[0] if at[0] == "l" else 0, by[1] if at[2] == "t" else 0, by[0] if at[0] == "r" else 0, by[1] if at[2] == "b" else 0)
+        moved(name, (L, T, R, B), want)
+    for _ in range(2):
+        attempt("own corner handle", ("r", -9, "b", -9), (60, 40)); attempt("built-in corner", ("r", -2, "b", -2), (40, 30))
+        attempt("own left handle", ("l", 5, "m", 0), (-30, 0)); attempt("built-in left edge", ("l", 1, "m", 0), (-20, 0))
+    shot("resized"); say("WRONG count:", bad); overlay.terminate(); time.sleep(2); game.kill(); relay.kill(); sys.exit()
 rounds("pointer in the corner")
 L, T, R, B = corner(); move((L + R) // 2, (T + B) // 2); rounds("pointer over the overlay")
 key("Insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); expect("Enter", GAMEWIN, True); shot("sent"); game_log("everything so far")

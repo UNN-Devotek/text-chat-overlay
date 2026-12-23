@@ -212,7 +212,8 @@ impl Desktop {
         };
         if self.target != target {
             self.target = target;
-            if let Some(stacking) = &self.stacking {
+            eprintln!("TRACE {} stacking {target:?}", crate::trace());
+            if let Some(stacking) = &self.stacking && std::env::var_os("TCO_NO_STACKING").is_none() {
                 stacking.set(target);
             }
         }
