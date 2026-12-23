@@ -27,7 +27,7 @@ const MESSAGES: Record<Code, string | null> = {
   unconfigured: 'Dev backend not configured.',
   slowSignIn: 'Sign-in is taking longer than usual.',
   rateLimited: 'The relay is limiting connections. Trying again later.',
-  transport: 'Could not reach the relay. Trying again.',
+  transport: 'Could not reach the relay.',
   certificate: 'The relay certificate is not valid.',
   protocol: 'The relay sent an unexpected reply.',
   unsupportedMessage: 'The relay sent a message this version cannot show.',

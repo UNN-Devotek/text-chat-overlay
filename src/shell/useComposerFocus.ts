@@ -19,7 +19,10 @@ export function focusComposer(): boolean {
 export function useComposerFocus() {
   const store = useStore()
   useEffect(() => {
-    let timers: ReturnType<typeof setTimeout>[] = []
+    // A window that has the focus while its page starts has lost the focused input to a reload.
+    let timers = [setTimeout(() => {
+      if (document.hasFocus() && document.activeElement === document.body) attempt()
+    }, RELOAD_MS)]
     const cancel = () => {
       timers.forEach(clearTimeout)
       timers = []
@@ -33,13 +36,8 @@ export function useComposerFocus() {
       if (kind === 'focus') timers = RETRY_MS.map(delay => setTimeout(attempt, delay))
       else (document.activeElement as HTMLElement | null)?.blur()
     })
-    // A window that has the focus while its page starts has lost the focused input to a reload.
-    const reload = setTimeout(() => {
-      if (document.hasFocus() && document.activeElement === document.body) attempt()
-    }, RELOAD_MS)
     return () => {
       unsubscribe()
-      clearTimeout(reload)
       cancel()
     }
   }, [store])

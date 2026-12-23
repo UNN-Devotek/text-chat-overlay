@@ -41,8 +41,14 @@ pub fn configure(
 
 /// Tauri starts a native resize in the outer 5 px of the window and hides those events from the
 /// page. KWin ends such a resize after its first step, so the page has its own resize handles.
+/// The same signals carry the back and forward buttons of Wry, which the page does not use.
 fn leave_edges_to_the_page(webview: &WebView) {
-    for name in ["button-press-event", "motion-notify-event", "touch-event"] {
+    for name in [
+        "button-press-event",
+        "button-release-event",
+        "motion-notify-event",
+        "touch-event",
+    ] {
         let Some(signal) = SignalId::lookup(name, webview.type_()) else {
             continue;
         };
