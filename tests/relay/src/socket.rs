@@ -1,0 +1,121 @@
+use crate::{
+    Message, Rate, Shared,
+    auth::now,
+    chat::{Client, Output},
+};
+use axum::extract::ws::WebSocket;
+use serde_json::{Value, json};
+use tokio::{
+    sync::mpsc,
+    time::{Duration, Instant, sleep_until, timeout},
+};
+
+async fn write(ws: &mut WebSocket, msg: Message) -> bool {
+    matches!(
+        timeout(Duration::from_secs(2), ws.send(msg)).await,
+        Ok(Ok(()))
+    )
+}
+async fn authenticate(
+    ws: &mut WebSocket,
+    s: &Shared,
+    id: u64,
+    tx: mpsc::Sender<Output>,
+) -> Result<(), &'static str> {
+    let v: Value = loop {
+        let frame = ws.recv().await.and_then(Result::ok).ok_or("invalid")?;
+        let _observed = s.frames.send((id, frame.clone()));
+        match frame {
+            Message::Text(text) => break serde_json::from_str(&text).map_err(|_| "invalid")?,
+            Message::Ping(_) | Message::Pong(_) => continue,
+            _ => return Err("invalid"),
+        }
+    };
+    let mut hub = s.hub.lock().await;
+    let t = hub.auth.login(&s.config, &v)?;
+    let name = hub.auth.accounts.get(&t.id).ok_or("invalid")?.name.clone();
+    let mut client = Client {
+        account: t.id,
+        name,
+        tx: Some(tx),
+        silent: Instant::now(),
+        expiry: t.expires_at,
+    };
+    if v["type"] == "signIn" {
+        client.send(json!({"type":"signedIn","token":t.token,"id":t.id,"expires_at":t.expires_at}))
+    }
+    let rows = hub.playback(&client.name, v["lastMsgGot"].as_i64());
+    client.send(json!({"type":"connected","oldMsgs":rows}));
+    client.send(json!({"type":"config"}));
+    hub.clients.insert(id, client);
+    hub.matches.clear(id);
+    hub.refresh(s.config.simulate_peers);
+    Ok(())
+}
+pub async fn run(mut ws: WebSocket, s: Shared, id: u64) {
+    let (tx, mut rx) = mpsc::channel(128);
+    let mut stop = s.stop.clone();
+    let start = Instant::now();
+    let result = tokio::select! {
+        _ = stop.changed() => return,
+        result = timeout(Duration::from_secs(15), authenticate(&mut ws, &s, id, tx)) => result
+    };
+    if let Err(code) = result.unwrap_or(Err("invalid")) {
+        write(
+            &mut ws,
+            Message::Text(json!({"type":"authError","code":code}).to_string().into()),
+        )
+        .await;
+        write(&mut ws, Message::Close(None)).await;
+        return;
+    }
+    let cfg = &s.config;
+    let deadline = start + Duration::from_secs(cfg.session_s);
+    let mut ping = start + Duration::from_secs(cfg.ping_s);
+    let mut check = Instant::now();
+    let mut rate = Rate::default();
+    while !rx.is_closed() {
+        tokio::select! {
+            _ = stop.changed() => break,
+            _ = sleep_until(deadline) => break,
+            _ = sleep_until(ping) => {
+                ping = Instant::now() + Duration::from_secs(cfg.ping_s);
+                s.hub.lock().await.push(id, Message::Ping(Vec::new().into()));
+            }
+            _ = sleep_until(check) => {
+                let mut hub = s.hub.lock().await;
+                let Some(p) = hub.clients.get_mut(&id) else { break };
+                if p.expiry <= now() + cfg.renew_before_s * 1000 && p.silent <= Instant::now() {
+                    p.renew(cfg);
+                }
+                check = Instant::now() + Duration::from_millis(250);
+            }
+            out = rx.recv() => {
+                let Some(Output::Frame(msg)) = out else { break };
+                let close = matches!(msg, Message::Close(_));
+                if !write(&mut ws, msg).await || close { break }
+            }
+            incoming = ws.recv() => {
+                let Some(Ok(frame)) = incoming else { break };
+                let _observed = s.frames.send((id, frame.clone()));
+                match frame {
+                    Message::Close(_) => break,
+                    Message::Text(text) if rate.allow(cfg.rate_per_10s) => {
+                        if let Ok(v) = serde_json::from_str(&text) {
+                            s.hub.lock().await.handle(id, v, cfg);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    let mut hub = s.hub.lock().await;
+    hub.clients.remove(&id);
+    hub.matches.clear(id);
+    hub.refresh(cfg.simulate_peers);
+    drop(hub);
+    if *stop.borrow() || Instant::now() >= deadline {
+        write(&mut ws, Message::Close(None)).await;
+    }
+}
