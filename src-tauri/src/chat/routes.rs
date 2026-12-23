@@ -30,29 +30,44 @@ static CATALOG: LazyLock<Result<Catalog, serde_json::Error>> =
 
 pub fn page(target: &Target) -> Option<String> {
     let pages = &CATALOG.as_ref().ok()?.pages;
+    let mut suffix = String::new();
     let name = match target {
-        Target::Wiki { term: Some(term) } => {
-            if matches!(term.as_str(), "" | "." | "..") {
+        Target::Wiki { term: Some(term) } if !term.trim().is_empty() => {
+            let term = term.trim();
+            if matches!(term, "." | "..") || term.chars().any(char::is_control) {
                 return None;
             }
-            let mut url = pages.get("wikiSearch")?.clone();
+
             for b in term.bytes() {
                 if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
-                    url.push(b as char);
+                    suffix.push(b as char);
                 } else {
-                    url.push_str(&format!("%{b:02X}"));
+                    suffix.push_str(&format!("%{b:02X}"));
                 }
             }
-            return Some(url);
+            "wikiSearch"
         }
         Target::Wiki { .. } => "wiki",
         Target::Camp => "camp",
         Target::NukeCodes => "nukecodes",
         Target::Minerva => "minerva",
         Target::ServerStatus => "serverstatus",
-        Target::Updates => return None,
+        Target::Updates => {
+            let id = option_env!("NEXUS_MOD_ID")
+                .and_then(|id| id.parse::<u64>().ok())
+                .filter(|id| !matches!(id, 0 | 4082))?;
+            if !cfg!(feature = "prod") || option_env!("NEXUS_GAME_DOMAIN") != Some("fallout76") {
+                return None;
+            }
+            return Some(format!("https://www.nexusmods.com/fallout76/mods/{id}"));
+        }
     };
-    pages.get(name).cloned()
+    let base = pages.get(name)?;
+    if !base.starts_with("https://") || base.contains(['?', '#']) {
+        return None;
+    }
+    format::web_url(base)?;
+    Some(format!("{base}{suffix}"))
 }
 
 fn whisper(args: &str) -> Result<(&str, &str), Code> {
