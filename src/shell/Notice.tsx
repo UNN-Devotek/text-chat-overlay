@@ -50,13 +50,26 @@ export function useAlertNotices(notify: (text: string) => void) {
   }, [store, notify])
 }
 
+export function useClickThroughNotice(notify: (text: string) => void) {
+  const store = useStore()
+  useEffect(() => {
+    const manual = () => store.get()?.state.window.pointer === 'manual'
+    let last = manual()
+    return store.watch(() => {
+      const next = manual()
+      if (next !== last) notify(next ? 'Click-through on.' : 'Click-through off.')
+      last = next
+    })
+  }, [store, notify])
+}
+
 function usePersistent(): { text: string, action?: string, run?: () => Promise<null> } | null {
   const store = useStore()
   const { status, refreshUnsaved } = useProjection(({ state }) => state.account)
-  const unconfigured = useProjection(({ state }) => state.session.phase === 'unconfigured')
+  const { phase, problem } = useProjection(({ state }) => state.session)
   const expiry = useExpiryWarning()
   const account = (kind: 'retry' | 'retrySave' | 'cancelSignIn') => () => store.call('account', { kind } satisfies AccountOp)
-  if (unconfigured) return { text: messageOf('unconfigured')! }
+  if (phase === 'unconfigured') return { text: messageOf('unconfigured')! }
   const text = accountText(status)
   if (text) {
     if (status === 'signingIn') return { text, action: 'Cancel', run: account('cancelSignIn') }
@@ -69,6 +82,8 @@ function usePersistent(): { text: string, action?: string, run?: () => Promise<n
       action: 'Retry', run: account('retrySave'),
     }
   }
+  const failure = problem && messageOf(problem)
+  if (failure) return { text: failure, action: 'Retry', run: account('retry') }
   return expiry ? { text: expiry } : null
 }
 

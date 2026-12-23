@@ -368,6 +368,7 @@ impl App {
                 let monitors = self.surface.monitors();
                 self.window(window::Event::Monitors(monitors));
             }
+            native::Event::StackingFailed => self.show_notice(Notice::Stacking),
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
             native::Event::RendererExited { reloading } => {
                 log::error!("webview_failure");

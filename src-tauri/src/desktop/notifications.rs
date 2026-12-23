@@ -7,6 +7,8 @@ pub enum Notice {
     GameRequired,
     /// The outcome of a repair.
     CursorRepair(&'static str),
+    /// The desktop refuses to keep the chat above the game.
+    Stacking,
 }
 
 impl Notice {
@@ -19,6 +21,10 @@ impl Notice {
                 "Launch Fallout 76 and the chat overlay will appear automatically."
             }
             Self::CursorRepair(outcome) => outcome,
+            Self::Stacking => {
+                "The game can cover the chat. Add a window rule to your desktop that keeps the chat \
+                 above other windows. The Linux ZIP file contains one for KDE."
+            }
             Self::GameRequired => "Launch Fallout 76 to open the overlay.",
             Self::Cursor => {
                 "Select Fix FO76 cursor lock (Wayland) in the tray menu to fix mouse capture."
@@ -33,6 +39,7 @@ impl Notice {
             Self::Cursor => (2, "Fallout 76 cursor lock"),
             Self::GameRequired => (3, "Game required"),
             Self::CursorRepair(_) => (4, "Fallout 76 cursor lock"),
+            Self::Stacking => (5, "Chat behind the game"),
         }
     }
 

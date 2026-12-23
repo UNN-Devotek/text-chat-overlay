@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, type RefObject } from 'react'
 import type { Store } from '../ipc/store'
 import type { Measurement, Rect } from '../ipc/types'
-import { chatElement, visualRect } from './geometry'
+import { chatElement, isEditable, visualRect } from './geometry'
 
 /** For a window that is hidden while its page counts as visible. */
 const NO_FRAME_MS = 100
@@ -29,7 +29,7 @@ export function createSurface(store: Store) {
     const open = [...layers.values()]
     if (open.includes('picker')) return 'picker'
     if (open.includes('menu')) return 'menu'
-    return document.activeElement?.hasAttribute('data-composer') ? 'editor' : 'normal'
+    return isEditable(document.activeElement) ? 'editor' : 'normal'
   }
 
   function cancel() {

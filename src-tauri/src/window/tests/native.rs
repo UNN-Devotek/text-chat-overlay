@@ -64,7 +64,12 @@ fn collapsed_move_keeps_origin_and_native_minimum_does_not_loop() {
     w.handle(at(0), visible(false));
     w.handle(at(0), Event::Collapse(1));
     w.handle(at(1), Event::Settled(w.collapse));
-    w.handle(at(241), Event::Deadline);
+    let effects = w.handle(at(241), Event::Deadline);
+    let (width, strip) = (w.bounds.width, w.bounds.height);
+    assert!(effects.contains(&Effect::Limits {
+        min: (320, strip),
+        max: Some((width, strip)),
+    }));
     assert_eq!(w.handle(at(741), Event::Deadline), [Effect::Observe]);
     let moved = PhysicalRect {
         x: 120,

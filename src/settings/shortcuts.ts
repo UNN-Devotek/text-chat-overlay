@@ -43,7 +43,6 @@ export function accelFromEvent(e: AccelKeyEvent): string | null {
   if (e.shiftKey) mods.push('Shift')
 
   if (key === ' ') key = 'Space'
-  else if (key === '+') key = 'Plus'
   else if (key.startsWith('Arrow')) key = key.slice(5)
   else if (key === 'Enter') key = 'Return'
   else if (key.length === 1) key = key.toUpperCase()

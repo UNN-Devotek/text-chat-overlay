@@ -62,11 +62,12 @@ const PHASES: Record<State['session']['phase'], string> = {
 }
 
 export function sessionText({ session, account }: Pick<State, 'session' | 'account'>): string {
+  const problem = session.problem && messageOf(session.problem)
+  if (problem) return problem
   const id = account.selected?.id
   if (id && session.phase === 'authenticating') return `Signing in as ${id}…`
   if (id && session.phase === 'connected') return `Connected as ${id}.`
-  const problem = session.phase === 'backoff' && session.problem && messageOf(session.problem)
-  return problem || PHASES[session.phase]
+  return PHASES[session.phase]
 }
 
 const ACCOUNT: Record<Exclude<State['account']['status'], 'ready'>, string> = {

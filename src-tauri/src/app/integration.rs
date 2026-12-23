@@ -146,6 +146,8 @@ impl App {
 
 #[cfg(target_os = "linux")]
 mod cursor {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::{
         app::native,
@@ -161,7 +163,7 @@ mod cursor {
             }
             let poster = self.poster.clone();
             tauri::async_runtime::spawn_blocking(move || {
-                if let Some(lock) = cursor_lock::inspect(&installations::steam_roots()) {
+                if let Some(lock) = cursor_lock::inspect(&libraries()) {
                     let missing = !lock.is_complete();
                     poster.post(Event::CursorInspected { missing });
                 }
@@ -181,7 +183,7 @@ mod cursor {
             }
             self.poster.work(|| {
                 let mut detector = native::detector();
-                let outcome = cursor_lock::repair(&installations::steam_roots(), &mut detector);
+                let outcome = cursor_lock::repair(&libraries(), &mut detector);
                 Event::CursorRepaired(describe(outcome))
             });
         }
@@ -190,6 +192,10 @@ mod cursor {
             self.integration.repairs_cursor = false;
             self.show_notice(Notice::CursorRepair(result));
         }
+    }
+
+    fn libraries() -> Vec<PathBuf> {
+        installations::steam_libraries(&installations::steam_roots())
     }
 
     fn describe(outcome: RepairOutcome) -> &'static str {

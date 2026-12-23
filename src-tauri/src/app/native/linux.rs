@@ -1,4 +1,4 @@
-use std::{io, path::PathBuf, time::Duration};
+use std::{io, path::PathBuf, sync::Once, time::Duration};
 
 use gtk::gdk;
 use tauri::WebviewWindow;
@@ -170,14 +170,21 @@ pub(in crate::app) struct Desktop {
 
 impl Desktop {
     /// Also removes what a crash left behind.
-    pub(in crate::app) fn new(session: Session, surface: &Surface, record: PathBuf) -> Self {
+    pub(in crate::app) fn new(
+        session: Session,
+        surface: &Surface,
+        record: PathBuf,
+        poster: &Poster,
+    ) -> Self {
         let target = StackingTarget {
             mapping: None,
             shared_output: false,
         };
-        let stacking = spawn_stacking(session, surface.overlay.live_mapping(), |report| {
+        let (poster, once) = (poster.clone(), Once::new());
+        let stacking = spawn_stacking(session, surface.overlay.live_mapping(), move |report| {
             if matches!(report, StackingReport::GaveUp(_)) {
                 log::warn!("stacking above the game unavailable");
+                once.call_once(|| poster.post(super::Event::StackingFailed.into()));
             }
         });
         let stacking = stacking.unwrap_or_else(|_| {

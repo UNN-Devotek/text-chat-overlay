@@ -7,6 +7,7 @@ import type { Backend } from '../ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../ipc/store'
 import type { Command, Commands, Fault, State } from '../ipc/types'
+import { ShellContext, createSurface } from '../shell/surface'
 import { Panels } from './Panels'
 
 type CallRecord = { command: Command, input: unknown }
@@ -44,7 +45,9 @@ function renderPanels(
   act(() => {
     root.render(
       <StoreContext.Provider value={store}>
-        <Panels />
+        <ShellContext value={{ surface: createSurface(store), notify: () => {}, report: () => {} }}>
+          <Panels />
+        </ShellContext>
       </StoreContext.Provider>,
     )
   })

@@ -122,7 +122,7 @@ fn install(
     let unusable = |_| "The overlay window is not available.";
     let surface = Surface::new(open_window(app, &profile)?, session, &poster).map_err(unusable)?;
     // The clean-up after a crash comes before the detection starts.
-    let desktop = Desktop::new(session, &surface, profile.panel_record());
+    let desktop = Desktop::new(session, &surface, profile.panel_record(), &poster);
     let window = Window::new(HOST, surface.monitors(), saved.window.bounds)
         .ok_or("No monitor is available.")?;
     let account = account::Account::new(&saved.setup, config::SIGN_IN_URL);
