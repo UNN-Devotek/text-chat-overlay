@@ -482,13 +482,16 @@
   color: var(--tco-warn);
 }
 
-/* The control that failed can be far above the message. */
 .tco-inline-err {
-  position: sticky;
-  z-index: 1;
-  bottom: 0;
   border-color: color-mix(in srgb, var(--tco-danger) 65%, transparent);
   color: var(--tco-danger);
+}
+
+/* A message about the panel stays outside the part that scrolls. */
+.tco-panel > .tco-inline-err,
+.tco-panel > .tco-inline-warn {
+  flex: none;
+  margin: 6px 14px;
 }
 
 .tco-inline-warn p,

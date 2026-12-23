@@ -5,6 +5,15 @@ import { useShell } from '../shell/surface'
 import { formatFault, isFault } from './faults'
 import { accelFromEvent, gameReservedWarning, prettyAccel } from './shortcuts'
 
+/** Scrolls the control into view when a message appears below it. */
+function useReveal(message: unknown) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (message) void ref.current!.scrollIntoView?.({ block: 'nearest' })
+  }, [message])
+  return ref
+}
+
 export function Toggle({
   label,
   checked,
@@ -228,6 +237,7 @@ export function ShortcutButton({
   const [pendingWarning, setPendingWarning] = useState<{ accel: string, message: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const block = useReveal(error ?? pendingWarning)
   const capturing = useRef(false)
 
   const cancel = useCallback(
@@ -317,7 +327,7 @@ export function ShortcutButton({
   }, [listening])
 
   return (
-    <div className="tco-kbblock">
+    <div ref={block} className="tco-kbblock">
       <div className="tco-kbrow">
         <span className="tco-kb-lbl">
           {label}
@@ -382,6 +392,7 @@ export function ChipInput({
 }) {
   const [draft, setDraft] = useState('')
   const [tooShort, setTooShort] = useState(false)
+  const row = useReveal(tooShort)
   const id = useId()
 
   function addDraft(): boolean {
@@ -404,7 +415,7 @@ export function ChipInput({
   }
 
   return (
-    <div className="tco-row">
+    <div ref={row} className="tco-row">
       <label className="tco-lbl" htmlFor={id}>{label}</label>
       <div className="tco-chips">
         {values.map(item => (

@@ -1,5 +1,8 @@
 import type { Action, BindingTarget, Code, Fault } from '../ipc/types'
 
+/** `null` clears the message of the panel. */
+export type OnError = (message: string | null) => void
+
 export const ACTION_META: readonly { id: Action, label: string, defaultKey: string }[] = [
   { id: 'focus', label: 'Open chat input', defaultKey: 'Insert' },
   { id: 'toggle', label: 'Show / hide overlay', defaultKey: 'Delete' },

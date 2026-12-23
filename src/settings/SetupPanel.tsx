@@ -93,7 +93,7 @@ export function SetupPanel() {
       <div className="tco-body">
         {step === 1 && (
           <>
-            <AccountSection showFolder={!hasUsableAccount} />
+            <AccountSection showFolder={!hasUsableAccount} onError={setError} />
             {!hasUsableAccount && (
               <p className="tco-note">
                 {account.canSignIn
@@ -111,7 +111,7 @@ export function SetupPanel() {
                 ? 'Only Local, Party and Server sends need the optional server bridge mod. All other channels work without it.'
                 : 'The chat service does not accept Local, Party and Server messages from the overlay yet. You can read them and skip this step.'}
             </p>
-            <FolderControls />
+            <FolderControls onError={setError} />
             {needsRootChoice && (
               <div className="tco-inline-warn" role="alert">
                 Multiple Fallout 76 installations were found. Select one above or skip this step.
@@ -149,9 +149,9 @@ export function SetupPanel() {
             )}
           </>
         )}
-
-        {error && <div className="tco-inline-err" role="alert">{error}</div>}
       </div>
+
+      {error && <div className="tco-inline-err" role="alert">{error}</div>}
 
       <div className="tco-footer">
         {step > 1 && (

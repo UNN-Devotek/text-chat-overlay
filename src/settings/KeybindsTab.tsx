@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { Binding, Bounds } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
-import { ACTION_META, PRESET_TARGETS, formatFault } from './faults'
+import { ACTION_META, PRESET_TARGETS, formatFault, type OnError } from './faults'
 import { ChipInput, ShortcutButton, Slider, Toggle } from './controls'
 
 function formatBounds(bounds: Bounds | null): string {
@@ -10,7 +10,7 @@ function formatBounds(bounds: Bounds | null): string {
   return `${bounds.width}×${bounds.height} @ ${pos}`
 }
 
-export function KeybindsTab() {
+export function KeybindsTab({ onError }: { onError: OnError }) {
   const store = useStore()
   const keys = useProjection(({ state }) => state.preferences.keys)
   const presets = useProjection(({ state }) => state.preferences.presets)
@@ -19,7 +19,6 @@ export function KeybindsTab() {
 
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null)
   const [ignoreDraft, setIgnoreDraft] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const ignoreInputId = useId()
 
   async function commitBinding(binding: Binding) {
@@ -27,20 +26,20 @@ export function KeybindsTab() {
   }
 
   async function savePreset(slot: number) {
-    setError(null)
+    onError(null)
     try {
       await store.call('preferences', { kind: 'savePreset', slot })
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     }
   }
 
   async function recallPreset(slot: number) {
-    setError(null)
+    onError(null)
     try {
       await store.call('preferences', { kind: 'recallPreset', slot })
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     }
   }
 
@@ -50,32 +49,32 @@ export function KeybindsTab() {
       | { kind: 'notifySoundEnabled', value: boolean }
       | { kind: 'notifySoundVolume', value: number },
   ) {
-    setError(null)
+    onError(null)
     try {
       await store.call('preferences', { kind: 'edit', change })
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     }
   }
 
   async function addIgnore() {
     const trimmed = ignoreDraft.trim()
     if (!trimmed) return
-    setError(null)
+    onError(null)
     try {
       await store.call('navigate', { kind: 'ignore', sender: trimmed })
       setIgnoreDraft('')
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     }
   }
 
   async function removeIgnore(sender: string) {
-    setError(null)
+    onError(null)
     try {
       await store.call('navigate', { kind: 'unignore', sender })
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     }
   }
 
@@ -228,8 +227,6 @@ export function KeybindsTab() {
           </p>
         </>
       )}
-
-      {error && <div className="tco-inline-err" role="alert">{error}</div>}
     </div>
   )
 }
