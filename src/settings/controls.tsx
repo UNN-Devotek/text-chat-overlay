@@ -303,9 +303,14 @@ export function ShortcutButton({
       void submitBinding(accel, false)
     }
     const onBlur = () => endCapture()
+    const onPointerDown = ({ target }: PointerEvent) => {
+      if (!buttonRef.current!.contains(target as Node)) endCapture()
+    }
     window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('blur', onBlur)
     return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true)
       window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('blur', onBlur)
     }

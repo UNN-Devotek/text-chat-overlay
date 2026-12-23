@@ -171,7 +171,7 @@ Collapse has no separate key. Delete is manual hide, Insert restores and expands
 
 ### Capture and conflicts
 
-1. Suspend grabs during capture. Consume the next valid keydown. Escape clears only that binding. Cancel on loss of capture and restore the previous registrations. A closed picker or menu must restore normal handling.
+1. Suspend grabs during capture. Consume the next valid keydown. Escape clears only that binding. Cancel on loss of capture or a press outside the binding, and restore the previous registrations. A closed picker or menu must restore normal handling.
 2. Follow `O/src/shell-core.ts` `accelFromEvent`. Ignore every key that cannot be registered. Fold Control or Meta into CommandOrControl, then add Alt and Shift. Display Ctrl on both targets. Normalize letters to uppercase, space to Space, Arrow directions to direction names and Enter to Return. Translate canonical values to supported native key codes before registration. Do not split a literal plus into empty tokens.
 3. Ignore modifier-only Control, Shift, Alt, Meta, AltGraph, Hyper and Super. Ignore CapsLock, NumLock, ScrollLock, Pause, ContextMenu, Unidentified, Dead prefixes, Process, Compose, brightness, keyboard backlight, power, standby, wake, hibernate and sleep keys. Keep listening.
 4. For bare Tab (Pip-Boy), Space (jump), E (interact), R (reload), Q (quick action), F (melee/take all), C (crouch), V (bash), T (voice) and WASD (movement), show the game action and warn that capture can prevent game input or the game may also respond. Suggest a modifier. Require explicit acceptance. Declining retains the old binding. Warn for actions and presets.

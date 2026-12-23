@@ -1,5 +1,6 @@
 export interface AccelKeyEvent {
   key: string
+  code?: string
   ctrlKey?: boolean
   metaKey?: boolean
   altKey?: boolean
@@ -26,8 +27,11 @@ export const GAME_RESERVED_KEYS: Record<string, string> = {
   D: 'move right',
 }
 
+/** WebKitGTK does not identify Tab while Shift is down. */
+export const keyOf = ({ key, code }: AccelKeyEvent) => key === 'Unidentified' && code === 'Tab' ? code : key
+
 export function accelFromEvent(e: AccelKeyEvent): string | null {
-  let key = e.key
+  let key = keyOf(e)
   const mods: string[] = []
   if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl')
   if (e.altKey) mods.push('Alt')
