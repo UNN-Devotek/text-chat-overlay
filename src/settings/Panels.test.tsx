@@ -375,5 +375,16 @@ describe('Panels', () => {
     code = 'unavailable'
     await act(async () => { host.querySelector<HTMLElement>('[aria-label="Save position to Preset 1"]')!.click() })
     expect(alerts().map(alert => alert.textContent)).toEqual(['This action is currently unavailable.'])
+
+    clickButton(host, 'RESET DEFAULTS')
+    expect(alerts()).toEqual([])
+  })
+
+  test('a channel without its own color shows the color of the theme', () => {
+    document.documentElement.style.setProperty('--tco-accent', '#18ff62')
+    cleanups.push(() => document.documentElement.style.removeProperty('--tco-accent'))
+    const { host } = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(host, 'Appearance')
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Clan channel color"]')!.value).toBe('#18ff62')
   })
 })

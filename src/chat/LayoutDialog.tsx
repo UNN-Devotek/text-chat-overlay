@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useProjection } from '../ipc/store'
-import { Popup } from '../shell/Popup'
+import { CloseButton, Popup } from '../shell/Popup'
 import { BRIDGED, CLAN, NAMES, availableTabs, channelColor, layoutOf, setColor, setDefault, showTab } from './channels'
 import { readable, usePalette } from './contrast'
 import { tint } from './FeedRow'
@@ -34,9 +34,9 @@ export function LayoutDialog({ navigate, opener, onClose, onHide }: {
   const layout = useProjection(({ state }) => layoutOf(state))
   const palette = usePalette()
   const tabs = availableTabs(layout, BRIDGED)
-  const close = (run: () => void) => () => {
+  const close = () => {
     onClose()
-    run()
+    if (opener instanceof HTMLElement) opener.focus()
   }
   return (
     <Popup at={{ x: innerWidth / 2, y: innerHeight / 2, alignX: 'center', alignY: 'center' }} layer="menu" role="dialog"
@@ -67,9 +67,12 @@ export function LayoutDialog({ navigate, opener, onClose, onHide }: {
         )
       })}
       <div className="layout-actions">
-        <button type="button" className="button" onClick={close(() => navigate.select({ kind: 'combined' }))}>Open combined feed</button>
+        <button type="button" className="button" onClick={() => {
+          close()
+          navigate.select({ kind: 'combined' })
+        }}>Open combined feed</button>
         <button type="button" className="button" onClick={navigate.resetLayout}>Reset layout and defaults</button>
-        <button type="button" className="button" onClick={onClose}>Close</button>
+        <CloseButton onClick={close} />
       </div>
     </Popup>
   )
