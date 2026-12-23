@@ -1,0 +1,52 @@
+name: Desktop trial
+on:
+  push:
+    branches: [ci/desktop-trial]
+permissions:
+  contents: read
+concurrency:
+  group: trial
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            src-tauri
+            tests/relay
+          prefix-key: trial
+      - run: npm ci
+      - run: npm run icons
+      - run: npm run build
+      - run: cargo build --locked --features loopback-relay
+        working-directory: src-tauri
+      - run: cargo build --locked
+        working-directory: tests/relay
+      - name: Build the stand-in game
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force "C:\trial\Fallout 76" | Out-Null
+          Add-Type -TypeDefinition (Get-Content -Raw trial/game.cs) -OutputAssembly "C:\trial\Fallout 76\Fallout76.exe" -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms, System.Drawing
+      - run: pip install --quiet pillow
+      - name: Drive the overlay
+        shell: bash
+        run: python trial/drive.py
+      - if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: trial-windows
+          path: C:\trial\out
+          retention-days: 3
