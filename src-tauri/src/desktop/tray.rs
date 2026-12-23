@@ -150,21 +150,24 @@ mod native {
                 .tooltip(heading);
             #[cfg(windows)]
             let builder = {
+                use std::sync::atomic::{AtomicBool, Ordering};
                 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
                 let click = dispatch.clone();
+                // The second press of a double click arrives as `DoubleClick` and another release.
+                let repeated = AtomicBool::new(false);
                 builder
                     .show_menu_on_left_click(false)
-                    .on_tray_icon_event(move |_, event| {
-                        if matches!(
-                            event,
-                            TrayIconEvent::Click {
-                                button: MouseButton::Left,
-                                button_state: MouseButtonState::Up,
-                                ..
-                            }
-                        ) {
-                            click(Action::Toggle);
-                        }
+                    .on_tray_icon_event(move |_, event| match event {
+                        TrayIconEvent::DoubleClick {
+                            button: MouseButton::Left,
+                            ..
+                        } => repeated.store(true, Ordering::Relaxed),
+                        TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } if !repeated.swap(false, Ordering::Relaxed) => click(Action::Toggle),
+                        _ => {}
                     })
             };
             let sync_login = login.clone();
