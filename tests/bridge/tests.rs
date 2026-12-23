@@ -128,6 +128,30 @@ fn discovery_repeats_until_a_mod_answers_and_keeps_known_files() {
 }
 
 #[test]
+fn a_mod_that_writes_outside_a_world_counts_as_installed() {
+    let mut b = Bridge::default();
+    b.handle(now(0), Event::Start);
+    let path = Candidate {
+        path: "menu".into(),
+        provider: Provider::Xscal,
+    };
+    b.handle(now(0), Event::Discovered(Id(1), vec![path]));
+    let menu = |sequence| {
+        let mut v = sample(sequence);
+        v["state"] = json!("inactive");
+        v
+    };
+    for (ms, sequence, status) in [
+        (0, 1, BridgeStatus::Waiting),
+        (1100, 1, BridgeStatus::Waiting),
+        (5000, 2, BridgeStatus::Expired),
+    ] {
+        pass(&mut b, ms, vec![menu(sequence)]);
+        assert_eq!(b.projection(now(ms)).status, status);
+    }
+}
+
+#[test]
 fn context_enables_listed_channels_and_expires_on_use() {
     let mut b = Bridge::default();
     b.handle(now(0), Event::Start);
