@@ -99,7 +99,7 @@ token_file.write_text(json.dumps({"tokens": {str(number): {"token": token, "expi
 PROFILE.mkdir(parents=True, exist_ok=True)
 (PROFILE / "settings.json").write_text(json.dumps({"schemaVersion": 1, "setup": {"gameDirectory": str(GAME), "activeAccount": {"source": "mod", "id": str(number)}, "onboarded": True, "signedOut": False}, **({"window": {"fadeWhenIdle": True, "autoHideMode": "subtabs", "idleCollapseSeconds": 5}} if os.environ.get("TRIAL_PART") == "collapse" else {})}))
 exe = ROOT / "src-tauri/target/debug/text-chat-overlay"
-overlay = subprocess.Popen([exe], stderr=open(OUT / "stderr.log", "w")); wait_log("page ready"); time.sleep(1)
+errors = open(OUT / "stderr.log", "w"); overlay = subprocess.Popen([exe], stdout=errors, stderr=errors); wait_log("page ready"); time.sleep(1)
 state("started without a game"); shot("no-game")
 game = subprocess.Popen([sys.executable, str(ROOT / "trial/game_linux.py"), str(GAME / "Fallout76.exe"), str(OUT / "game.log")]); time.sleep(10)
 state("game started"); shot("game-started"); game_log("start")
@@ -129,10 +129,23 @@ if os.environ.get("TRIAL_PART") == "resize":
         say("## resize", name); drag((x, y), (x + by[0], y + by[1])); after = corner()
         want = (by[0] if at[0] == "l" else 0, by[1] if at[2] == "t" else 0, by[0] if at[0] == "r" else 0, by[1] if at[2] == "b" else 0)
         moved(name, (L, T, R, B), want)
-    for _ in range(2):
-        attempt("own corner handle", ("r", -9, "b", -9), (60, 40)); attempt("built-in corner", ("r", -2, "b", -2), (40, 30))
-        attempt("own left handle", ("l", 5, "m", 0), (-30, 0)); attempt("built-in left edge", ("l", 1, "m", 0), (-20, 0))
-    shot("resized"); say("WRONG count:", bad); overlay.terminate(); time.sleep(2); game.kill(); relay.kill(); sys.exit()
+    def probe(label, window=None):
+        w = window or overlay_window(); L, T, R, B = rect(w)
+        say("## probe", label, (L, T, R, B), run("xprop", "-id", w, "_XWAYLAND_ALLOW_COMMITS", "_NET_WM_SYNC_REQUEST", "_NET_WM_SYNC_REQUEST_COUNTER").replace("\n", " "))
+        for d in (2, 9, 30, 62, 90):
+            inp.motion(R - d - 8, B - d - 8); time.sleep(0.05); inp.motion(R - d, B - d); time.sleep(0.4)
+            say("    -", d, (R - d, B - d), run("xdotool", "getmouselocation"), "own window", w)
+    def look(label):
+        shot(label); os.environ["TRIAL_SHOTS"] = "kwin"; shot(label + "-kwin"); del os.environ["TRIAL_SHOTS"]
+    probe("before"); look("before")
+    attempt("own corner handle", ("r", -9, "b", -9), (60, 40)); look("after"); probe("after")
+    time.sleep(6); probe("6 s later"); look("later")
+    key("Escape"); key("Insert"); probe("after a new focus")
+    key("Delete"); key("Delete"); key("Insert"); probe("after a new map")
+    L, T, R, B = corner(); say("## move"); drag((L + 330, T + 12), (L + 390, T + 32)); say(corner()); probe("after a move")
+    control = subprocess.Popen([sys.executable, "-c", "import tkinter as t; r=t.Tk(); r.title('Control'); r.geometry('300x200+800+100'); r.after(4000, lambda: r.geometry('360x240')); r.mainloop()"]); time.sleep(3)
+    w = run("xdotool", "search", "--name", "^Control$").split()[-1]; probe("control before", w); time.sleep(3); probe("control after", w); control.kill()
+    say("WRONG count:", bad); overlay.terminate(); time.sleep(2); game.kill(); relay.kill(); sys.exit()
 def height(label, low, high):
     global bad; L, T, R, B = corner(); ok = low <= B - T <= high; bad += not ok; say("  ok  " if ok else "  WRONG", label, "height", B - T, "at", (L, T), "width", R - L)
 if os.environ.get("TRIAL_PART") == "collapse":
