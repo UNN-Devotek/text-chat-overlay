@@ -135,7 +135,10 @@ export function SettingsPanel() {
         <button
           type="button"
           className="tco-btn"
-          onClick={() => setConfirmReset(v => !v)}
+          onClick={() => {
+            setError(null)
+            setConfirmReset(v => !v)
+          }}
         >
           RESET DEFAULTS
         </button>

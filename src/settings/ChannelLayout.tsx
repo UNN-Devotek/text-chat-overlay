@@ -1,13 +1,13 @@
 import {
   BRIDGED, CLAN, NAMES, availableTabs, channelColor, editable, hideTab, moveTab, setColor, setDefault, showTab,
 } from '../chat/channels'
+import { usePalette } from '../chat/contrast'
 import { useProjection } from '../ipc/store'
 import type { Layout, LayoutEdit } from '../ipc/types'
 
-const THEME_COLOR = '#C8A840'
-
 export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (layout: LayoutEdit) => void }) {
   const revealed = useProjection(({ state }) => state.chat.revealed)
+  const { accent } = usePalette()
   const order = availableTabs(layout, BRIDGED)
   const edit = (next: LayoutEdit) => onEdit(editable(next))
 
@@ -61,7 +61,7 @@ export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (lay
               type="color"
               className="tco-color-input"
               aria-label={`${name} channel color`}
-              value={(channelColor(id, layout) ?? THEME_COLOR).toLowerCase()}
+              value={(channelColor(id, layout) ?? accent).toLowerCase()}
               onChange={e => edit(setColor(layout, id, e.target.value.toUpperCase()))}
             />
             {layout.colors[id] && (
