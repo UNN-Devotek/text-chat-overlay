@@ -361,6 +361,18 @@ fn only_a_changed_token_ends_a_rejection() {
 }
 
 #[test]
+fn retry_offers_a_rejected_token_again() {
+    let mut harness = Harness::with_mod_account();
+    harness.send(Event::Rejected {
+        generation: harness.account.generation(),
+        credential: pair(42, "token-old"),
+        code: AuthErrorCode::Invalid,
+    });
+    let retry = harness.op(AccountOp::Retry);
+    assert_eq!(offered(&retry), Some(Some("token-old")));
+}
+
+#[test]
 fn an_attempt_keeps_the_token_of_an_unreadable_file_but_not_of_a_removed_account() {
     let mut harness = Harness::with_mod_account();
     let resumed = harness.send(Event::Resumed);
@@ -667,29 +679,29 @@ fn a_running_game_replaces_the_folder_of_a_rejected_account() {
         ..game(new)
     };
     let mut harness = Harness::with_mod_account();
-    for (rejected, root) in [(false, old), (true, new)] {
-        if rejected {
-            harness.send(Event::Rejected {
-                generation: harness.account.generation(),
-                credential: pair(42, "token-old"),
-                code: AuthErrorCode::Expired,
-            });
-        }
-        let search = |effects: &[Effect]| {
-            tag_of(effects, |effect| match effect {
-                Effect::Discover { tag, .. } => Some(*tag),
-                _ => None,
-            })
-        };
-        let before = search(&harness.op(AccountOp::Discover));
-        let tag = search(&harness.send(Event::GameChanged { running: true }));
-        assert_ne!(before, tag);
-        for (tag, found) in [(before, vec![]), (tag, vec![game(old), running.clone()])] {
-            harness.send(Event::Discovered {
-                tag,
-                installations: found,
-            });
-        }
-        assert_eq!(harness.account.root, Some(root.into()));
+    let search = |effects: &[Effect]| {
+        tag_of(effects, |effect| match effect {
+            Effect::Discover { tag, .. } => Some(*tag),
+            _ => None,
+        })
+    };
+    let before = search(&harness.op(AccountOp::Discover));
+    let tag = search(&harness.send(Event::GameChanged { running: true }));
+    assert_ne!(before, tag);
+    let both = || vec![game(old), running.clone()];
+    for (tag, installations) in [(before, vec![]), (tag, both())] {
+        harness.send(Event::Discovered { tag, installations });
     }
+    assert_eq!(harness.account.root, Some(old.into()));
+
+    let rejected = harness.send(Event::Rejected {
+        generation: harness.account.generation(),
+        credential: pair(42, "token-old"),
+        code: AuthErrorCode::Expired,
+    });
+    harness.send(Event::Discovered {
+        tag: search(&rejected),
+        installations: both(),
+    });
+    assert_eq!(harness.account.root, Some(new.into()));
 }

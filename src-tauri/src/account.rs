@@ -218,7 +218,7 @@ impl Account {
                 generation,
                 credential,
                 code,
-            } => self.rejected(generation, credential, code),
+            } => self.rejected(generation, credential, code, &mut out),
             Event::Renewed {
                 generation,
                 credential,
@@ -283,6 +283,7 @@ impl Account {
                 }
             }
             AccountOp::Retry => {
+                self.rejection = None;
                 self.disk.want_read(self.disk.service.is_none());
                 self.discover(out);
                 Ok(Wait::Idle)
@@ -407,13 +408,22 @@ impl Account {
         });
     }
 
-    fn rejected(&mut self, generation: Id, credential: Credential, code: AuthErrorCode) {
+    fn rejected(
+        &mut self,
+        generation: Id,
+        credential: Credential,
+        code: AuthErrorCode,
+        out: &mut Vec<Effect>,
+    ) {
         if generation == self.generation && !self.is_exchanging() {
             let status = match code {
                 AuthErrorCode::Expired => AccountStatus::Expired,
                 AuthErrorCode::Invalid | AuthErrorCode::Other => AccountStatus::Invalid,
             };
             self.rejection = Some((credential, status));
+            if self.selects(Source::Mod) {
+                self.discover(out);
+            }
         }
     }
 

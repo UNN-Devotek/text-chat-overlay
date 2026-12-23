@@ -85,7 +85,7 @@ Rust must reuse the discovery rules in `cross-platform-overlay/local-bridge-path
 3. Canonicalize and deduplicate local directories. Read each initial root's `steamapps/libraryfolders.vdf` once. Decode escaped quotes and backslashes once. Accept only absolute local library paths.
    - Check at most 16 distinct libraries for `steamapps/appmanifest_1151340.acf`. Each metadata read has a 65,536-byte limit.
    - Require app ID `1151340` and a single nonempty `installdir` component without separators, colon, controls, `.` or `..` as path segments. Resolve under `steamapps/common`. Proton uses this installation directory. Prefix Documents and AppData are bridge fallbacks only.
-4. Without an explicit choice use the only running installation, else the only one found, else the one used last. Remember the last one, because some launchers reveal the folder only while the game runs. It counts only while it contains the game executable. An accepted credential keeps its folder, a rejected one does not. In all other cases require a choice. If discovery fails, show “Choose your Fallout 76 installation.” Offer **Choose game folder** through a Rust-owned native directory picker, including for Xbox/Microsoft Store or other layouts. Accept an accessible local game root with the game executable or existing fixed mod file. Never elevate, change storefront permissions, scan drives or accept a webview-supplied path. Revalidate saved roots before use. Never switch installations on a token error.
+4. Without an explicit choice use the only running installation, else the only one found, else the one used last. Remember the last one, because some launchers reveal the folder only while the game runs. It counts only while it contains the game executable. An accepted credential keeps its folder, a rejected one does not. In all other cases require a choice. If discovery fails, show “Choose your Fallout 76 installation.” Offer **Choose game folder** through a Rust-owned native directory picker, including for Xbox/Microsoft Store or other layouts. Accept an accessible local game root with the game executable or existing fixed mod file. Never elevate, change storefront permissions, scan drives or accept a webview-supplied path. Revalidate saved roots before use. After a token error search again by the same rules.
 5. Fix the token filename at compile time. Use `textchat.json` in Prod and `textchat-dev.json` in Dev. A Dev build must never open `textchat.json`, because a Dev renewal would overwrite the Prod token.
    - For the Dev relay, register on Prod, ask the backend author to copy the token to the Dev token store and copy `textchat.json` to `textchat-dev.json` once.
    - Look for the file in `data/modsdata` under the selected root. On Linux check both `Data/modsdata` and `data/modsdata` first. Only if neither exists, search those components case-insensitively.
@@ -118,8 +118,8 @@ Rust must bind each socket, pending write and callback to the installation, sele
 | signingIn | “Finish signing in in your browser.” | Offer Cancel. |
 | unreadable | “Can’t read the Text Chat file. Check the game folder and permissions, then retry.” | Only for a selected mod account. Block authentication and writes. |
 | ready | None. `session` supplies the status. | Allow connection attempts. |
-| expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token. The local clock alone must not end a session or block an attempt. |
-| invalid | “Sign-in rejected. Sign in again.” | On `authError` code `invalid`, stop using the token. |
+| expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token and offer Retry. The local clock alone must not end a session or block an attempt. |
+| invalid | “Sign-in rejected. Sign in again.” | On `authError` code `invalid`, stop using the token and offer Retry. |
 | signedOut | “Signed out of the overlay. Sign in to reconnect.” Without a sign-in page only the first sentence. | Select no account automatically, also after a restart, until the player signs in or chooses an account. |
 
 A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired or rejected account of the mod, a renewal by the in-game mod also restores the session. A build without a sign-in page tells the player to sign in with the in-game mod.
@@ -134,7 +134,7 @@ These notices accompany a state and never block chat.
 | Renewed | “Sign-in renewed.” | Show once after the renewal is saved. |
 | Refresh unsaved | “Sign-in renewed for this session only. Check file permissions and retry saving.” | Show until saved. Keep the new credential in Rust for subsequent attempts in this session. |
 
-On rejection, close the socket and suppress automatic attempts with the same credential. Keep the rejected token in Rust memory only to detect a changed one. File timestamps alone must never clear rejection. Transport failures follow the API reconnect policy. Sign out deletes `credential.dat`. It must neither erase the mod record nor imply server revocation.
+On rejection, close the socket and suppress automatic attempts with the same credential. Retry makes one more attempt, because the service can accept a token later. Keep the rejected token in Rust memory only to detect a changed one. File timestamps alone must never clear rejection. Transport failures follow the API reconnect policy. Sign out deletes `credential.dat`. It must neither erase the mod record nor imply server revocation.
 
 ## Refresh transaction
 

@@ -253,7 +253,7 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
             Cancel
           </button>
         )}
-        {account.status === 'unreadable' && (
+        {['unreadable', 'expired', 'invalid'].includes(account.status) && (
           <button
             type="button"
             className="tco-btn"

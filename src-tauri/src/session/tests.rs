@@ -132,6 +132,20 @@ fn auth_and_playback_precede_chat_and_resume_with_maximum() {
 }
 
 #[test]
+fn retry_sends_a_rejected_token_once_more() {
+    let mut s = start();
+    s.handle(now(0), socket(1, Wire::Opened));
+    s.handle(now(1), socket(1, written()));
+    let reject = Wire::Frame(ServerFrame::AuthError(AuthErrorCode::Other));
+    s.handle(now(2), socket(1, reject));
+    s.handle(now(3), socket(1, Wire::Closed(Failure::Io)));
+    assert!(matches!(
+        s.handle(now(4), Event::Retry).as_slice(),
+        [Effect::Open(Id(2))]
+    ));
+}
+
+#[test]
 fn rejection_wins_over_close_until_token_changes() {
     let mut s = start();
     s.handle(now(0), socket(1, Wire::Opened));
