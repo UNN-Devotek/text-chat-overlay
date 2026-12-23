@@ -1,3 +1,4 @@
+import { RangeProbe } from '../ipc/Probes'
 import { useMemo, useRef } from 'react'
 import { useProjection } from '../ipc/store'
 import type { Id, View } from '../ipc/types'
@@ -22,6 +23,7 @@ export function Feed({ view, actions, center, onCentered }: Props) {
   const { range: [start, end], heights } = useFeedScroll(ref, rows, center, onCentered)
   return (
     <div ref={ref} className="feed" role="log" aria-label="Messages" tabIndex={0}>
+      {import.meta.env.MODE === 'perf-probes' && <RangeProbe rows={rows} start={start} end={end} />}
       <div>
         {!rows.length && (
           <p className="empty">{view.kind === 'whisper' ? 'No Private Messages Yet...' : 'No Radio Signals Detected...'}</p>

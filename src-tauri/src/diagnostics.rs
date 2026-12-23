@@ -247,3 +247,9 @@ mod tests {
         assert_eq!(timestamp(951782400000), "2000-02-29T00:00:00.000Z");
     }
 }
+
+#[cfg(all(feature = "perf-probes", feature = "prod"))]
+compile_error!("perf-probes is Dev only");
+
+#[cfg(all(feature = "perf-probes", feature = "desktop", not(feature = "prod")))]
+pub mod performance;

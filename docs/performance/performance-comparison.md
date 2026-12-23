@@ -25,7 +25,7 @@ Record hardware, OS, compositor, driver, runtime and collector versions, game bu
 
 | Phase | Duration per arm | Procedure |
 | --- | --- | --- |
-| Start | One launch | Time creation, first shell render and connected usable chat. Measure from creation. Flag first post-reboot launch. Use fresh processes on warm OS. |
+| Start | One launch | Time process creation to the first visible window externally. Record shell render and usable chat in Tauri only. Flag first post-reboot launch. Use fresh processes on warm OS. |
 | Idle | 30 s warm-up + 120 s | Keep chat visible with the game focused and no messages. |
 | Hidden | 30 s settle + 120 s | Press Delete. Keep game running and verify socket stays connected. |
 | Game frames | 120 s | Restore visible chat before sampling. Send one message per second. Record only game frames in all three arms. |
@@ -41,9 +41,9 @@ Sample the overlay tree including dedicated webview helpers at 1 Hz. Track lifet
 
 | Metric | Collection and summary per run |
 | --- | --- |
-| Memory | Sum Windows PrivateUsage and WorkingSetSize separately. On Linux sum Private_Clean + Private_Dirty, Pss and Rss separately from each process’s smaps_rollup. Report median and peak MiB per phase. Use private memory for comparisons. |
-| CPU | Divide summed user and kernel CPU time deltas by elapsed wall time and multiply by 100. One core is 100%. Use Windows process times or Linux proc stat ticks converted to seconds. Report mean and p95 for idle, hidden and busy. |
-| Start and delivery | Report both startup intervals in ms. Report steady p95 receipt to commit and burst drain time from first burst receipt to last commit. |
+| Memory | Sum Windows PrivateUsage and WorkingSetSize separately. On Linux sum Private_Clean + Private_Dirty + Swap, Pss + SwapPss and Rss separately from each process’s smaps_rollup. Record Swap and SwapPss separately. Report median and peak MiB per phase. Use private memory for comparisons. |
+| CPU | Divide summed user and kernel CPU time deltas by elapsed wall time and multiply by 100. One core is 100%. Retain Windows handles for final process times. On Linux difference tree totals of utime, stime, cutime and cstime in seconds. Report mean and p95 for idle, hidden and busy. |
+| Start and delivery | Compare first visible window in ms. For Tauri report steady p95 receipt to commit and burst drain from first burst receipt until all burst rows commit. Match the first subsequent commit whose last numeric key covers the row. |
 | Game | Use PresentMon msBetweenPresents on Windows or an existing MangoHud per-frame log enabled identically on Linux. Report median and p99 interval in ms and 1% low FPS as 1000 divided by the mean of the slowest 1% of intervals in ms. |
 
 - Save raw samples and three paired differences (Tauri minus Electron). Report median and per-block game percentage changes against game alone for both overlays.
@@ -57,10 +57,9 @@ For each system require improvement in all three blocks and median `(Electron �
 | --- | --- | --- |
 | Median private memory | Idle, hidden and busy | None |
 | Mean CPU | Idle, hidden and busy | Passes if both overlays stay below 0.5% of one core |
-| Process creation to first shell render | Start | None |
-| Process creation to usable chat | Start | None |
+| Process creation to first visible window | Start | None |
 
-Apply these limits. No listed metric may trail Electron in all three blocks.
+Apply these limits to Tauri. No paired target or limit may trail Electron in all three blocks, subject to the CPU exception. Delivery and burst drain have only absolute limits. Shell render and usable chat are Tauri-only information.
 
 | Metric | Limit |
 | --- | --- |
