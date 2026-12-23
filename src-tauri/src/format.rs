@@ -131,7 +131,15 @@ fn links(line: &str, out: &mut Vec<ChatSpan>) {
             .split([' ', '<', '>', '"', '\''])
             .next()
             .unwrap_or_default();
-        let url = candidate.trim_end_matches(['.', ',', '!', '?', ':', ';', ')', ']', '}']);
+        let mut url = candidate.trim_end_matches(['.', ',', '!', '?', ':', ';', ')', ']', '}']);
+        if url.contains("://[")
+            && !url.contains(']')
+            && let Some(end) = candidate
+                .strip_prefix(url)
+                .and_then(|tail| tail.strip_prefix(']'))
+        {
+            url = &candidate[..candidate.len() - end.len()];
+        }
         if let Some(label) = link_label(url) {
             push_text(&line[start..pos], out);
             out.push(ChatSpan::Link {
@@ -175,11 +183,12 @@ pub fn link_label(url: &str) -> Option<String> {
     let host = hostname(url)?;
     let host = host.strip_prefix("www.").unwrap_or(&host);
     let path = &rest[authority.len()..];
-    let mut label = host.chars().take(32).collect::<String>();
-    if (!path.is_empty() && path != "/") || host.chars().count() > 32 {
-        if label.chars().count() == 32 {
-            label.pop();
-        }
+    let mut label = host.to_owned();
+    if !path.is_empty() && path != "/" {
+        label.push_str("/…");
+    }
+    if label.chars().count() > 32 {
+        label = label.chars().take(31).collect();
         label.push('…');
     }
     Some(label)
@@ -220,7 +229,7 @@ mod tests {
         let body =
             spans("https://www.example.test/a?x=1&amp;b=2. https://x@y.test https://a&#9;b.test");
         assert!(
-            matches!(&body[0],ChatSpan::Link{url,label} if url=="https://www.example.test/a?x=1&b=2" && label=="example.test…")
+            matches!(&body[0],ChatSpan::Link{url,label} if url=="https://www.example.test/a?x=1&b=2" && label=="example.test/…")
         );
         assert_eq!(body.len(), 2);
         assert!(plain(&body).contains("2. "));
