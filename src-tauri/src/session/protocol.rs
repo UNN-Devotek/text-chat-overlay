@@ -25,7 +25,7 @@ impl Session {
         out: &mut Vec<Effect>,
     ) {
         if let Failure::Http {
-            status: 408 | 429 | 500..=599,
+            status: 404 | 408 | 429 | 500..=599,
             retry_after: Some(delay),
         } = reason
         {
@@ -40,7 +40,7 @@ impl Session {
                 None
             }
             Failure::Http {
-                status: 408 | 500..=599,
+                status: 404 | 408 | 500..=599,
                 ..
             } => None,
             Failure::Http { .. } | Failure::Configuration => Some(Code::Transport),
