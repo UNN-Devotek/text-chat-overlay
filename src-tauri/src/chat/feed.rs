@@ -12,6 +12,12 @@ pub(super) fn keyword(words: &[String], text: &str) -> bool {
     })
 }
 
+/// The page shows and ignores names without directional controls.
+pub(super) fn ignores(layout: &Layout, sender: &str) -> bool {
+    let names = &layout.ignored_senders;
+    !names.is_empty() && names.contains(format::display_text(sender.into()).trim())
+}
+
 impl Entry {
     fn projected(&self) -> Row {
         let mut row = self.row.clone();
@@ -22,7 +28,7 @@ impl Entry {
 
 impl Chat {
     fn ignored(&self, row: &Row) -> bool {
-        row.channel != Alert && self.layout.ignored_senders.contains(row.sender.trim())
+        row.channel != Alert && ignores(&self.layout, &row.sender)
     }
     pub fn rows(&self) -> Vec<Row> {
         self.rows
@@ -36,9 +42,6 @@ impl Chat {
         let row = &self.rows[index].row;
         (!self.ignored(row)).then_some(row)
     }
-    pub fn sender(&self, key: Id) -> Option<&str> {
-        Some(&self.retained(key)?.sender)
-    }
     pub fn link(&self, key: Id, span: u32) -> Option<&str> {
         let row = self.retained(key)?;
         let ChatSpan::Link { url, .. } = row.spans.get(span as usize)? else {
@@ -46,10 +49,6 @@ impl Chat {
         };
         format::web_url(url)?;
         Some(url)
-    }
-    pub fn in_view(&self, row: &Row) -> bool {
-        self.retained(row.key)
-            .is_some_and(|stored| self.visible(stored.channel) && self.covers(stored))
     }
     fn covers(&self, row: &Row) -> bool {
         match &self.view {
@@ -201,6 +200,9 @@ impl Chat {
         entry.dot = self.dots && self.view != (View::Channel { id: row.channel });
         if row.mention || row.keyword {
             entry.mention = !covered;
+            if !covered {
+                effects.push(action(UiAction::Activity));
+            }
             effects.push(Effect::AutoAppear);
             if self.sound
                 && self

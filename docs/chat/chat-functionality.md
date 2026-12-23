@@ -280,7 +280,7 @@ Use nonempty `whisper_target` as the peer, otherwise `sender`. Treat peer equal 
 
 ### Attention and ignore rules
 
-- Apply the local ignore list before feed projection, search, badges, sound and auto-appear. Match exact trimmed sender strings. Explain that a rename bypasses this filter and namesakes can be hidden. Preserve system notices. A name cannot prove ownership or authority.
+- Apply the local ignore list before feed projection, search, badges, sound and auto-appear. Match the trimmed sender name as the feed shows it, without directional controls. Explain that a rename bypasses this filter and namesakes can be hidden. Preserve system notices. A name cannot prove ownership or authority.
 - For eligible live chat, skip known self, ignored, hidden and stale rows. Distinguish sender identity from matching a pending body. With unknown identity, trust the viewer-specific mention flag and allow keyword matches with possible self matches. DMs use their own unread counts. Alert does not trigger keyword notifications.
 - Accent visible `@[A-Za-z0-9_.-]{2,32}` tokens. Use a 2 px accent left border and 7% accent fill once when `has_mention` is true or a keyword matches. Trim and lowercase each keyword and lowercase decoded text. Require at least two characters and start of text or a preceding character outside ASCII letters and digits. No trailing boundary is required. A keyword of `fix` matches `fixer` and fails on `prefix`.
 - A selected sub-tab never gains a dot even when hidden in the tray. Clear its dot on selection. The combined view covers its projected rows for mention counts only. An eligible in-view match can still sound and restore the window. Apply the sound cooldown globally across views.

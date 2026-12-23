@@ -1,4 +1,4 @@
-use super::*;
+use super::{feed::ignores, *};
 use Channel::{Alert, Clan, Dm, Event as Events, Global, Local, Party, Server, Trade};
 const GAME: [Channel; 6] = [Global, Trade, Events, Local, Party, Server];
 
@@ -77,8 +77,7 @@ impl Chat {
                 self.rows
                     .iter()
                     .filter(|e| {
-                        e.row.channel.needs_game_context()
-                            && !layout.ignored_senders.contains(e.row.sender.trim())
+                        e.row.channel.needs_game_context() && !ignores(&layout, &e.row.sender)
                     })
                     .map(|e| e.row.channel),
             );
@@ -96,7 +95,7 @@ impl Chat {
         if self
             .last_peer
             .as_ref()
-            .is_some_and(|p| self.layout.ignored_senders.contains(p.trim()))
+            .is_some_and(|p| ignores(&self.layout, p))
         {
             self.set_peer(None, effects);
         }
@@ -108,10 +107,7 @@ impl Chat {
                 entry.jumpable &= entry.row.keyword || entry.row.mention;
             }
             if self.layout.hidden.contains(&entry.row.channel)
-                || self
-                    .layout
-                    .ignored_senders
-                    .contains(entry.row.sender.trim())
+                || ignores(&self.layout, &entry.row.sender)
             {
                 entry.dot = false;
                 entry.mention = false;
@@ -221,34 +217,24 @@ impl Chat {
             _ => effects.push(Effect::InvalidNavigation),
         }
     }
-    pub(super) fn jump_next(&mut self, effects: &mut Vec<Effect>) {
-        if let Some(entry) = self
-            .rows
-            .iter()
-            .find(|e| e.jumpable && self.view == (View::Channel { id: e.row.channel }))
-        {
-            self.navigate(Navigation::Jump { key: entry.row.key }, effects);
-            return;
+    /// The next match of the jump in progress, else the oldest mention of the busiest channel.
+    pub(super) fn jump(&self) -> Option<Id> {
+        if let Some(entry) = self.rows.iter().find(|e| e.jumpable) {
+            return Some(entry.row.key);
         }
         let mut counts = BTreeMap::new();
-        for e in self.rows.iter().filter(|e| e.mention) {
-            *counts.entry(e.row.channel).or_insert(0usize) += 1;
+        for entry in self.rows.iter().filter(|e| e.mention) {
+            *counts.entry(entry.row.channel).or_insert(0usize) += 1;
         }
-        let tabs = self.tabs();
         let count = |id: &Channel| counts.get(id).copied().unwrap_or_default();
-        let best = if count(&Clan) > tabs.iter().map(count).sum() {
+        let tabs = self.tabs();
+        let busiest = if count(&Clan) > tabs.iter().map(count).sum() {
             Clan
-        } else if let Some(id) = tabs.into_iter().rev().max_by_key(count) {
-            id
         } else {
-            return;
+            tabs.into_iter().rev().max_by_key(count)?
         };
-        if let Some(entry) = self
-            .rows
-            .iter()
-            .find(|e| e.mention && e.row.channel == best)
-        {
-            self.navigate(Navigation::Jump { key: entry.row.key }, effects);
-        }
+        let mut unseen = self.rows.iter().filter(|e| e.mention);
+        let oldest = unseen.find(|e| e.row.channel == busiest)?;
+        Some(oldest.row.key)
     }
 }

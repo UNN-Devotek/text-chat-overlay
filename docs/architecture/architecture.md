@@ -211,7 +211,7 @@ type State = {
     generation: Id, collapseGeneration: Id, tray: boolean, bounds: Bounds}
   preferences: Idle & {appearance: Appearance, notifications: Notifications,
     layout: Layout | null, presets: Preset[], keys: Key[], dirty: boolean, problem: Code | null}
-  chat: {view: View, dots: number[], mentions: Id[], unread: Id[], queued: number, revealed: number[]}
+  chat: {view: View, dots: number[], mentions: Id[], jump: Id | null, unread: Id[], queued: number, revealed: number[]}
   bridge: {status: "waiting" | "live" | "expired" | "conflicting", names: string[], count: number, sendable: number[]}
 }
 type Section = Replacement<State>
@@ -265,7 +265,6 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | Crate | Purpose |
 | --- | --- |
 | [tauri 2.13.1](https://docs.rs/crate/tauri/2.13.1) | Desktop event loop, webview, tray-icon, menus, isolation and IPC |
-| [tauri-runtime 2.13.1](https://docs.rs/crate/tauri-runtime/2.13.1) | Edge names for the native resize gesture. Tauri does not reexport them. |
 | [tauri-build 2.8.1](https://docs.rs/crate/tauri-build/2.8.1) | Build script, isolation assets and command permissions |
 | [tauri-plugin-single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5) | Register first for launch recovery |
 | [auto-launch 0.6.1](https://docs.rs/crate/auto-launch/0.6.1) | Windows and Linux login registration. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. |

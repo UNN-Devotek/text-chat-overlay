@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import { rows, state } from '../ipc/fixtures'
 import type { Row } from '../ipc/types'
-import { jumpTarget, mentionCounts } from './attention'
 import { EMPTY_LAYOUT, blockedReason, hideTab, moveTab, rowsOf, visibleTabs } from './channels'
 import { readable } from './contrast'
 import { createHeights, mountedRange, shiftedStart } from './feedWindow'
@@ -38,10 +37,13 @@ test('a bridge channel names the first thing that stops sending', () => {
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, sendable: [7] } })).toBeNull()
 })
 
-test('the jump target is the oldest mention of the busiest channel', () => {
-  const all = [row(1, { channel: 3 }), row(2), row(3), row(4, { channel: 5 })]
-  expect(jumpTarget(mentionCounts(all, ['1', '2', '3', '4']), [1, 3])).toBe('2')
-  expect(jumpTarget(mentionCounts(all, []), [1, 3])).toBeNull()
+test('the combined feed drops played back server chat that is older than the other channels', () => {
+  const server = { channel: 7, playback: true }
+  const all = [row(1, { ...server, timestamp: '9' }), row(2, { channel: 7, playback: false, timestamp: '9' }),
+    row(3, { timestamp: '10' }), row(4, { ...server, timestamp: '10' })]
+  const keys = (rows: Row[]) => rowsOf(rows, { kind: 'combined' }, EMPTY_LAYOUT, [7]).map(({ key }) => key)
+  expect(keys(all)).toEqual(['2', '3', '4'])
+  expect(keys(all.slice(0, 2))).toEqual(['1', '2'])
 })
 
 test('an unreadable color falls back to a readable one', () => {
