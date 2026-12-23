@@ -1,0 +1,181 @@
+use super::wire::*;
+use crate::{
+    account::Credential,
+    ids::{Channel, PlayerId},
+};
+use secrecy::ExposeSecret;
+use serde_json::{Value, json};
+
+pub(super) fn encode(frame: &ClientFrame) -> String {
+    match frame {
+        ClientFrame::Auth{credential,last_msg_got}=>{
+            let mut auth=json!({"type":"auth","id":credential.id.0,"token":credential.token.expose_secret()});
+            if let Some(cursor)=last_msg_got {auth["lastMsgGot"]=json!(cursor);}
+            auth
+        }
+        ClientFrame::SignIn{code,code_verifier}=>json!({"type":"signIn","code":code.expose_secret(),"code_verifier":code_verifier.expose_secret()}),
+        ClientFrame::Message(m)=>json!({"type":"message","channel":m.channel,"message":m.message,"whisper_target":m.whisper_target}),
+        ClientFrame::GameContext(c)=>json!({"type":"gameContext","context":c.as_ref().map(|c|json!({
+            "world":c.world,"ageMs":c.age_ms,"name":c.name,"server":c.server,"party":c.party,"nearby":c.nearby
+        }))}),
+    }.to_string()
+}
+
+fn integer(v: &Value) -> Option<i64> {
+    if v.is_f64() {
+        let n = v.as_f64()?;
+        // Larger decimal literals can round to a different player or timestamp.
+        return (n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0).then_some(n as i64);
+    }
+    v.as_i64()
+}
+
+fn channel(v: &Value) -> Option<Channel> {
+    Channel::try_from(u8::try_from(integer(v)?).ok()?).ok()
+}
+
+fn optional(v: &Value) -> Option<Option<String>> {
+    match v {
+        Value::Null => Some(None),
+        Value::String(s) => Some(Some(s.clone())),
+        _ => None,
+    }
+}
+
+fn row(v: &Value) -> Option<IncomingMessage> {
+    if v["type"] != "message" {
+        return None;
+    }
+    let channel = channel(&v["channel"])?;
+    Some(IncomingMessage {
+        timestamp: integer(&v["timestamp"])?,
+        channel,
+        sender: v["sender"].as_str()?.into(),
+        message: v["message"].as_str()?.into(),
+        tag: optional(&v["tag"])?,
+        tag_color: optional(&v["tag_color"])?,
+        color: optional(&v["color"])?,
+        whisper_target: if channel == Channel::Dm {
+            optional(&v["whisper_target"])?
+        } else {
+            None
+        },
+        has_mention: match v.get("has_mention") {
+            None => false,
+            Some(b) => b.as_bool()?,
+        },
+    })
+}
+
+pub(super) fn decode(text: &str) -> Option<ServerFrame> {
+    let v: Value = serde_json::from_str(text).ok()?;
+    Some(match v["type"].as_str()? {
+        "connected" => ServerFrame::Connected {
+            playback: v["oldMsgs"].as_array()?.iter().filter_map(row).collect(),
+        },
+        "message" => ServerFrame::Message(row(&v)?),
+        "config" => ServerFrame::Config,
+        "authError" => ServerFrame::AuthError(match v["code"].as_str()? {
+            "invalid" => AuthErrorCode::Invalid,
+            "expired" => AuthErrorCode::Expired,
+            _ => AuthErrorCode::Other,
+        }),
+        "error" => ServerFrame::Error(match v["code"].as_str()? {
+            "unsupportedMessage" | "unsupported" => ErrorCode::Unsupported,
+            _ => ErrorCode::Other,
+        }),
+        kind @ ("newAuthToken" | "signedIn") => {
+            let token = v["token"].as_str()?;
+            let expires_ms = integer(&v["expires_at"])?;
+            if token.is_empty() || expires_ms < 0 {
+                return None;
+            }
+            if kind == "signedIn" {
+                ServerFrame::SignedIn(Credential {
+                    id: PlayerId(integer(&v["id"])?),
+                    token: token.into(),
+                    expires_ms,
+                })
+            } else {
+                ServerFrame::NewAuthToken {
+                    token: token.into(),
+                    expires_ms,
+                }
+            }
+        }
+        "gameContextState" => {
+            let channels = v["channels"]
+                .as_array()?
+                .iter()
+                .map(channel)
+                .collect::<Option<Vec<_>>>()?;
+            if channels.iter().any(|c| !c.needs_game_context()) {
+                return None;
+            }
+            ServerFrame::GameContextState {
+                world: v["world"].as_str()?.into(),
+                channels,
+            }
+        }
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn playback_validates_siblings_independently() {
+        let valid =
+            json!({"type":"message","timestamp":-1.0,"sender":"","message":"a","channel":2});
+        let mut rows = vec![valid.clone()];
+        for (key, value) in [
+            ("channel", json!(9)),
+            ("timestamp", json!("2")),
+            ("timestamp", json!(1.5)),
+            ("has_mention", Value::Null),
+            ("sender", json!(false)),
+        ] {
+            let mut bad = valid.clone();
+            bad[key] = value;
+            rows.push(bad);
+        }
+        rows.push(valid);
+        let Some(ServerFrame::Connected { playback }) =
+            decode(&json!({"type":"connected","oldMsgs":rows}).to_string())
+        else {
+            panic!()
+        };
+        assert_eq!(playback.len(), 2);
+        assert!(!playback[0].has_mention);
+        for invalid in [
+            "{",
+            "[]",
+            r#"{"type":"connected"}"#,
+            r#"{"type":"future"}"#,
+            r#"{"type":"gameContextState","world":"x","channels":[1]}"#,
+        ] {
+            assert!(decode(invalid).is_none());
+        }
+    }
+    #[test]
+    fn secrets_stay_out_of_debug_and_expiry_stays_off_wire() {
+        let Some(ServerFrame::SignedIn(credential)) =
+            decode(r#"{"type":"signedIn","token":"synthetic","expires_at":0,"id":-42}"#)
+        else {
+            panic!()
+        };
+        let auth = ClientFrame::Auth {
+            credential,
+            last_msg_got: None,
+        };
+        assert!(!format!("{auth:?}").contains("synthetic"));
+        let v: Value = serde_json::from_str(&encode(&auth)).unwrap();
+        assert_eq!(v["id"], -42);
+        assert_eq!(v.as_object().unwrap().len(), 3);
+        assert!(
+            decode(r#"{"type":"newAuthToken","token":"x","expires_at":9223372036854775808}"#)
+                .is_none()
+        );
+    }
+}
