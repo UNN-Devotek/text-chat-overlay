@@ -3,8 +3,8 @@ import type { Store } from '../ipc/store'
 import type { Measurement, Rect } from '../ipc/types'
 import { chatElement, visualRect } from './geometry'
 
-/** A hidden window draws no frames, and Rust shows the window only after the first measurement. */
-const HIDDEN_MS = 100
+/** For a window that is hidden while its page counts as visible. */
+const NO_FRAME_MS = 100
 
 export type Layer = 'popup' | 'menu' | 'picker'
 
@@ -53,10 +53,12 @@ export function createSurface(store: Store) {
     store.call('layout', measurement).catch(() => { sent = '' })
   }
 
+  // A hidden page draws no frames, but Rust shows the window only after its first measurement.
   const request = () => {
+    if (document.hidden) return send()
     if (frame) return
     frame = requestAnimationFrame(send)
-    fallback = setTimeout(send, HIDDEN_MS)
+    fallback = setTimeout(send, NO_FRAME_MS)
   }
 
   return {

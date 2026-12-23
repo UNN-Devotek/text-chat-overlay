@@ -192,6 +192,7 @@ impl App {
                 report(applied);
             }
             Effect::Ready => {
+                log::info!("page ready");
                 self.presentation.page_ready = true;
                 self.start_presentation();
             }
