@@ -6,7 +6,8 @@ import { createServer, type RequestListener } from 'node:http'
 import { test, type TestContext } from 'node:test'
 import { config } from './config.ts'
 import { check, publish } from './check.ts'
-import { message, post } from './discord.ts'
+import { announce, post } from './discord.ts'
+import { message } from './message.ts'
 import { plan, platforms } from './nexus.ts'
 
 const env = {
@@ -77,7 +78,7 @@ test('Nexus prefers current descriptions, skips existing versions and blocks Old
   await assert.rejects(plan(settings, base), /Old files/)
 })
 
-test('dry run verifies every byte and receipt, publication skips a public release', async t => {
+async function fixture(t: TestContext) {
   const version = settings.version
   const kinds = [...platforms, ...platforms.map(p => 'nexus-' + p), 'website-windows-setup',
     'website-windows-portable', 'website-linux', 'bridge-mod', 'install-ps1', 'install-sh', 'uninstall-sh']
@@ -96,31 +97,51 @@ test('dry run verifies every byte and receipt, publication skips a public releas
   const assets = Object.entries(content).map(([name, bytes], id) => ({
     id, name, size: bytes.length, browser_download_url: 'untagged',
   }))
-  const release = { id: 1, assets, draft: true, tag_name: 'v1.0.0', body: 'fix(chat): clear history' }
-  let writes = 0
+  const release = { id: 1, assets, draft: true, prerelease: false, tag_name: 'v1.0.0', body: 'fix(chat): clear history' }
+  const state = { writes: 0, duplicate: false, patch: 'success' }
   const base = await serve(t, (req, res) => {
     const path = req.url || ''
     if (req.method === 'PATCH') {
-      writes++
+      state.writes++
+      if (state.patch === 'failed') return void res.writeHead(500).end()
       release.draft = false
       files.forEach((file, i) => { assets[i].browser_download_url = file.url })
+      if (state.patch === 'lost') return void req.socket.destroy()
       res.end(JSON.stringify(release))
       return
     }
+    if (req.method === 'POST') return void res.end('{"id":"42"}')
     assert.equal(req.method, 'GET')
-    if (path.includes('/assets/')) res.end(content[assets[Number(path.split('/').pop())].name])
-    else if (path.startsWith('/repos/')) res.end(JSON.stringify([release]))
+    if (path.includes('/assets/')) {
+      const asset = assets.find(a => a.id === Number(path.split('/').pop()))
+      assert(asset)
+      res.end(content[asset.name])
+    } else if (path.endsWith('/releases/1')) res.end(JSON.stringify(release))
+    else if (state.duplicate && path.endsWith('page=1')) {
+      res.end(JSON.stringify([release, ...Array(99).fill({ tag_name: 'other' })]))
+    } else if (path.startsWith('/repos/')) res.end(JSON.stringify([release]))
     else if (path.startsWith('/v3/')) res.end(JSON.stringify({ data: { versions: [current] } }))
     else res.end('{"id":"1"}')
   })
   const log = t.mock.method(console, 'log', () => {})
+  function replace(name: string, bytes: string) {
+    content[name] = bytes
+    const asset = assets.find(a => a.name === name)
+    assert(asset)
+    asset.size = bytes.length
+  }
+  return { base, state, release, files, assets, content, replace, log }
+}
+
+test('dry run verifies every byte and receipt, publication skips a public release', async t => {
+  const { base, release, state, content, log } = await fixture(t)
   const notes = release.body
   release.body = '  '
   await assert.rejects(check(settings, base), /empty release notes/)
   release.body = notes
   const snapshot = await check(settings, base)
   assert.doesNotMatch(JSON.stringify(log.mock.calls.map(c => c.arguments)), /fixture/)
-  assert.equal(writes, 0)
+  assert.equal(state.writes, 0)
   content['install-sh'] = 'x'.repeat('install-sh'.length)
   await assert.rejects(check(settings, base), /SHA-256 mismatch/)
   content['install-sh'] = 'install-sh'
@@ -128,11 +149,10 @@ test('dry run verifies every byte and receipt, publication skips a public releas
   content['receipt-launch.json'] = receipt.replace('passed', 'failed')
   await assert.rejects(check(settings, base), /launch receipt/)
   content['receipt-launch.json'] = receipt
-  const live = { ...settings, dry: false }
   await assert.rejects(publish(live, 'stale', base), /changed draft/)
   assert.equal(await publish(live, snapshot, base), true)
   assert.equal(await publish(live, snapshot, base), false)
-  assert.equal(writes, 1)
+  assert.equal(state.writes, 1)
 })
 
 test('Discord cuts at a full line, restricts mentions and retries only known failures', async t => {
@@ -158,3 +178,89 @@ test('Discord cuts at a full line, restricts mentions and retries only known fai
   await assert.rejects(post(base, payload), /response lost/)
   assert.equal(attempts, 3)
 })
+
+type Fixture = Awaited<ReturnType<typeof fixture>>
+const invalid: [string, (f: Fixture) => void, RegExp][] = [
+  ['bare tag', f => { f.release.tag_name = settings.version }, /not found/],
+  ['duplicate tag on next page', f => { f.state.duplicate = true }, /Multiple releases/],
+  ['prerelease', f => { f.release.prerelease = true }, /Prerelease/],
+  ['unusable notes', f => { f.release.body = 'x'.repeat(4001) }, /No complete release note/],
+  ['unexpected asset', f => { f.assets.push({ ...f.assets[0], id: 50, name: 'extra' }) }, /Unexpected release assets/],
+  ['missing sums', f => { f.assets.splice(f.assets.findIndex(a => a.name === 'SHA256SUMS.txt'), 1) }, /Missing release asset/],
+  ['wrong index URL', f => {
+    f.files[0].url += 'wrong'
+    f.replace('index.json', JSON.stringify({ version: settings.version, files: f.files }))
+  }, /Invalid asset metadata/],
+  ['Dev filename', f => {
+    const file = f.files[0]
+    file.name += '-Dev.exe'
+    f.assets[0].name = file.name
+    file.url += '-Dev.exe'
+    f.replace('index.json', JSON.stringify({ version: settings.version, files: f.files }))
+  }, /Invalid asset metadata/],
+]
+for (const [name, change, error] of invalid) {
+  test('check rejects ' + name, async t => {
+    const f = await fixture(t)
+    change(f)
+    await assert.rejects(check(settings, f.base), error)
+  })
+}
+
+for (const rule of ['hash', 'version', 'coverage']) {
+  test('check enforces receipt ' + rule, async t => {
+    const { base, content, replace } = await fixture(t)
+    const name = 'receipt-launch.json'
+    const receipt = JSON.parse(content[name])
+    if (rule === 'hash') receipt.files[0].sha256 = '0'.repeat(64)
+    if (rule === 'version') receipt.version = '0.0.1'
+    if (rule === 'coverage') receipt.files.pop()
+    replace(name, JSON.stringify(receipt))
+    await assert.rejects(check(settings, base), /Invalid launch receipt/)
+  })
+}
+
+test('dry run is the default', () => assert.equal(settings.dry, true))
+const live = { ...settings, dry: false }
+for (const action of ['publish dry run', 'announce draft']) {
+  test('refuses to ' + action, async t => {
+    const { base, state } = await fixture(t)
+    const snapshot = await check(settings, base)
+    if (action === 'publish dry run') await assert.rejects(publish({ ...settings, dry: true }, snapshot, base), /Dry run/)
+    else await assert.rejects(announce(live, base), /Cannot announce a draft/)
+    assert.equal(state.writes, 0)
+  })
+}
+
+for (const patch of ['lost', 'failed']) {
+  test('confirms publication by ID after PATCH response is ' + patch, async t => {
+    const { base, state } = await fixture(t)
+    state.patch = patch
+    const result = publish(live, await check(settings, base), base)
+    if (patch === 'lost') assert.equal(await result, true)
+    else await assert.rejects(result, /Publication failed/)
+    assert.equal(state.writes, 1)
+  })
+}
+
+for (const category of ['archived', 'main']) {
+  test('Nexus re-upload decision for ' + category, async t => {
+    const versions = [{ ...current, version: settings.version, category }]
+    const base = await serve(t, (_, res) => res.end(JSON.stringify({ data: { versions } })))
+    assert.equal(Object.keys(await plan(settings, base)).length, category === 'archived' ? 2 : 0)
+  })
+}
+
+for (const [status, body, failures] of [[503, '', 1], [429, '', 1], [429, '{"retry_after":0}', 6]] as const) {
+  test('Discord handles ' + failures + ' consecutive HTTP ' + status, async t => {
+    let attempts = 0
+    const base = await serve(t, (_, res) => {
+      if (++attempts <= failures) res.writeHead(status).end(body)
+      else res.end('{"id":"42"}')
+    })
+    const result = post(base, message(settings, 'notes', 'release', {}))
+    if (failures === 6) await assert.rejects(result, /HTTP 429/)
+    else assert.equal(await result, '42')
+    assert.equal(attempts, Math.min(failures + 1, 6))
+  })
+}

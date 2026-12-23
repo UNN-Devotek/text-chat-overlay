@@ -41,7 +41,9 @@ env:
 
 jobs:
   check:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: release
     permissions:
       contents: write
@@ -74,9 +76,12 @@ jobs:
 
   nexus:
     needs: check
+    permissions:
+      contents: write
     if: ${{ !inputs.dry_run }}
     environment: release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - *checkout
       - *node
@@ -89,6 +94,11 @@ jobs:
         run: node packaging/publish/nexus.ts
         env:
           NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+      - name: Verify release snapshot before Nexus uploads
+        run: node packaging/publish/check.ts recheck "$SNAPSHOT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ fromJSON(needs.check.outputs.snapshot) }}
       - name: Upload windows-setup
         if: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
@@ -142,6 +152,7 @@ jobs:
     needs: [check, nexus]
     environment: release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     outputs:
@@ -160,6 +171,7 @@ jobs:
     if: needs.github.outputs.published == 'true'
     environment: release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - *checkout
       - *node

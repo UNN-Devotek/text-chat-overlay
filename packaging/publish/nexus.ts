@@ -1,4 +1,4 @@
-import { config, output, PublishError, run, type Settings } from './config.ts'
+import { config, request, output, PublishError, run, type Settings } from './config.ts'
 
 export const platforms = ['windows-setup', 'windows-portable', 'linux-appimage', 'linux-deb'] as const
 
@@ -17,7 +17,7 @@ export async function plan(settings: Settings, base = 'https://api.nexusmods.com
   for (const platform of platforms) {
     if (settings.skip && platform.startsWith('windows')) continue
     const file_id = settings.groups[platform]
-    const response = await fetch(base + '/v3/mod-files/' + file_id + '/versions', {
+    const response = await request(base + '/v3/mod-files/' + file_id + '/versions', {
       headers, redirect: 'error',
     })
     if (!response.ok) throw new PublishError('Cannot read Nexus group for ' + platform)
@@ -30,7 +30,7 @@ export async function plan(settings: Settings, base = 'https://api.nexusmods.com
     versions.sort((a, b) => archived(a) - archived(b) || Number(b.position) - Number(a.position))
     if (!descriptions && versions.some(v => v.description === undefined)) {
       const path = '/v1/games/' + settings.domain + '/mods/' + settings.mod + '/files.json'
-      const listing = await fetch(base + path, { headers, redirect: 'error' })
+      const listing = await request(base + path, { headers, redirect: 'error' })
       if (!listing.ok) throw new PublishError('Cannot read Nexus descriptions')
       const { files }: { files: { file_id: number, description: string }[] } = await listing.json()
       descriptions = new Map(files.map(f => [String(f.file_id), f.description]))

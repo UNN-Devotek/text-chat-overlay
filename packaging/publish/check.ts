@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { config, output, PublishError, run, type Settings } from './config.ts'
+import { config, request, output, PublishError, run, type Settings } from './config.ts'
+import { message } from './message.ts'
 import { plan, platforms } from './nexus.ts'
 
 type Asset = { id: number, name: string, size: number, browser_download_url: string }
@@ -23,14 +24,17 @@ export async function releaseData(settings: Settings, base = 'https://api.github
   const root = base + '/repos/' + settings.repository + '/releases'
   const headers = { Authorization: 'Bearer ' + settings.token }
   async function findRelease() {
+    const matches: Release[] = []
     for (let page = 1; ; page++) {
-      const response = await fetch(root + '?per_page=100&page=' + page, { headers })
+      const response = await request(root + '?per_page=100&page=' + page, { headers })
       if (!response.ok) throw new PublishError('Cannot list GitHub releases')
       const releases: Release[] = await response.json()
-      const match = releases.find(r => [settings.version, 'v' + settings.version].includes(r.tag_name))
-      if (match) return match
-      if (releases.length < 100) throw new PublishError('Release not found')
+      matches.push(...releases.filter(r => r.tag_name === 'v' + settings.version))
+      if (releases.length < 100) break
     }
+    if (!matches.length) throw new PublishError('Release not found')
+    if (matches.length > 1) throw new PublishError('Multiple releases for the same tag')
+    return matches[0]
   }
   const release = await findRelease()
   if (release.prerelease || !release.body?.trim()) throw new PublishError('Prerelease or empty release notes')
@@ -38,7 +42,7 @@ export async function releaseData(settings: Settings, base = 'https://api.github
   async function download(name: string) {
     const asset = assets.get(name)
     if (!asset || !Number.isSafeInteger(asset.id)) throw new PublishError('Missing release asset')
-    const response = await fetch(root + '/assets/' + asset.id, {
+    const response = await request(root + '/assets/' + asset.id, {
       headers: { ...headers, Accept: 'application/octet-stream' },
     })
     if (!response.ok) throw new PublishError('Asset download failed')
@@ -64,7 +68,7 @@ export async function releaseData(settings: Settings, base = 'https://api.github
     links[file.kind] = asset.browser_download_url
   }
   const snapshot = hash(JSON.stringify([
-    release.id, release.tag_name, release.target_commitish, release.body,
+    release.id, release.tag_name, release.draft, release.target_commitish, release.body,
     release.assets.map(a => [a.id, a.name, a.size]), index,
   ]))
   return { release, download, files, links, snapshot, root }
@@ -99,16 +103,14 @@ async function verify(data: Data, settings: Settings, stage = false) {
     sums.set(file.name, file.sha256)
     if (stage && file.kind.startsWith('nexus-')) await writeFile('verified/' + file.kind + '.zip', bytes)
   }
-  if (data.release.assets.some(a => a.name === 'SHA256SUMS.txt')) {
-    const lines = (await data.download('SHA256SUMS.txt')).toString().trim().split(/\r?\n/)
-    for (const line of lines) {
-      const match = /^([a-f0-9]{64}) [ *](.+)$/.exec(line)
-      if (!match || sums.get(match[2]) !== match[1]) throw new PublishError('Invalid checksum list')
-      sums.delete(match[2])
-    }
-    if (sums.size) throw new PublishError('Incomplete checksum list')
-    names.add('SHA256SUMS.txt')
+  const lines = (await data.download('SHA256SUMS.txt')).toString().trim().split(/\r?\n/)
+  for (const line of lines) {
+    const match = /^([a-f0-9]{64}) [ *](.+)$/.exec(line)
+    if (!match || sums.get(match[2]) !== match[1]) throw new PublishError('Invalid checksum list')
+    sums.delete(match[2])
   }
+  if (sums.size) throw new PublishError('Incomplete checksum list')
+  names.add('SHA256SUMS.txt')
   if (data.release.assets.length !== names.size || data.release.assets.some(a => !names.has(a.name))) {
     throw new PublishError('Unexpected release assets')
   }
@@ -116,9 +118,11 @@ async function verify(data: Data, settings: Settings, stage = false) {
 
 export async function check(settings: Settings, local?: string, stage = false) {
   const data = await releaseData(settings, local)
+  message(settings, data.release.body, data.release.html_url,
+    Object.fromEntries([...data.files].map(([kind, file]) => [kind, file.url])))
   await verify(data, settings, stage)
   const uploads = await plan(settings, local)
-  const webhook = await fetch(local || settings.webhook, { redirect: 'error' })
+  const webhook = await request(local || settings.webhook, { redirect: 'error' })
   if (!webhook.ok || !(await webhook.json()).id) throw new PublishError('Invalid Discord webhook')
   console.log(settings.dry ? 'Dry run' : 'Verified', settings.version)
   console.log('Nexus uploads:', Object.keys(uploads).join(', ') || 'none')
@@ -130,16 +134,29 @@ export async function publish(settings: Settings, snapshot: string, local?: stri
   const data = await releaseData(settings, local)
   if (!data.release.draft) return false
   if (settings.dry || snapshot !== data.snapshot) throw new PublishError('Dry run or changed draft')
-  const response = await fetch(data.root + '/' + data.release.id, {
-    method: 'PATCH', headers: { Authorization: 'Bearer ' + settings.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ draft: false, make_latest: 'true' }), redirect: 'error',
-  })
-  if (!response.ok || (await response.json()).draft !== false) throw new PublishError('Publication failed')
+  const endpoint = data.root + '/' + data.release.id
+  const headers = { Authorization: 'Bearer ' + settings.token }
+  try {
+    const response = await request(endpoint, {
+      method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ draft: false, make_latest: 'true' }), redirect: 'error',
+    })
+    if (!response.ok || (await response.json()).draft !== false) throw new PublishError('Publication failed')
+  } catch {
+    const response = await request(endpoint, { headers, redirect: 'error' })
+    if (!response.ok) throw new PublishError('Cannot confirm publication')
+    const release: Release = await response.json()
+    if (release.id !== data.release.id || release.tag_name !== data.release.tag_name ||
+        release.prerelease || release.draft !== false) throw new PublishError('Publication failed')
+  }
   return true
 }
 
 if (import.meta.main) await run(async () => {
-  if (process.argv[2] === 'publish') {
+  if (process.argv[2] === 'recheck') {
+    const data = await releaseData(config('github'))
+    if (data.snapshot !== process.argv[3]) throw new PublishError('Changed release before Nexus upload')
+  } else if (process.argv[2] === 'publish') {
     output('published', await publish(config('github'), process.argv[3]))
   } else {
     const settings = config('check')
