@@ -95,7 +95,7 @@ export function SettingsPanel() {
                 ? 'Some saved settings were invalid. Their defaults are in use.'
                 : codeMessage(problem)}
             </p>
-            {problem !== 'warning' && (
+            {(problem === 'storage' || problem === 'readOnly') && (
               <div className="tco-inline-actions">
                 <button type="button" className="tco-btn tco-btn-sm" onClick={() => void retrySave()}>
                   Retry save

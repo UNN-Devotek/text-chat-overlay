@@ -72,6 +72,18 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
 }
 
 #[test]
+fn a_byte_order_mark_is_no_damage() {
+    let dir = TestDir::new();
+    dir.write(
+        "settings.json",
+        "\u{feff}{\"appearance\":{\"showHints\":false}}",
+    );
+    let store = load(&dir.0, 0);
+    assert!(!store.settings().appearance.show_hints);
+    assert_eq!(store.projection(vec![]).problem, None);
+}
+
+#[test]
 fn a_change_during_a_write_is_available_before_the_write_ends() {
     let dir = TestDir::new();
     let mut store = load(&dir.0, 0);
