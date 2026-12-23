@@ -339,6 +339,11 @@ impl App {
             self.presentation.next_poll = now + POLL;
             return;
         }
+        // Windows starts no move for a released button, and Tao then refuses every later one.
+        if self.surface.has_released_gesture() {
+            self.window(window::Event::Gesture(Gesture::End));
+            return;
+        }
         let started = self.surface.window.start_dragging();
         if started.is_err() {
             self.presentation.begun = None;
