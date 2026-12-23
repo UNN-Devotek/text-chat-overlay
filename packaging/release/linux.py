@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -19,15 +20,14 @@ def check_glibc(path):
             raise RuntimeError(f'{path} requires GLIBC_{version}')
 
 
-def check_bundle(root):
-    executable = root / 'usr/bin/text-chat-overlay'
+def check_bundle(executable):
     subprocess.run(['node', 'packaging/release/inspect.mjs', executable], check=True)
-    for path in root.rglob('*'):
+    for path in executable.parents[2].rglob('*'):
         if not path.is_symlink() and path.is_file():
             check_glibc(path)
 
 
-def launch(version, binary, *args):
+def launch(version, identifier, binary, *args):
     with tempfile.TemporaryDirectory() as home:
         data = Path(home) / 'data'
         config = Path(home) / 'config'
@@ -35,7 +35,7 @@ def launch(version, binary, *args):
                    XDG_CONFIG_HOME=str(config), XDG_CACHE_HOME=home + '/cache')
         app = subprocess.Popen([binary, *args], env=env, start_new_session=True)
         try:
-            log = data / 'text-chat-overlay/logs/main.log'
+            log = data / identifier / 'logs/main.log'
             deadline = time.monotonic() + 60
             lines = ''
             while app.poll() is None:
@@ -44,7 +44,7 @@ def launch(version, binary, *args):
                 if f' page ready {version} linux' in lines or time.monotonic() >= deadline:
                     break
                 time.sleep(0.5)
-            if (app.poll() is not None or not (config / 'text-chat-overlay').is_dir()
+            if (app.poll() is not None or not (config / identifier).is_dir()
                     or re.search(' ERROR |panic|fatal', lines, re.I)
                     or f' started {version} linux' not in lines
                     or f' page ready {version} linux' not in lines):
@@ -53,35 +53,39 @@ def launch(version, binary, *args):
         finally:
             if app.poll() is None:
                 os.killpg(app.pid, signal.SIGTERM)
-            app.wait(timeout=15)
+            code = app.wait(timeout=15)
+    return code
 
 
-def smoke():
-    version = json.loads(Path('src-tauri/tauri.prod.conf.json').read_text())['version']
-    prefix = Path('artifacts').resolve() / f'Text Chat Overlay-{version}'
-    image = Path(f'{prefix}.AppImage')
-    deb = Path(f'{prefix}.deb')
+def smoke(channel):
+    prod = json.loads(Path('src-tauri/tauri.prod.conf.json').read_text())
+    config = prod if channel == 'prod' else json.loads(Path('src-tauri/tauri.conf.json').read_text())
+    version, product, identifier, binary = (
+        prod['version'], config['productName'], config['identifier'], config['mainBinaryName'])
+    image, deb = (next(Path('artifacts').resolve().glob(f'{product}-{version}*{suffix}'))
+                  for suffix in ('.AppImage', '.deb'))
     subprocess.run(['node', 'packaging/release/inspect.mjs', image, deb], check=True)
     image.chmod(0o755)
     check_glibc(image)
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run([image, '--appimage-extract'], cwd=folder, check=True, stdout=subprocess.DEVNULL)
-        check_bundle(Path(folder) / 'squashfs-root')
+        check_bundle(Path(folder) / 'squashfs-root/usr/bin' / binary)
         subprocess.run(['dpkg-deb', '-x', deb, 'deb'], cwd=folder, check=True)
-        check_bundle(Path(folder) / 'deb')
-    launch(version, image)
-    launch(version, image, '--appimage-extract-and-run')
-    installed = Path('/usr/bin/text-chat-overlay')
+        check_bundle(Path(folder) / 'deb/usr/bin' / binary)
+    launch(version, identifier, image)
+    launch(version, identifier, image, '--appimage-extract-and-run')
+    installed = Path('/usr/bin') / binary
     if installed.exists():
         raise RuntimeError('Expected a clean runner')
     subprocess.run(['sudo', 'apt-get', 'install', '-y', deb], check=True)
     try:
-        launch(version, installed)
+        if launch(version, identifier, installed) != 0:
+            raise RuntimeError('The overlay did not exit cleanly')
     finally:
-        subprocess.run(['sudo', 'apt-get', 'remove', '-y', 'text-chat-overlay'], check=True)
+        subprocess.run(['sudo', 'apt-get', 'remove', '-y', binary], check=True)
     if installed.exists():
         raise RuntimeError('Debian removal failed')
 
 
 if __name__ == '__main__':
-    smoke()
+    smoke(*sys.argv[1:] or ['prod'])

@@ -113,41 +113,14 @@ jobs:
           TCO_STAMP: ${{ needs.stamp.outputs.utc }}
           TCO_DEV_RELAY_URL: ${{ secrets.TCO_DEV_RELAY_URL }}
           TCO_DEV_SIGN_IN_URL: ${{ secrets.TCO_DEV_SIGN_IN_URL }}
-      - name: Check Linux startup
+      - name: Install, start and remove the Linux packages
         if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          binary=src-tauri/target/release/text-chat-overlay${{ env.CHANNEL == 'dev' && '-dev' || '' }}
-          # Without a desktop, GTK waits 25 s for the portal service before it starts.
-          timeout 90 xvfb-run -a bash -ec '
-            "$1" &
-            pid=$!
-            for _ in $(seq 60); do
-              if grep -qs "page ready" ~/.local/share/text-chat-overlay*/logs/main.log; then break; fi
-              sleep 1
-            done
-            kill -TERM "$pid"
-            wait "$pid"
-          ' bash "$binary"
-          log=$(echo ~/.local/share/text-chat-overlay*/logs/main.log)
-          cat "$log"
-          grep -q 'page ready' "$log"
-      - name: Check Windows startup
+        run: xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py "$CHANNEL"
+        timeout-minutes: 10
+      - name: Install, start and remove the Windows packages
         if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/startup"
-          cd "$RUNNER_TEMP/startup"
-          cp "$GITHUB_WORKSPACE"/artifacts/*Portable*.exe overlay.exe
-          ./overlay.exe &
-          log=TCOData/$CHANNEL/logs/main.log
-          for _ in $(seq 60); do
-            if grep -qs 'page ready' "$log"; then break; fi
-            sleep 1
-          done
-          taskkill //F //IM overlay.exe
-          cat "$log"
-          grep -q 'page ready' "$log"
+        run: ./packaging/release/windows.ps1 -Channel $env:CHANNEL -Unsigned
+        timeout-minutes: 10
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ env.CHANNEL }}-${{ runner.os }}-x64
