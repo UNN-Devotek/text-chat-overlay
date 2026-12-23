@@ -20,7 +20,7 @@ const MESSAGES: Record<Code, string | null> = {
   uncertain: 'Delivery unconfirmed. Check chat before sending again.',
   usage: 'Not sent. Check the command. /help lists them.',
   noReplyPeer: 'Not sent. No one has whispered to you yet.',
-  noBridge: 'Not sent. Install the server bridge mod.',
+  noBridge: 'Not sent. No live data from the server bridge mod.',
   noGameRoute: 'Not sent. No other chat player found.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
   notQueueable: 'Not sent. Only plain Global, Trade and Event messages wait for a connection.',

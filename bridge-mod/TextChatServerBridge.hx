@@ -153,6 +153,7 @@ class TextChatServerBridge extends MovieClip {
         } else {
             var gate = state.rosterGate();
             if (gate != "") {
+                if (pushed) rosterReader.missed(key);
                 state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, observedAt, gate));
                 return;
             }

@@ -10,8 +10,11 @@ class TestTextChatBridgeState {
         var reader = null;
         for (entry in readers) if (entry.state == state) reader = entry.reader;
         if (reader == null) { reader = new TextChatHudRosterReader(); readers.push({state:state, reader:reader}); }
-        if (state.rosterGate() != "") state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, at, state.rosterGate()));
-        else state.observe(reader.provider(key, provider, local, at, pushed));
+        if (state.rosterGate() == "") state.observe(reader.provider(key, provider, local, at, pushed));
+        else {
+            if (pushed) reader.missed(key);
+            state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, at, state.rosterGate()));
+        }
     }
     static function evidenceAt(state:TextChatBridgeState, now:Float):Float {
         var list = state.list(state.rosterSource(now), now, "Self");
@@ -381,6 +384,13 @@ class TestTextChatBridgeState {
         menu(state, ready({menuStackA:[{menuName:"MainMenu"}]}));
         step(54000, "Player_G");
         check(names("PartyMenuList", 54000) == "none", "the main menu blocks the cached party");
+        menu(state, ready({menuStackA:[{menuName:"MainMenu"}]}));
+        observe(state, "PartyMenuList", party, "Player_A", 55000, true);
+        menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
+        observe(state, "VoiceChatAreaData", near, "Player_A", 56000, true);
+        step(58000, "Player_G");
+        check(names("PartyMenuList", 58000) == "Player_B" && names("VoiceChatAreaData", 58000) == "Player_C",
+            "lists published behind the menu and the loading screen count once the world is back");
 
         var replaced = new TextChatBridgeState(function() return "replaced-" + ++worlds);
         menu(replaced, ready({menuStackA:[]}));
