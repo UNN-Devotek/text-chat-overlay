@@ -44,6 +44,7 @@ same address. Add `--purge` to delete the settings and the sign-in too.
 ## First start
 
 Prod currently signs in only through the token file of the in-game Text Chat mod.
+Sign in once with that mod. Remove it before you install the bridge mod.
 Browser sign-in and sending on Local, Party and Server in Prod await backend support.
 In Dev, select **Sign in** to open the configured Dev page in your browser.
 Review the server bridge step, choose your chat keys and select **Finish**.
