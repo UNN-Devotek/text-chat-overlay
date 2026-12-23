@@ -1,11 +1,118 @@
 // @vitest-environment jsdom
-import { act } from '@testing-library/react'
-import { expect, test } from 'vitest'
-import { fakeBackend } from '../../dev/backend'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { createFake, type Fake } from '../../dev/backend'
 import { mount } from './mount'
 
-test('the interface renders after the first snapshot', async () => {
+let fake: Fake
+let unmount: () => void
+
+beforeEach(async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: false }))
   document.body.innerHTML = '<div id="root"></div>'
-  await act(async () => mount(fakeBackend()))
-  expect(document.body.textContent).toContain('connected')
+  fake = createFake(20)
+  vi.spyOn(fake.backend, 'call')
+  await act(async () => { unmount = mount(fake.backend) })
+})
+afterEach(() => {
+  act(unmount)
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const calls = (command: string) =>
+  vi.mocked(fake.backend.call).mock.calls.filter(([name]) => name === command).map(([, input]) => input)
+
+test('Enter sends once, clears the composer and leaves the focus to Rust', async () => {
+  const user = userEvent.setup()
+  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
+  await user.type(composer, 'hello{Enter}')
+  await waitFor(() => expect(composer).toHaveProperty('value', ''))
+  expect(calls('submit')).toMatchObject([{ text: 'hello', view: { kind: 'channel', id: 1 } }])
+  expect(calls('surface')).toEqual([])
+})
+
+test('only the body of a channel command counts towards the limit', async () => {
+  const user = userEvent.setup()
+  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
+  const text = `/g ${'a'.repeat(300)}`
+  await act(async () => { fireEvent.input(composer, { target: { value: text } }) })
+  expect(screen.getByText('300/300')).toBeTruthy()
+  await user.type(composer, '{Enter}')
+  expect(calls('submit')).toMatchObject([{ text }])
+  await waitFor(() => expect(composer).toHaveProperty('value', ''))
+})
+
+test('Enter completes a suggestion instead of sending', async () => {
+  const user = userEvent.setup()
+  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
+  await user.type(composer, '/hid{Enter}')
+  expect(composer).toHaveProperty('value', '/hide ')
+  expect(calls('submit')).toEqual([])
+})
+
+test('a rejected message stays in the composer and shows the reason', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('session', { phase: 'backoff', problem: 'transport' }))
+  await act(async () => fake.set('chat', { view: { kind: 'channel', id: 5 } }))
+  const composer = screen.getByRole('textbox', { name: 'Message to Clan' })
+  await user.type(composer, 'hello{Enter}')
+  await waitFor(() => expect(calls('submit')).toHaveLength(1))
+  expect(composer).toHaveProperty('value', 'hello')
+  expect(screen.getByRole('status').textContent).not.toBe('')
+})
+
+test('a panel closes open popups, holds the focus and gives it back', async () => {
+  const user = userEvent.setup()
+  const opener = screen.getByRole('button', { name: 'Overlay actions' })
+  await user.click(opener)
+  await user.click(screen.getByRole('menuitem', { name: 'Settings' }))
+  const panel = screen.getByRole('dialog', { name: 'Settings' })
+  expect(document.activeElement).toBe(panel)
+  await user.tab({ shift: true })
+  expect(document.activeElement?.textContent).toBe('CLOSE')
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close settings' }))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(opener))
+
+  await user.click(opener)
+  await act(async () => fake.set('window', { panel: 'account' }))
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
+test('relay text never becomes markup', async () => {
+  await act(async () => fake.arrive(1, { sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }] }))
+  expect(document.querySelector('.feed img, .feed i')).toBeNull()
+  expect(screen.getByRole('log').textContent).toContain('<img src=x>')
+})
+
+test('Escape closes the open menu before it leaves the composer', async () => {
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Overlay actions' }))
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(calls('surface')).toEqual([])
+  await user.click(screen.getByRole('textbox', { name: 'Message to Global' }))
+  await user.keyboard('{Escape}')
+  expect(calls('surface')).toEqual([{ kind: 'returnFocus' }])
+})
+
+test('the expiry warning covers only the last five minutes', async () => {
+  vi.useFakeTimers()
+  try {
+    const account = { source: 'service', id: '42' } as const
+    const expiry = Date.now() + 10 * 60_000
+    await act(async () => fake.set('account', { selected: account, choices: [{ account, expiryMs: String(expiry), available: true }] }))
+    const warning = () => screen.queryByText(/^Your sign-in expires at/)
+    expect(warning()).toBeNull()
+    await act(async () => { vi.advanceTimersByTime(6 * 60_000) })
+    expect(warning()).toBeTruthy()
+    await act(async () => { vi.advanceTimersByTime(4 * 60_000) })
+    expect(warning()).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
 })

@@ -9,7 +9,7 @@ One resident Rust process owns the Tauri 2 `overlay` window on Windows and Linux
 
 The main-thread coordinator owns application state and native handles. `dispatch(event)` runs nonblocking reducers, then window effects. Queue reentrant events and drain them before the outer call returns.
 
-- Dispatch synchronous commands and Windows shortcut callbacks directly. Workers, async commands and X11 shortcuts use `run_on_main_thread`.
+- Dispatch commands and Windows shortcut callbacks directly. Workers and X11 shortcuts use `run_on_main_thread`.
 - Windows main thread owns the shortcut manager.
 - On Linux one `desktop` worker owns the manager. Register and report one key at a time because each X11 request can block for 50 ms.
 
@@ -20,11 +20,11 @@ The main-thread coordinator owns application state and native handles. `dispatch
 | Sole owner | State and flow |
 | --- | --- |
 | `account` | Installation, sign-in, choices, selected account, credential, rejected secret, refresh baseline and account generation. Fence commits before switching. |
-| `session` | Socket demand, connection phase, socket generation, deadlines, retry and playback cursor. |
-| `chat` | Ordered feed, row keys, view, revealed channels, attention, last peer, drafts, queue, echo hint and 3000 ms sound gap. |
+| `session` | Authentication exchange, connection phase, socket generation, deadlines, retry and playback cursor. |
+| `chat` | Ordered feed, row keys, view, revealed channels, attention, last peer, drafts, queue, echo hint, missed-messages notice and 3000 ms sound gap. |
 | `settings` | Validated preferences, layouts, ignores, recent emoji and dirty state. A completed write clears only its own edits. |
 | `desktop` | Registered shortcuts, registration status, capture suspension and tray availability. |
-| `lifecycle` | Setup and other phases, committed presence and focus, debounce counts, visibility intent, manual hide and grace deadline. Consume window outcomes as events. |
+| `lifecycle` | Setup and other phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand and grace deadline. Consume window outcomes as events. |
 | `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. Compute same-output once for lifecycle and stacking. Derive the setup panel from lifecycle. |
 | `bridge` | Snapshot, relay reply and cursor. Pass [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat for sending only. |
 | React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus and audio. Play every `ping`. |
@@ -73,25 +73,26 @@ The sampling worker supplies `GameSample { pids: Vec<u32>, input_grab: Option<In
 
 Follow the [trust boundary](../auth/auth-and-token-storage.md#tauri-2-trust-boundary). Import Channel from `@tauri-apps/api/core` and `tauri::ipc`. Reject stale account generations before dispatch.
 
-- Sync returns after dispatch. Async awaits listed completion off main thread.
+- One handler in `ipc/commands.rs` receives every command on the main thread in call order, after the Tauri permission check. Do not generate async handlers. They run on a thread pool, which can reorder gestures, drafts and slider edits.
+- A command resolves on the listed completion. The main thread never waits for it.
 - Rust `Result<T, Fault>` resolves with T or rejects with `Fault`. Map `()` to `null`.
 - Exclude raw errors and submitted values from faults. Report later failures via state or notices.
 
-| Command | Arguments | Result | Handler and completion |
+| Command | Arguments | Result | Completion |
 | --- | --- | --- | --- |
-| `subscribe` | `{stream: Channel<Update>}` | `null` | Sync, initial snapshot queued |
-| `account` | `{input: AccountOp}` | `null` | Async, requested discovery, picker or account transaction complete. `signIn` returns when the browser is open |
-| `panel` | `{input: PanelOp}` | `null` | Async, open applied, close flushed or setup committed |
-| `preferences` | `{accountGeneration: Id, input: PreferenceOp}` | `null` | Async, continuous edit accepted, discrete commit or recall complete |
-| `binding` | `{input: BindingOp}` | `null` | Async, capture applied or registration plan and save complete |
-| `navigate` | `{accountGeneration: Id, input: Navigation}` | `null` | Sync, local action applied |
-| `draft` | `{accountGeneration: Id, input: {view: View, text: string}}` | `Draft` | Async, route resolved |
-| `submit` | `{accountGeneration: Id, input: {view: View, text: string, route: Route}}` | `Submission` | Async, write returned, queue accepted or local action complete |
-| `surface` | `{input: SurfaceOp}` | `Bounds \| null` | Async, actual bounds on matching size event or 250 ms readback for size, otherwise null on acceptance |
-| `layout` | `{input: Measurement}` | `null` | Sync, regions applied |
-| `gesture` | `{input: Gesture}` | `"native" \| "captured" \| null` | Sync, mode on begin, otherwise null |
-| `open_link` | `{input: LinkOp}` | `null` | Async, opener returned |
-| `probe` | `{input: Probe}` | `number` | Sync, monotonic host milliseconds |
+| `subscribe` | `{stream: Channel<Update>}` | `null` | Initial snapshot sent |
+| `account` | `{input: AccountOp}` | `null` | Requested discovery, picker or account transaction complete. `signIn` returns when the browser is open |
+| `panel` | `{input: PanelOp}` | `null` | Open applied, close flushed or setup committed |
+| `preferences` | `{accountGeneration: Id, input: PreferenceOp}` | `null` | Continuous edit accepted, discrete commit or recall complete |
+| `binding` | `{input: BindingOp}` | `null` | Capture applied or registration plan and save complete |
+| `navigate` | `{accountGeneration: Id, input: Navigation}` | `null` | Local action applied |
+| `draft` | `{accountGeneration: Id, input: {view: View, text: string}}` | `Draft` | Route resolved |
+| `submit` | `{accountGeneration: Id, input: {view: View, text: string, route: Route}}` | `Submission` | Write returned, queue accepted or local action complete |
+| `surface` | `{input: SurfaceOp}` | `Bounds \| null` | Actual bounds on matching size event or 250 ms readback for size, otherwise null on acceptance |
+| `layout` | `{input: Measurement}` | `null` | Regions applied |
+| `gesture` | `{input: Gesture}` | `"native" \| "captured" \| null` | Mode on begin, otherwise null |
+| `open_link` | `{input: LinkOp}` | `null` | Opener returned |
+| `probe` | `{input: Probe}` | `number` | Monotonic host milliseconds |
 
 ### Serialization
 
@@ -188,7 +189,7 @@ type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocu
 
 Serialize edits by view and coalesce pending input. Preserve newer DOM text. Rust resolves the submitted text again and rejects any route or peer mismatch with `wrongTarget`. Resolve chat links from retained spans.
 
-- First valid CSS pixel layout signals readiness. Request remeasurement on stale layouts. Shrink only on matching settlement.
+- First CSS pixel layout signals readiness. On Linux it has width and height 0, because a window without a first map has no size. The page measures again after the map. Request remeasurement on stale layouts. Shrink only on matching settlement.
 - Only composer focus sets `editor`. Header double-click requests `toggleMaximize`.
 - Send move, end and cancel only during capture. Rust ends gestures on `WM_EXITSIZEMOVE` or first X11 sample without pressed buttons.
 
@@ -264,6 +265,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | Crate | Purpose |
 | --- | --- |
 | [tauri 2.13.1](https://docs.rs/crate/tauri/2.13.1) | Desktop event loop, webview, tray-icon, menus, isolation and IPC |
+| [tauri-runtime 2.13.1](https://docs.rs/crate/tauri-runtime/2.13.1) | Edge names for the native resize gesture. Tauri does not reexport them. |
 | [tauri-build 2.8.1](https://docs.rs/crate/tauri-build/2.8.1) | Build script, isolation assets and command permissions |
 | [tauri-plugin-single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5) | Register first for launch recovery |
 | [tauri-plugin-autostart 2.7.0](https://docs.rs/crate/tauri-plugin-autostart/2.7.0) | Windows and Linux login registration |
@@ -283,6 +285,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [base64 0.23.1](https://docs.rs/crate/base64/0.23.1) | URL-safe encoding of the PKCE values |
 | [secrecy 0.10.3](https://docs.rs/crate/secrecy/0.10.3) | SecretString for selected and rejected secrets |
 | [html5ever 0.40.1](https://docs.rs/crate/html5ever/0.40.1) | Inert HTML tokenization and character reference decoding |
+| [url 2.5.9](https://docs.rs/crate/url/2.5.9) | Link validation. Tauri uses the same version. |
 | [windows 0.62.2](https://docs.rs/crate/windows/0.62.2) | Windows process, focus, stacking, pointer, file and credential encryption APIs. Tauri, Tao and Wry use the same release series. |
 | [gtk 0.19.0](https://docs.rs/crate/gtk/0.19.0) | GTK 3, GDK input shaping and window class on the UI thread, D-Bus calls to KWin |
 | [gdkx11 0.19.0](https://docs.rs/crate/gdkx11/0.19.0) | Resolve the GTK top-level XID |
@@ -290,7 +293,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [webkit2gtk 3.1.0](https://docs.rs/crate/webkit2gtk/3.1.0) | Transparent webview events, renderer recovery and the Linux editing menu |
 | [webview2-com 0.39.1](https://docs.rs/crate/webview2-com/0.39.1) | Renderer recovery and the Windows editing menu |
 
-Use standard file, process, collection and time primitives where sufficient. Use Tauri's URL type, path resolver, runtime and tray. Omit a second runtime, HTTP client, store, keyring, updater, process inventory library, generic shell plugin and JS filesystem access. Use direct platform bindings only for operations missing from Tauri.
+Use standard file, process, collection and time primitives where sufficient. Use Tauri's path resolver, runtime and tray. Omit a second runtime, HTTP client, store, keyring, updater, process inventory library, generic shell plugin and JS filesystem access. Use direct platform bindings only for operations missing from Tauri.
 
 ## Failure, exit and restart
 

@@ -1,0 +1,215 @@
+use super::*;
+use Channel::{Alert, Dm, Global, Server};
+
+pub(super) fn keyword(words: &[String], text: &str) -> bool {
+    if words.is_empty() {
+        return false;
+    }
+    let text = text.to_lowercase();
+    text.char_indices().any(|(i, _)| {
+        (i == 0 || !text.as_bytes()[i - 1].is_ascii_alphanumeric())
+            && words.iter().any(|word| text[i..].starts_with(word))
+    })
+}
+
+impl Entry {
+    fn projected(&self) -> Row {
+        let mut row = self.row.clone();
+        row.sender = format::display_text(row.sender);
+        row
+    }
+}
+
+impl Chat {
+    fn ignored(&self, row: &Row) -> bool {
+        row.channel != Alert && self.layout.ignored_senders.contains(row.sender.trim())
+    }
+    pub fn rows(&self) -> Vec<Row> {
+        self.rows
+            .iter()
+            .filter(|e| !self.ignored(&e.row))
+            .map(Entry::projected)
+            .collect()
+    }
+    fn retained(&self, key: Id) -> Option<&Row> {
+        let index = self.rows.binary_search_by_key(&key, |e| e.row.key).ok()?;
+        let row = &self.rows[index].row;
+        (!self.ignored(row)).then_some(row)
+    }
+    pub fn sender(&self, key: Id) -> Option<&str> {
+        Some(&self.retained(key)?.sender)
+    }
+    pub fn link(&self, key: Id, span: u32) -> Option<&str> {
+        let row = self.retained(key)?;
+        let ChatSpan::Link { url, .. } = row.spans.get(span as usize)? else {
+            return None;
+        };
+        format::web_url(url)?;
+        Some(url)
+    }
+    pub fn in_view(&self, row: &Row) -> bool {
+        self.retained(row.key)
+            .is_some_and(|stored| self.visible(stored.channel) && self.covers(stored))
+    }
+    fn covers(&self, row: &Row) -> bool {
+        match &self.view {
+            View::Combined | View::Channel { id: Global } => {
+                row.channel != Dm
+                    && (!row.playback
+                        || row.channel != Server
+                        || self
+                            .rows
+                            .iter()
+                            .filter(|e| {
+                                !matches!(e.row.channel, Server | Dm)
+                                    && self.visible(e.row.channel)
+                                    && !self.ignored(&e.row)
+                            })
+                            .map(|e| e.row.timestamp)
+                            .min()
+                            .is_none_or(|oldest| row.timestamp >= oldest))
+            }
+            View::Channel { id } => *id == row.channel,
+            View::Whisper { peer } => row.peer.as_ref() == Some(peer),
+            View::Inbox => row.channel == Dm,
+        }
+    }
+    pub(super) fn purge_server(&mut self, effects: &mut Vec<Effect>) {
+        let remove: Vec<_> = self
+            .rows
+            .iter()
+            .filter(|e| e.row.channel == Server && !self.ignored(&e.row))
+            .map(|e| e.row.key)
+            .collect();
+        self.rows.retain(|e| e.row.channel != Server);
+        if !remove.is_empty() {
+            effects.push(update(UpdateBody::Feed {
+                remove,
+                append: vec![],
+            }));
+        }
+    }
+    pub(super) fn receive(
+        &mut self,
+        time: Duration,
+        batch: Vec<IncomingMessage>,
+        playback: bool,
+        effects: &mut Vec<Effect>,
+    ) {
+        let prior = self.sequence;
+        let mut remove = Vec::new();
+        for msg in batch {
+            if playback
+                && self.rows.iter().any(|e| {
+                    e.row.timestamp.0 == msg.timestamp
+                        && e.row.channel == msg.channel
+                        && e.row.sender == msg.sender
+                        && e.raw == msg.message
+                })
+            {
+                continue;
+            }
+            self.sequence += 1;
+            let spans = format::spans(&msg.message);
+            let text = format::plain(&spans);
+            let peer = (msg.channel == Dm).then(|| {
+                msg.whisper_target
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or_else(|| msg.sender.clone())
+            });
+            let tag = format::tag(msg.tag);
+            let row = Row {
+                key: Id(self.sequence),
+                timestamp: Millis(msg.timestamp),
+                channel: msg.channel,
+                sender: msg.sender,
+                tag_color: tag
+                    .as_ref()
+                    .and_then(|_| format::color(msg.tag_color.as_deref())),
+                tag,
+                color: format::color(msg.color.as_deref()),
+                peer,
+                spans,
+                mention: msg.has_mention,
+                keyword: keyword(&self.keywords, &text),
+                playback,
+            };
+            let mut entry = Entry {
+                row,
+                raw: msg.message,
+                dot: false,
+                unread: false,
+                mention: false,
+                jumpable: false,
+            };
+            if !self.ignored(&entry.row) {
+                self.reveal(msg.channel);
+            }
+            if !playback {
+                self.echo(msg.channel, &text);
+                self.attention(time, &mut entry, effects);
+            }
+            self.rows.push_back(entry);
+            if self.rows.len() > 2000
+                && let Some(old) = self.rows.pop_front()
+                && old.row.key.0 <= prior
+                && !self.ignored(&old.row)
+            {
+                remove.push(old.row.key);
+            }
+        }
+        let mut append: Vec<_> = self
+            .rows
+            .iter()
+            .rev()
+            .take_while(|e| e.row.key.0 > prior)
+            .filter(|e| !self.ignored(&e.row))
+            .map(Entry::projected)
+            .collect();
+        append.reverse();
+        if !remove.is_empty() || !append.is_empty() {
+            effects.insert(0, update(UpdateBody::Feed { remove, append }));
+        }
+    }
+    fn attention(&mut self, time: Duration, entry: &mut Entry, effects: &mut Vec<Effect>) {
+        let row = &entry.row;
+        if self.ignored(row) || !self.visible(row.channel) {
+            return;
+        }
+        let covered = self.covers(row);
+        if covered {
+            effects.push(action(UiAction::Activity));
+        }
+        if row.channel == Alert {
+            if !covered {
+                effects.push(Effect::Alert(row.key));
+            }
+            return;
+        }
+        if let Some(peer) = &row.peer {
+            if !peer.trim().is_empty() {
+                self.set_peer(Some(peer.clone()), effects);
+            }
+            entry.unread = peer == &row.sender
+                && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
+                && self.own_name.as_ref() != Some(&row.sender);
+            return;
+        }
+        if self.own_name.as_ref() == Some(&row.sender) {
+            return;
+        }
+        entry.dot = self.dots && self.view != (View::Channel { id: row.channel });
+        if row.mention || row.keyword {
+            entry.mention = !covered;
+            effects.push(Effect::AutoAppear);
+            if self.sound
+                && self
+                    .last_ping
+                    .is_none_or(|last| time.saturating_sub(last) >= Duration::from_secs(3))
+            {
+                self.last_ping = Some(time);
+                effects.push(action(UiAction::Ping));
+            }
+        }
+    }
+}

@@ -1,0 +1,318 @@
+.tint {
+  color: color-mix(in srgb, var(--tint) calc(var(--tco-text-alpha) * 100%), transparent);
+}
+
+/* Tabs. Every item draws its part of the divider, so that the active tab stays open below. */
+.main-tabs {
+  container-type: inline-size;
+  display: flex;
+  flex: none;
+  height: 23px;
+  padding: 0;
+}
+.main-tabs-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.main-tabs-list::before {
+  flex: none;
+  width: 8px;
+  content: "";
+}
+.main-tabs-list::after {
+  flex: 1;
+  content: "";
+}
+.main-tabs-list::before, .main-tabs-list::after, .main-tabs .header-controls {
+  border-bottom: 1px solid var(--line);
+}
+.main-tabs .header-controls {
+  padding: 0 6px 0 4px;
+}
+.main-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  height: 23px;
+  margin: 0;
+  padding: 3px 9px 0 8px;
+  border: solid transparent;
+  border-width: 0 1px 1px;
+  border-bottom-color: var(--line);
+  background: none;
+  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.main-tab.active {
+  border-bottom-color: transparent;
+  color: var(--accent);
+}
+.main-tab.active::before {
+  position: absolute;
+  top: 3px;
+  right: -1px;
+  bottom: -1px;
+  left: -1px;
+  border: solid color-mix(in srgb, var(--tco-accent) 50%, transparent);
+  border-width: 1px 1px 0;
+  content: "";
+}
+@container (max-width: 380px) {
+  .main-tab {
+    padding-right: 6px;
+    padding-left: 5px;
+    letter-spacing: 0;
+  }
+  .server-count, .status-text {
+    display: none;
+  }
+  .header-button.offline {
+    color: #ffb000;
+  }
+}
+@container (max-width: 300px) {
+  .main-tab {
+    padding-right: 3px;
+    padding-left: 2px;
+    font-size: 11px;
+  }
+  .main-tabs-list::before {
+    width: 4px;
+  }
+  .main-tabs .header-controls {
+    padding: 0 2px 0 0;
+  }
+}
+.sub-tabs {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  height: 22px;
+  padding: 0 6px 0 16px;
+  overflow: auto hidden;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+  touch-action: none;
+}
+.sub-tab, .layout-button {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: bold;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sub-tab {
+  opacity: 0.72;
+}
+.sub-tab:hover, .sub-tab.active {
+  opacity: 1;
+}
+.sub-tab.active {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.drop-before {
+  box-shadow: -2px 0 var(--tco-accent);
+}
+.drop-after {
+  box-shadow: 2px 0 var(--tco-accent);
+}
+.layout-button {
+  color: var(--accent);
+}
+.badge {
+  display: inline-block;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--tco-accent);
+  color: rgb(var(--tco-bg));
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 14px;
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: none;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tco-accent);
+}
+
+/* Feed */
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.feed, .threads, .picker-grid, .suggestions, .composer textarea {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
+}
+.feed {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0;
+  overflow: hidden auto;
+  overflow-anchor: none;
+}
+.row {
+  padding: 1px 8px 1px 6px;
+  border-left: 2px solid transparent;
+  overflow-wrap: anywhere;
+}
+.row-marked {
+  border-color: var(--tco-accent);
+  background: color-mix(in srgb, var(--tco-accent) 7%, transparent);
+}
+.row > * {
+  margin-right: 0.25em;
+}
+.chip, .conversation button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: bold;
+}
+button.chip:hover {
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+}
+.time {
+  color: color-mix(in srgb, var(--tco-text) calc(var(--tco-text-alpha) * 60%), transparent);
+  font-size: 0.82em;
+}
+.tag {
+  font-size: 0.82em;
+  font-weight: bold;
+}
+.name {
+  border-radius: 2px;
+  cursor: pointer;
+}
+.name:hover, .name:focus-visible {
+  background: color-mix(in srgb, var(--tco-accent) 8%, transparent);
+  color: var(--tco-accent);
+}
+.body {
+  font-weight: 600;
+}
+.mention, .link {
+  color: var(--accent);
+  font-weight: bold;
+}
+.link {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.empty {
+  margin: 0;
+  padding: 24px 8px;
+  color: var(--accent);
+  text-align: center;
+}
+
+/* Whispers */
+.inbox {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px 8px 8px;
+}
+.search {
+  flex: none;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+}
+.search::placeholder, .composer textarea::placeholder {
+  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 78%), transparent);
+  opacity: 1;
+}
+.threads {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.thread {
+  display: block;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--tco-accent) 15%, transparent);
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.thread:hover {
+  background: color-mix(in srgb, var(--tco-accent) 8%, transparent);
+}
+.thread b {
+  color: var(--accent);
+}
+.thread-top {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.thread-top b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thread-top time {
+  flex: none;
+  margin-left: auto;
+  font-size: 11px;
+}
+.thread-preview {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversation {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 12px;
+}
+.conversation button {
+  flex: none;
+}
+.conversation b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

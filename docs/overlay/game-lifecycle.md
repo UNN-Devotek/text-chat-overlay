@@ -82,11 +82,11 @@ State must include
 - presentation (Hidden, Inactive, Active), collapsed, userHidden
 - committed gameRunning and gameFocused, pending candidates and counts
 - focus capability, same-output result (yes, no, unknown)
-- credential availability, last confirmed surface visibility and optional hide deadline.
+- last confirmed surface visibility and optional hide deadline.
 
 Initially use Starting, Hidden, unknown output, false flags, zero counts and no deadline. Collapse changes window geometry only. Explicit hide is session-local.
 
-Apply the first matching rule for each event. Automatic reevaluation runs only on a change of phase, committed presence, focus eligibility or committed focus. Repeated identical samples must leave manual recovery intact.
+Apply the first matching rule for each event. Automatic reevaluation runs only on a change of phase, committed presence, focus eligibility or committed focus. Repeated identical samples must leave manual recovery intact. During an output probe, retain the last confirmed output for visibility and withdraw special stacking.
 
 | Priority | Event or condition | Transition and effects |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Automatic eligibility must follow this order. No backend role or command may ove
 2. Otherwise, a running game or Setup qualifies.
 3. Ready without a game never qualifies.
 
-- Start in Setup if local action is required, otherwise Ready. Enter Ready before notifying. Transport loss never restarts onboarding.
+- Start in Setup if local action is required or no credential is stored, otherwise Ready. Enter Ready before notifying. Transport loss never restarts onboarding.
 - Reset or sign-out clears userHidden and returns to Setup.
 - Apply LIFE-017 before reevaluation. Start the [bridge](../bridge/server-bridge.md).
 - On exit apply LIFE-018, stop game work, clear stale focus and reevaluate. Publish local game state on both edges.
@@ -113,8 +113,8 @@ Automatic eligibility must follow this order. No backend role or command may ove
 
 ## Sampling budget
 
-- Start one worker immediately. Stop each pass at first hit. Space passes by at least 2500 ms. Skip busy ticks without catch-up.
-- Limit passes to 32768 entries and 250 ms checked between calls. Blocking calls can overrun these target budgets. Costs are unmeasured.
+- Start one worker immediately. Stop each pass at first hit. On Linux finish the pass, because launchers match before the game and input grab evidence needs all processes. Report the game before launchers. Space passes by at least 2500 ms. Skip busy ticks without catch-up.
+- Limit passes to 32768 entries, 8 MiB of command lines and 250 ms checked between calls. Blocking calls can overrun these target budgets. Costs are unmeasured.
 - Return errors for exhaustion or unavailable process lists. Apply LIFE-013.
 
 | Host | Presence implementation | Focus implementation |
@@ -132,7 +132,7 @@ Rust uses confirmed window events and committed presence.
 - First hide starts 20000 ms grace. Repeated hides never extend it.
 - Clear effective visibility only on matching expiry while still hidden.
 
-Demand requires usable credentials, no shutdown and either effective visibility or gameRunning.
+Lifecycle requests a socket while the game runs or the window is effectively visible, until shutdown. The session checks credential availability before connecting.
 
 - On demand, open one connection. Keep healthy connections. Retry only under the [API contract](../api/backend-api-spec.md).
 - When demand ends, cancel retries and close. Invalid credentials and Quit bypass grace.
@@ -158,7 +158,7 @@ Use Tauri 2 stable and v2 plugins from Rust. Webviews must have no direct lifecy
 | tauri-plugin-autostart | Rust owns registration on both platforms. The v2 plugin selects the AppImage path when available. Never register a temporary mount. Refresh enabled entries after a move. |
 | tauri tray-icon API | Keep the tray handle alive. Use menu order of LIFE-030 heading, Show, Hide, Focus to chat, LIFE-032 through LIFE-038 where applicable, Quit. Windows left click toggles. Default Linux tray events and tooltips are unreliable or unsupported. Use menu actions. GNOME may need AppIndicator support. Construction alone does not prove a visible host. Preserve second-launch recovery. |
 | tauri-plugin-notification | Use product icon and default sound where supported. Windows requires installed app support. Linux delivery depends on desktop service. Unsupported or denied notifications must not block transitions. Cross-platform desktop click callbacks are **Unverified**. Keep equivalent actions available in app and tray. |
-| Log file | One `log::Log` implementation writes the file with LIFE-047 naming and rotation. Accept only records whose target starts with the application crate name, because the WebSocket library logs whole frames at trace level. Set the `log` feature `release_max_level_debug`. Serialize writes. Log only timestamp, level, component, event, version, platform, state enums, counts, timings and safe error categories. Never log tokens, headers, frames, chat, names, paths, arguments, environment values or raw errors. Log failure must not terminate chat. |
+| Log file | One `log::Log` implementation writes the file with LIFE-047 naming and rotation. Accept only records whose target starts with the application crate name, because the WebSocket library logs whole frames at trace level. Set the `log` feature `release_max_level_debug`. Serialize writes. Write only the fixed event text, timestamp, level, component, version, platform and fields with an allowed name. Fields hold state enums, counts, timings and safe error categories. Replace formatted event text with its line number. Never log tokens, headers, frames, chat, names, paths, arguments, environment values or raw errors. Log failure must not terminate chat. |
 
 On normal exit the overlay must
 
@@ -167,6 +167,8 @@ On normal exit the overlay must
 3. Restore owned panel changes and pinning.
 4. Unload the KWin script and remove only overlay-owned KWin rules, allowing 5000 ms in total.
 5. Dispose of the tray last.
+
+When Windows ends the session, save bounds and settings before the exit event returns. The other steps are skipped.
 
 Crashes can bypass cleanup. Apply LIFE-056 before new changes. Record sanitized failure categories when possible. Never upload crash data.
 

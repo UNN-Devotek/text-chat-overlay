@@ -1,6 +1,23 @@
 {
   "identifier": "overlay",
-  "windows": ["overlay"],
-  "webviews": ["overlay"],
-  "permissions": []
+  "windows": [
+    "overlay"
+  ],
+  "webviews": [
+    "overlay"
+  ],
+  "permissions": [
+    "allow-subscribe",
+    "allow-account",
+    "allow-panel",
+    "allow-preferences",
+    "allow-binding",
+    "allow-navigate",
+    "allow-draft",
+    "allow-submit",
+    "allow-surface",
+    "allow-layout",
+    "allow-gesture",
+    "allow-open-link"
+  ]
 }

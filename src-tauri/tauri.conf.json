@@ -11,9 +11,11 @@
     "windows": [
       {
         "label": "overlay",
+        "create": false,
         "visible": false,
         "transparent": true,
         "decorations": false,
+        "shadow": false,
         "focus": false,
         "devtools": false
       }

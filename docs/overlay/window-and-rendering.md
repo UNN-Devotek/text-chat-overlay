@@ -122,7 +122,7 @@ Use [LIFE-014–016](game-lifecycle.md) for foreground sampling, fallback and fo
 Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native resize. Verify restored placement. Never call ClipCursor.
 
 - Guard visible style changes against Tao’s activating ShowWindow(SW_SHOW). Temporarily subclass the window to add SWP_NOACTIVATE to WM_WINDOWPOSCHANGING.
-- Within one guard call `set_focusable(false)`, `unminimize` if minimized, `show`, then restore `set_focusable`.
+- Within one guard call `set_focusable(false)`, `show`, `unminimize` if minimized, then restore `set_focusable`. In the other order Tao shows a hidden window, hides it and shows it again.
 
 - Raise with SetWindowPos(HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE). Tao skips repeated topmost requests.
 - Only while visible, install an out-of-context SetWinEventHook for EVENT_SYSTEM_FOREGROUND on the main thread.
@@ -142,7 +142,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 ### Linux
 
 - Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Unless user-set, set GDK_BACKEND=x11 before GTK or other threads. Preserve desktop and session identity.
-- Map passively with GTK set_focus_on_map(false). Never use Tauri window focus or cursor-ignore calls on Linux.
+- Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Never use Tauri window focus or cursor-ignore calls on Linux.
 - For either activation send `_NET_ACTIVE_WINDOW` to root with source 2 and current X server timestamp. Verify target XID via root property within 500 ms.
 
 **Chat key**
@@ -166,7 +166,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 - Probe Fallout76, Project76_GamePass or steam_app_1151340 geometry within 2 s. The KWin script compares outputs itself without probing.
 - Compare game-origin output to greatest overlay intersection in common coordinates. Resolve compositor output identities before comparing scaled XWayland and native geometry.
 - Withdraw special stacking on pending, unknown, ambiguous or failed probes. Ignore obsolete results.
-- Subscribe to monitor, game configure and overlay move completion events. Reconcile on launch, game exit and shutdown.
+- Subscribe to monitor and overlay move completion events. Compare the game window position with each [presence sample](game-lifecycle.md#sampling-budget). Reconcile on launch, game exit and shutdown.
 
 | Desktop | Required behavior |
 | --- | --- |
@@ -183,16 +183,16 @@ KWin 6.5+ supports `workspace.constrain(below, above)`. Preserve taskbar entry a
 1. After each map of the overlay write the bundled script to a private file, preceded by the process ID, the window class and a unique script name. Call `org.kde.kwin.Scripting.loadScript` at `/Scripting`, call `run` on `/Scripting/Script<id>`, then delete the file.
 2. Match by process ID and class. Keep fullscreen windows on its output below it only while the overlay is keep-above and neither window is hidden or minimized. Remove the constraint when any condition ends.
 3. Unload the script on unmap and on Quit. Finish unloading before the next load. Self-unload when the overlay window closes, when it finds no overlay within 3000 ms and when `workspace.constrain` is missing.
-4. After `run`, call `isScriptLoaded`. If the script is gone while the overlay is still mapped, use the window rule until the next launch.
-5. Send all calls to the bus owner found at the start, so that a restarted KWin never receives an old ID. Limit each call to 3000 ms and never start KWin through D-Bus. Refuse a script ID whose object existed before the load, because KWin can reuse IDs.
+4. After `run`, call `isScriptLoaded`. On the first load poll it for 500 ms, because KWin removes the script asynchronously. If the script is gone while the overlay is still in the same map, use the window rule until the next launch. After an unmap wait for the next map instead.
+5. Send all calls to the bus owner found at the start, so that a restarted KWin never receives an old ID. Limit each load or unload to 3000 ms in total and never start KWin through D-Bus. Refuse a script ID whose object existed before the load, because KWin can reuse IDs.
 
 #### KWin window rule
 
-Desired rule equals game running AND confirmed same output, independent of overlay visibility. Use kreadconfig6 and kwriteconfig6 with kwinrulesrc. Preserve unrelated groups, ordering and General/rules entries. Add one owned text-chat-overlay-keepabove group, update count, then call org.kde.KWin /KWin reconfigure via qdbus, qdbus6 or qdbus-qt6. Remove only that group and list entry when undesired. Reconcile stale state at startup and remove on quit.
+Desired rule equals game running AND confirmed same output, independent of overlay visibility. Use kreadconfig6 and kwriteconfig6 with kwinrulesrc. Preserve unrelated groups, ordering and General/rules entries. Add one owned text-chat-overlay-keepabove group, update count, then call org.kde.KWin /KWin reconfigure over D-Bus. Remove only that group and list entry when undesired. Reconcile stale state at startup and remove on quit.
 
 Set wmclass=text-chat-overlay, wmclassmatch=2, wmclasscomplete=false, above=true, aboverule=3, layer=overlay and layerrule=2. Test unintended matches, live reconfiguration and layer priority. Leave game rules untouched.
 
-Bound apply and removal to 8 s each and quit cleanup to 5 s. Serialize mutations, coalesce to latest desired state and verify readback. Retry after 2.5, 5, 10, 30 and 60 s. Cancel on target change. After the last failure retain ordinary stacking and offer manual import. Retry on the next game launch or output change.
+Bound apply and removal to 8 s each and quit cleanup to 5 s. The cleanup shares one deadline and removes the rule before it unloads the script, because the script also ends with the window. Serialize mutations, coalesce to latest desired state and verify readback. Retry after 2.5, 5, 10, 30 and 60 s. Cancel on target change. After the last failure retain ordinary stacking and offer manual import. Retry on the next game launch or output change.
 
 #### Plasma panels
 
@@ -215,7 +215,7 @@ Report fo76-running, no-protontricks, no-prefix, error or applied. If the second
 
 Persist desktop logical bounds. Use physical monitor rectangles for selection and monitor-relative offsets for conversion. Never scale a global desktop origin by a single factor. Keep fractional accumulated deltas until rounding the final rectangle.
 
-On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. Ignore echoes of owned writes. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. Invalidate old input regions.
+On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. For 500 ms after an owned write or after the window appears, ignore ordinary bounds that differ from the requested ones, then read the bounds once. Do not read the bounds of a hidden window. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. Invalidate old input regions.
 
 Drag only from the shell bar, designated chat drag areas and settings or onboarding headers. Exclude controls, editable content, no-drag regions, resize handles and backdrop surfaces. Expand a collapsed strip before anchoring. During resize hold the opposite edges fixed until clamping. End on release, cancel, lost capture or blur.
 
@@ -245,6 +245,7 @@ trait OverlayWindow {
     fn restore(&self) -> Result<(), WindowError>;
     fn toggle_maximize(&self) -> Result<(), WindowError>;
     fn set_topmost(&self, enabled: bool) -> Result<(), WindowError>;
+    fn set_focusable(&self, enabled: bool) -> Result<(), WindowError>;
     fn activate(&self, target: Target) -> Result<(), WindowError>;
     fn apply(&self, surface: InputSurface) -> Result<(), WindowError>;
 }
@@ -256,7 +257,7 @@ trait OutputStacking {
 }
 ```
 
-InputSurface selects empty, whole or regions. `activate` returns once the request is dispatched. The coordinator keeps the deadline and decides activated, denied, expired or superseded from later foreground samples. `ForegroundSampler` runs on a worker because its Linux helpers can block for 500 ms. KWin and Hyprland return verified stacking state. Propagate OS errors.
+InputSurface selects empty, whole or regions. Manual click-through makes the window not focusable. `activate` returns once the request is dispatched. The coordinator keeps the deadline and decides activated, denied, expired or superseded from later foreground samples. `ForegroundSampler` runs on a worker because its Linux helpers can block for 500 ms. KWin and Hyprland return verified stacking state. Propagate OS errors.
 
 ## Ranked feasibility spikes
 

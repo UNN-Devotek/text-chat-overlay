@@ -104,7 +104,7 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
-| SET-061 | Start with Windows · autoLaunch | Windows default on for installed, off for portable. Linux installer. | Use Start at login on both platforms per [LIFE-001, LIFE-002 and LIFE-034](../overlay/game-lifecycle.md). | Adapted | O/main.js isAutoLaunchEnabled |
+| SET-061 | Start with Windows · autoLaunch | Windows default on for installed, off for portable. Linux installer. | Keep autoLaunch null until the user chooses Start at login. Apply package defaults per [LIFE-001, LIFE-002 and LIFE-034](../overlay/game-lifecycle.md). | Adapted | O/main.js isAutoLaunchEnabled |
 | SET-062 | Click-through (always) · clickThrough | M bool false. Disables auto mode. | Keep session-only. | Parity | O/main.js rebuildTrayMenu |
 | SET-063 | Auto click-through (interactive on hover) · autoClickThrough | M bool false. Disable restores interactive mode. | Keep session-only. | Parity | O/main.js rebuildTrayMenu |
 | SET-064 | Start overlay (no game) · forceVisible | Privileged bypass. | Remove FCM role gate and override. | Dropped | O/main.js rebuildTrayMenu |
@@ -185,7 +185,7 @@ Rust must own all registrations through `global-hotkey` 0.8.0, on the threads na
 | Context | Required behavior |
 | --- | --- |
 | Game foreground | Register nonempty actions and saved preset accelerators. Manual hide must leave summon actions usable. |
-| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. Suspend conflicting navigation while a menu, picker or editor owns the key. |
+| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. An editor, menu or picker keeps Home, End, the arrows, Tab, Return, Backspace and Delete with any modifier. A menu or picker also keeps PageUp and PageDown. |
 | Another application foreground | Release all grabs. With no tray, keep only focus and toggle where supported, matching Electron recovery. Warn if these intercept input outside the game. |
 | Capture, rebind, reset, shutdown | Release suspended or obsolete grabs before replacement. On shutdown unregister all owned shortcuts. Recompute after focus, game, tray or configuration changes. Skip unchanged sets. |
 | No working summon route | Keep setup accessible. Restore on a second launch or tray Show. Do not strand the user behind a hidden window. |
@@ -193,7 +193,7 @@ Rust must own all registrations through `global-hotkey` 0.8.0, on the threads na
 Apply [lifecycle](../overlay/game-lifecycle.md) rules. Use Windows foreground process or stabilized Linux game focus. Fall back to game presence without detection or on unreadable Linux foreground. Ignore overlayOnly for settings, cycling and presets.
 
 - **Windows** uses RegisterHotKey. Treat a registered key as swallowed from ordinary game keyboard input while held by the overlay. Never promise pass-through. F12 is reserved for the debugger. **Unverified** whether each game input mode also observes raw events. Test with actual game focus before release.
-- **X11** uses passive root-window grabs. A conflicting grab may fail. Under XWayland these grabs apply to the X server receiving the events. Delivery depends on compositor routing and the game sharing that X server. **Unverified** across compositors and exclusive grabs.
+- **X11** uses passive root-window grabs. Each grabbed key sends the focused window a focus loss and a focus gain. Read the input focus of the X server instead of these events. A conflicting grab may fail. Under XWayland these grabs apply to the X server receiving the events. Delivery depends on compositor routing and the game sharing that X server. **Unverified** across compositors and exclusive grabs.
 - **Native Wayland** is not supported (WIN-042). Without XWayland show global actions as unavailable. Do not claim that an XWayland registration controls native clients.
 
 ### Migration precedence
@@ -202,7 +202,7 @@ Rust must use one schema version and default map. Default missing keys once. Ret
 
 ## Setup gates
 
-Setup works without the game. Back preserves unsaved choices. Closing early leaves onboarded false.
+Setup works without the game. Back preserves unsaved choices. Closing early hides the overlay and leaves onboarded false.
 
 1. **Sign in.** Offer **Sign in** and the accounts of the mod under the [account rules](../auth/auth-and-token-storage.md#account-and-session-states). Present IDs, source, expiry and availability only. Never advance without a usable account. A network outage alone must not erase setup.
 2. **Set up the server bridge.** Explain that only Local, Party and Server sends need the [bridge mod](../bridge/server-bridge.md#bridge-mod). Allow skipping.
@@ -251,7 +251,7 @@ struct Notifications { notify_keywords: Vec<String>, notify_sound_enabled: bool,
 struct Shortcuts { keybinds: BTreeMap<Action, Accelerator>, presets: [Preset; 8] }
 struct Preset { keybind: Accelerator, bounds: Option<Bounds> }
 struct Desktop {
-    auto_launch: bool, debug_logging: bool, kde_panel_hide_in_game: bool,
+    auto_launch: Option<bool>, debug_logging: bool, kde_panel_hide_in_game: bool,
     cursor_lock_prompted: bool,
 }
 struct Layout {

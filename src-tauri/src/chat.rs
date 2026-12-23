@@ -1,1 +1,342 @@
+mod feed;
+mod routes;
+mod send;
+#[cfg(test)]
+mod tests;
+mod views;
 
+use crate::{
+    format,
+    ids::{Channel, Id, Millis, Now},
+    ipc::types::{
+        Chat as Section, ChatSpan, Code, Draft, DraftEdit, Navigation, Route, Row,
+        Section as Change, Submission, Submit, Target, UiAction, UpdateBody, View,
+    },
+    relay::wire::{IncomingMessage, OutgoingMessage},
+    settings::model::{Group, Layout, Notifications},
+};
+pub use routes::page;
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    time::Duration,
+};
+
+pub enum Event {
+    Account {
+        generation: Id,
+        active: bool,
+    },
+    Settings {
+        layout: Box<Layout>,
+        notifications: Notifications,
+        dots: bool,
+    },
+    Connected {
+        account: Id,
+        socket: Id,
+        playback: Vec<IncomingMessage>,
+    },
+    Live {
+        socket: Id,
+        message: IncomingMessage,
+    },
+    Lost {
+        socket: Id,
+    },
+    Game(bool),
+    Bridge {
+        socket: Option<Id>,
+        own_name: Option<String>,
+        names: Vec<String>,
+        sendable: Vec<Channel>,
+    },
+    Navigate(Navigation),
+    Cycle {
+        backward: bool,
+    },
+    Global,
+    LastPublic,
+    JumpNext,
+    Edit(DraftEdit),
+    Submit(Submit),
+    Completed {
+        operation: Id,
+        result: Result<(), Code>,
+    },
+    Tick,
+}
+
+pub enum Effect {
+    Snapshot,
+    Update(Box<UpdateBody>),
+    Edited(Result<Draft, Code>),
+    Submitted(Result<Submission, Code>),
+
+    Write {
+        socket: Id,
+        operation: Id,
+        message: OutgoingMessage,
+    },
+    Open {
+        operation: Id,
+        target: Target,
+    },
+    Hide {
+        operation: Id,
+    },
+    ReturnFocus,
+    AutoAppear,
+    Save(Navigation),
+    InvalidNavigation,
+    Alert(Id),
+}
+
+struct Entry {
+    row: Row,
+    raw: String,
+    dot: bool,
+    unread: bool,
+    mention: bool,
+    jumpable: bool,
+}
+
+pub struct Chat {
+    account: Id,
+    active: bool,
+    socket: Option<Id>,
+    latest_socket: Option<Id>,
+    offline: Option<Duration>,
+    game: bool,
+    own_name: Option<String>,
+    observed: Vec<String>,
+    sendable: BTreeSet<Channel>,
+    revealed: BTreeSet<Channel>,
+    layout: Layout,
+    keywords: Vec<String>,
+    sound: bool,
+    dots: bool,
+    last_ping: Option<Duration>,
+    view: View,
+    public: View,
+    startup: bool,
+    rows: VecDeque<Entry>,
+    sequence: u64,
+    last_peer: Option<String>,
+    drafts: BTreeMap<View, String>,
+    outbox: send::Outbox,
+    operation: u64,
+}
+
+impl Default for Chat {
+    fn default() -> Self {
+        let global = View::Channel {
+            id: Channel::Global,
+        };
+        Self {
+            account: Id(0),
+            active: false,
+            socket: None,
+            latest_socket: None,
+            offline: None,
+            game: false,
+            own_name: None,
+            observed: Vec::new(),
+            sendable: BTreeSet::new(),
+            revealed: BTreeSet::new(),
+            layout: Layout::default(),
+            keywords: Vec::new(),
+            sound: false,
+            dots: true,
+            last_ping: None,
+            view: global.clone(),
+            public: global,
+            startup: true,
+            rows: VecDeque::new(),
+            sequence: 0,
+            last_peer: None,
+            drafts: BTreeMap::new(),
+            outbox: send::Outbox::default(),
+            operation: 0,
+        }
+    }
+}
+
+impl Chat {
+    pub fn section(&self) -> Section {
+        let mut dots = BTreeSet::new();
+        let mut mentions = Vec::new();
+        let mut unread = Vec::new();
+        for entry in &self.rows {
+            if entry.dot {
+                dots.insert(entry.row.channel);
+            }
+            if entry.mention {
+                mentions.push(entry.row.key);
+            }
+            if entry.unread {
+                unread.push(entry.row.key);
+            }
+        }
+        Section {
+            view: self.view.clone(),
+            dots: dots.into_iter().collect(),
+            mentions,
+            unread,
+            queued: self.outbox.len(),
+            revealed: self.revealed.iter().copied().collect(),
+        }
+    }
+    pub fn observed(&self) -> &[String] {
+        &self.observed
+    }
+
+    pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
+        if let Event::Account { generation, active } = event {
+            if generation < self.account || (generation == self.account && self.active == active) {
+                return vec![];
+            }
+            let cancel = self.outbox.submitting();
+            *self = Self {
+                account: generation,
+                active,
+                game: self.game,
+                operation: self.operation,
+                latest_socket: self.latest_socket,
+                ..Self::default()
+            };
+            let mut effects = vec![Effect::Snapshot];
+            if cancel {
+                effects.push(Effect::Submitted(Err(Code::Stale)));
+            }
+            return effects;
+        }
+        if let Event::Edit(DraftEdit { view, text }) = event {
+            if !self.active || !self.valid(&view) || matches!(view, View::Combined | View::Inbox) {
+                return vec![Effect::Edited(Err(Code::Invalid))];
+            }
+            self.store(&view, &text);
+            return vec![Effect::Edited(Ok(self.resolve(view, text).0))];
+        }
+        if matches!(event, Event::Tick) && self.outbox.len() == 0 {
+            self.expire(now.mono);
+            return vec![];
+        }
+        let before = self.section();
+        let mut effects = Vec::new();
+        let time = now.mono;
+        self.expire(time);
+        match event {
+            Event::Settings {
+                layout,
+                notifications,
+                dots,
+            } => {
+                self.settings(*layout, notifications, dots, &mut effects);
+            }
+            Event::Connected {
+                account,
+                socket,
+                playback,
+            } if self.active
+                && account == self.account
+                && self.socket.is_none()
+                && self.latest_socket.is_none_or(|s| s < socket) =>
+            {
+                self.socket = Some(socket);
+                self.latest_socket = Some(socket);
+                if self
+                    .offline
+                    .take()
+                    .is_some_and(|start| time.saturating_sub(start) > Duration::from_secs(30))
+                {
+                    effects.push(notice(Code::MissedMessages));
+                }
+                self.receive(time, playback, true, &mut effects);
+                self.flush(time, &mut effects);
+            }
+            Event::Live { socket, message } if Some(socket) == self.socket => {
+                self.receive(time, vec![message], false, &mut effects)
+            }
+            Event::Lost { socket } if Some(socket) == self.socket => {
+                self.socket = None;
+                self.offline = Some(time);
+                self.sendable.clear();
+                self.disconnect(&mut effects);
+            }
+            Event::Game(running) => {
+                self.game = running;
+                if !running {
+                    self.clear_bridge();
+                    self.purge_server(&mut effects);
+                }
+            }
+            Event::Bridge {
+                socket,
+                own_name,
+                names,
+                sendable,
+            } if self.active && self.game && (socket.is_none() || socket == self.socket) => {
+                self.clear_bridge();
+                if let Some(own) = own_name.filter(|n| !n.trim().is_empty()) {
+                    for name in std::iter::once(&own).chain(names.iter()) {
+                        if self.observed.len() == 24 {
+                            break;
+                        }
+                        if !name.trim().is_empty() && !self.observed.contains(name) {
+                            self.observed.push(name.clone());
+                        }
+                    }
+                    self.own_name = Some(own);
+                    if socket.is_some() {
+                        for id in sendable.into_iter().filter(|c| c.needs_game_context()) {
+                            self.sendable.insert(id);
+                            self.reveal(id);
+                        }
+                    }
+                }
+            }
+            Event::Navigate(nav) => self.navigate(nav, &mut effects),
+            Event::Cycle { backward } => self.cycle(backward),
+            Event::Global => self.select(self.fallback()),
+            Event::LastPublic => self.select(self.public.clone()),
+            Event::JumpNext => self.jump_next(&mut effects),
+            Event::Submit(input) => self.submit(time, input, &mut effects),
+            Event::Completed { operation, result } => {
+                self.complete(time, operation, result, &mut effects)
+            }
+            Event::Tick => self.flush(time, &mut effects),
+            _ => {}
+        }
+        let after = self.section();
+        if before != after && !effects.iter().any(|e| matches!(e, Effect::Snapshot)) {
+            let index = usize::from(
+                matches!(effects.first(), Some(Effect::Update(body)) if matches!(**body,UpdateBody::Feed{..})),
+            );
+            effects.insert(
+                index,
+                update(UpdateBody::State {
+                    change: Change::Chat(after),
+                }),
+            );
+        }
+        effects
+    }
+    fn clear_bridge(&mut self) {
+        self.own_name = None;
+        self.observed.clear();
+        self.sendable.clear();
+    }
+}
+fn notice(code: Code) -> Effect {
+    action(UiAction::Notice { code, verb: None })
+}
+
+fn update(body: UpdateBody) -> Effect {
+    Effect::Update(Box::new(body))
+}
+fn action(value: UiAction) -> Effect {
+    update(UpdateBody::Action { value })
+}
+fn reroute(value: Draft) -> Effect {
+    update(UpdateBody::Draft { value })
+}

@@ -44,16 +44,16 @@ The [current protocol](../api/backend-api-spec.md) registers players only throug
 | Channel | Sign-in page |
 | --- | --- |
 | Prod | Not set |
-| Dev | Build variable `TCO_DEV_SIGN_IN_URL` |
+| Dev | Build variable `TCO_DEV_SIGN_IN_URL`. Not set without `TCO_DEV_RELAY_URL`. |
 
 The address is fixed at compile time. A build without an address has no **Sign in** button and offers only accounts of the mod.
 
-1. **Sign in** creates a random `state` and a PKCE verifier from 32 random bytes each. It listens on `127.0.0.1` with a port chosen by the system and opens the page in the system browser with `redirect_uri`, `state` and an S256 `code_challenge`.
+1. **Sign in** creates a random `state` and a PKCE verifier from 32 random bytes each. It listens on `127.0.0.1` with a port chosen by the system and opens the page in the system browser with `redirect_uri`, `state`, `code_challenge` and `code_challenge_method=S256`.
 2. The player signs in on the page with Discord. The service must not offer Steam. A new player enters a name there. The in-game name from the bridge later [replaces it](../bridge/server-bridge.md#relay-requirements). The overlay neither sees nor stores the Discord account.
 3. The browser returns to `http://127.0.0.1:<port>/callback` with `code` and `state`. Accept one GET request with the matching `state`, answer with a bundled static page and close the listener. The same request with `error` instead of `code` ends the sign-in as failed. Answer every other request with status 404.
 4. Close the listener after 5 minutes, on Cancel, on a second **Sign in** and on Quit.
-5. Close the connection of the current account, if any. Open a new one and send `signIn` as the first message instead of `auth`. The 15-second authentication deadline applies. If the exchange fails, reconnect with the previous account.
-6. On `signedIn` save `credential.dat`, select the account and clear the signed-out flag. Continue as after `auth` and wait for `connected`. If saving fails, show **Refresh unsaved**.
+5. Close the connection of the current account, if any. Open a new one and send `signIn` as the first message instead of `auth`. The 15-second authentication deadline applies. Adopt and save a late renewal of the previous account. If the exchange fails, reconnect with the previous account.
+6. On `signedIn` wait for a running save of the previous account and hold further messages of the new connection. Then save `credential.dat`, select the account and clear the signed-out flag. Continue as after `auth` and wait for `connected`. If saving fails, show **Refresh unsaved**.
 
 Sign-in needs neither the game nor its folder. It must never block the main thread.
 
@@ -143,11 +143,12 @@ For a service account adopt a valid renewal in Rust immediately, then replace `c
 4. Refuse a read-only target. Create a unique `<file name>.tco.<pid>.<nonce>.tmp` beside the resolved file with `OpenOptions::new().write(true)` and `create_new(true)`. On Linux set `mode(0o600)`. Call `write_all`, `flush` and `sync_all`, then close the temporary file.
 5. Check that the installation, account generation and pending renewal are still current. A socket change must not cancel the save. Call `std::fs::rename(temp, resolved_target)` without unlinking the target.
    - On Windows retry only sharing violations or access denial, after 50, 150 and 300 ms, rechecking the same three values before each attempt.
+   - For the token file also compare its bytes with those of step 2 before each attempt. If they differ, restart from step 2, at most twice. A write between this check and the rename can still be lost, because the game takes no lock.
    - An account switch, sign-out or Quit must wait for the save worker to post its result before it changes the account generation. The main thread must not block on it.
-   - After rename, record the saved pair as the new baseline. On Linux sync the containing directory.
-6. Remove the temporary file on cancellation or failure. At startup remove stale siblings matching only the overlay's temporary naming pattern. On failure show **Refresh unsaved**, retain the renewal in Rust and retry from step 2 on request. Unchanged disk data must not roll back an unsaved renewal.
+   - After rename, record the saved pair as the new baseline. On Linux sync the containing directory. If that fails, log a warning without the path and keep the save.
+6. Remove the temporary file on cancellation or failure. At startup, and in the game folder after each discovery, remove stale siblings of other processes that match the overlay's temporary naming pattern. On failure show **Refresh unsaved**, retain the renewal in Rust and retry from step 2 on request. Unchanged disk data must not roll back an unsaved renewal.
 
-Rust 1.100.1 uses `rename` on Linux. Replacement is atomic and keeps the temporary file's permissions (owner read/write subject to the creation mask). On Windows Rust uses `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` with a `SetFileInformationByHandle` fallback on access denial that can bypass the read-only attribute. The sibling retains its creation ACL, normally inherited from the directory. Neither platform copies the replaced file's custom permissions. Replacing the resolved target keeps a symbolic link intact.
+Rust 1.100.1 uses `rename` on Linux. Replacement is atomic and keeps the temporary file's permissions (owner read/write subject to the creation mask). On Windows Rust uses `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` with a `SetFileInformationByHandle` fallback on access denial that can bypass the read-only attribute. The sibling retains its creation ACL, normally inherited from the directory. Neither platform copies the replaced file's custom permissions. Replacing the resolved target keeps a symbolic link intact. Refuse a link without a target.
 
 ## Tauri 2 trust boundary
 
@@ -180,7 +181,7 @@ Grant the single [overlay window](../overlay/window-and-rendering.md) and its we
 | Malicious chat or compromised webview | Escaped rendering and CSP limit script execution. Rust checks each request. A compromised webview can still invoke permitted actions. |
 | Credential disclosure through diagnostics | Fixed error categories and redacted secret formatting exclude token values. |
 | Late renewal after account switch | Account generation checks prevent stale callbacks from writing another account's token. |
-| Interrupted or concurrent save | Staging avoids truncating the live file. A mod edit between reread and rename can still be lost. |
+| Interrupted or concurrent save | Staging avoids truncating the live file. A mod edit between the last comparison and the rename can still be lost. |
 | Forged or intercepted browser return | Loopback address only, one accepted request, random `state` and PKCE. A code without the verifier is useless. |
 | Credential theft | Accepted risk for programs of the same user, which can read `credential.dat` and the plaintext mod file. File permissions protect against other users. On Windows a copied `credential.dat` is useless for another user or computer. |
 

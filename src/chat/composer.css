@@ -1,0 +1,228 @@
+.lower {
+  position: relative;
+  flex: none;
+}
+.jump {
+  display: block;
+  margin: 2px auto 4px;
+}
+.read-only {
+  margin: 0;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 12px;
+}
+.composer {
+  position: relative;
+  padding: 6px 0 8px;
+  border-top: 1px solid var(--line);
+}
+.composer-line {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+  padding: 0 8px;
+}
+.prompt {
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: bold;
+}
+.composer textarea {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  max-height: 90px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+.composer textarea.tint {
+  color: color-mix(in srgb, var(--tint) calc(var(--tco-text-alpha) * 100%), transparent);
+}
+.counter {
+  flex: none;
+  color: var(--accent);
+  font-size: 10px;
+}
+.counter-amber {
+  color: #ffb000;
+}
+.counter-red {
+  color: #ff4444;
+}
+.emoji-button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -3px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 16px;
+}
+.emoji-button:hover {
+  background: var(--hover);
+}
+.destination, .blocked {
+  padding: 0 8px 2px;
+  font-size: 11px;
+  font-weight: bold;
+}
+.blocked {
+  color: #ffb000;
+}
+.suggestions {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  max-height: 150px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  border: 1px solid var(--tco-accent);
+  border-width: 1px 0;
+  background: var(--opaque);
+  color: var(--tco-text);
+  list-style: none;
+}
+.suggestions li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  height: 24px;
+  padding: 3px 8px;
+  border-left: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.suggestions li[aria-selected="true"] {
+  border-color: var(--tco-accent);
+  background: var(--hover);
+}
+.suggestions b {
+  color: var(--tco-accent);
+  font-size: 13px;
+}
+.suggestions span {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+/* Emoji picker */
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 340px;
+  height: 360px;
+  padding: 8px;
+  overflow: hidden;
+}
+.picker-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.picker section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 32px);
+}
+.picker h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 0 2px;
+  color: var(--tco-accent);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.picker section button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 20px/32px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", emoji, sans-serif;
+}
+.picker section button:hover {
+  background: var(--hover);
+}
+
+/* Dialogs */
+.layout-dialog, .local-help {
+  width: 340px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.popup h2 {
+  margin: 0 0 4px;
+  color: var(--tco-accent);
+  font-size: 14px;
+}
+.popup p {
+  margin: 0 0 8px;
+}
+.layout-default, .layout-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 26px;
+}
+.layout-default {
+  justify-content: space-between;
+}
+.layout-row > :first-child {
+  flex: 1;
+}
+.layout-dialog select, .color-input {
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  background: rgb(var(--tco-bg));
+  color: var(--tco-text);
+}
+.layout-dialog input[type="checkbox"] {
+  margin: 0 6px 0 0;
+  accent-color: var(--tco-accent);
+}
+.color-input {
+  width: 72px;
+  font-size: 12px;
+}
+.color-input[aria-invalid="true"] {
+  border-color: #ff4444;
+}
+.button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.layout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.local-help dl {
+  margin: 0 0 8px;
+}
+.local-help dl div {
+  display: flex;
+  gap: 8px;
+}
+.local-help dt {
+  flex: 0 0 40%;
+  color: var(--tco-accent);
+}
+.local-help dd {
+  margin: 0;
+}

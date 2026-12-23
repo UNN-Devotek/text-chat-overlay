@@ -36,26 +36,41 @@ export function reduce(current: Projection | null, update: Update): Projection |
 export function createStore(backend: Backend) {
   let projection: Projection | null = null
   let stream = 0
+  let failed = false
   const listeners = new Set<() => void>()
   const actions = new Set<(action: UiAction) => void>()
 
-  function start() {
+  const notifyAll = () => listeners.forEach(notify => notify())
+
+  async function start() {
     const current = ++stream
-    return backend.subscribe(update => {
+    failed = false
+    notifyAll()
+    try {
+      await backend.subscribe(update => receive(current, update))
+    } catch {
       if (current !== stream) return
-      const next = reduce(projection, update)
-      if (next !== projection) {
-        projection = next
-        listeners.forEach(notify => notify())
-      }
-      if (update.kind === 'action' && update.accountGeneration === projection?.generation) {
-        actions.forEach(notify => notify(update.value))
-      }
-    })
+      failed = true
+      notifyAll()
+    }
+  }
+
+  function receive(current: number, update: Update) {
+    if (current !== stream) return
+    const next = reduce(projection, update)
+    if (next !== projection) {
+      projection = next
+      notifyAll()
+    }
+    if (update.kind === 'action' && update.accountGeneration === projection?.generation) {
+      actions.forEach(notify => notify(update.value))
+    }
   }
 
   return {
+    /** Never rejects. `failed` tells whether the page has no stream. */
     start,
+    failed: () => failed,
     get: () => projection,
     watch(notify: () => void) {
       listeners.add(notify)

@@ -1,0 +1,223 @@
+use std::{path::PathBuf, time::Duration};
+
+use gtk::gdk;
+use tauri::WebviewWindow;
+
+pub(in crate::app) use crate::platform::linux::session::Session;
+use crate::{
+    app::Poster,
+    platform::{
+        ForegroundSampler, GameDetector, OverlayWindow, Owner, PhysicalRect, WindowError,
+        linux::{
+            backend::select_backend,
+            detector::ProcfsDetector,
+            foreground::HelperSampler,
+            panels::spawn_panels,
+            reconciler::Reconciler,
+            stacking::{StackingReport, StackingTarget, spawn_stacking},
+            webview::{self, RendererExit},
+            window::X11Window,
+        },
+    },
+    window::{Host, Monitor},
+};
+
+pub(in crate::app) const HOST: Host = Host::Linux;
+pub(in crate::app) const FOREGROUND_INTERVAL: Duration = Duration::from_millis(300);
+pub(in crate::app) const MISSING_WEBVIEW: &str = "WebKitGTK 4.1 is not installed.";
+const STACKING_LIMIT: Duration = Duration::from_secs(5);
+const PANELS_LIMIT: Duration = Duration::from_secs(6);
+
+pub(in crate::app) fn select_session() -> Result<Session, WindowError> {
+    // SAFETY: `run` calls this first, before any thread starts.
+    unsafe { select_backend() }
+}
+
+pub(in crate::app) fn show_failure(message: String) {
+    eprintln!("{message}");
+}
+
+pub(in crate::app) fn detector() -> impl GameDetector {
+    ProcfsDetector::new("/proc")
+}
+
+pub(in crate::app) fn foreground_sampler(session: Session) -> Option<impl ForegroundSampler> {
+    HelperSampler::new(session)
+}
+
+pub(in crate::app) struct Surface {
+    pub(in crate::app) window: WebviewWindow,
+    overlay: X11Window,
+}
+
+impl Surface {
+    pub(in crate::app) fn new(
+        window: WebviewWindow,
+        session: Session,
+        poster: &Poster,
+    ) -> Result<Self, WindowError> {
+        let gone = |_| WindowError::NotFound;
+        let overlay = X11Window::new(window.gtk_window().map_err(gone)?, session)?;
+        let composited = overlay.is_composited();
+        if let Some(screen) = gdk::Screen::default() {
+            let poster = poster.clone();
+            screen.connect_monitors_changed(move |_| poster.post(super::Event::Displays.into()));
+        }
+        let poster = poster.clone();
+        window
+            .with_webview(move |webview| {
+                webview::configure(&webview.inner(), composited, session.wayland, move |exit| {
+                    let reloading = exit == RendererExit::Reloading;
+                    poster.post(super::Event::RendererExited { reloading }.into());
+                });
+            })
+            .map_err(gone)?;
+        Ok(Self { window, overlay })
+    }
+
+    pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {
+        &self.overlay
+    }
+
+    pub(in crate::app) fn is_focused(&self) -> bool {
+        self.overlay.has_input_focus().unwrap_or(false)
+    }
+
+    pub(in crate::app) fn foreground(&mut self) -> Result<Owner, WindowError> {
+        self.overlay.foreground()
+    }
+
+    /// The rectangle, and whether the window is maximized.
+    pub(in crate::app) fn placement(&self) -> Option<(PhysicalRect, bool)> {
+        let position = self.window.outer_position().ok()?;
+        let size = self.window.outer_size().ok()?;
+        let rect = PhysicalRect {
+            x: position.x,
+            y: position.y,
+            width: size.width,
+            height: size.height,
+        };
+        Some((rect, self.window.is_maximized().unwrap_or(false)))
+    }
+
+    /// The primary monitor comes first.
+    pub(in crate::app) fn monitors(&self) -> Vec<Monitor> {
+        let primary = self.window.primary_monitor().ok().flatten();
+        let primary = primary.map(|monitor| *monitor.position());
+        let mut monitors = self.window.available_monitors().unwrap_or_default();
+        monitors.sort_by_key(|monitor| Some(*monitor.position()) != primary);
+        monitors.iter().map(monitor).collect()
+    }
+
+    pub(in crate::app) fn game_origin(&self) -> Option<(i32, i32)> {
+        let rect = self.overlay.game_rect().ok()?;
+        Some((rect.x, rect.y))
+    }
+
+    /// True once the pointer gesture is over. Nothing reports its end.
+    pub(in crate::app) fn has_released_gesture(&self) -> bool {
+        !self.overlay.has_pressed_button()
+    }
+
+    /// The number of the current map. A window rule of the desktop applies to one map.
+    pub(in crate::app) fn mapping(&self) -> Option<u32> {
+        self.overlay.mapping()
+    }
+}
+
+fn monitor(monitor: &tauri::Monitor) -> Monitor {
+    let (position, size) = (monitor.position(), monitor.size());
+    let work = monitor.work_area();
+    Monitor {
+        physical: PhysicalRect {
+            x: position.x,
+            y: position.y,
+            width: size.width,
+            height: size.height,
+        },
+        work: PhysicalRect {
+            x: work.position.x,
+            y: work.position.y,
+            width: work.size.width,
+            height: work.size.height,
+        },
+        logical_origin: (position.x, position.y),
+        scale: monitor.scale_factor(),
+    }
+}
+
+/// Desktop settings that the overlay changes while the game runs.
+pub(in crate::app) struct Desktop {
+    stacking: Option<Reconciler<StackingTarget>>,
+    target: StackingTarget,
+    panels: Option<Reconciler<bool>>,
+    hides_panels: bool,
+}
+
+impl Desktop {
+    /// Also removes what a crash left behind.
+    pub(in crate::app) fn new(session: Session, surface: &Surface, record: PathBuf) -> Self {
+        let target = StackingTarget {
+            mapping: None,
+            shared_output: false,
+        };
+        let stacking = spawn_stacking(session, surface.overlay.live_mapping(), |report| {
+            if matches!(report, StackingReport::GaveUp(_)) {
+                log::warn!("stacking above the game unavailable");
+            }
+        });
+        let stacking = stacking.unwrap_or_else(|_| {
+            log::warn!("desktop stacking service unavailable");
+            None
+        });
+        if let Some(stacking) = &stacking {
+            stacking.set(target);
+        }
+        let panels = session.plasma.then(|| {
+            spawn_panels(record, |result| {
+                if result.is_err() {
+                    log::warn!("panel change failed");
+                }
+            })
+        });
+        if let Some(panels) = &panels {
+            panels.set(false);
+        }
+        Self {
+            stacking,
+            target,
+            panels,
+            hides_panels: false,
+        }
+    }
+
+    pub(in crate::app) fn update(&mut self, surface: &Surface, elevated: bool, hides_panels: bool) {
+        let target = StackingTarget {
+            mapping: surface.mapping(),
+            shared_output: elevated,
+        };
+        if self.target != target {
+            self.target = target;
+            if let Some(stacking) = &self.stacking {
+                stacking.set(target);
+            }
+        }
+        if self.hides_panels != hides_panels {
+            self.hides_panels = hides_panels;
+            if let Some(panels) = &self.panels {
+                panels.set(hides_panels);
+            }
+        }
+    }
+
+    /// Blocks until the desktop is restored or the time limits pass.
+    pub(in crate::app) fn restore(self) {
+        let panels = self.panels.is_none_or(|panels| panels.stop(PANELS_LIMIT));
+        let stacking = self
+            .stacking
+            .is_none_or(|stacking| stacking.stop(STACKING_LIMIT));
+        if !panels || !stacking {
+            log::warn!("desktop not restored in time");
+        }
+    }
+}

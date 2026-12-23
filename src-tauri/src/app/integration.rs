@@ -1,0 +1,213 @@
+use std::sync::Arc;
+
+use tauri::AppHandle;
+
+use super::{App, Event};
+use crate::{
+    desktop::{
+        autostart,
+        notifications::{self, Notice},
+        opener,
+        tray::{Action, State, Tray},
+    },
+    ipc::types::{Code, PointerMode},
+    lifecycle, window,
+};
+
+/// Tray, notifications and start at login.
+#[derive(Default)]
+pub(super) struct Integration {
+    tray: Option<Tray>,
+    /// None when the menu can differ from the state.
+    shown: Option<State>,
+    /// None where the package cannot start at login.
+    login: Option<bool>,
+    #[cfg(target_os = "linux")]
+    repairs_cursor: bool,
+}
+
+impl Integration {
+    pub(super) fn install(app: &AppHandle) -> Self {
+        let tray = Tray::install(app, State::default(), dispatch());
+        if notifications::listen(app, dispatch()).is_err() {
+            log::warn!("notification clicks unavailable");
+        }
+        Self {
+            tray,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn has_tray(&self) -> bool {
+        self.tray.is_some()
+    }
+
+    pub(super) fn dispose(&mut self) {
+        self.tray = None;
+    }
+}
+
+pub(super) fn dispatch() -> crate::desktop::tray::Dispatch {
+    Arc::new(|action| super::post(Event::Tray(action)))
+}
+
+impl App {
+    pub(super) fn tray(&mut self, action: Action) {
+        let pointer = self.window.projection(true).pointer;
+        let toggled = |mode| match pointer == mode {
+            true => PointerMode::Normal,
+            false => mode,
+        };
+        match action {
+            Action::Show => self.lifecycle(lifecycle::Event::TrayShow),
+            Action::Hide => self.lifecycle(lifecycle::Event::Hide),
+            Action::Focus => self.lifecycle(lifecycle::Event::Focus),
+            Action::Toggle => self.lifecycle(lifecycle::Event::Toggle),
+            Action::SecondLaunch => self.lifecycle(lifecycle::Event::SecondLaunch),
+            Action::Quit => self.lifecycle(lifecycle::Event::Quit),
+            Action::ClickThrough => {
+                self.window(window::Event::Pointer(toggled(PointerMode::Manual)));
+            }
+            Action::AutoClickThrough => {
+                self.window(window::Event::Pointer(toggled(PointerMode::Automatic)));
+            }
+            Action::Login => {
+                let login = !self.integration.login.unwrap_or_default();
+                self.change_desktop(|desktop| desktop.auto_launch = Some(login));
+                self.apply_login();
+            }
+            Action::PanelHide => {
+                self.change_desktop(|desktop| desktop.kde_panel_hide_in_game ^= true);
+            }
+            Action::Debug => self.change_desktop(|desktop| desktop.debug_logging ^= true),
+            Action::CursorFix => self.repair_cursor(),
+            Action::Logs => {
+                let app = self.handle.clone();
+                let logs = self.profile.logs().to_owned();
+                tauri::async_runtime::spawn_blocking(move || {
+                    if opener::open_folder(&app, &logs).is_err() {
+                        log::warn!("log folder not opened");
+                    }
+                });
+            }
+        }
+        // The system changes the check mark of a selected entry itself.
+        self.integration.shown = None;
+    }
+
+    pub(super) fn refresh_tray(&mut self) {
+        let desktop = self.settings.settings().desktop;
+        let pointer = self.window.projection(true).pointer;
+        let state = State {
+            click_through: pointer == PointerMode::Manual,
+            automatic: pointer == PointerMode::Automatic,
+            login: self.integration.login,
+            panel_hide: desktop.kde_panel_hide_in_game,
+            debug: desktop.debug_logging,
+        };
+        if self.integration.shown.replace(state) == Some(state) {
+            return;
+        }
+        if let Some(tray) = &self.integration.tray
+            && tray.refresh(state).is_err()
+        {
+            log::warn!("tray refresh failed");
+        }
+    }
+
+    pub(super) fn apply_login(&self) {
+        let app = self.handle.clone();
+        let saved = self.settings.settings().desktop.auto_launch;
+        self.poster
+            .work(move || Event::LoginApplied(autostart::reconcile(&app, saved)));
+    }
+
+    pub(super) fn login_applied(&mut self, result: Result<Option<bool>, Code>) {
+        match result {
+            Ok(login) => self.integration.login = login,
+            Err(code) => {
+                log::warn!("start at login not changed");
+                self.notice(code);
+            }
+        }
+        self.integration.shown = None;
+    }
+
+    /// Blocks for up to a second on some desktops, so it runs on a worker.
+    pub(super) fn show_notice(&self, notice: Notice) {
+        let app = self.handle.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if notice.show(&app).is_err() {
+                log::warn!("notification not shown");
+            }
+        });
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod cursor {
+    use super::*;
+    use crate::{
+        app::native,
+        platform::linux::cursor_lock::{self, RepairOutcome},
+        storage::installations,
+    };
+
+    impl App {
+        /// Offers the repair once, after a game exit on Wayland.
+        pub(in crate::app) fn offer_cursor_repair(&mut self) {
+            if !self.host_session.wayland || self.settings.settings().desktop.cursor_lock_prompted {
+                return;
+            }
+            let poster = self.poster.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Some(lock) = cursor_lock::inspect(&installations::steam_roots()) {
+                    let missing = !lock.is_complete();
+                    poster.post(Event::CursorInspected { missing });
+                }
+            });
+        }
+
+        pub(in crate::app) fn cursor_inspected(&mut self, missing: bool) {
+            self.change_desktop(|desktop| desktop.cursor_lock_prompted = true);
+            if missing {
+                self.show_notice(Notice::Cursor);
+            }
+        }
+
+        pub(in crate::app) fn repair_cursor(&mut self) {
+            if std::mem::replace(&mut self.integration.repairs_cursor, true) {
+                return;
+            }
+            self.poster.work(|| {
+                let mut detector = native::detector();
+                let outcome = cursor_lock::repair(&installations::steam_roots(), &mut detector);
+                Event::CursorRepaired(describe(outcome))
+            });
+        }
+
+        pub(in crate::app) fn cursor_repaired(&mut self, result: &'static str) {
+            self.integration.repairs_cursor = false;
+            self.show_notice(Notice::CursorRepair(result));
+        }
+    }
+
+    fn describe(outcome: RepairOutcome) -> &'static str {
+        match outcome {
+            RepairOutcome::Applied => "The cursor lock fix is applied. Start Fallout 76 again.",
+            RepairOutcome::GameRunning => "Close Fallout 76 first, then try again.",
+            RepairOutcome::NoProtontricks => "Install protontricks first, then try again.",
+            RepairOutcome::NoPrefix => "Start Fallout 76 once through Steam, then try again.",
+            RepairOutcome::Partial => "Only a part of the fix is applied. Try again.",
+            RepairOutcome::Failed => "The fix failed. Your game files are unchanged.",
+        }
+    }
+}
+
+#[cfg(windows)]
+impl App {
+    pub(super) fn offer_cursor_repair(&mut self) {}
+
+    /// The Windows tray has no such entry.
+    fn repair_cursor(&mut self) {}
+}

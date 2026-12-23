@@ -1,0 +1,189 @@
+import {
+  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref,
+} from 'react'
+import { useProjection, useStore } from '../ipc/store'
+import type { Submission, View } from '../ipc/types'
+import { visualRect } from '../shell/geometry'
+import type { Anchor } from '../shell/Popup'
+import { useShell } from '../shell/surface'
+import { NAMES, blockedReason, channelColor, layoutOf } from './channels'
+import { readable, usePalette } from './contrast'
+import { useDraft, useDrafts } from './drafts'
+import { EmojiPicker } from './EmojiPicker'
+import { tint } from './FeedRow'
+import { alarmFrom, mentionInsert, replyText, suggest, warnFrom, type Suggestion } from './suggestions'
+import { SuggestionList } from './SuggestionList'
+
+const MAX_HEIGHT = 90
+
+export type ComposerHandle = { mention: (name: string) => void, reply: (name: string) => void }
+type Props = {
+  view: Extract<View, { kind: 'channel' | 'whisper' }>
+  ref: Ref<ComposerHandle>
+  onResult: (result: Submission) => void
+  onEmoji: (emoji: string) => void
+}
+
+/** Edits through the browser keep the undo history. */
+function replaceSelection(input: HTMLTextAreaElement, text: string) {
+  input.focus({ preventScroll: true })
+  if (document.execCommand?.('insertText', false, text)) return
+  input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end')
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** The line keeps its height while it is measured, because a taller feed would lose its scroll position. */
+function fitHeight(input: HTMLTextAreaElement) {
+  const line = input.parentElement!
+  line.style.height = `${line.offsetHeight}px`
+  input.style.height = '0'
+  input.style.height = `${Math.min(MAX_HEIGHT, input.scrollHeight)}px`
+  line.style.height = ''
+}
+
+export function Composer({ view, ref, onResult, onEmoji }: Props) {
+  const store = useStore()
+  const { report } = useShell()
+  const drafts = useDrafts()
+  const entry = useDraft(view)
+  const layout = useProjection(({ state }) => layoutOf(state))
+  const running = useProjection(({ state }) => state.window)
+  const bridge = useProjection(({ state }) => state.bridge)
+  const signedIn = useProjection(({ state }) => state.account.selected !== null)
+  const palette = usePalette()
+  const input = useRef<HTMLTextAreaElement>(null)
+  const emoji = useRef<HTMLButtonElement>(null)
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
+  const [selected, setSelected] = useState(0)
+  const [picker, setPicker] = useState<Anchor | null>(null)
+
+  const text = entry?.text ?? ''
+  const home = view.kind === 'whisper' ? 8 : view.id
+  const route = entry?.route?.route
+  const target = route && 'channel' in route ? route : null
+  const channel = target?.channel ?? home
+  const redirected = target !== null && text !== '' && channel !== home
+  const limit = entry?.route?.limit ?? Infinity
+  const used = entry?.route?.text === text ? entry.route.used : [...text].length
+  const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel
+  const blocked = blockedReason(attempted, { window: running, bridge })
+
+  // Undo must never bring back the text of another conversation.
+  useLayoutEffect(() => {
+    input.current!.value = '\n'
+    input.current!.value = ''
+    setSuggestion(null)
+  }, [view])
+
+  // Runs before the browser paints, and writes only text that did not come from this input.
+  useLayoutEffect(() => {
+    const element = input.current!
+    if (element.value !== text) {
+      element.value = text
+      element.setSelectionRange(text.length, text.length)
+    }
+    fitHeight(element)
+  }, [text, view])
+
+  // A hidden window has no width, and each width wraps the text differently.
+  useEffect(() => {
+    const fit = () => fitHeight(input.current!)
+    addEventListener('resize', fit)
+    return () => removeEventListener('resize', fit)
+  }, [])
+
+  function refreshSuggestion(element: HTMLTextAreaElement) {
+    const caret = element.selectionStart
+    const next = caret === element.selectionEnd ? suggest(element.value, caret, store.get()!.rows) : null
+    setSuggestion(next)
+    setSelected(next?.initial ?? 0)
+  }
+  function complete(index: number) {
+    const element = input.current!
+    if (!suggestion) return
+    element.setSelectionRange(suggestion.start, suggestion.end)
+    replaceSelection(element, `${suggestion.choices[index].value} `)
+    setSuggestion(null)
+  }
+  async function submit() {
+    try {
+      const result = await drafts.submit(view)
+      if (result) onResult(result)
+    } catch (fault) {
+      report(fault)
+    }
+  }
+  function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.nativeEvent.isComposing) return
+    const { key } = event
+    if (suggestion) {
+      const count = suggestion.choices.length
+      const step = { ArrowDown: 1, ArrowUp: -1 }[key]
+      if (step) setSelected((selected + step + count) % count)
+      else if (key === 'Tab' || (key === 'Enter' && !event.shiftKey)) complete(selected)
+      else if (key === 'Escape') setSuggestion(null)
+      else return
+      event.preventDefault()
+      return
+    }
+    if (key !== 'Enter' || event.shiftKey) return
+    event.preventDefault()
+    if (!event.repeat) void submit()
+  }
+
+  useImperativeHandle(ref, () => ({
+    mention(name) {
+      const element = input.current!
+      replaceSelection(element, mentionInsert(element.value, element.selectionStart, name))
+    },
+    reply(name) {
+      const element = input.current!
+      const { selectionStart, selectionEnd, value } = element
+      const added = replyText(value, name).length - value.length
+      if (added) {
+        element.setSelectionRange(0, 0)
+        replaceSelection(element, `@${name} `)
+      }
+      element.focus({ preventScroll: true })
+      element.setSelectionRange(selectionStart + added, selectionEnd + added)
+    },
+  }), [])
+
+  const color = readable(channelColor(channel, layout), palette)
+  const level = used >= alarmFrom(limit) ? ' counter-red' : used >= warnFrom(limit) ? ' counter-amber' : ''
+  return (
+    <div className="composer">
+      {suggestion && <SuggestionList {...suggestion} selected={selected} onSelect={setSelected} onChoose={complete} />}
+      {redirected && (
+        <div className="destination tint" style={tint(color)}>
+          {target.kind === 'command' ? 'Command to' : 'To'} {target.peer ?? NAMES[channel]}
+        </div>
+      )}
+      {blocked && <div className="blocked">{blocked}</div>}
+      <div className="composer-line">
+        <span className="prompt" aria-hidden="true">&gt;</span>
+        <textarea ref={input} data-composer="" className={redirected ? 'tint' : undefined} style={tint(color)} rows={1}
+          aria-label={`Message to ${view.kind === 'whisper' ? view.peer : NAMES[home]}`} disabled={!signedIn}
+          placeholder={signedIn ? 'Type a message...' : 'Sign in to chat.'} defaultValue=""
+          onInput={event => {
+            drafts.edit(view, event.currentTarget.value)
+            refreshSuggestion(event.currentTarget)
+          }}
+          onBlur={() => setSuggestion(null)} onKeyDown={keyDown} />
+        {text !== '' && limit !== Infinity && (
+          <span className={`counter${level}`}>{used}/{limit}{used > limit && ` (${used - limit} over)`}</span>
+        )}
+        <button ref={emoji} type="button" className="emoji-button" title="Emoji" aria-label="Emoji" disabled={!signedIn}
+          onClick={() => {
+            const { right, top } = visualRect(emoji.current!)
+            setPicker(picker ? null : { x: right, y: top - 4, alignX: 'end', alignY: 'above' })
+          }}>☢</button>
+      </div>
+      {picker && <EmojiPicker at={picker} opener={emoji.current} onClose={() => setPicker(null)} onChoose={value => {
+        setPicker(null)
+        replaceSelection(input.current!, value)
+        onEmoji(value)
+      }} />}
+    </div>
+  )
+}
