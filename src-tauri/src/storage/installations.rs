@@ -277,13 +277,12 @@ mod tests {
             .collect()
     }
 
-    #[cfg(unix)]
     #[test]
     fn finds_the_game_in_every_steam_library() {
         let dir = TestDir::new();
         let steam = dir.0.join("steam");
-        let other = dir.0.join("other \"disk\"");
-        let escaped = other.to_str().unwrap().replace('"', "\\\"");
+        let other = dir.0.join("other");
+        let escaped = other.to_str().unwrap().replace('\\', r"\\");
         dir.write(
             "steam/steamapps/libraryfolders.vdf",
             &format!(
@@ -329,10 +328,11 @@ mod tests {
     #[test]
     fn unescapes_a_path_once() {
         assert_eq!(
-            parse_pairs(r#""path" "D:\\\\new\\Games" "bare" "E:\Games""#),
+            parse_pairs(r#""path" "D:\\\\new\\Games" "bare" "E:\Games" "label" "a \"b\"""#),
             [
                 ("path".into(), r"D:\\new\Games".into()),
-                ("bare".into(), r"E:\Games".into())
+                ("bare".into(), r"E:\Games".into()),
+                ("label".into(), "a \"b\"".into())
             ]
         );
     }
