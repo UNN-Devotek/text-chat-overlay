@@ -53,8 +53,17 @@ pub fn color(value: Option<&str>) -> Option<Rgb> {
     value?.parse().ok()
 }
 
+fn directional(c: char) -> bool {
+    matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'|'\u{200e}'|'\u{200f}'|'\u{061c}')
+}
+
+pub fn display_text(mut value: String) -> String {
+    value.retain(|c| !directional(c));
+    value
+}
+
 pub fn tag(value: Option<String>) -> Option<String> {
-    value.filter(|s| !s.trim().is_empty())
+    value.map(display_text).filter(|s| !s.trim().is_empty())
 }
 
 pub fn spans(message: &str) -> Vec<ChatSpan> {
@@ -65,7 +74,7 @@ pub fn spans(message: &str) -> Vec<ChatSpan> {
     tokenizer.end();
     let text = tokenizer.sink.0.into_inner().text;
     let mut result = Vec::new();
-    for (i, line) in text.split(['\n', '\r']).enumerate() {
+    for (i, line) in text.replace("\r\n", "\n").split(['\n', '\r']).enumerate() {
         if i > 0 {
             result.push(ChatSpan::Break);
         }
@@ -157,7 +166,7 @@ fn push_text(value: &str, out: &mut Vec<ChatSpan>) {
     if !value.is_empty() {
         let value = value
             .chars()
-            .filter(|c| !c.is_control() || *c == '\t')
+            .filter(|c| !directional(*c) && (!c.is_control() || *c == '\t'))
             .collect::<String>();
         if !value.is_empty() {
             out.push(ChatSpan::Text { value });
@@ -165,26 +174,35 @@ fn push_text(value: &str, out: &mut Vec<ChatSpan>) {
     }
 }
 
-pub fn link_label(url: &str) -> Option<String> {
-    if url
+pub fn web_url(input: &str) -> Option<url::Url> {
+    if input
         .chars()
-        .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+        .any(|c| directional(c) || c.is_control() || c.is_whitespace() || c == '\\')
     {
         return None;
     }
-    let (scheme, rest) = url.split_once("://")?;
+    let (scheme, rest) = input.split_once("://")?;
     if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
         return None;
     }
     let authority = rest.split(['/', '?', '#']).next()?;
-    if authority.is_empty() || authority.contains('@') {
+    if authority.is_empty() || authority.contains(['@', '%']) {
         return None;
     }
-    let host = hostname(url)?;
-    let host = host.strip_prefix("www.").unwrap_or(&host);
-    let path = &rest[authority.len()..];
+    let parsed = url::Url::parse(input).ok()?;
+    (parsed.has_host() && parsed.username().is_empty() && parsed.password().is_none())
+        .then_some(parsed)
+}
+
+pub fn link_label(url: &str) -> Option<String> {
+    let parsed = web_url(url)?;
+    let host = parsed.host_str()?;
+    let host = host
+        .strip_prefix("www.")
+        .filter(|s| !s.is_empty())
+        .unwrap_or(host);
     let mut label = host.to_owned();
-    if !path.is_empty() && path != "/" {
+    if parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some() {
         label.push_str("/…");
     }
     if label.chars().count() > 32 {
@@ -192,23 +210,6 @@ pub fn link_label(url: &str) -> Option<String> {
         label.push('…');
     }
     Some(label)
-}
-
-#[cfg(feature = "desktop")]
-fn hostname(url: &str) -> Option<String> {
-    Some(tauri::Url::parse(url).ok()?.host_str()?.to_owned())
-}
-
-#[cfg(not(feature = "desktop"))]
-fn hostname(url: &str) -> Option<String> {
-    use tokio_tungstenite::tungstenite::http::Uri;
-    let uri = url.parse::<Uri>().ok()?;
-    let host = uri.host()?;
-    let port = uri.authority()?.as_str().strip_prefix(host)?;
-    if host.is_empty() || host.contains('%') || (!port.is_empty() && uri.port_u16().is_none()) {
-        return None;
-    }
-    Some(host.to_ascii_lowercase())
 }
 
 #[cfg(test)]
@@ -235,6 +236,25 @@ mod tests {
         assert!(plain(&body).contains("2. "));
         for url in ["javascript:x", "https:///a", "http://@host", "http://a\0b"] {
             assert!(link_label(url).is_none());
+        }
+    }
+
+    #[test]
+    fn references_controls_and_url_labels() {
+        assert_eq!(plain(&spans("a&#13;&#10;b&#13;c")), "a\nb\nc");
+        assert_eq!(link_label("https://www./a").as_deref(), Some("www./…"));
+        assert_eq!(link_label("https://www.").as_deref(), Some("www."));
+        assert_eq!(
+            link_label("https://host.test#anchor").as_deref(),
+            Some("host.test/…")
+        );
+        assert!(
+            matches!(&spans("https://host.test/café#part")[0],ChatSpan::Link{url,..} if url.ends_with("café#part"))
+        );
+        for c in "\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}\u{200e}\u{200f}\u{061c}".chars(){
+            let url=format!("https://host.test/{c}x");
+            assert!(web_url(&url).is_none());
+            assert!(matches!(spans(&url).as_slice(),[ChatSpan::Text{value}] if value=="https://host.test/x"));
         }
     }
 }

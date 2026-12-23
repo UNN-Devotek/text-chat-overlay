@@ -1,0 +1,133 @@
+use super::*;
+
+pub(super) fn has_notice(effects: &[Effect], expected: Code) -> bool {
+    effects.iter().any(|effect|matches!(effect,Effect::Update(body) if matches!(**body,UpdateBody::Action{value:UiAction::Notice{code,..}} if code==expected)))
+}
+
+#[test]
+fn lost_flush_restores_draft_without_retry_or_expiring_in_flight() {
+    let mut c = account();
+    c.handle(now(0), submit(&c, "first"));
+    c.handle(now(1), submit(&c, "second"));
+    let effects = c.handle(now(2), connect(1, vec![]));
+    let (op, _) = written(&effects);
+    let expiry = c.next_deadline().unwrap();
+    assert!(expiry > now(301).mono);
+    c.handle(
+        Now {
+            mono: expiry,
+            ..now(301)
+        },
+        Event::Tick,
+    );
+    assert_eq!(c.section().queued, 1);
+    assert_eq!(c.next_deadline(), None);
+    let effects = c.handle(now(302), lost());
+    assert!(has_notice(&effects, Code::DeliveryUnconfirmed));
+    assert_eq!(c.draft(&c.view).text, "first");
+    assert_eq!(c.section().queued, 0);
+    assert!(c.handle(now(303), done(op)).is_empty());
+}
+
+#[test]
+fn outage_notice_only_after_thirty_seconds() {
+    let mut c = account();
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(1), lost());
+    assert!(!has_notice(
+        &c.handle(now(31), connect(2, vec![])),
+        Code::MissedMessages
+    ));
+    c.handle(now(32), Event::Lost { socket: Id(2) });
+    assert!(has_notice(
+        &c.handle(now(63), connect(3, vec![])),
+        Code::MissedMessages
+    ));
+}
+
+#[test]
+fn ignored_game_row_reveals_on_unignore_and_links_require_visible_row() {
+    let mut c = account();
+    let mut layout = Layout {
+        default_key: Some(Server),
+        ..Default::default()
+    };
+    layout.ignored_senders.insert("Peer".into());
+    c.handle(now(0), settings(layout.clone()));
+    c.handle(
+        now(1),
+        connect(1, vec![msg(Server, "https://example.org/path")]),
+    );
+    assert!(c.section().revealed.is_empty());
+    assert_eq!(c.view, View::Channel { id: Global });
+    assert_eq!(c.link(Id(1), 0), None);
+    layout.ignored_senders.clear();
+    c.handle(now(2), settings(layout));
+    assert_eq!(c.view, View::Channel { id: Server });
+    assert_eq!(c.link(Id(1), 0), Some("https://example.org/path"));
+    assert_eq!(c.link(Id(1), 1), None);
+    assert_eq!(c.link(Id(2), 0), None);
+}
+
+#[test]
+fn display_strips_directional_controls_without_merging_identities() {
+    let mut c = account();
+    c.handle(now(0), connect(1, vec![]));
+    let mut dm = msg(Dm, "ok");
+    dm.sender = "Pe\u{202e}er".into();
+    dm.tag = Some("A\u{200f}B".into());
+    let effects = c.handle(now(1), live(dm.clone()));
+    assert!(
+        matches!(&effects[0],Effect::Update(body) if matches!(&**body,UpdateBody::Feed{append,..} if append[0].sender=="Peer"))
+    );
+    let row = &c.rows()[0];
+    assert_eq!(row.tag.as_deref(), Some("AB"));
+    assert_eq!(row.peer.as_ref(), Some(&dm.sender));
+    let view = c.view.clone();
+    c.handle(
+        now(2),
+        Event::Edit(DraftEdit {
+            view: view.clone(),
+            text: "/re hi".into(),
+        }),
+    );
+    assert!(matches!(c.draft(&view).route,Route::Message{peer:Some(peer),..} if peer==dm.sender));
+    let mut layout = Layout::default();
+    layout.ignored_senders.insert("Peer".into());
+    c.handle(now(2), settings(layout.clone()));
+    assert_eq!(c.sender(row.key), Some(dm.sender.as_str()));
+    layout.ignored_senders.insert(dm.sender);
+    let effects = c.handle(now(3), settings(layout));
+    assert!(c.rows().is_empty());
+    assert!(effects.iter().any(|e|matches!(e,Effect::Update(body) if matches!(&**body,UpdateBody::Draft{value} if value.route==Route::Unavailable{reason:Code::NoReplyPeer}))));
+}
+
+#[test]
+fn read_only_submissions_leave_no_draft() {
+    let mut c = account();
+    for view in [View::Combined, View::Inbox] {
+        c.handle(now(0), select(view));
+        assert!(matches!(
+            c.handle(now(0), submit(&c, "hello")).as_slice(),
+            [Effect::Submitted(Err(Code::ReadOnly))]
+        ));
+    }
+    assert!(c.drafts().is_empty());
+}
+
+#[test]
+fn wiki_term_stays_in_one_path_segment() {
+    let wiki = |term: &str| {
+        page(&Target::Wiki {
+            term: Some(term.into()),
+        })
+    };
+    assert_eq!(
+        wiki(" a/b ?#% ").as_deref(),
+        Some("https://fallout.wiki/wiki/Special:Search/a%2Fb%20%3F%23%25")
+    );
+    assert_eq!(wiki(" "), page(&Target::Wiki { term: None }));
+    for invalid in ["..", ".", "a\nb"] {
+        assert!(wiki(invalid).is_none());
+    }
+}
