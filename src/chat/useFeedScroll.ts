@@ -110,9 +110,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       record(feed)
     }
     const follow = () => {
-      const { rows, range, first } = latest.current
-      if (!nearBottom(feed) || range[1] !== rows.length) return false
-      if (first !== null) setFirst(latest.current.first = null)
+      if (!nearBottom(feed)) return false
+      if (latest.current.first !== null) setFirst(latest.current.first = null)
       return true
     }
     // A feed that already is at its end sends no scroll event.
