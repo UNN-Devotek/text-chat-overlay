@@ -3,6 +3,7 @@
 | Document | Contents |
 | --- | --- |
 | [Backend API specification](api/backend-api-spec.md) | Wire protocol, connection lifecycle, errors, limits |
+| [Mock relay](api/mock-relay.md) | Local and container tests, configuration, commands and limits |
 | [Protocol notes](api/source/README.md) | Status of the backend author’s notes |
 | [Authentication and token storage](auth/auth-and-token-storage.md) | Browser sign-in, credential storage, renewal, account states, Tauri security model |
 | [Chat functionality](chat/chat-functionality.md) | Channels, feed, composer, commands, mentions, direct messages, notifications |
