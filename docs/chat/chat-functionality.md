@@ -276,7 +276,7 @@ Process `connected.oldMsgs` in supplied order before live arrivals. Drop a playb
 
 Append every live occurrence in socket order. Reject stale sockets. Use one increasing local sequence per account and one stored row across views. Resume with the greatest accepted timestamp under the [cursor contract](../api/backend-api-spec.md#playback-cursor). Playback must never ping, restore the window, increment badges or advance quick reply.
 
-Display Alert as a system row even when `sender` is empty. Disable ignore and reply for it. Keep local notices outside history. Use one replaceable toast for 3.5 seconds. Only authentication failure persists. Warn about missed messages on recovery only after a sleep of the computer or more than 30 seconds offline.
+Display Alert as a system row even when `sender` is empty. Disable ignore and reply for it. Keep local notices outside history. Use one replaceable toast for 3.5 seconds, drawn above open popups. Only authentication failure persists. Warn about missed messages on recovery only after a sleep of the computer or more than 30 seconds offline.
 
 ### Whispers
 
