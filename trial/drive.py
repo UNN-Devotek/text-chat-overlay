@@ -143,6 +143,19 @@ key(0x57); state("W in the game"); game_log("W")
 key(0x2D); state("Insert"); shot("insert")
 type_text("hello from windows"); shot("typed"); key(0x0D, 2); state("Enter"); shot("sent"); game_log("Insert, text and Enter")
 key(0x57); game_log("W after sending")
+from PIL import ImageChops
+def feed():
+    L, T, R, B = rect(overlay_window()); shot("feed"); return ImageGrab.grab().crop((L + 8, T + 130, R - 24, B - 110))
+def wheel(delta, times=1, gap=1.5):
+    for _ in range(times): u.mouse_event(0x800, 0, 0, ctypes.c_ulong(delta & 0xFFFFFFFF), 0); time.sleep(gap)
+def compare(label, a, b, same):
+    box = ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox(); say("  ok  " if (box is None) == same else "  WRONG", label, "changed area", box, "of", a.size)
+key(0x2D); type_text("/mock flood 100"); key(0x0D, 2); key(0x2D, 1.5); L, T, R, B = rect(overlay_window()); move((L + R) // 2, (T + B) // 2)
+for name, delta in (("notch", 120), ("fine step", 24)):
+    last = feed()
+    for turn in (1, 2, 3): wheel(delta); now = feed(); compare(f"single {name} {turn} up", last, now, False); last = now
+    time.sleep(9); compare(f"the place stays after a {name}", last, feed(), True); wheel(-120, 6, 0.3); time.sleep(1); last = feed(); time.sleep(9); compare("the end follows new messages", last, feed(), False)
+key(0x1B); game_log("the wheel")
 L, T, R, B = rect(overlay_window()); cx, cy = (L + R) // 2, (T + B) // 2
 W, H = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
 out = (W - 30, H - 60)

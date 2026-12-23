@@ -173,7 +173,12 @@ if os.environ.get("TRIAL_PART") == "scroll":
     def compare(label, a, b, same):
         global bad; box = ImageChops.difference(a, b).getbbox(); ok = (box is None) == same; bad += not ok; say("  ok  " if ok else "  WRONG", label, "changed area", box, "of", a.size)
     key("Insert"); type_text("/mock flood 100"); key("Return", 2); key("Insert", 1.5); L, T, R, B = corner(); bottom = feed()
-    move((L + R) // 2, (T + B) // 2); [(inp.fake.axis(0, -30.0), inp.display.roundtrip(), time.sleep(0.05)) for _ in range(10)]; time.sleep(1.5); up = feed(); compare("the wheel scrolls up", bottom, up, False); time.sleep(12); compare("rows stay while messages arrive", up, feed(), True)
+    notch = lambda step: (inp.fake.axis(0, step), inp.display.roundtrip(), time.sleep(1.5))
+    move((L + R) // 2, (T + B) // 2); last = bottom
+    for turn in (1, 2, 3): notch(-15.0); now = feed(); compare(f"single notch {turn} up", last, now, False); last = now
+    time.sleep(12); compare("the place stays after single notches", last, feed(), True)
+    [notch(15.0) for _ in range(6)]; last = feed(); time.sleep(12); compare("single notches down follow again", last, feed(), False)
+    [(inp.fake.axis(0, -30.0), inp.display.roundtrip(), time.sleep(0.05)) for _ in range(10)]; time.sleep(5); up = feed(); compare("the wheel scrolls up", bottom, up, False); time.sleep(12); compare("rows stay while messages arrive", up, feed(), True)
     [(inp.fake.axis(0, 60.0), inp.display.roundtrip(), time.sleep(0.03)) for _ in range(60)]; time.sleep(1.5); low = feed(); compare("the wheel returns to the end", up, low, False); time.sleep(12); compare("the end follows new messages", low, feed(), False)
     for inset in (3, 6, 10):
         before = feed(); drag((R - inset, B - 125), (R - inset, (T + B) // 2)); now = feed(); say("scrollbar at", inset, "changed area", ImageChops.difference(before, now).getbbox()); time.sleep(12); say("    after new messages", ImageChops.difference(now, feed()).getbbox()); key("Escape"); key("Insert", 1.5)
