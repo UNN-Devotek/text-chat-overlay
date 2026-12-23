@@ -61,12 +61,16 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked --lib
           TAURI_CONFIG="$(cat tauri.prod.conf.json)" cargo clippy --locked --features prod,portable -- -D warnings
+      - name: Check performance collectors
+        if: runner.os == 'Linux'
+        run: timeout 60 python3 -B tests/performance/test_performance.py -q
       - name: Check the channel rules
         if: runner.os == 'Linux'
         working-directory: src-tauri
         shell: bash
         run: |
           cargo fmt --check
+          cargo clippy --locked --features loopback-relay,perf-probes --all-targets -- -D warnings
           cargo clippy --locked --no-default-features --features loopback-relay --all-targets -- -D warnings
           cargo test --locked --no-default-features --features loopback-relay --lib
           cargo test --locked --no-default-features --features prod --lib
