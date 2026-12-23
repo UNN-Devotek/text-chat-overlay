@@ -69,6 +69,7 @@ async fn authenticate(
         tx: Some(tx),
         silent: Instant::now(),
         expiry: login.expires_at,
+        refused: String::new(),
     };
     if let Some(token) = login.issued {
         client.send(

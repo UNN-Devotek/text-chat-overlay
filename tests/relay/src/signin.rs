@@ -124,7 +124,7 @@ pub async fn submit(
         return Ok(refuse(
             &query,
             StatusCode::CONFLICT,
-            "This player name is already in use.",
+            "This player name was replaced by an in-game name. Enter your in-game name.",
         ));
     }
     let now = Instant::now();

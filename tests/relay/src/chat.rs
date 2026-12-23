@@ -22,6 +22,7 @@ pub struct Client {
     pub tx: Option<mpsc::Sender<Output>>,
     pub silent: Instant,
     pub expiry: u64,
+    pub refused: String,
 }
 impl Client {
     pub fn queue(&mut self, out: Output) -> bool {
@@ -211,6 +212,10 @@ impl Hub {
             return;
         };
         if CHANNELS.contains(&channel) && !self.matches.lists(id, channel) {
+            self.alert(
+                id,
+                "Message not sent: the relay has no game context for this channel.",
+            );
             return;
         }
         if text.starts_with('/') {
