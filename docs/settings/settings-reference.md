@@ -289,7 +289,7 @@ Use an allowlist, run the normal validators and show skipped fields by name only
 
 ## Open questions
 
-[OQ-SET-01 and default](../api/author-requests.md).
+[OQ-SET-01 and default](../plan/open-questions.md).
 
 ## References
 

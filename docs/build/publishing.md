@@ -120,7 +120,7 @@ The upload action and the v3 upload API are beta versions. Check the action's re
 
 ## End of the Electron overlay
 
-The Electron overlay stops 30 days after the first public release. On release day, announce the date in its update notice and on its Nexus page. Ask players linked only through Steam to link Discord before shutdown if the service [transfers accounts](../api/author-requests.md#questions-with-working-defaults).
+The Electron overlay stops 30 days after the first public release. On release day, announce the date in its update notice and on its Nexus page. Ask players linked only through Steam to link Discord before shutdown if the service [transfers accounts](../plan/open-questions.md#questions-with-working-defaults).
 
 ## Security
 

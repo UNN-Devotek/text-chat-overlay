@@ -193,7 +193,7 @@ Both frames are proposals outside the current [API](../api/backend-api-spec.md).
 
 ## Open questions
 
-[Author requests](../api/author-requests.md) holds OQ-BRG-03, 05, 06, 08 with the default that applies until the author answers.
+[Open questions](../plan/open-questions.md) holds OQ-BRG-03, 05, 06, 08 with the default that applies until the author answers.
 
 ## References
 

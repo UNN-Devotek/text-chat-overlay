@@ -186,7 +186,7 @@ Grant the single [overlay window](../overlay/window-and-rendering.md) and its we
 
 ## Open questions
 
-[Author requests](../api/author-requests.md) holds OQ-AUTH-01, 04, 05, 06, 07 with the default that applies until the author answers.
+[Open questions](../plan/open-questions.md) holds OQ-AUTH-01, 04, 05, 06, 07 with the default that applies until the author answers.
 
 ## References
 

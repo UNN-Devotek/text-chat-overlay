@@ -162,7 +162,7 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 ## External dependencies
 
-Sign-in, the game context and the whisper recording must arrive before the first release. [Author requests](../api/author-requests.md) lists the defaults until then. [Follow-up features](../features/feature-parity.md#follow-up-features-by-change) lists what Phase 8 needs.
+Sign-in, the game context and the whisper recording must arrive before the first release. [Open questions](open-questions.md) lists the defaults until then. [Follow-up features](../features/feature-parity.md#follow-up-features-by-change) lists what Phase 8 needs.
 
 | Phase | Needed from the backend author | Until supplied |
 | --- | --- | --- |

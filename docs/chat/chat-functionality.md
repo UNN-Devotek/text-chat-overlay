@@ -339,7 +339,7 @@ The new client must never derive roles from tags or publish a moderation reason 
 
 ## Open questions
 
-[Author requests](../api/author-requests.md) lists defaults for OQ-CHAT-01, 02, 03, 04.
+[Open questions](../plan/open-questions.md) lists defaults for OQ-CHAT-01, 02, 03, 04.
 
 ## References
 

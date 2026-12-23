@@ -178,7 +178,7 @@ Crashes can bypass cleanup. Apply LIFE-056 before new changes. Record sanitized 
 
 ## Open questions
 
-[OQ-LIFE-01 and default](../api/author-requests.md).
+[OQ-LIFE-01 and default](../plan/open-questions.md).
 
 ## References
 
