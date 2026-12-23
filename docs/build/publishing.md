@@ -83,7 +83,7 @@ The workflow form supplies these values as environment variables.
 | BLD-011 Debian package | `NEXUS_MOD_FILE_ID_LINUX_DEB` | Archived |
 
 1. Read `GET https://api.nexusmods.com/v3/mod-files/{id}/versions` for every group before the first upload. Stop if a group contains an `old_version` entry, because the API cannot recategorize it.
-2. Copy the description of the newest version unchanged. Prefer current versions to archived ones. Stop if none has a description or if it exceeds 255 characters.
+2. Copy the description of the newest version unchanged. Prefer current versions to archived ones. If v3 omits the description field, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
 3. Skip a group that already has `RELEASE_VERSION` outside the categories `archived` and `removed`.
 4. Upload with [Nexus-Mods/upload-action](https://github.com/Nexus-Mods/upload-action), pinned to a full commit hash. Set the category `main` and the archive name without `.zip` as the display name, because Nexus Mods appends the extension.
 5. Nexus Mods can hold a Windows file for review. Keep every approved Windows version. A person archives old ones after the review.
