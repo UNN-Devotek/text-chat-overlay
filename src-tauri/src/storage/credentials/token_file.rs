@@ -8,15 +8,34 @@ use std::{
 use secrecy::ExposeSecret;
 use serde_json::Value;
 
-use super::{MAX_BYTES, Pause, StoreError};
+use super::{MAX_BYTES, Pause, Stage, StoreError};
 use crate::{
     account::{Credential, ModAccount, SaveOutcome, Ticket},
     ids::PlayerId,
     storage::{
-        files::{FileError, Staged, read_bounded},
+        files::{FileError, read_bounded},
         installations::token_file,
     },
 };
+
+const MAX_MERGES: usize = 3;
+
+struct Loaded {
+    path: PathBuf,
+    bytes: Vec<u8>,
+    document: Value,
+}
+
+impl Loaded {
+    fn check_unchanged(&self) -> Result<(), FileError> {
+        match read_bounded(&self.path, MAX_BYTES) {
+            Ok(bytes) if bytes == self.bytes => Ok(()),
+            // The game can lock the file while it writes.
+            Ok(_) | Err(FileError::Io(_)) => Err(FileError::Changed),
+            Err(error) => Err(error),
+        }
+    }
+}
 
 pub struct Renewal<'a> {
     pub root: &'a Path,
@@ -27,15 +46,14 @@ pub struct Renewal<'a> {
 }
 
 pub fn read(root: &Path, pause: Pause) -> Result<Vec<ModAccount>, StoreError> {
-    let (_, document) = load(root, pause)?;
-    accounts(&document).ok_or(StoreError::Malformed)
+    accounts(&load(root, pause)?.document).ok_or(StoreError::Malformed)
 }
 
-pub fn save(renewal: &Renewal, ticket: &Ticket, pause: Pause) -> SaveOutcome {
+pub fn save(renewal: &Renewal, ticket: &Ticket, pause: Pause, stage: Stage) -> SaveOutcome {
     let mut baseline = renewal.known.cloned();
     if !renewal.retry {
-        if let Ok((_, document)) = load(renewal.root, pause)
-            && let Some(stored) = stored(&document, renewal.credential.id)
+        if let Ok(loaded) = load(renewal.root, pause)
+            && let Some(stored) = stored(&loaded.document, renewal.credential.id)
         {
             baseline = Some(stored);
         }
@@ -43,7 +61,14 @@ pub fn save(renewal: &Renewal, ticket: &Ticket, pause: Pause) -> SaveOutcome {
             pause(Duration::from_millis(250));
         }
     }
-    match replace(renewal, baseline.as_ref(), ticket, pause) {
+    let mut merges = 1;
+    let result = loop {
+        match merge(renewal, baseline.as_ref(), ticket, pause, stage) {
+            Err(StoreError::File(FileError::Changed)) if merges < MAX_MERGES => merges += 1,
+            result => break result,
+        }
+    };
+    match result {
         Ok(outcome) => outcome,
         Err(StoreError::File(FileError::Superseded)) => SaveOutcome::Superseded,
         Err(error) => {
@@ -53,21 +78,24 @@ pub fn save(renewal: &Renewal, ticket: &Ticket, pause: Pause) -> SaveOutcome {
     }
 }
 
-fn replace(
+/// Fails with `Changed` if another program wrote the file before the replacement.
+fn merge(
     renewal: &Renewal,
     baseline: Option<&Credential>,
     ticket: &Ticket,
     pause: Pause,
+    stage: Stage,
 ) -> Result<SaveOutcome, StoreError> {
     let renewed = renewal.credential;
-    let (path, mut document) = load(renewal.root, pause)?;
-    let stored = stored(&document, renewed.id).ok_or(StoreError::Malformed)?;
+    let loaded = load(renewal.root, pause)?;
+    let stored = stored(&loaded.document, renewed.id).ok_or(StoreError::Malformed)?;
     if stored.same_pair(renewed) {
         return Ok(SaveOutcome::Saved);
     }
     if !baseline.is_some_and(|baseline| baseline.same_pair(&stored)) {
         return Ok(SaveOutcome::Changed(stored));
     }
+    let mut document = loaded.document.clone();
     let entry = &mut document["tokens"][renewed.id.to_string()];
     entry["token"] = renewed.token.expose_secret().into();
     entry["expiresAt"] = renewed.expires_ms.into();
@@ -75,19 +103,31 @@ fn replace(
     if bytes.len() > MAX_BYTES {
         return Err(FileError::TooLarge.into());
     }
-    Staged::write(&path, &bytes)?.commit(|| ticket.is_current())?;
+    stage(&loaded.path, &bytes)?.commit(|| {
+        ticket.check()?;
+        loaded.check_unchanged()
+    })?;
     Ok(SaveOutcome::Saved)
 }
 
-fn load(root: &Path, pause: Pause) -> Result<(PathBuf, Value), StoreError> {
+fn load(root: &Path, pause: Pause) -> Result<Loaded, StoreError> {
     let mut delays = [100, 300, 900].into_iter();
     loop {
         let path = token_file(root).map_err(StoreError::Locate)?;
         let result = read_bounded(&path, MAX_BYTES)
             .map_err(StoreError::File)
-            .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|_| StoreError::Malformed));
+            .and_then(|bytes| {
+                let document = serde_json::from_slice(&bytes).map_err(|_| StoreError::Malformed)?;
+                Ok((bytes, document))
+            });
         let error = match result {
-            Ok(document) => return Ok((path, document)),
+            Ok((bytes, document)) => {
+                return Ok(Loaded {
+                    path,
+                    bytes,
+                    document,
+                });
+            }
             Err(error) => error,
         };
         let is_temporary = matches!(

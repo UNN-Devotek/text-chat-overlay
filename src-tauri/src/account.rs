@@ -56,6 +56,8 @@ enum Stage {
     Browser,
     Returned(Grant),
     Exchanging,
+    /// Waits for the save of the previous account.
+    Accepted(Credential),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -224,7 +226,10 @@ impl Account {
                 credential,
             } => {
                 if self.is_attempt(attempt) && self.is_exchanging() {
-                    self.signed_in(credential, &mut out);
+                    self.sign_in = Some(SignIn {
+                        attempt,
+                        stage: Stage::Accepted(credential),
+                    });
                 }
             }
             Event::ExchangeFailed { attempt } => {
@@ -258,7 +263,6 @@ impl Account {
                 self.discover(out);
                 Ok(Wait::Idle)
             }
-            AccountOp::RetrySave if self.is_exchanging() => Err(Code::Busy),
             AccountOp::RetrySave => {
                 self.disk.retry_save();
                 Ok(Wait::Saved)
@@ -301,7 +305,8 @@ impl Account {
             if let Some(transition) = self.transition.take() {
                 self.apply(transition, out);
             }
-            self.start_exchange(out);
+            self.continue_sign_in(out);
+            self.start_save(out);
         }
         self.start_disk(out);
         self.offer_credential(out);
@@ -348,6 +353,11 @@ impl Account {
             }
             Transition::SignOut => {
                 self.switch(None, false, out);
+                // A late result would bring the deleted credential back.
+                if self.disk.is_reading() {
+                    self.disk.drop_reads();
+                    self.disk.want_read(false);
+                }
                 self.disk.service = None;
                 self.disk.delete_due = true;
             }
@@ -383,11 +393,18 @@ impl Account {
     }
 
     fn renewed(&mut self, generation: Id, credential: Credential) {
+        // The connection of the previous account closed before the exchange.
+        if let Some(accepted) = self.accepted() {
+            if accepted.id == credential.id {
+                *accepted = credential;
+            }
+            return;
+        }
         let is_new = self
             .held
             .as_ref()
             .is_some_and(|held| held.id == credential.id && !held.same_pair(&credential));
-        if generation == self.generation && !self.is_exchanging() && is_new {
+        if generation == self.generation && is_new {
             self.hold(credential);
             self.disk.renewed();
         }
@@ -402,7 +419,10 @@ impl Account {
 
     fn quit(&mut self, out: &mut Vec<Effect>) {
         self.quitting = true;
-        self.cancel_sign_in(out);
+        // An accepted credential must still be saved.
+        if self.accepted().is_none() {
+            self.cancel_sign_in(out);
+        }
         // An unfinished sign-out must still delete the service credential.
         self.transition
             .take_if(|transition| !matches!(transition, Transition::SignOut));
@@ -421,6 +441,10 @@ impl Account {
     }
 
     fn offer_credential(&mut self, out: &mut Vec<Effect>) {
+        // The session takes the next credential as the accepted one.
+        if self.accepted().is_some() {
+            return;
+        }
         let usable = self.usable().cloned();
         let is_unchanged = match (&usable, &self.offered) {
             (Some(new), Some(old)) => new.same_pair(old),

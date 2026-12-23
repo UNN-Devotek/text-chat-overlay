@@ -46,7 +46,19 @@ impl Game {
         known: &Credential,
         retry: bool,
         ticket: &Ticket,
+        pause: impl FnMut(Duration),
+    ) -> SaveOutcome {
+        self.save_staged(renewed, known, retry, ticket, pause, Staged::write)
+    }
+
+    fn save_staged(
+        &self,
+        renewed: &Credential,
+        known: &Credential,
+        retry: bool,
+        ticket: &Ticket,
         mut pause: impl FnMut(Duration),
+        mut stage: impl FnMut(&Path, &[u8]) -> Result<Staged, FileError>,
     ) -> SaveOutcome {
         let renewal = Renewal {
             root: &self.dir.0,
@@ -55,7 +67,7 @@ impl Game {
             retry,
             game_running: true,
         };
-        token_file::save(&renewal, ticket, &mut pause)
+        token_file::save(&renewal, ticket, &mut pause, &mut stage)
     }
 }
 
@@ -103,6 +115,56 @@ fn the_mod_wins_if_it_writes_after_the_baseline() {
     };
     assert_eq!(stored.token.expose_secret(), "mod");
     assert_eq!(game.document(), by_mod);
+}
+
+#[test]
+fn a_write_after_staging_restarts_the_merge() {
+    let renewed = pair(42, "new", 200);
+    let known = pair(42, "old", 100);
+    let save = |game: &Game, writes: &[Value]| {
+        let mut writes = writes.iter();
+        let mut stages = 0;
+        let outcome = game.save_staged(
+            &renewed,
+            &known,
+            false,
+            &ticket(),
+            |_| {},
+            |path, bytes| {
+                stages += 1;
+                let staged = Staged::write(path, bytes);
+                if let Some(document) = writes.next() {
+                    fs::write(path, document.to_string()).unwrap();
+                }
+                staged
+            },
+        );
+        (outcome, stages)
+    };
+    let with = |id: &str, token: &str| {
+        let mut document = two_accounts();
+        document["tokens"][id]["token"] = token.into();
+        document
+    };
+
+    let game = Game::new(&two_accounts());
+    let (outcome, stages) = save(&game, &[with("7", "other 2")]);
+    assert!(matches!(outcome, SaveOutcome::Saved));
+    assert_eq!(stages, 2);
+    assert_eq!(game.document()["tokens"]["7"]["token"], "other 2");
+    assert_eq!(game.document()["tokens"]["42"]["token"], "new");
+
+    let game = Game::new(&two_accounts());
+    let (outcome, _) = save(&game, &[with("42", "mod")]);
+    assert!(matches!(outcome, SaveOutcome::Changed(_)));
+    assert_eq!(game.document(), with("42", "mod"));
+
+    let game = Game::new(&two_accounts());
+    let writes = ["a", "b", "c", "d"].map(|token| with("7", token));
+    let (outcome, stages) = save(&game, &writes);
+    assert!(matches!(outcome, SaveOutcome::Failed { .. }));
+    assert_eq!(stages, 3);
+    assert_eq!(game.document(), writes[2]);
 }
 
 #[test]
