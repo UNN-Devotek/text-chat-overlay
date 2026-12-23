@@ -1,9 +1,11 @@
 TextChatServerBridge 1.0.0
 
-Only sending on Local, Party and Server needs this mod. It writes your name,
-player names from the HUD and session timing to a file. The file stays on
-your computer. The overlay sends names and world context to the chat service
-to choose who receives messages.
+Sending on Local, Party and Server awaits support in the chat service. Keep
+the in-game Text Chat mod until then. Nothing else needs this mod.
+
+It writes your name, player names from the HUD and session timing to a file.
+The file stays on your computer. Once the chat service supports it, the
+overlay sends names and world context there to choose who receives messages.
 
 Install
 Close Fallout 76. Install HUDModLoader 72 or later from
