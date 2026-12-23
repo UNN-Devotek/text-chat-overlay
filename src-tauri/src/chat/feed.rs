@@ -119,7 +119,7 @@ impl Chat {
             let target = msg.whisper_target;
             let echo = !playback && self.is_echo(msg.channel, &text, target.as_deref());
             if echo && (msg.channel == Dm || self.own_names.is_repeated(&msg.sender)) {
-                corrected |= self.learn_name(&msg.sender, effects);
+                corrected |= self.learn_name(&msg.sender, true, effects);
             }
             let peer = (msg.channel == Dm).then(|| self.peer(&msg.sender, target.as_deref()));
             let tag = format::tag(msg.tag);
