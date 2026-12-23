@@ -78,7 +78,7 @@ move(*out); click(*out); state("click in the game"); game_log("click"); click((L
 key("Escape"); state("Escape"); key("Home", 2); state("Home"); shot("settings"); key("Escape", 1.5); state("Escape from settings"); game_log("Home and Escape")
 key("Next"); state("PageDown"); shot("next-channel"); key("Insert"); key("Escape"); state("Insert then Escape")
 key("Delete", 1.5); state("Delete hides"); shot("hidden"); key("Delete", 1.5); state("Delete shows"); shot("shown-again")
-drag((L + 330, T + 12), (L + 430, T + 72)); state("dragged"); shot("dragged"); L, T, R, B = rect(overlay_window()); drag((R - 2, B - 2), (R + 60, B + 40)); state("resized"); shot("resized")
+key("Insert"); L, T, R, B = rect(overlay_window()); drag((L + 330, T + 12), (L + 430, T + 72)); state("dragged"); shot("dragged"); L, T, R, B = rect(overlay_window()); drag((R - 2, B - 2), (R + 60, B + 40)); state("resized"); shot("resized"); L, T, R, B = rect(overlay_window()); click(R - 34, T + 12, 2); state("collapsed with the button"); shot("collapsed"); key("Insert", 1.5); state("Insert expands"); key("Escape"); state("Escape after resize")
 other = subprocess.Popen([sys.executable, "-c", "import tkinter as t; r=t.Tk(className='other'); r.title('Other'); r.geometry('500x400+600+300'); r.mainloop()"]); time.sleep(3)
 run("xdotool", "search", "--name", "^Other$", "windowactivate"); time.sleep(3); state("another app in front"); shot("other-app"); other.kill(); time.sleep(2)
 click(*out); time.sleep(1); state("back in the game"); subprocess.run([exe], timeout=20); time.sleep(2); state("second launch"); shot("second-launch")
