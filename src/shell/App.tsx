@@ -1,6 +1,73 @@
-import { useProjection } from '../ipc/store'
+import { useEffect, useMemo, useState } from 'react'
+import { Chat } from '../chat/Chat'
+import { useProjection, useStore } from '../ipc/store'
+import { Panels } from '../settings/Panels'
+import { useAppearance } from '../styles/useAppearance'
+import { Hints } from './Hints'
+import { faultMessage } from './messages'
+import { Notice, useActionNotices, useAlertNotices, useToast } from './Notice'
+import { ResizeHandles } from './ResizeHandles'
+import { ShellContext, createSurface, type Shell } from './surface'
+import { useCollapse } from './useCollapse'
+import { useComposerFocus } from './useComposerFocus'
+import { isEditable, useIdle } from './useIdle'
+
+function useEscape() {
+  const store = useStore()
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      // An open panel closes itself after it has saved pending changes.
+      if (store.get()!.state.window.panel !== 'none') return
+      const input = document.activeElement
+      if (!isEditable(input)) return
+      (input as HTMLElement).blur()
+      void store.call('surface', { kind: 'returnFocus' }).catch(() => null)
+    }
+    addEventListener('keydown', escape)
+    return () => removeEventListener('keydown', escape)
+  }, [store])
+}
+
+const keepNativeMenu = (event: MouseEvent) => {
+  if (!isEditable(event.target as Element)) event.preventDefault()
+}
 
 export function App() {
-  const phase = useProjection(({ state }) => state.session.phase)
-  return <main>Text Chat Overlay: {phase}</main>
+  const store = useStore()
+  const { toast, notify } = useToast()
+  const [surface] = useState(() => createSurface(store))
+  const modal = useProjection(({ state }) => state.window.panel !== 'none')
+  const shell = useMemo<Shell>(() => ({
+    surface, notify,
+    report(fault) {
+      const text = faultMessage(fault)
+      if (text) notify(text)
+    },
+  }), [surface, notify])
+
+  useAppearance()
+  useActionNotices(notify)
+  useAlertNotices(notify)
+  useComposerFocus()
+  useEscape()
+  const collapse = useCollapse(surface)
+  useIdle(surface, collapse)
+  useEffect(() => surface.observe(), [surface])
+  useEffect(() => store.onAction(({ kind }) => { if (kind === 'remeasure') surface.resend() }), [store, surface])
+  useEffect(() => {
+    document.addEventListener('contextmenu', keepNativeMenu)
+    return () => document.removeEventListener('contextmenu', keepNativeMenu)
+  }, [])
+
+  return (
+    <ShellContext value={shell}>
+      <main id="chat-root" data-chat-root="" inert={modal}>
+        <Chat notice={<Notice toast={toast} />} hints={<Hints />} />
+        <ResizeHandles />
+      </main>
+      <Panels />
+    </ShellContext>
+  )
 }

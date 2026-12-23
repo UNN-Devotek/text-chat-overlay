@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react'
+import { useStore } from '../ipc/store'
+import type { Id, Row } from '../ipc/types'
+import { MOUNTED, compareKeys, createHeights, mountedRange, shiftedStart } from './feedWindow'
+
+const NEAR_BOTTOM = 80
+const GESTURE_MS = 800
+const RETRY_MS = [16, 120, 350]
+const UP_KEYS = ['ArrowUp', 'PageUp', 'Home']
+const DOWN_KEYS = ['ArrowDown', 'PageDown', 'End', ' ']
+
+type RowAnchor = { key: Id, top: number, scroll: number }
+
+const rowsIn = (feed: HTMLElement) => [...feed.querySelectorAll<HTMLElement>('[data-key]')]
+const nearBottom = (feed: HTMLElement) => feed.scrollHeight - feed.scrollTop - feed.clientHeight <= NEAR_BOTTOM
+
+/**
+ * Follows the newest rows, or keeps the first visible row in place while the player reads.
+ * Only input on the feed ends following, because layout changes also produce scroll events.
+ */
+export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[], center: Id | null, onCentered: () => void) {
+  const store = useStore()
+  const [heights] = useState(createHeights)
+  const [first, setFirst] = useState<Id | null>(null)
+  const [, refresh] = useReducer((count: number) => count + 1, 0)
+  const range = mountedRange(rows, first)
+  const anchor = useRef<RowAnchor | null>(null)
+  const latest = useRef({ rows, range, first })
+  latest.current = { rows, range, first }
+
+  const read = useCallback((start: number) => {
+    const { rows } = latest.current
+    if (rows.length) setFirst(latest.current.first = rows[start].key)
+  }, [])
+
+  const measure = useCallback((feed: HTMLElement) => {
+    rowsIn(feed).forEach(row => heights.set(row.dataset.key!, row.offsetHeight))
+  }, [heights])
+
+  const record = useCallback((feed: HTMLElement) => {
+    const row = rowsIn(feed).find(({ offsetTop, offsetHeight }) => offsetTop + offsetHeight > feed.scrollTop)
+    anchor.current = row ? { key: row.dataset.key!, top: row.offsetTop, scroll: feed.scrollTop } : null
+  }, [])
+
+  const cover = useCallback((feed: HTMLElement) => {
+    const { rows, range, first } = latest.current
+    if (first === null) return
+    const start = shiftedStart(rows, range, heights, feed.scrollTop, feed.scrollTop + feed.clientHeight)
+    if (start !== null && start !== range[0]) read(start)
+  }, [heights, read])
+
+  const settle = useCallback((feed: HTMLElement) => {
+    if (!feed.clientHeight) return
+    if (latest.current.first === null) {
+      feed.scrollTop = feed.scrollHeight
+      return
+    }
+    const held = anchor.current
+    const row = held && rowsIn(feed).find(({ dataset }) => compareKeys(dataset.key!, held.key) >= 0)
+    if (row) {
+      const lost = row.dataset.key === held.key ? 0 : heights.between(held.key, row.dataset.key!)
+      const moved = row.offsetTop - held.top - lost
+      const scroll = held.scroll + moved
+      if (moved) feed.scrollTop = scroll
+      anchor.current = { key: row.dataset.key!, top: row.offsetTop, scroll }
+    }
+  }, [heights])
+
+  useLayoutEffect(() => {
+    const feed = ref.current!
+    settle(feed)
+    measure(feed)
+    heights.keep(rows)
+    cover(feed)
+  }, [ref, rows, first, heights, settle, measure, cover])
+
+  useLayoutEffect(() => {
+    if (center === null) return
+    const index = rows.findIndex(({ key }) => key === center)
+    if (index < 0) return
+    const [start, end] = range
+    if (first === null || index < start || index >= end) {
+      record(ref.current!)
+      read(Math.max(0, index - MOUNTED / 2))
+      return
+    }
+    const feed = ref.current!
+    const row = feed.querySelector<HTMLElement>(`[data-key="${center}"]`)!
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    record(feed)
+    feed.scrollTo({
+      top: row.offsetTop - (feed.clientHeight - row.offsetHeight) / 2, behavior: reduced ? 'auto' : 'smooth',
+    })
+    onCentered()
+  })
+
+  useEffect(() => {
+    const feed = ref.current!
+    let gestureUntil = 0
+    let dragging = false
+    let width = feed.clientWidth
+    let height = feed.clientHeight
+    let contentHeight = feed.scrollHeight
+
+    const reading = () => {
+      if (latest.current.first !== null || feed.scrollTop <= 0) return
+      read(latest.current.range[0])
+      record(feed)
+    }
+    const gesture = (up: boolean) => {
+      gestureUntil = Date.now() + GESTURE_MS
+      if (up) reading()
+    }
+    const scroll = () => {
+      if (!feed.clientHeight) return
+      const resized = height !== feed.clientHeight || contentHeight !== feed.scrollHeight
+      height = feed.clientHeight
+      contentHeight = feed.scrollHeight
+      const { rows, range, first } = latest.current
+      if (dragging || Date.now() < gestureUntil) {
+        if (nearBottom(feed) && range[1] === rows.length) {
+          if (first !== null) setFirst(latest.current.first = null)
+          return
+        }
+        if (!resized) reading()
+      }
+      if (latest.current.first === null) return
+      record(feed)
+      cover(feed)
+    }
+    const wheel = (event: WheelEvent) => { if (event.deltaY) gesture(event.deltaY < 0) }
+    const key = (event: KeyboardEvent) => {
+      const up = UP_KEYS.includes(event.key) || (event.key === ' ' && event.shiftKey)
+      if (up || DOWN_KEYS.includes(event.key)) gesture(up)
+    }
+    const press = (event: PointerEvent) => {
+      const onScrollbar = event.target === feed && event.offsetX >= feed.clientWidth
+      if (event.pointerType !== 'touch' && !onScrollbar) return
+      dragging = true
+      gesture(true)
+    }
+    const release = () => {
+      if (dragging) gestureUntil = Date.now() + GESTURE_MS
+      dragging = false
+    }
+    const resize = new ResizeObserver(() => {
+      if (!feed.clientHeight) return
+      const reflowed = width !== feed.clientWidth
+      width = feed.clientWidth
+      if (reflowed) heights.clear()
+      settle(feed)
+      measure(feed)
+      if (reflowed) refresh()
+    })
+    resize.observe(feed)
+    resize.observe(feed.firstElementChild!)
+    feed.addEventListener('scroll', scroll, { passive: true })
+    feed.addEventListener('wheel', wheel, { passive: true })
+    feed.addEventListener('keydown', key)
+    feed.addEventListener('pointerdown', press)
+    addEventListener('pointerup', release)
+    addEventListener('pointercancel', release)
+
+    let timers: ReturnType<typeof setTimeout>[] = []
+    const unsubscribe = store.onAction(({ kind }) => {
+      if (kind !== 'focus') return
+      setFirst(latest.current.first = null)
+      timers.forEach(clearTimeout)
+      timers = RETRY_MS.map(delay => setTimeout(settle, delay, feed))
+    })
+    return () => {
+      unsubscribe()
+      timers.forEach(clearTimeout)
+      resize.disconnect()
+      feed.removeEventListener('scroll', scroll)
+      feed.removeEventListener('wheel', wheel)
+      feed.removeEventListener('keydown', key)
+      feed.removeEventListener('pointerdown', press)
+      removeEventListener('pointerup', release)
+      removeEventListener('pointercancel', release)
+    }
+  }, [ref, store, heights, read, record, cover, settle, measure])
+
+  return { range, heights }
+}
