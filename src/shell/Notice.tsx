@@ -96,9 +96,19 @@ function ToastBox({ text }: { text: string }) {
   const place = useRef<HTMLSpanElement>(null)
   const [style, setStyle] = useState({})
   useLayoutEffect(() => {
-    const zoom = chatZoom()
-    setStyle({ zoom, bottom: (innerHeight - visualRect(place.current!).top) / zoom })
-  }, [text])
+    const follow = () => {
+      const zoom = chatZoom()
+      setStyle({ zoom, bottom: (innerHeight - visualRect(place.current!).top) / zoom })
+    }
+    follow()
+    const resize = new ResizeObserver(follow)
+    resize.observe(place.current!.parentElement!)
+    addEventListener('resize', follow)
+    return () => {
+      resize.disconnect()
+      removeEventListener('resize', follow)
+    }
+  }, [])
   return <>
     <span ref={place} className="toast-place" />
     {createPortal(<div className="notice notice-toast" role="status" style={style}>{text}</div>, document.body)}

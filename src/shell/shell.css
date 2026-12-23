@@ -47,7 +47,7 @@ body {
 .collapsible {
   transition: opacity 240ms ease, visibility 240ms ease;
 }
-[data-collapse] .collapsible {
+[data-collapse] .collapsible, [data-collapse] .notice-toast {
   opacity: 0;
   visibility: hidden;
 }

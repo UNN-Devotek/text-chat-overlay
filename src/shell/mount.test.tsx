@@ -245,3 +245,11 @@ test('a change of manual click-through shows a notice', async () => {
   await act(async () => fake.set('window', { pointer: 'normal' }))
   expect(screen.getByText('Click-through off.')).toBeTruthy()
 })
+
+test('a toast follows the composer when the window changes its size', async () => {
+  await act(async () => fake.set('window', { pointer: 'manual' }))
+  const toast = screen.getByText('Click-through on.')
+  vi.spyOn(document.querySelector('.toast-place')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, innerHeight - 80, 0, 0))
+  act(() => { dispatchEvent(new Event('resize')) })
+  expect(toast.style.bottom).toBe('80px')
+})
