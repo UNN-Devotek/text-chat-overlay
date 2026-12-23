@@ -18,8 +18,8 @@ if [ ! -L "$dir" ] && [ -f "$dir/.tco-version" ] && [ ! -L "$dir/.tco-version" ]
     for link in "$data/applications/text-chat-overlay.desktop" "$data/icons/hicolor/256x256/apps/text-chat-overlay.png"; do
         if [ "$(readlink "$link")" = "$dir/${link##*/}" ]; then rm "$link"; fi
     done
-    login="$HOME/.config/autostart/Text Chat Overlay.desktop"
-    if [ -f "$login" ] && grep -Fxq "Exec=\"$app\" " "$login"; then rm "$login"; fi
+    login="$config/autostart/Text Chat Overlay.desktop"
+    if [ -f "$login" ] && grep -Fxq "Exec=\"$app\"" "$login"; then rm "$login"; fi
     rm -f "$app" "$dir/INSTALL-LINUX.txt" "$dir/text-chat-overlay-keepabove.kwinrule" \
         "$dir/text-chat-overlay.desktop" "$dir/text-chat-overlay.png" "$dir/.tco-version"
     rmdir "$dir" 2>/dev/null || :

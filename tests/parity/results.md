@@ -231,7 +231,7 @@
 | ID | Result | Code | Check |
 | --- | --- | --- | --- |
 | LIFE-001 | Done | `src-tauri/src/desktop/autostart.rs` | `packaging_defaults_never_override_an_explicit_choice` |
-| LIFE-002 | Done | `src-tauri/src/desktop/autostart.rs` | `packaging_defaults_never_override_an_explicit_choice` |
+| LIFE-002 | Done | `src-tauri/src/desktop/autostart/linux.rs` | `writes_and_removes_one_quoted_entry` |
 | LIFE-003 | Done | `src-tauri/src/app/startup.rs` | `a_portable_profile_stays_beside_the_executable` |
 | LIFE-004 | Done | `src-tauri/src/app/surface.rs` | `startup_records_samples_without_showing_until_ready` |
 | LIFE-005 | Absent | — | — |
