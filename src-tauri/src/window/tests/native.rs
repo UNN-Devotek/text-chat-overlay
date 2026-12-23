@@ -24,29 +24,39 @@ fn taskbar_restore_raises_and_requests_new_hover_layout_once() {
     assert!(w.handle(at(3), visible(false)).is_empty());
 }
 #[test]
-fn native_drag_and_resize_clamp_only_after_release() {
-    for edge in [Edge::Drag, Edge::Se] {
-        let mut w = window(Host::Windows);
+fn native_drag_clamps_only_after_release() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    w.handle(at(0), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    let rect = PhysicalRect {
+        x: -1800,
+        y: 990,
+        width: 600,
+        height: 480,
+    };
+    assert!(w.handle(at(1), observed(rect)).is_empty());
+    let effects = w.handle(at(2), Event::Gesture(Gesture::End));
+    let placed = w.placement();
+    assert!(effects.contains(&Effect::Place(placed)));
+    assert_eq!((placed.width, placed.height), (780, 750));
+    assert_eq!(placed.y + placed.height as i32, 1080);
+}
+#[test]
+fn a_captured_resize_holds_the_opposite_edges_and_is_saved() {
+    let resize = |edge, dx, dy| {
+        let mut w = window(Host::Linux);
         w.handle(at(0), visible(true));
         w.handle(at(0), Event::Gesture(Gesture::Begin { edge }));
-        let rect = PhysicalRect {
-            x: -1800,
-            y: 990,
-            width: 600,
-            height: 480,
-        };
-        assert!(w.handle(at(1), observed(rect)).is_empty());
-        let effects = w.handle(at(2), Event::Gesture(Gesture::End));
-        let expected = if edge == Edge::Drag {
-            (780, 750)
-        } else {
-            (600, 480)
-        };
-        let placed = w.placement();
-        assert!(effects.contains(&Effect::Place(placed)));
-        assert_eq!((placed.width, placed.height), expected);
-        assert_eq!(placed.y + placed.height as i32, 1080);
-    }
+        w.handle(at(1), Event::Gesture(Gesture::Move { dx, dy }));
+        w.handle(at(2), Event::Gesture(Gesture::End));
+        assert_eq!(w.saved, w.bounds);
+        let b = w.bounds;
+        (b.x.unwrap(), b.y.unwrap(), b.width, b.height)
+    };
+    assert_eq!(resize(Edge::Se, 60., 40.), (60, 60, 580, 540));
+    assert_eq!(resize(Edge::Nw, -30., -20.), (30, 40, 550, 520));
+    assert_eq!(resize(Edge::W, 900., 50.), (260, 60, 320, 500));
+    assert_eq!(resize(Edge::N, 50., 900.), (60, 280, 520, 280));
 }
 #[test]
 fn collapsed_move_keeps_origin_and_native_minimum_does_not_loop() {

@@ -1,4 +1,35 @@
 use super::*;
+impl Drag {
+    /// The rectangle under the pointer. A resize holds the opposite edges.
+    fn bounds(&self) -> Bounds {
+        use Edge::*;
+        let (dx, dy) = (self.dx.round() as i32, self.dy.round() as i32);
+        let shift =
+            |start: Option<i32>, delta| Some(start.unwrap_or_default().saturating_add(delta));
+        let mut b = self.start;
+        if self.edge == Drag {
+            b.x = shift(b.x, dx);
+            b.y = shift(b.y, dy);
+        }
+        if matches!(self.edge, E | Ne | Se) {
+            b.width = b.width.saturating_add_signed(dx).max(320);
+        }
+        if matches!(self.edge, S | Se | Sw) {
+            b.height = b.height.saturating_add_signed(dy).max(280);
+        }
+        if matches!(self.edge, W | Nw | Sw) {
+            let width = b.width.saturating_sub_signed(dx).max(320);
+            b.x = shift(b.x, b.width as i32 - width as i32);
+            b.width = width;
+        }
+        if matches!(self.edge, N | Ne | Nw) {
+            let height = b.height.saturating_sub_signed(dy).max(280);
+            b.y = shift(b.y, b.height as i32 - height as i32);
+            b.height = height;
+        }
+        b
+    }
+}
 impl Window {
     fn place(&mut self, b: Bounds, e: &mut Vec<Effect>) {
         let resized = self.bounds.width != b.width || self.bounds.height != b.height;
@@ -286,7 +317,7 @@ impl Window {
                     return;
                 }
                 self.expand(now, true, e);
-                let mode = if edge == Edge::Drag && self.host == Host::Linux {
+                let mode = if self.host == Host::Linux {
                     GestureMode::Captured
                 } else {
                     GestureMode::Native
@@ -301,7 +332,7 @@ impl Window {
                     dy: 0.,
                 });
                 self.input(true, e);
-                e.push(Effect::Begin(edge, mode))
+                e.push(Effect::Begin(mode))
             }
             Gesture::Move { dx, dy } => {
                 let Some(d) = &mut self.drag else { return };
@@ -310,25 +341,10 @@ impl Window {
                 }
                 d.dx += dx;
                 d.dy += dy;
-                let x = d
-                    .start
-                    .x
-                    .unwrap_or_default()
-                    .saturating_add(d.dx.round() as i32);
-                let y = d
-                    .start
-                    .y
-                    .unwrap_or_default()
-                    .saturating_add(d.dy.round() as i32);
+                let b = d.bounds();
+                let (x, y) = (b.x.unwrap_or_default(), b.y.unwrap_or_default());
                 let m = geometry::nearest(&self.monitors, x, y, false);
-                let b = m.fit(
-                    Bounds {
-                        x: Some(x),
-                        y: Some(y),
-                        ..d.start
-                    },
-                    280,
-                );
+                let b = m.fit(b, 280);
                 if self.monitor != m {
                     self.monitor = m;
                     self.invalidate(e);
@@ -347,12 +363,14 @@ impl Window {
         if self.temporary {
             self.invalidate(e);
         } else if drag.mode == GestureMode::Native {
-            let mut b = self.bounds;
-            if drag.edge == Edge::Drag {
-                b.width = drag.start.width;
-                b.height = drag.start.height
-            }
+            let b = Bounds {
+                width: drag.start.width,
+                height: drag.start.height,
+                ..self.bounds
+            };
             self.commit_geometry(now, b, true, e)
+        } else if drag.edge != Edge::Drag {
+            self.commit_geometry(now, self.bounds, false, e)
         }
         if self.status.visible && !self.status.minimized {
             e.push(Effect::Topmost(true))

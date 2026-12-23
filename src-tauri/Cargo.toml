@@ -20,7 +20,6 @@ loopback-relay = []
 desktop = [
     "dep:tauri",
     "dep:tauri-build",
-    "dep:tauri-runtime",
     "dep:tauri-plugin-single-instance",
     "dep:auto-launch",
     "dep:global-hotkey",
@@ -38,7 +37,6 @@ desktop = [
 
 [dependencies]
 tauri = { version = "=2.13.1", optional = true, features = ["tray-icon", "isolation"] }
-tauri-runtime = { version = "=2.13.1", optional = true }
 tauri-plugin-single-instance = { version = "=2.5.5", optional = true }
 auto-launch = { version = "=0.6.1", optional = true }
 tauri-plugin-notification = { version = "=2.8.1", optional = true }

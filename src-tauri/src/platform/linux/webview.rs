@@ -1,10 +1,11 @@
 use std::cell::Cell;
+use std::ptr;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gtk::gdk::{EventMask, RGBA};
 use gtk::gio;
-use gtk::glib;
+use gtk::glib::{self, gobject_ffi, subclass::SignalId, translate::IntoGlib};
 use gtk::prelude::*;
 use webkit2gtk::{
     ContextMenu, ContextMenuAction, ContextMenuExt, ContextMenuItem, ContextMenuItemExt,
@@ -33,8 +34,31 @@ pub fn configure(
     if wayland {
         use_discrete_scrolling(webview);
     }
+    leave_edges_to_the_page(webview);
     install_editing_menu(webview);
     recover_renderer(webview, on_exit);
+}
+
+/// Tauri starts a native resize in the outer 5 px of the window and hides those events from the
+/// page. KWin ends such a resize after its first step, so the page has its own resize handles.
+fn leave_edges_to_the_page(webview: &WebView) {
+    for name in ["button-press-event", "motion-notify-event", "touch-event"] {
+        let Some(signal) = SignalId::lookup(name, webview.type_()) else {
+            continue;
+        };
+        // SAFETY: The instance is alive, and with this mask GLib reads only the signal number.
+        unsafe {
+            gobject_ffi::g_signal_handlers_disconnect_matched(
+                webview.as_ptr().cast(),
+                gobject_ffi::G_SIGNAL_MATCH_ID,
+                signal.into_glib(),
+                0,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            );
+        }
+    }
 }
 
 /// The first smooth scroll step can read zero under XWayland.

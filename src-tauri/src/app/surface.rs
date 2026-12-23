@@ -1,14 +1,13 @@
 use std::time::Duration;
 
 use tauri::{LogicalSize, PhysicalPosition, PhysicalSize, Webview};
-use tauri_runtime::ResizeDirection;
 
 use super::{App, Event, native};
 use crate::{
     account, bridge, chat,
     desktop::notifications::Notice,
     ids::Id,
-    ipc::types::{Code, Edge, Gesture, GestureMode, UiAction},
+    ipc::types::{Code, Gesture, GestureMode, UiAction},
     lifecycle::{self, Effect as Life},
     platform::{DetectionError, GameSample, InputGrab, OverlayWindow, Owner, Target, WindowError},
     session, settings,
@@ -238,7 +237,7 @@ impl App {
                     .and_then(|()| window.set_size(PhysicalSize::new(rect.width, rect.height)));
                 report(placed);
             }
-            Effect::Begin(edge, mode) => self.begin_gesture(edge, mode),
+            Effect::Begin(mode) => self.begin_gesture(mode),
             Effect::Persist(bounds) => {
                 self.event(Event::Settings(settings::Event::ExpandedBounds(bounds)));
             }
@@ -319,7 +318,7 @@ impl App {
         }));
     }
 
-    fn begin_gesture(&mut self, edge: Edge, mode: GestureMode) {
+    fn begin_gesture(&mut self, mode: GestureMode) {
         self.presentation.begun = Some(mode);
         if native::HOST == Host::Linux {
             self.presentation.polls_gesture = true;
@@ -328,11 +327,7 @@ impl App {
         if mode == GestureMode::Captured {
             return;
         }
-        let window = &self.surface.window;
-        let started = match direction(edge) {
-            Some(direction) => window.as_ref().window().start_resize_dragging(direction),
-            None => window.start_dragging(),
-        };
+        let started = self.surface.window.start_dragging();
         if started.is_err() {
             self.presentation.begun = None;
             self.presentation.polls_gesture = false;
@@ -415,20 +410,6 @@ impl App {
             desktop.update(&self.surface, self.presentation.elevated, hides_panels);
         }
     }
-}
-
-fn direction(edge: Edge) -> Option<ResizeDirection> {
-    Some(match edge {
-        Edge::Drag => return None,
-        Edge::N => ResizeDirection::North,
-        Edge::Ne => ResizeDirection::NorthEast,
-        Edge::E => ResizeDirection::East,
-        Edge::Se => ResizeDirection::SouthEast,
-        Edge::S => ResizeDirection::South,
-        Edge::Sw => ResizeDirection::SouthWest,
-        Edge::W => ResizeDirection::West,
-        Edge::Nw => ResizeDirection::NorthWest,
-    })
 }
 
 /// No event reports the end of each such change.
