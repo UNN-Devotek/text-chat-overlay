@@ -47,7 +47,7 @@ body {
 .collapsible {
   transition: opacity 240ms ease, visibility 240ms ease;
 }
-[data-collapse] .collapsible {
+[data-collapse] .collapsible, [data-collapse] .notice-toast {
   opacity: 0;
   visibility: hidden;
 }
@@ -63,7 +63,7 @@ body {
   border: 1px solid color-mix(in srgb, var(--tco-accent) 25%, transparent);
   background: var(--chrome);
   color: var(--text);
-  font: 14px/18px var(--tco-font);
+  font: var(--tco-chat-size)/var(--tco-chat-line) var(--tco-font);
   text-shadow: var(--halo);
 }
 
@@ -77,6 +77,8 @@ body {
   white-space: nowrap;
 }
 .header-button {
+  position: relative;
+  z-index: 11;
   padding: 0 4px;
   border: 0;
   background: none;
@@ -121,8 +123,6 @@ body {
   background: var(--opaque);
   color: var(--tco-text);
   font: 14px/18px var(--tco-font);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
 }
 .status-popup {
   padding: 8px;
@@ -183,16 +183,20 @@ body {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.notice-toast {
+.toast-place {
   position: absolute;
-  z-index: 5;
-  bottom: calc(100% + 6px);
+  top: -6px;
+}
+.notice-toast {
+  position: fixed;
+  z-index: 101;
   left: 50%;
   width: max-content;
   max-width: calc(100% - 16px);
   transform: translateX(-50%);
   border: 1px solid var(--tco-accent);
   background: var(--opaque);
+  font-family: var(--tco-font);
   pointer-events: none;
 }
 .hints {

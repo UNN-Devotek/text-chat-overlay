@@ -20,8 +20,9 @@ const MESSAGES: Record<Code, string | null> = {
   uncertain: 'Delivery unconfirmed. Check chat before sending again.',
   usage: 'Not sent. Check the command. /help lists them.',
   noReplyPeer: 'Not sent. No one has whispered to you yet.',
-  noBridge: 'Not sent. Install the server bridge mod.',
-  noGameRoute: 'Not sent. No other chat player found.',
+  noBridge: 'Not sent. No live data from the server bridge mod.',
+  noGameRoute: 'Not sent. No other player found.',
+  noGameChannels: 'Not sent. The chat service does not accept this channel from the overlay yet.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
   notQueueable: 'Not sent. Only plain Global, Trade and Event messages wait for a connection.',
   unconfigured: 'Dev backend not configured.',
@@ -30,8 +31,8 @@ const MESSAGES: Record<Code, string | null> = {
   transport: 'Could not reach the relay.',
   certificate: 'The relay certificate is not valid.',
   protocol: 'The relay sent an unexpected reply.',
-  unsupportedMessage: 'The relay sent a message this version cannot show.',
-  readOnly: 'This view is read-only.',
+  unsupportedMessage: 'The relay does not support that action.',
+  readOnly: 'Could not save. The settings file is read-only.',
   corrupt: 'Saved data was damaged. Defaults are in use.',
   incompatible: 'Saved data comes from a newer version.',
   focusDenied: 'Could not take keyboard focus. Click the overlay.',
@@ -45,7 +46,7 @@ const MESSAGES: Record<Code, string | null> = {
 
 export function messageOf(code: Code, verb: string | null = null) {
   const text = MESSAGES[code]
-  return verb ? `${text}: ${verb}` : text
+  return verb && text ? `${text.replace(/\.$/, '')}: ${verb}` : text
 }
 
 export const faultMessage = (fault: unknown) =>
@@ -78,4 +79,9 @@ const ACCOUNT: Record<Exclude<State['account']['status'], 'ready'>, string> = {
   invalid: 'Sign-in rejected. Sign in again.',
   signedOut: 'Signed out of the overlay. Sign in to reconnect.',
 }
-export const accountText = (status: State['account']['status']) => status === 'ready' ? null : ACCOUNT[status]
+
+export function accountText({ status, canSignIn }: Pick<State['account'], 'status' | 'canSignIn'>): string | null {
+  if (!canSignIn && status === 'none') return 'No account selected.'
+  if (!canSignIn && status === 'signedOut') return 'Signed out of the overlay.'
+  return status === 'ready' ? null : ACCOUNT[status]
+}

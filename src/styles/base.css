@@ -13,6 +13,11 @@ body,
 *::before,
 *::after {
   box-sizing: border-box;
+  scrollbar-width: thin;
+}
+
+:root {
+  scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
 }
 
 /* The content security policy refuses the inline style that Tauri adds for its frame. */

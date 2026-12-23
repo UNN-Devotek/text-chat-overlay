@@ -121,6 +121,19 @@ describe('Panels', () => {
       binding: { action: 'focus', keybind: 'Tab', accepted: true },
     })
 
+    // A press elsewhere ends the capture, and the next key is ordinary typing
+    calls.length = 0
+    await act(async () => {
+      focusBtn.click()
+    })
+    await act(async () => {
+      host.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true, cancelable: true }))
+    })
+    expect(calls.map(c => (c.input as { kind: string }).kind)).toEqual(['begin', 'cancel'])
+
     // Conflict path -> shows owner label
     failConflict = true
     await act(async () => {
@@ -189,6 +202,7 @@ describe('Panels', () => {
       s.account.canSignIn = false
     })
     expect(r2.host.textContent).toContain('Can’t read the Text Chat file.')
+    expect(r2.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
     expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Sign in')).toBe(false)
     expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
 
@@ -196,6 +210,7 @@ describe('Panels', () => {
     const r3 = renderPanels(s => {
       s.window.panel = 'account'
       s.account.status = 'expired'
+      s.account.canSignIn = false
       s.account.refreshUnsaved = true
       s.account.choices = [
         { account: { source: 'mod', id: '100' }, expiryMs: null, available: true },
@@ -203,6 +218,9 @@ describe('Panels', () => {
       ]
     })
     expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
+    expect(r3.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
+    expect(r3.host.textContent).toContain('The overlay then connects by itself.')
+    expect(r3.host.textContent).toContain('Copy textchat.json to that name')
     expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
     // Numeric ordering: ID 20 appears before ID 100, and unavailable choice is disabled
     const text = r3.host.textContent ?? ''
@@ -216,13 +234,21 @@ describe('Panels', () => {
       s.account.status = 'invalid'
     })
     expect(r4.host.textContent).toContain('Sign-in rejected. Sign in again.')
+    expect([...r4.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
 
     const r5 = renderPanels(s => {
       s.window.panel = 'account'
       s.account.status = 'signedOut'
       s.account.selected = null
+      s.account.canSignIn = false
+      s.account.signInFailed = true
+      s.account.choices = [{ account: { source: 'mod', id: '100' }, expiryMs: null, available: true }]
     })
-    expect(r5.host.textContent).toContain('Signed out of the overlay. Sign in to reconnect.')
+    expect(r5.host.textContent).toContain('Signed out of the overlay.')
+    expect(r5.host.textContent).not.toContain('Sign in to reconnect.')
+    expect(r5.host.textContent).toContain('Choose an account below.')
+    expect(r5.host.textContent).not.toContain('connects by itself')
+    expect(r5.host.textContent).toContain('Sign-in failed. Try again.')
   })
 
   test('setup wizard gates step 1 on usable account and submits bindings on finish', async () => {
@@ -333,5 +359,32 @@ describe('Panels', () => {
     expect(alpha()).toBe('0.9')
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Could not save changes.')
     expect(calls.map(c => c.command)).toEqual(['preferences'])
+  })
+
+  test('a panel shows only its latest failure, outside the part that scrolls', async () => {
+    let code: Fault['code'] = 'storage'
+    const { host } = renderPanels(s => { s.window.panel = 'settings' }, () => Promise.reject({ code, owner: null } satisfies Fault))
+    const alerts = () => [...host.querySelectorAll('.tco-inline-err')]
+    clickButton(host, 'Appearance')
+    await act(async () => { clickButton(host, 'Reset layout') })
+    expect(alerts().map(alert => alert.textContent)).toEqual(['Could not save changes. Check permissions and retry.'])
+    expect(alerts()[0].closest('.tco-body')).toBeNull()
+
+    clickButton(host, 'Keybinds')
+    expect(alerts()).toEqual([])
+    code = 'unavailable'
+    await act(async () => { host.querySelector<HTMLElement>('[aria-label="Save position to Preset 1"]')!.click() })
+    expect(alerts().map(alert => alert.textContent)).toEqual(['This action is currently unavailable.'])
+
+    clickButton(host, 'RESET DEFAULTS')
+    expect(alerts()).toEqual([])
+  })
+
+  test('a channel without its own color shows the color of the theme', () => {
+    document.documentElement.style.setProperty('--tco-accent', '#18ff62')
+    cleanups.push(() => document.documentElement.style.removeProperty('--tco-accent'))
+    const { host } = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(host, 'Appearance')
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Clan channel color"]')!.value).toBe('#18ff62')
   })
 })

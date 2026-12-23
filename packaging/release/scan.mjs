@@ -24,10 +24,17 @@ export async function request(address, signal, body) {
     method: body ? 'POST' : 'GET', headers: { 'x-apikey': process.env.VT_API_KEY },
     body, signal, redirect: 'error',
   })
-  if (url.pathname.startsWith('/api/v3/analyses/') && !body &&
-      (response.status === 429 || response.status >= 500)) return null
+  if (!body && (response.status === 429 || response.status >= 500)) return null
   assert(response.ok, `VirusTotal HTTP ${response.status}`)
   return response.json()
+}
+
+async function poll(address, signal) {
+  for (;;) {
+    const reply = await request(address, signal)
+    if (reply) return reply
+    await sleep(15000, undefined, { signal })
+  }
 }
 
 async function scan(name, digest) {
@@ -35,14 +42,13 @@ async function scan(name, digest) {
   const body = new globalThis.FormData()
   body.append('file', await openAsBlob('artifacts/' + name), name)
   const upload = globalThis.AbortSignal.timeout(120000)
-  const { data: url } = await request(api + '/files/upload_url', upload)
+  const { data: url } = await poll(api + '/files/upload_url', upload)
   const { data: { id } } = await request(url, upload, body)
   assert(id)
   const signal = globalThis.AbortSignal.timeout(720000)
   for (;;) {
     await sleep(15000, undefined, { signal })
-    const report = await request(api + '/analyses/' + encodeURIComponent(id), signal)
-    if (report && passed(report, digest)) return
+    if (passed(await poll(api + '/analyses/' + encodeURIComponent(id), signal), digest)) return
   }
 }
 

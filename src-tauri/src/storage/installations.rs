@@ -31,6 +31,8 @@ pub struct Installation {
 #[derive(Clone, Debug, Default)]
 pub struct Roots {
     pub chosen: Option<PathBuf>,
+    /// The folder of an earlier start. It counts only while it holds the game.
+    pub last: Option<PathBuf>,
     pub steam: Vec<PathBuf>,
 }
 
@@ -54,6 +56,12 @@ pub fn discover(game: Option<&GameSample>, roots: &Roots) -> Vec<Installation> {
         .iter()
         .filter_map(|root| validate(root))
         .collect();
+    found.extend(
+        (roots.last.iter())
+            .filter_map(|root| canonical_folder(root))
+            .filter(|root| has_game(root))
+            .map(from_root),
+    );
     found.extend(running.iter().cloned().map(from_root));
     if running.is_empty() {
         found.extend(steam_installations(&roots.steam));
@@ -272,8 +280,13 @@ mod tests {
     }
 
     fn found(steam: &Path, chosen: Option<PathBuf>) -> Vec<PathBuf> {
+        found_after(steam, chosen, None)
+    }
+
+    fn found_after(steam: &Path, chosen: Option<PathBuf>, last: Option<PathBuf>) -> Vec<PathBuf> {
         let roots = Roots {
             chosen,
+            last,
             steam: vec![steam.to_owned()],
         };
         discover(None, &roots)
@@ -309,6 +322,11 @@ mod tests {
         dir.write("chosen/Fallout76.exe", "");
         let chosen = dir.0.join("chosen");
         assert_eq!(found(&steam, Some(chosen.clone()))[0], chosen);
+        assert_eq!(found_after(&steam, None, Some(chosen.clone()))[0], chosen);
+        fs::remove_file(chosen.join("Fallout76.exe")).unwrap();
+        dir.write(&format!("chosen/Data/modsdata/{TOKEN_FILE}"), "{}");
+        assert_eq!(found(&steam, Some(chosen.clone()))[0], chosen);
+        assert_eq!(found_after(&steam, None, Some(chosen)).len(), 2);
         assert_eq!(
             found(&steam, Some(dir.0.join("gone"))),
             [game(&steam), game(&other)]

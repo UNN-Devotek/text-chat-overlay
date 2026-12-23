@@ -153,6 +153,7 @@ class TextChatServerBridge extends MovieClip {
         } else {
             var gate = state.rosterGate();
             if (gate != "") {
+                if (pushed) rosterReader.missed(key);
                 state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, observedAt, gate));
                 return;
             }
@@ -185,7 +186,7 @@ class TextChatServerBridge extends MovieClip {
     function exportState(now:Float, inactive:Bool = false, sampled:Bool = true):Void {
         if (api == null) return;
         var save = api.save;
-        if (sampled) exporter.update(now, state, state.rosterSelfName(now, displayName), api.provider, save, inactive);
+        if (sampled) exporter.update(now, state, state.ownName(now, displayName), api.provider, save, inactive);
         else exporter.heartbeat(now, api.provider, save);
     }
     function tick(_:TimerEvent):Void {

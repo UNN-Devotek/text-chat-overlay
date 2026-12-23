@@ -4,6 +4,7 @@ mod send;
 #[cfg(test)]
 mod tests;
 mod views;
+mod whispers;
 
 use crate::{
     format,
@@ -20,6 +21,7 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     time::Duration,
 };
+use whispers::OwnNames;
 
 pub enum Event {
     Account {
@@ -43,6 +45,8 @@ pub enum Event {
     Lost {
         socket: Id,
     },
+    /// The computer slept. Send it before the connection ends.
+    Resumed,
     Game(bool),
     Bridge {
         socket: Option<Id>,
@@ -93,6 +97,7 @@ pub enum Effect {
 struct Entry {
     row: Row,
     raw: String,
+    target: Option<String>,
     dot: bool,
     unread: bool,
     mention: bool,
@@ -105,8 +110,13 @@ pub struct Chat {
     socket: Option<Id>,
     latest_socket: Option<Id>,
     offline: Option<Duration>,
+    slept: bool,
     game: bool,
-    own_name: Option<String>,
+    server: bool,
+    /// Whether the relay accepts the game context, without which it routes no game channel.
+    game_channels: bool,
+    own_names: OwnNames,
+    bridge: bool,
     observed: Vec<String>,
     sendable: BTreeSet<Channel>,
     revealed: BTreeSet<Channel>,
@@ -126,8 +136,8 @@ pub struct Chat {
     operation: u64,
 }
 
-impl Default for Chat {
-    fn default() -> Self {
+impl Chat {
+    pub fn new(game_channels: bool) -> Self {
         let global = View::Channel {
             id: Channel::Global,
         };
@@ -137,8 +147,12 @@ impl Default for Chat {
             socket: None,
             latest_socket: None,
             offline: None,
+            slept: false,
             game: false,
-            own_name: None,
+            server: false,
+            game_channels,
+            own_names: OwnNames::default(),
+            bridge: false,
             observed: Vec::new(),
             sendable: BTreeSet::new(),
             revealed: BTreeSet::new(),
@@ -158,9 +172,6 @@ impl Default for Chat {
             operation: 0,
         }
     }
-}
-
-impl Chat {
     pub fn section(&self) -> Section {
         let mut dots = BTreeSet::new();
         let mut mentions = Vec::new();
@@ -202,7 +213,7 @@ impl Chat {
                 game: self.game,
                 operation: self.operation,
                 latest_socket: self.latest_socket,
-                ..Self::default()
+                ..Self::new(self.game_channels)
             };
             let mut effects = vec![Effect::Snapshot];
             if cancel {
@@ -218,13 +229,13 @@ impl Chat {
             return vec![Effect::Edited(Ok(self.resolve(view, text).0))];
         }
         if matches!(event, Event::Tick) && self.outbox.len() == 0 {
-            self.expire(now.mono);
+            self.expire(now);
             return vec![];
         }
         let before = self.section();
         let mut effects = Vec::new();
         let time = now.mono;
-        self.expire(time);
+        self.expire(now);
         match event {
             Event::Settings {
                 layout,
@@ -244,11 +255,11 @@ impl Chat {
             {
                 self.socket = Some(socket);
                 self.latest_socket = Some(socket);
-                if self
+                let offline = self
                     .offline
                     .take()
-                    .is_some_and(|start| time.saturating_sub(start) > Duration::from_secs(30))
-                {
+                    .is_some_and(|start| time.saturating_sub(start) > Duration::from_secs(30));
+                if std::mem::take(&mut self.slept) || offline {
                     effects.push(notice(Code::MissedMessages));
                 }
                 self.receive(time, playback, true, &mut effects);
@@ -263,9 +274,11 @@ impl Chat {
                 self.sendable.clear();
                 self.disconnect(&mut effects);
             }
+            Event::Resumed => self.slept = self.socket.is_some() || self.offline.is_some(),
             Event::Game(running) => {
                 self.game = running;
                 if !running {
+                    self.server = false;
                     self.clear_bridge();
                     self.purge_server(&mut effects);
                 }
@@ -286,7 +299,10 @@ impl Chat {
                             self.observed.push(name.clone());
                         }
                     }
-                    self.own_name = Some(own);
+                    self.bridge = true;
+                    if self.learn_name(&own, false, &mut effects) {
+                        effects.insert(0, Effect::Snapshot);
+                    }
                     if socket.is_some() {
                         for id in sendable.into_iter().filter(|c| c.needs_game_context()) {
                             self.sendable.insert(id);
@@ -299,7 +315,7 @@ impl Chat {
             Event::Cycle { backward } => self.cycle(backward),
             Event::Global => self.select(self.fallback()),
             Event::LastPublic => self.select(self.public.clone()),
-            Event::Submit(input) => self.submit(time, input, &mut effects),
+            Event::Submit(input) => self.submit(now, input, &mut effects),
             Event::Completed { operation, result } => {
                 self.complete(time, operation, result, &mut effects)
             }
@@ -321,7 +337,7 @@ impl Chat {
         effects
     }
     fn clear_bridge(&mut self) {
-        self.own_name = None;
+        self.bridge = false;
         self.observed.clear();
         self.sendable.clear();
     }

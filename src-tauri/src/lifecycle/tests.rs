@@ -65,6 +65,24 @@ fn closing_setup_hides_the_overlay_until_the_next_recovery() {
     assert!(shown.contains(&Effect::Window(Window::Show(Show::Active))));
 }
 #[test]
+fn the_settings_shortcut_closes_settings_that_are_on_screen() {
+    let mut l = Lifecycle::new(Host::Linux);
+    l.handle(at(0), start(false));
+    let mut panel = |on| {
+        l.handle(at(1), visible(on));
+        let key = Event::Shortcut(BindingTarget::Action(Action::Settings));
+        let effects = l.handle(at(2), key);
+        effects.into_iter().find_map(|effect| match effect {
+            Effect::Window(Window::Panel(panel)) => Some(panel),
+            _ => None,
+        })
+    };
+    assert_eq!(panel(true), Some(Panel::Settings));
+    assert_eq!(panel(false), Some(Panel::Settings));
+    assert_eq!(panel(true), Some(Panel::None));
+    assert_eq!(panel(true), Some(Panel::Settings));
+}
+#[test]
 fn grace_is_confirmed_and_never_extended() {
     let mut l = Lifecycle::new(Host::Windows);
     l.handle(at(0), start(false));
@@ -235,6 +253,28 @@ fn known_game_owner_prevents_flash_on_launch_or_detection_ready() {
     }
 }
 #[test]
+fn an_unknown_owner_shows_the_overlay_until_the_first_sample() {
+    for (owner, intent) in [
+        (Owner::Game, Intent::Inactive),
+        (Owner::Other, Intent::Hidden),
+    ] {
+        let mut l = Lifecycle::new(Host::Linux);
+        for event in [
+            start(false),
+            Event::Detection(true),
+            game(true),
+            game(true),
+            visible(true),
+            Event::SharedOutput(Some(true)),
+        ] {
+            l.handle(at(0), event);
+        }
+        assert_eq!(l.intent(), Intent::Inactive);
+        l.handle(at(1), Event::Foreground(Ok(owner)));
+        assert_eq!(l.intent(), intent);
+    }
+}
+#[test]
 fn restored_focus_reverses_an_unconfirmed_hide() {
     let mut l = Lifecycle::new(Host::Linux);
     for event in [
@@ -244,6 +284,7 @@ fn restored_focus_reverses_an_unconfirmed_hide() {
         game(true),
         visible(true),
         Event::SharedOutput(Some(true)),
+        Event::Foreground(Ok(Owner::Other)),
     ] {
         l.handle(at(0), event);
     }
@@ -273,4 +314,25 @@ fn unchanged_eligibility_does_not_restore_minimized_chat() {
         l.handle(at(0), event);
     }
     assert!(l.handle(at(1), Event::SharedOutput(Some(true))).is_empty());
+}
+#[test]
+fn a_late_sample_of_the_previous_game_does_not_hide_the_overlay() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [
+        start(false),
+        Event::Detection(true),
+        game(true),
+        game(true),
+        game(false),
+        game(false),
+        game(false),
+        Event::Foreground(Ok(Owner::Other)),
+        game(true),
+        game(true),
+        visible(true),
+        Event::SharedOutput(Some(true)),
+    ] {
+        l.handle(at(0), event);
+    }
+    assert_eq!(l.intent(), Intent::Inactive);
 }

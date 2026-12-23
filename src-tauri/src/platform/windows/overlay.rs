@@ -1,7 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    time::Instant,
 };
 
 use tauri::{UserAttentionType, Webview, WebviewWindow};
@@ -9,10 +8,13 @@ use windows::Win32::{
     Foundation::HWND,
     Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute},
     System::Threading::GetCurrentThreadId,
-    UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic,
-        IsWindowVisible, KillTimer, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow,
-        SetTimer, SetWindowPos, WS_EX_TRANSPARENT,
+    UI::{
+        Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
+        WindowsAndMessaging::{
+            GWL_EXSTYLE, GetWindowLongW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic,
+            IsWindowVisible, KillTimer, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            SetForegroundWindow, SetTimer, SetWindowPos, WS_EX_TRANSPARENT,
+        },
     },
 };
 
@@ -43,10 +45,8 @@ pub enum OverlayEvent {
     DisplaysChanged,
     /// The pointer entered an input region.
     RegionEntered,
-    /// Reset temporary constraints if the page reloads.
-    RendererExited {
-        reloading: bool,
-    },
+    /// The page is gone until a reload.
+    RendererExited,
     /// The webview cannot recover in this window.
     BrowserExited,
 }
@@ -58,7 +58,6 @@ pub(super) struct State {
     pub(super) window: WebviewWindow,
     pub(super) hwnd: HWND,
     pub(super) passive: Cell<bool>,
-    pub(super) last_reload: Cell<Option<Instant>>,
     moving: Cell<bool>,
     topmost: Cell<bool>,
     focusable: Cell<bool>,
@@ -86,7 +85,6 @@ impl WindowsOverlay {
             window,
             hwnd,
             passive: Cell::new(false),
-            last_reload: Cell::new(None),
             moving: Cell::new(false),
             topmost: Cell::new(false),
             focusable: Cell::new(true),
@@ -112,8 +110,24 @@ impl WindowsOverlay {
         foreground::is_foreground(self.0.hwnd)
     }
 
+    /// Checks both buttons, because the player can swap them.
+    pub fn has_pressed_button(&self) -> bool {
+        [VK_LBUTTON, VK_RBUTTON]
+            .iter()
+            // SAFETY: The call takes no pointers.
+            .any(|key| unsafe { GetAsyncKeyState(key.0.into()) } < 0)
+    }
+
     pub fn displays(&self) -> Result<Vec<Display>, WindowError> {
         geometry::displays(&self.0.window)
+    }
+
+    /// Changes the window without giving it focus.
+    pub fn change(
+        &self,
+        change: impl FnOnce(&WebviewWindow) -> tauri::Result<()>,
+    ) -> Result<(), WindowError> {
+        self.0.change(change)
     }
 }
 

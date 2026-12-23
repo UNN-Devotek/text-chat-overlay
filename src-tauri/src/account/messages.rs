@@ -154,6 +154,7 @@ pub enum Effect {
     Discover {
         tag: Id,
         chosen: Option<PathBuf>,
+        last: Option<PathBuf>,
     },
     PickFolder,
     Read {
@@ -170,6 +171,7 @@ pub enum Effect {
     },
     SaveSetup {
         game_directory: Option<PathBuf>,
+        last_game_directory: Option<PathBuf>,
         active_account: Option<AccountRef>,
         signed_out: bool,
     },

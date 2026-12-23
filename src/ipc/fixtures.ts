@@ -96,7 +96,7 @@ const codes: { [K in Code]: true } = {
   denied: true, invalid: true, stale: true, busy: true, closing: true, disconnected: true,
   unavailable: true, storage: true, cancelled: true, conflict: true, warning: true, native: true,
   offline: true, tooLong: true, wrongTarget: true, unwritten: true, uncertain: true, usage: true,
-  noReplyPeer: true, noBridge: true, noGameRoute: true, gameNotRunning: true, notQueueable: true,
+  noReplyPeer: true, noBridge: true, noGameRoute: true, noGameChannels: true, gameNotRunning: true, notQueueable: true,
   unconfigured: true, slowSignIn: true, rateLimited: true, transport: true, certificate: true,
   protocol: true, unsupportedMessage: true, readOnly: true, corrupt: true, incompatible: true,
   focusDenied: true, inputGrab: true, renewed: true, sentCommand: true, deliveryUnconfirmed: true,
@@ -120,13 +120,15 @@ export const results: {
 }
 
 export const state: State = {
-  build: { version: '1.0.0-dev.0', channel: 'dev', platform: 'linux', portable: false, profiling: false },
+  build: {
+    version: '1.0.0-dev.0', channel: 'dev', platform: 'linux', portable: false, profiling: false, gameChannels: true,
+  },
   account: {
     roots: ['Fallout 76 (Steam)'], selectedRoot: 'Fallout 76 (Steam)',
     choices: [{ account: { source: 'service', id: '42' }, expiryMs: '1900000000000', available: true },
       { account: { source: 'mod', id: '43' }, expiryMs: null, available: false }],
     selected: { source: 'service', id: '42' }, status: 'ready', canSignIn: true,
-    refreshUnsaved: false, onboarded: true,
+    signInFailed: false, refreshUnsaved: false, onboarded: true,
   },
   session: { phase: 'connected', problem: null },
   window: {

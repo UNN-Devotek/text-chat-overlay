@@ -15,13 +15,25 @@ pub enum Action {
     SecondLaunch,
 }
 
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Default, PartialEq, Eq)]
 pub struct State {
     pub click_through: bool,
     pub automatic: bool,
     pub login: Option<bool>,
     pub panel_hide: bool,
     pub debug: bool,
+    /// The key that selects the composer. Empty without one.
+    pub focus: String,
+}
+
+impl State {
+    #[cfg(feature = "desktop")]
+    fn focus_label(&self) -> String {
+        match self.focus.as_str() {
+            "" => "Focus to chat".to_owned(),
+            key => format!("Focus to chat ({key})"),
+        }
+    }
 }
 
 #[cfg(feature = "desktop")]
@@ -30,7 +42,7 @@ mod native {
     use std::sync::Arc;
     use tauri::{
         AppHandle, Wry,
-        menu::{CheckMenuItem, Menu, MenuItem},
+        menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
         tray::{TrayIcon, TrayIconBuilder},
     };
 
@@ -57,6 +69,7 @@ mod native {
 
     pub struct Tray {
         icon: TrayIcon,
+        focus: MenuItem<Wry>,
         always: CheckMenuItem<Wry>,
         auto: CheckMenuItem<Wry>,
         login: CheckMenuItem<Wry>,
@@ -66,19 +79,22 @@ mod native {
     }
 
     impl Tray {
-        pub fn install(app: &AppHandle, state: State, dispatch: Dispatch) -> Option<Self> {
+        pub fn install(app: &AppHandle, state: &State, dispatch: Dispatch) -> Option<Self> {
             Self::build(app, state, dispatch)
                 .map_err(|_| log::warn!("tray unavailable"))
                 .ok()
         }
 
-        fn build(app: &AppHandle, state: State, dispatch: Dispatch) -> tauri::Result<Self> {
+        fn build(app: &AppHandle, state: &State, dispatch: Dispatch) -> tauri::Result<Self> {
             let info = app.package_info();
             let heading = format!("{} v{}", info.name, info.version);
             let menu = Menu::new(app)?;
-            let item = |id: &str, label: &str, enabled| {
-                menu.append(&MenuItem::with_id(app, id, label, enabled, None::<&str>)?)
+            let item = |id: &str, label: &str, enabled| -> tauri::Result<_> {
+                let entry = MenuItem::with_id(app, id, label, enabled, None::<&str>)?;
+                menu.append(&entry)?;
+                Ok(entry)
             };
+            let separator = || menu.append(&PredefinedMenuItem::separator(app)?);
             let check = |id: &str, label: &str, value: Option<bool>| -> tauri::Result<_> {
                 let entry = CheckMenuItem::with_id(
                     app,
@@ -92,9 +108,11 @@ mod native {
                 Ok(entry)
             };
             item("heading", &heading, false)?;
+            separator()?;
             item("show", "Show", true)?;
             item("hide", "Hide", true)?;
-            item("focus", "Focus to chat", true)?;
+            separator()?;
+            let focus = item("focus", &state.focus_label(), true)?;
             let always = check(
                 "always",
                 "Click-through (always)",
@@ -108,6 +126,7 @@ mod native {
             let login = check("login", "Start at login", state.login)?;
             #[cfg(target_os = "linux")]
             let panel = {
+                separator()?;
                 item("linux", "Linux fixes", false)?;
                 item("cursor", "Fix FO76 cursor lock (Wayland)", true)?;
                 check(
@@ -116,8 +135,10 @@ mod native {
                     Some(state.panel_hide),
                 )?
             };
+            separator()?;
             let debug = check("debug", "Debug logging (verbose)", Some(state.debug))?;
             item("logs", "Open log folder", true)?;
+            separator()?;
             item("quit", "Quit", true)?;
             #[cfg(feature = "prod")]
             let image = tauri::include_image!("icons/prod/16x16.png");
@@ -129,21 +150,24 @@ mod native {
                 .tooltip(heading);
             #[cfg(windows)]
             let builder = {
+                use std::sync::atomic::{AtomicBool, Ordering};
                 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
                 let click = dispatch.clone();
+                // The second press of a double click arrives as `DoubleClick` and another release.
+                let repeated = AtomicBool::new(false);
                 builder
                     .show_menu_on_left_click(false)
-                    .on_tray_icon_event(move |_, event| {
-                        if matches!(
-                            event,
-                            TrayIconEvent::Click {
-                                button: MouseButton::Left,
-                                button_state: MouseButtonState::Up,
-                                ..
-                            }
-                        ) {
-                            click(Action::Toggle);
-                        }
+                    .on_tray_icon_event(move |_, event| match event {
+                        TrayIconEvent::DoubleClick {
+                            button: MouseButton::Left,
+                            ..
+                        } => repeated.store(true, Ordering::Relaxed),
+                        TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } if !repeated.swap(false, Ordering::Relaxed) => click(Action::Toggle),
+                        _ => {}
                     })
             };
             let sync_login = login.clone();
@@ -176,6 +200,7 @@ mod native {
                 .build(app)?;
             Ok(Self {
                 icon,
+                focus,
                 always,
                 auto,
                 login,
@@ -185,7 +210,8 @@ mod native {
             })
         }
 
-        pub fn refresh(&self, state: State) -> tauri::Result<()> {
+        pub fn refresh(&self, state: &State) -> tauri::Result<()> {
+            self.focus.set_text(state.focus_label())?;
             self.always.set_checked(state.click_through)?;
             self.auto.set_checked(state.automatic)?;
             self.login.set_enabled(state.login.is_some())?;

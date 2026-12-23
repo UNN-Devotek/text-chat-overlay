@@ -10,10 +10,12 @@ describe('shortcuts', () => {
     expect(accelFromEvent({ key: 'ArrowLeft' })).toBe('Left')
     expect(accelFromEvent({ key: 'Enter', altKey: true })).toBe('Alt+Return')
     expect(accelFromEvent({ key: 'Insert' })).toBe('Insert')
+    expect(accelFromEvent({ key: 'Unidentified', code: 'Tab', shiftKey: true })).toBe('Shift+Tab')
   })
 
-  test('ignores modifier-only, blocked and dead keys', () => {
-    for (const key of ['Escape', 'Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Pause', 'Unidentified', 'Dead', 'DeadAcute', 'Power']) {
+  test('ignores keys that cannot be registered', () => {
+    for (const key of ['Escape', 'Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Pause', 'Unidentified', 'Dead', 'DeadAcute', 'Power',
+      'AudioVolumeUp', 'F25', 'é', 'ß', 'ж']) {
       expect(accelFromEvent({ key })).toBeNull()
     }
   })

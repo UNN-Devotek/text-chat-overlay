@@ -22,9 +22,8 @@ function useEscape() {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
       // An open panel closes itself after it has saved pending changes.
       if (store.get()!.state.window.panel !== 'none') return
-      const input = document.activeElement
-      if (!isEditable(input)) return
-      (input as HTMLElement).blur()
+      const { activeElement } = document
+      if (activeElement instanceof HTMLElement) activeElement.blur()
       void store.call('surface', { kind: 'returnFocus' }).catch(() => null)
     }
     addEventListener('keydown', escape)
@@ -32,8 +31,30 @@ function useEscape() {
   }, [store])
 }
 
+/** WebKitGTK binds no keys to the edit history. */
+function useHistoryKeys() {
+  const platform = useProjection(({ state }) => state.build.platform)
+  useEffect(() => {
+    if (platform !== 'linux') return
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !event.ctrlKey || event.altKey || event.metaKey) return
+      const key = event.key.toLowerCase()
+      if (!['y', 'z'].includes(key) || !isEditable(document.activeElement)) return
+      event.preventDefault()
+      document.execCommand(key === 'y' || event.shiftKey ? 'redo' : 'undo')
+    }
+    addEventListener('keydown', keyDown)
+    return () => removeEventListener('keydown', keyDown)
+  }, [platform])
+}
+
 const keepNativeMenu = (event: MouseEvent) => {
   if (!isEditable(event.target as Element)) event.preventDefault()
+}
+
+/** The browser has one edit history for all fields of the page. */
+const keepOtherFields = (event: InputEvent) => {
+  if (event.inputType.startsWith('history') && event.target !== document.activeElement) event.preventDefault()
 }
 
 export function App() {
@@ -55,13 +76,18 @@ export function App() {
   useClickThroughNotice(notify)
   useComposerFocus()
   useEscape()
+  useHistoryKeys()
   const collapse = useCollapse(surface)
   useIdle(surface, collapse)
   useEffect(() => surface.observe(), [surface])
   useEffect(() => store.onAction(({ kind }) => { if (kind === 'remeasure') surface.resend() }), [store, surface])
   useEffect(() => {
     document.addEventListener('contextmenu', keepNativeMenu)
-    return () => document.removeEventListener('contextmenu', keepNativeMenu)
+    document.addEventListener('beforeinput', keepOtherFields)
+    return () => {
+      document.removeEventListener('contextmenu', keepNativeMenu)
+      document.removeEventListener('beforeinput', keepOtherFields)
+    }
   }, [])
 
   return (

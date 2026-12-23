@@ -4,7 +4,7 @@ export type Code =
   | "denied" | "invalid" | "stale" | "busy" | "closing" | "disconnected"
   | "unavailable" | "storage" | "cancelled" | "conflict" | "warning" | "native"
   | "offline" | "tooLong" | "wrongTarget" | "unwritten" | "uncertain"
-  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "gameNotRunning" | "notQueueable"
+  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "noGameChannels" | "gameNotRunning" | "notQueueable"
   | "unconfigured" | "slowSignIn" | "rateLimited" | "transport" | "certificate"
   | "protocol" | "unsupportedMessage" | "readOnly" | "corrupt" | "incompatible"
   | "focusDenied" | "inputGrab" | "renewed" | "sentCommand" | "deliveryUnconfirmed"
@@ -71,10 +71,11 @@ export type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "compo
 export type Choice = {account: AccountRef, expiryMs: string | null, available: boolean}
 export type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
-    portable: boolean, profiling: boolean}
+    portable: boolean, profiling: boolean, gameChannels: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "signedOut", canSignIn: boolean, refreshUnsaved: boolean, onboarded: boolean}
+      | "invalid" | "signedOut", canSignIn: boolean, signInFailed: boolean,
+    refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}
   window: {running: boolean, visible: boolean, focused: boolean,

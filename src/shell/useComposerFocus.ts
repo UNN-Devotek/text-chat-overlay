@@ -4,7 +4,9 @@ import { useStore } from '../ipc/store'
 const RETRY_MS = [0, 16, 50, 150, 300, 600]
 const RELOAD_MS = 800
 
-export const composerElement = () => document.querySelector<HTMLTextAreaElement>('textarea[data-composer]')
+/** The whisper inbox has a search field in place of the composer. */
+const composerElement = () =>
+  document.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea[data-composer], [data-inbox-search]')
 
 export function focusComposer(): boolean {
   const composer = composerElement()

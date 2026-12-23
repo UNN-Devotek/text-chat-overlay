@@ -1,21 +1,15 @@
 export interface AccelKeyEvent {
   key: string
+  code?: string
   ctrlKey?: boolean
   metaKey?: boolean
   altKey?: boolean
   shiftKey?: boolean
 }
 
-export const BLOCKED_KEYS = new Set([
-  'Escape',
-  'Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'Hyper', 'Super',
-  'CapsLock', 'NumLock', 'ScrollLock',
-  'Pause', 'ContextMenu',
-  'Unidentified', 'Dead', 'Process', 'Compose',
-  'BrightnessDown', 'BrightnessUp',
-  'KeyboardBacklightDown', 'KeyboardBacklightToggle', 'KeyboardBacklightUp',
-  'Power', 'Standby', 'WakeUp', 'Hibernate', 'SleepModeToggle',
-])
+/** Rust can register only these keys. */
+const BINDABLE_KEY = new RegExp('^([!-~]|F([1-9]|1[0-9]|2[0-4])|Space|Return|Tab|Backspace|Insert|Delete|Home|End'
+  + '|PageUp|PageDown|Left|Right|Up|Down|PrintScreen)$')
 
 export const GAME_RESERVED_KEYS: Record<string, string> = {
   Tab: 'Pip-Boy',
@@ -33,10 +27,11 @@ export const GAME_RESERVED_KEYS: Record<string, string> = {
   D: 'move right',
 }
 
-export function accelFromEvent(e: AccelKeyEvent): string | null {
-  let key = e.key
-  if (!key || BLOCKED_KEYS.has(key) || key.startsWith('Dead')) return null
+/** WebKitGTK does not identify Tab while Shift is down. */
+export const keyOf = ({ key, code }: AccelKeyEvent) => key === 'Unidentified' && code === 'Tab' ? code : key
 
+export function accelFromEvent(e: AccelKeyEvent): string | null {
+  let key = keyOf(e)
   const mods: string[] = []
   if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl')
   if (e.altKey) mods.push('Alt')
@@ -46,6 +41,7 @@ export function accelFromEvent(e: AccelKeyEvent): string | null {
   else if (key.startsWith('Arrow')) key = key.slice(5)
   else if (key === 'Enter') key = 'Return'
   else if (key.length === 1) key = key.toUpperCase()
+  if (!BINDABLE_KEY.test(key)) return null
 
   return [...mods, key].join('+')
 }

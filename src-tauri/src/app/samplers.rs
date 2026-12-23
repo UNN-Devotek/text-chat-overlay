@@ -11,7 +11,7 @@ use super::{
     native::{self, FOREGROUND_INTERVAL, Session},
 };
 use crate::{
-    account, lifecycle,
+    lifecycle,
     platform::{ForegroundSampler, GameDetector, WindowError},
 };
 
@@ -59,7 +59,7 @@ fn watch_presence(stop: &Receiver<()>, poster: &Poster) {
     loop {
         let started = Instant::now();
         if seen.elapsed().is_ok_and(|gap| gap > SLEEP_GAP) {
-            poster.post(Event::Account(account::Event::Resumed));
+            poster.post(Event::Resumed);
         }
         seen = SystemTime::now();
         let sample = detector.sample();

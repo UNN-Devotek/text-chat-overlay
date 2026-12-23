@@ -1,34 +1,41 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
   pull_request:
   workflow_dispatch:
     inputs:
-      channel:
+      build:
+        description: mock is a Dev build for the mock relay
         type: choice
-        options: [dev, prod]
+        options: [dev, mock, prod]
         default: dev
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  # A waiting run of a shared group is cancelled, so only pull requests share one.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+# The branch protection of dev and main requires these job names.
 jobs:
-  check:
+  lint:
+    name: Lint (${{ matrix.os }})
     if: github.event_name != 'workflow_dispatch'
-    strategy:
+    strategy: &both-systems
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env:
-      CARGO_INCREMENTAL: 0
-      CARGO_PROFILE_DEV_DEBUG: 0
+        include:
+          - { os: Windows, image: windows-latest }
+          - { os: Linux, image: ubuntu-22.04 }
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
     steps:
       - &checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -43,38 +50,70 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       - &linux-packages
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio
       - run: npm ci
-      - run: npm run icons
       - run: npm run lint
+      - run: npm run icons
       - run: npm run build
-      - run: npm test -- src --silent
-      - if: runner.os == 'Linux'
-        run: npm run test:packaging
-        timeout-minutes: 5
-      - name: Check Rust
-        working-directory: src-tauri
-        shell: bash
-        run: |
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked --lib
-          TAURI_CONFIG="$(cat tauri.prod.conf.json)" cargo clippy --locked --features prod,portable -- -D warnings
-      - name: Check performance collectors
-        if: runner.os == 'Linux'
-        run: timeout 60 python3 -B tests/performance/test_performance.py -q
-      - name: Check the channel rules
-        if: runner.os == 'Linux'
+      - name: Lint Rust
         working-directory: src-tauri
         shell: bash
         run: |
           cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          TAURI_CONFIG="$(cat tauri.prod.conf.json)" cargo clippy --locked --features prod,portable -- -D warnings
+      - name: Lint the test builds
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: |
           cargo clippy --locked --features loopback-relay,perf-probes --all-targets -- -D warnings
           cargo clippy --locked --no-default-features --features loopback-relay --all-targets -- -D warnings
+
+  typecheck:
+    name: Type check
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - run: npm run typecheck
+
+  test:
+    name: Unit tests (${{ matrix.os }})
+    if: github.event_name != 'workflow_dispatch'
+    strategy: *both-systems
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *node
+      - *rust-cache
+      - *linux-packages
+      - run: npm ci
+      - run: npm test -- src --silent
+      - run: npm run icons
+      - run: npm run build
+      - name: Test Rust
+        working-directory: src-tauri
+        run: cargo test --locked --lib
+      - name: Test packaging and the performance collectors
+        if: runner.os == 'Linux'
+        run: |
+          npm run test:packaging
+          python3 -B tests/performance/test_performance.py -q
+        timeout-minutes: 5
+      - name: Test the channel rules
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: |
           cargo test --locked --no-default-features --features loopback-relay --lib
           cargo test --locked --no-default-features --features prod --lib
           xvfb-run -a cargo test --locked --lib shortcuts::linux -- --ignored
@@ -96,15 +135,14 @@ jobs:
         run: echo "utc=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
 
   package:
+    name: Package (${{ matrix.os }})
     needs: stamp
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
+    strategy: *both-systems
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 60
     env:
-      CHANNEL: ${{ inputs.channel || 'dev' }}
+      BUILD: ${{ inputs.build || (github.ref_name == 'main' && 'prod' || 'dev') }}
+      CHANNEL: ${{ (inputs.build == 'prod' || (!inputs.build && github.ref_name == 'main')) && 'prod' || 'dev' }}
     steps:
       - *checkout
       - *node
@@ -116,8 +154,8 @@ jobs:
         env:
           NO_STRIP: 'true'
           TCO_STAMP: ${{ needs.stamp.outputs.utc }}
-          TCO_DEV_RELAY_URL: ${{ secrets.TCO_DEV_RELAY_URL }}
-          TCO_DEV_SIGN_IN_URL: ${{ secrets.TCO_DEV_SIGN_IN_URL }}
+          TCO_DEV_RELAY_URL: ${{ secrets[env.BUILD == 'mock' && 'TCO_MOCK_RELAY_URL' || 'TCO_DEV_RELAY_URL'] }}
+          TCO_DEV_SIGN_IN_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_SIGN_IN_URL || '' }}
       - name: Install, start and remove the Linux packages
         if: runner.os == 'Linux'
         run: xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py "$CHANNEL"
@@ -128,17 +166,15 @@ jobs:
         timeout-minutes: 10
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ${{ env.CHANNEL }}-${{ runner.os }}-x64
+          name: ${{ env.BUILD }}-${{ runner.os }}-x64
           path: artifacts/
           if-no-files-found: error
           retention-days: 90
 
   relay:
+    name: Mock relay
     runs-on: ubuntu-22.04
     timeout-minutes: 20
-    env:
-      CARGO_INCREMENTAL: 0
-      CARGO_PROFILE_DEV_DEBUG: 0
     defaults:
       run:
         working-directory: tests/relay
@@ -147,21 +183,20 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: tests/relay
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
   bridge:
+    name: Bridge mod
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     defaults:
       run:
         working-directory: bridge-mod
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
+      - *checkout
       - name: Install Haxe
         run: |
           curl -fsSLo haxe.tar.gz https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz

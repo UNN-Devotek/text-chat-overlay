@@ -30,6 +30,47 @@ fn lost_flush_restores_draft_without_retry_or_expiring_in_flight() {
 }
 
 #[test]
+fn a_message_sent_while_the_queue_drains_waits_its_turn() {
+    let mut c = account();
+    c.handle(now(0), submit(&c, "first"));
+    c.handle(now(0), submit(&c, "second"));
+    let effects = c.handle(now(1), connect(1, vec![]));
+    let (op, _) = written(&effects);
+    let effects = c.handle(now(1), submit(&c, " third "));
+    assert!(matches!(
+        effects.iter().find(|e| matches!(e, Effect::Submitted(_))),
+        Some(Effect::Submitted(Ok(Submission::Queued)))
+    ));
+    c.handle(now(1), done(op));
+    for (time, text) in [(2, "second"), (3, "third")] {
+        let effects = c.handle(now(time), Event::Tick);
+        let (op, message) = written(&effects);
+        assert_eq!(message.message, text);
+        c.handle(now(time), done(op));
+    }
+    let effects = c.handle(now(4), submit(&c, "direct"));
+    assert_eq!(written(&effects).1.message, "direct");
+}
+
+#[test]
+fn an_uncertain_queued_write_returns_to_the_composer() {
+    let mut c = account();
+    c.handle(now(0), submit(&c, "first"));
+    c.handle(now(0), submit(&c, "second"));
+    let effects = c.handle(now(1), connect(1, vec![]));
+    let effects = c.handle(
+        now(1),
+        Event::Completed {
+            operation: written(&effects).0,
+            result: Err(Code::Uncertain),
+        },
+    );
+    assert!(has_notice(&effects, Code::Uncertain));
+    assert_eq!(c.draft(&c.view).text, "first");
+    assert_eq!(c.section().queued, 1);
+}
+
+#[test]
 fn outage_notice_only_after_thirty_seconds() {
     let mut c = account();
     c.handle(now(0), connect(1, vec![]));
@@ -126,4 +167,45 @@ fn wiki_term_stays_in_one_path_segment() {
     for invalid in ["..", ".", "a\nb"] {
         assert!(wiki(invalid).is_none());
     }
+}
+
+#[test]
+fn a_refused_write_keeps_the_queued_message() {
+    for (refusal, retry) in [(Code::Busy, Some(now(2).mono)), (Code::Unwritten, None)] {
+        let mut c = account();
+        c.handle(now(0), submit(&c, "waiting"));
+        let (operation, _) = written(&c.handle(now(1), connect(1, vec![])));
+        let result = Err(refusal);
+        c.handle(now(1), Event::Completed { operation, result });
+        assert_eq!(c.section().queued, 1);
+        assert_eq!(c.next_deadline().filter(|at| *at < now(300).mono), retry);
+        c.handle(now(3), lost());
+        let again = c.handle(now(4), connect(2, vec![]));
+        assert_eq!(written(&again).1.message, "waiting");
+    }
+}
+
+#[test]
+fn an_opened_channel_does_not_move_a_typing_player() {
+    let mut c = account();
+    let party = View::Channel { id: Channel::Party };
+    let global = View::Channel { id: Global };
+    let layout = Layout {
+        default_key: Some(Channel::Party),
+        ..Default::default()
+    };
+    c.handle(now(0), settings(layout.clone()));
+    c.handle(now(0), connect(1, vec![]));
+    c.store(&global, "typing");
+    c.handle(now(1), live(msg(Channel::Party, "hey")));
+    assert_eq!(c.view, global);
+    c.store(&global, "");
+    c.handle(now(2), live(msg(Channel::Local, "hey")));
+    c.handle(now(2), settings(layout.clone()));
+    assert_eq!(c.view, global);
+
+    let mut c = account();
+    c.handle(now(0), settings(layout));
+    c.handle(now(0), connect(1, vec![msg(Channel::Party, "hey")]));
+    assert_eq!(c.view, party);
 }

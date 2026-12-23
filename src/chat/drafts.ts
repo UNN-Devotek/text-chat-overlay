@@ -13,7 +13,7 @@ type Entry = {
   work: Promise<void> | null
 }
 
-const keyOf = (view: View) => JSON.stringify(view.kind === 'whisper' ? [view.peer] : view.kind === 'channel' ? view.id : view.kind)
+export const keyOf = (view: View) => JSON.stringify(view.kind === 'whisper' ? [view.peer] : view.kind === 'channel' ? view.id : view.kind)
 
 const peerOf = (draft: Draft | null) => draft && 'peer' in draft.route ? draft.route.peer : null
 

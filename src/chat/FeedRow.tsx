@@ -4,6 +4,7 @@ import { NAMES } from './channels'
 import { readable, type Palette } from './contrast'
 import { splitMentions } from './text'
 import { timeText } from './time'
+import { isOwnWhisper, speaker, visibleName } from './whispers'
 
 /** Stays the same object while the feed is mounted, so that rows never render again without a change. */
 export type RowActions = {
@@ -37,23 +38,24 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
   const { key, channel, sender, tag, tagColor, color, spans } = row
   const time = timestamps && timeText(row.timestamp, timestamps)
   const { mention } = actions
-  const insert = () => mention?.(sender)
+  const name = speaker(row)
+  const insert = () => mention?.(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
   const openMenu = (event: MouseEvent) => {
     event.preventDefault()
     actions.menu(row, event.clientX, event.clientY)
   }
   return (
     <div className={`row${row.mention || row.keyword ? ' row-marked' : ''}`} data-key={key} onContextMenu={openMenu}>
-      {channel === 2
+      {channel !== 8 && (channel === 2
         ? <span className="chip tint" style={tint(chip)}>[{NAMES[channel]}]</span>
         : <button type="button" className="chip tint" tabIndex={-1} style={tint(chip)}
-          onClick={() => actions.openChannel(channel)}>[{NAMES[channel]}]</button>}
+          onClick={() => actions.openChannel(channel)}>[{NAMES[channel]}]</button>)}
       {time && <time className="time">{time}</time>}
       {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}>[{tag}]</span>}
       {sender && (channel === 2 || !mention
-        ? <b className="sender tint" style={tint(readable(color, palette))}>{sender}:</b>
+        ? <b className="sender tint" style={tint(readable(color, palette))}>{name}:</b>
         : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}
-          onClick={insert} onKeyDown={onKeys(insert)}>{sender}:</b>)}
+          onClick={insert} onKeyDown={onKeys(insert)}>{name}:</b>)}
       <span className="body">
         {spans.map((span, i) => <Span key={i} span={span} open={() => actions.openLink(key, i)} />)}
       </span>

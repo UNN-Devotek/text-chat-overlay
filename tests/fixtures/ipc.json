@@ -747,6 +747,10 @@
     "owner": null
    },
    {
+    "code": "noGameChannels",
+    "owner": null
+   },
+   {
     "code": "gameNotRunning",
     "owner": null
    },
@@ -837,7 +841,8 @@
      "channel": "dev",
      "platform": "linux",
      "portable": false,
-     "profiling": false
+     "profiling": false,
+     "gameChannels": true
     },
     "account": {
      "roots": [
@@ -868,6 +873,7 @@
      },
      "status": "ready",
      "canSignIn": true,
+     "signInFailed": false,
      "refreshUnsaved": false,
      "onboarded": true
     },
@@ -1137,7 +1143,8 @@
      "channel": "dev",
      "platform": "linux",
      "portable": false,
-     "profiling": false
+     "profiling": false,
+     "gameChannels": true
     }
    },
    "accountGeneration": "5"
@@ -1175,6 +1182,7 @@
      },
      "status": "ready",
      "canSignIn": true,
+     "signInFailed": false,
      "refreshUnsaved": false,
      "onboarded": true
     }

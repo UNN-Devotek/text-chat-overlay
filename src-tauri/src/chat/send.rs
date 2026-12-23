@@ -1,14 +1,21 @@
-use super::*;
+use super::{whispers::same_name, *};
+
+const MAX_AGE: Duration = Duration::from_secs(300);
 
 struct Queued {
-    at: Duration,
+    at: Now,
     draft: Draft,
     message: OutgoingMessage,
 }
 impl Queued {
     fn expiry(&self) -> Duration {
         // A message exactly five minutes old is still eligible.
-        self.at + Duration::from_secs(300) + Duration::from_nanos(1)
+        self.at.mono + MAX_AGE + Duration::from_nanos(1)
+    }
+    /// `mono` stops on Linux while the computer sleeps, so the wall clock counts too.
+    fn is_expired(&self, now: Now) -> bool {
+        now.mono >= self.expiry()
+            || now.unix_ms.saturating_sub(self.at.unix_ms) > MAX_AGE.as_millis() as i64
     }
 }
 struct Pending {
@@ -21,8 +28,7 @@ struct Pending {
 struct Echo {
     at: Duration,
     draft: Draft,
-    channel: Channel,
-    text: String,
+    message: OutgoingMessage,
 }
 #[derive(Default)]
 pub(super) struct Outbox {
@@ -41,6 +47,9 @@ impl Outbox {
     }
     fn flushing(&self) -> bool {
         self.pending.as_ref().is_some_and(|p| p.queued)
+    }
+    fn draining(&self) -> bool {
+        !self.stopped && !self.queue.is_empty()
     }
 }
 
@@ -62,6 +71,8 @@ impl Chat {
         if text.is_empty() {
             self.drafts.remove(view);
         } else {
+            // From here on the view belongs to the player.
+            self.startup = false;
             self.drafts.insert(view.clone(), text.to_owned());
         }
     }
@@ -74,27 +85,26 @@ impl Chat {
     pub fn game_error(&self, channel: Channel) -> Option<Code> {
         if !channel.needs_game_context() {
             None
+        } else if !self.game_channels {
+            Some(Code::NoGameChannels)
         } else if !self.game {
             Some(Code::GameNotRunning)
-        } else if self.own_name.is_none() {
+        } else if !self.bridge {
             Some(Code::NoBridge)
+        } else if self.socket.is_none() {
+            Some(Code::Offline)
         } else if !self.sendable.contains(&channel) {
             Some(Code::NoGameRoute)
         } else {
             None
         }
     }
-    pub(super) fn submit(&mut self, time: Duration, input: Submit, effects: &mut Vec<Effect>) {
-        if let Err(reason) = self.start(time, input, effects) {
+    pub(super) fn submit(&mut self, now: Now, input: Submit, effects: &mut Vec<Effect>) {
+        if let Err(reason) = self.start(now, input, effects) {
             effects.push(Effect::Submitted(Err(reason)));
         }
     }
-    fn start(
-        &mut self,
-        time: Duration,
-        input: Submit,
-        effects: &mut Vec<Effect>,
-    ) -> Result<(), Code> {
+    fn start(&mut self, now: Now, input: Submit, effects: &mut Vec<Effect>) -> Result<(), Code> {
         if !self.active {
             return Err(Code::Denied);
         }
@@ -118,7 +128,16 @@ impl Chat {
         if draft.limit.is_some_and(|limit| draft.used > limit) {
             return Err(Code::TooLong);
         }
-        if self.outbox.pending.is_some() {
+        let queueable = !draft.text.trim_start().starts_with('/')
+            && matches!(
+                draft.route,
+                Route::Message {
+                    channel: Channel::Global | Channel::Trade | Channel::Event,
+                    ..
+                }
+            );
+        let queued = queueable && (self.socket.is_none() || self.outbox.draining());
+        if self.outbox.submitting() || (self.outbox.flushing() && !queued) {
             return Err(Code::Busy);
         }
         self.operation += 1;
@@ -157,25 +176,22 @@ impl Chat {
                     message: body,
                     whisper_target: peer.clone(),
                 };
-                let Some(socket) = self.socket else {
-                    if draft.text.trim_start().starts_with('/')
-                        || !matches!(channel, Channel::Global | Channel::Trade | Channel::Event)
-                    {
-                        return Err(Code::NotQueueable);
-                    }
+                if queued {
                     if self.outbox.queue.len() >= 50 {
-                        self.outbox.queue.pop_front();
+                        let oldest = usize::from(self.outbox.flushing());
+                        self.outbox.queue.remove(oldest);
                     }
                     self.clear(&draft, effects);
                     self.outbox.queue.push_back(Queued {
-                        at: time,
+                        at: now,
                         draft,
                         message: outgoing,
                     });
                     effects.push(Effect::Submitted(Ok(Submission::Queued)));
                     effects.push(Effect::ReturnFocus);
                     return Ok(());
-                };
+                }
+                let socket = self.socket.ok_or(Code::NotQueueable)?;
                 effects.push(Effect::Write {
                     operation,
                     socket,
@@ -195,19 +211,19 @@ impl Chat {
         });
         Ok(())
     }
-    pub(super) fn expire(&mut self, time: Duration) {
+    pub(super) fn expire(&mut self, now: Now) {
         if self
             .outbox
             .echo
             .as_ref()
-            .is_some_and(|e| time.saturating_sub(e.at) >= Duration::from_secs(10))
+            .is_some_and(|e| now.mono.saturating_sub(e.at) >= Duration::from_secs(10))
         {
             self.outbox.echo = None;
         }
         let mut pending = self.outbox.flushing();
         self.outbox
             .queue
-            .retain(|q| std::mem::take(&mut pending) || time < q.expiry());
+            .retain(|q| std::mem::take(&mut pending) || !q.is_expired(now));
     }
     pub(super) fn flush(&mut self, time: Duration, effects: &mut Vec<Effect>) {
         if self.outbox.pending.is_some() || self.outbox.stopped || time < self.outbox.next {
@@ -251,12 +267,17 @@ impl Chat {
             return;
         };
         if pending.queued {
-            if result != Err(Code::Unwritten) {
-                self.outbox.queue.pop_front();
+            if result == Err(Code::Busy) {
+                return;
             }
+            self.outbox.stopped = result.is_err();
+            if result == Err(Code::Unwritten) {
+                return;
+            }
+            self.outbox.queue.pop_front();
             if let Err(code) = result {
-                self.outbox.stopped = true;
                 effects.push(notice(code));
+                self.restore(&pending.draft, effects);
                 return;
             }
         } else {
@@ -282,20 +303,19 @@ impl Chat {
             self.outbox.echo = Some(Echo {
                 at: time,
                 draft: pending.draft,
-                channel: message.channel,
-                text: message.message,
+                message,
             });
         }
     }
-    pub(super) fn echo(&mut self, channel: Channel, text: &str) {
-        if self
-            .outbox
-            .echo
-            .as_ref()
-            .is_some_and(|e| e.channel == channel && e.text == text)
-        {
-            self.outbox.echo = None;
-        }
+    /// True once for the relay's copy of the last sent message.
+    pub(super) fn is_echo(&mut self, channel: Channel, text: &str, target: Option<&str>) -> bool {
+        let echo = self.outbox.echo.take_if(|Echo { message, .. }| {
+            let sent = message.whisper_target.as_deref();
+            message.channel == channel
+                && message.message == text
+                && sent.is_none_or(|sent| target.is_some_and(|name| same_name(sent, name)))
+        });
+        echo.is_some()
     }
     pub(super) fn disconnect(&mut self, effects: &mut Vec<Effect>) {
         let queued = self.outbox.flushing();
@@ -317,10 +337,14 @@ impl Chat {
             effects.push(notice(Code::DeliveryUnconfirmed));
         }
         for draft in uncertain.into_iter().chain(echo) {
-            if !self.drafts.contains_key(&draft.view) {
-                self.store(&draft.view, &draft.text);
-                effects.push(reroute(self.draft(&draft.view)));
-            }
+            self.restore(&draft, effects);
+        }
+    }
+    /// Puts the text back only into an empty composer.
+    fn restore(&mut self, draft: &Draft, effects: &mut Vec<Effect>) {
+        if !self.drafts.contains_key(&draft.view) {
+            self.store(&draft.view, &draft.text);
+            effects.push(reroute(self.draft(&draft.view)));
         }
     }
 }

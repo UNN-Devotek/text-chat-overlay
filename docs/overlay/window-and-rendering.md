@@ -13,7 +13,7 @@ Source paths are relative to the [reference repository](https://github.com/UNN-D
 | WIN-003 | Stacking level | Always requests topmost while visible, even outside the game. | Use HWND_TOPMOST on Windows and compositor policy on Linux. | Adapted | O/main.js applyZOrder |
 | WIN-004 | Workspaces | Requests all workspaces including fullscreen where available. | Use set_visible_on_all_workspaces(true) on Linux subject to compositor policy. Windows virtual desktop replication is unsupported. | Adapted | O/main.js createWindow |
 | WIN-005 | Passive show | Automatic show, eligible mentions, in-game Delete restore and direct guild or Fallout tab jumps keep gameplay focus. | Restore minimized windows and show without activation via ShowWindow or GTK focus-on-map control. Do not focus DOM input. | Parity | O/main.js showWindowInactive, toggleWindow, guildChat, goFo76, overlay:show-for-mention |
-| WIN-006 | Active show | Tray Show, standalone Delete restore, Home and channel navigation activate. Home clears manual pass-through. | Cancel pending return, restore, raise and activate. Select the composer only for typing. | Parity | O/main.js _doShow, openSettings, nextChannel, prevChannel |
+| WIN-006 | Active show | Tray Show, standalone Delete restore, Home and channel navigation activate. Home clears manual pass-through. | Cancel pending return, restore, raise and activate. Channel navigation selects the composer, or the search field of the whisper inbox. Home closes Settings that are already on screen. | Parity | O/main.js _doShow, openSettings, nextChannel, prevChannel |
 | WIN-007 | Explicit hide | Delete, close, tray Hide and /hide hide to tray. A focused overlay hands back to a running game. | Prevent CloseRequested unless quitting. Set userHidden and follow the platform return sequence. Automatic hide preserves the latch. | Parity | O/main.js hideWindowUserExplicit, createWindow, window:hide-via-slash |
 | WIN-008 | Visibility gate | Setup and privileged users can bypass game presence. | Apply [lifecycle](game-lifecycle.md) eligibility and same-output rules. Never infer privileges. | Adapted | O/overlay-core.js canShowOverlay, visibilityDecision |
 | WIN-009 | Wake from explicit hide | Game launch clears userHidden and expands. Eligible mention clears it and shows inactive. Tray Show checks eligibility. | Reevaluate on lifecycle events. Cancel stale collapse on launch. Preserve mention gating before clearing the latch. | Parity | O/main.js onGamePresenceChanged, showWindow, overlay:show-for-mention |
@@ -68,7 +68,7 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 
 - After platform initialization create the window hidden. Map after layout acknowledgement and input setup.
 - Keep html, body, root and webview transparent from first paint. Only panels paint backgrounds at WIN-035 alpha.
-- Reset temporary constraints on reload. Suppress the menu bar and deny new windows.
+- Reset temporary constraints on reload. Suppress the menu bar and deny new windows. Disable the browser keys of WebView2, such as print, find and reload.
 
 | Platform | Required setup | Evidence and failure handling |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 | Linux | Verify RGBA visual and app-paintable GTK 3 parent before realization, composition and transparent WebKitGTK 4.1 background. | An opaque page masks the background. Without composition use a normal opaque window. |
 | NVIDIA or blank Linux surface | Under XWayland with the NVIDIA driver (`/proc/driver/nvidia/version` exists) default to WEBKIT_DMABUF_RENDERER_FORCE_SHM=1, because WebKitGTK cannot create GBM buffers there. Compare this with separate runs of WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1 and no switch. Also test both disable switches together. | Issue 14924 reports lost transparency or ghosting with DMA-BUF disabled. Limit switches to the overlay before GTK startup. Preserve user overrides. |
 
-Reload once when the render process ends. Do not reload again within 5 s. On XWayland, enable discrete scroll events and disable smooth ones on the webview’s GDK window. The first smooth step can read zero.
+Reload when the render process ends. Wait until 5 s after the previous reload. On XWayland, enable discrete scroll events and disable smooth ones on the webview’s GDK window. The first smooth step can read zero.
 
 Full fade must include portals and pseudo-elements through body opacity. Transparent pixels do not determine input routing.
 
@@ -114,7 +114,7 @@ Apply lifecycle eligibility before automatic presentation. Never poll to trigger
 
 Use [LIFE-014–016](game-lifecycle.md) for foreground sampling, fallback and focus thresholds. Windows tracks foreground HWND and PID. The reference refreshes unchanged ownership every 1 s.
 
-- Linux gates visibility only with detection and confirmed shared output. Accept game, overlay or unreadable foreground. Without detection use game presence for mouse policy.
+- Linux gates visibility only with detection and confirmed shared output. Accept game, overlay or unreadable foreground. When a game starts, the first foreground sample alone decides. Until then the overlay stays visible. Without detection use game presence for mouse policy.
 - Windows keeps the visible overlay above other apps.
 
 ### Windows
@@ -141,8 +141,8 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 
 ### Linux
 
-- Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Unless user-set, set GDK_BACKEND=x11 before GTK or other threads. Preserve desktop and session identity.
-- Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Never use Tauri window focus or cursor-ignore calls on Linux.
+- Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Set GDK_BACKEND=x11 before GTK or other threads, also over a value of the user. Start other programs with the original value. Preserve desktop and session identity.
+- Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Before each map or unmap wait up to 200 ms until `WM_STATE` shows that the window manager handled the last one. Otherwise KWin can leave the window visible but unmanaged, without focus or stacking. Never use Tauri window focus or cursor-ignore calls on Linux.
 - For either activation send `_NET_ACTIVE_WINDOW` to root with source 2 and current X server timestamp. Verify target XID via root property within 500 ms.
 
 **Chat key**
@@ -171,7 +171,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 | Desktop | Required behavior |
 | --- | --- |
 | KWin Wayland | Run the [fullscreen script](#kwin-fullscreen-script). If KWin has no window constraints, use the [window rule](#kwin-window-rule). |
-| Hyprland | Read hyprctl clients -j. Require matching class and PID, unique hexadecimal address, floating client and known pin state. On mismatch use `hyprctl dispatch pin address:ADDRESS` with hyprlang or `hl.dsp.window.pin` with Lua (arguments **Unverified**). Limit calls to 2 s. Verify client and state or stop and show the manual window rule. |
+| Hyprland | Read hyprctl clients -j. Require matching class and PID, unique hexadecimal address, floating client and known pin state. On mismatch use `hyprctl dispatch pin address:ADDRESS`. If the pin does not change, use `hl.dsp.window.pin({ action = "enable", window = "address:ADDRESS" })`, or `"disable"` to unpin, for a Lua configuration. Limit calls to 2 s. Verify client and state or stop and show the manual window rule. |
 | X11 | Use ordinary keep-above, workspace request and heartbeat. Validate compositor and input-shape availability. No KWin Wayland edits. |
 | GNOME Wayland and others | No managed elevation. The reference suggests PROTON_NO_WM_DECORATION=1 %command% outside KDE. Effect is **Unverified**. Do not change launch options automatically. |
 | Gamescope | Steam Deck game mode and any nested Gamescope session are unsupported. Steam Deck Desktop Mode is supported but untested. |
@@ -215,7 +215,7 @@ Report fo76-running, no-protontricks, no-prefix, error or applied. If the second
 
 Persist desktop logical bounds. Use physical monitor rectangles for selection and monitor-relative offsets for conversion. Never scale a global desktop origin by a single factor. Keep fractional accumulated deltas until rounding the final rectangle.
 
-On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. For 500 ms after an owned write or after the window appears, ignore ordinary bounds that differ from the requested ones, then read the bounds once. Do not read the bounds of a hidden window. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. Invalidate old input regions.
+On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. For 500 ms after an owned write or after the window appears, ignore ordinary bounds that differ from the requested ones, then read the bounds once. Do not read the bounds of a hidden window. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. If it cannot hold the ordinary bounds, keep the saved ones until the player moves or resizes the window, and restore them when their display returns. During a native drag, apply a display change at its end. Invalidate old input regions.
 
 Drag only from the shell bar, designated chat drag areas and settings or onboarding headers. Exclude controls, editable content, no-drag regions, resize handles and backdrop surfaces. Expand a collapsed strip before anchoring. During resize hold the opposite edges fixed until clamping. End on release, cancel, lost capture or blur.
 
@@ -291,7 +291,7 @@ A failure limited to Linux NVIDIA uses the opaque theme on that stack.
 ## Acceptance tests
 
 - WIN-039 must schedule no timer or animation frame for decoration while the overlay is idle, shown or hidden.
-- WIN-040 must preserve rich input selection and undo history across all six commands. Use an editor-owned menu if filtering fails.
+- WIN-040 must preserve rich input selection and undo history across all six commands. Use an editor-owned menu if filtering fails. WebKitGTK binds no keys to the history, so on Linux the page must handle Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y in text fields. Undo and Redo must change only the focused field, and must never restore a sent message or the text of another conversation.
 
 ## References
 

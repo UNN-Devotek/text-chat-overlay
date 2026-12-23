@@ -27,9 +27,7 @@ pub(super) enum Event {
     StackingFailed,
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     RegionEntered,
-    RendererExited {
-        reloading: bool,
-    },
+    RendererExited,
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     BrowserExited,
 }

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { AccountOp, Choice, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
-import { codeMessage, formatFault } from './faults'
+import { accountText } from '../shell/messages'
+import { codeMessage, formatFault, isFault, type OnError } from './faults'
 
 function compareNumericId(a: string, b: string): number {
   try {
@@ -26,38 +27,24 @@ function formatExpiry(expiryMs: string | null): string {
 }
 
 export function statusMessage(account: State['account'], session: State['session']): string {
-  switch (account.status) {
-    case 'none':
-      return 'Sign in to chat.'
-    case 'signingIn':
-      return 'Finish signing in in your browser.'
-    case 'unreadable':
-      return 'Can’t read the Text Chat file. Check the game folder and permissions, then retry.'
-    case 'expired':
-      return 'Sign-in expired. Sign in again.'
-    case 'invalid':
-      return 'Sign-in rejected. Sign in again.'
-    case 'signedOut':
-      return 'Signed out of the overlay. Sign in to reconnect.'
-    case 'ready': {
-      const id = account.selected?.id ?? ''
-      switch (session.phase) {
-        case 'authenticating':
-          return `Signing in as ${id}…`
-        case 'connected':
-          return `Connected as ${id}.`
-        case 'connecting':
-          return 'Connecting…'
-        case 'backoff':
-          return 'Reconnecting…'
-        case 'reauthenticationRequired':
-          return 'Sign-in required.'
-        case 'unconfigured':
-          return 'Dev backend not configured.'
-        case 'stopped':
-          return 'Disconnected.'
-      }
-    }
+  const text = accountText(account)
+  if (text) return text
+  const id = account.selected?.id ?? ''
+  switch (session.phase) {
+    case 'authenticating':
+      return `Signing in as ${id}…`
+    case 'connected':
+      return `Connected as ${id}.`
+    case 'connecting':
+      return 'Connecting…'
+    case 'backoff':
+      return 'Reconnecting…'
+    case 'reauthenticationRequired':
+      return 'Sign-in required.'
+    case 'unconfigured':
+      return 'Dev backend not configured.'
+    case 'stopped':
+      return 'Disconnected.'
   }
 }
 
@@ -74,20 +61,21 @@ function bridgeStatusLabel(bridge: State['bridge']): string {
   }
 }
 
-export function FolderControls() {
+export function FolderControls({ onError }: { onError: OnError }) {
   const store = useStore()
   const account = useProjection(({ state }) => state.account)
   const bridge = useProjection(({ state }) => state.bridge)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   async function run(op: AccountOp) {
     setBusy(true)
-    setError(null)
+    onError(null)
     try {
       await store.call('account', op)
     } catch (err) {
-      setError(formatFault(err))
+      onError(op.kind === 'pickFolder' && isFault(err) && err.code === 'invalid'
+        ? 'Choose the folder that contains Fallout76.exe or Project76_GamePass.exe.'
+        : formatFault(err))
     } finally {
       setBusy(false)
     }
@@ -146,31 +134,33 @@ export function FolderControls() {
       <div className="tco-note" role="status">
         Bridge status: {bridgeStatusLabel(bridge)}
       </div>
-      {error && <div className="tco-inline-err" role="alert">{error}</div>}
     </div>
   )
 }
 
-export function AccountSection({ showFolder = true }: { showFolder?: boolean }) {
+export function AccountSection({ showFolder, onError }: { showFolder: boolean, onError: OnError }) {
   const store = useStore()
   const account = useProjection(({ state }) => state.account)
   const session = useProjection(({ state }) => state.session)
+  const isDev = useProjection(({ state }) => state.build.channel === 'dev')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   async function run(op: AccountOp) {
     setBusy(true)
-    setError(null)
+    onError(null)
     try {
       await store.call('account', op)
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     } finally {
       setBusy(false)
     }
   }
 
   const orderedChoices = sortChoices(account.choices)
+  // The overlay chooses an account by itself only when there is no other choice.
+  const mustChoose = orderedChoices.some(choice => choice.available)
+    && (account.status === 'none' || account.status === 'signedOut')
   const expiryWarning = useExpiryWarning()
   const canSignOut = account.selected !== null
     || (account.status !== 'none' && account.status !== 'signedOut')
@@ -225,6 +215,20 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
         </div>
       )}
 
+      {account.signInFailed && (
+        <div className="tco-inline-err" role="alert">{codeMessage('signInFailed')}</div>
+      )}
+
+      {mustChoose && <p className="tco-note">Choose an account below.</p>}
+      {!mustChoose && !account.canSignIn && !['ready', 'signingIn'].includes(account.status) && (
+        <p className="tco-note">
+          Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
+            ? 'Then choose the account here.'
+            : 'The overlay then connects by itself.'}
+          {isDev && ' A Dev build reads textchat-dev.json. Copy textchat.json to that name in Data/modsdata.'}
+        </p>
+      )}
+
       <div className="tco-inline-actions tco-row">
         {account.canSignIn && account.status !== 'signingIn' && (
           <button
@@ -246,25 +250,15 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
             Cancel
           </button>
         )}
-        {account.status === 'unreadable' && (
-          <>
-            <button
-              type="button"
-              className="tco-btn"
-              disabled={busy}
-              onClick={() => void run({ kind: 'retry' })}
-            >
-              Retry
-            </button>
-            <button
-              type="button"
-              className="tco-btn"
-              disabled={busy}
-              onClick={() => void run({ kind: 'pickFolder' })}
-            >
-              Choose game folder
-            </button>
-          </>
+        {['unreadable', 'expired', 'invalid'].includes(account.status) && (
+          <button
+            type="button"
+            className="tco-btn"
+            disabled={busy}
+            onClick={() => void run({ kind: 'retry' })}
+          >
+            Retry
+          </button>
         )}
         {canSignOut && (
           <button
@@ -313,8 +307,7 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
         </>
       )}
 
-      {error && <div className="tco-inline-err" role="alert">{error}</div>}
-      {showFolder && <FolderControls />}
+      {showFolder && <FolderControls onError={onError} />}
     </div>
   )
 }

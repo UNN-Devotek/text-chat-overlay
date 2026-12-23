@@ -5,7 +5,15 @@ setup needs to download Microsoft Edge WebView2. Launch Text Chat Overlay
 from Start. Run a newer setup to update. Remove it in Settings > Apps >
 Installed apps. Your settings stay on this computer.
 
-Only sending on Local, Party and Server requires the optional bridge.
-Follow INSTALL.txt in the bridge archive. Install HUDModLoader 72 or
-later and exactly one of xScal 0.2.17 or later or the latest ZFE.
-Add TextChatServerBridge once to Data/hudmodloader.ini.
+Set the display mode of Fallout 76 to Borderless Windowed. No overlay can
+show over exclusive fullscreen.
+
+Register once with the in-game Text Chat mod. The overlay then uses that
+account.
+
+Sending on Local, Party and Server awaits support in the chat service.
+Keep the in-game mod until then. Afterwards sending there requires the
+optional bridge. Remove the in-game mod and follow INSTALL.txt in the
+bridge archive. Install HUDModLoader 72 or later and exactly one of
+xScal 0.2.17 or later or the latest ZFE. Add TextChatServerBridge once
+to Data/hudmodloader.ini.

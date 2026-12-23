@@ -66,7 +66,7 @@ pub enum Event {
     Settled(Id),
     Expand,
     Wake,
-    Reload,
+    RendererExited,
     Deadline,
     Shutdown,
 }
@@ -108,4 +108,5 @@ pub enum Effect {
     Probe(Id),
     SharedOutput(Option<bool>),
     Reconcile(bool),
+    Reload,
 }

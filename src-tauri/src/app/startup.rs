@@ -1,4 +1,4 @@
-use std::{error::Error, sync::Arc, time::Instant};
+use std::{collections::HashSet, error::Error, sync::Arc, time::Instant};
 
 use tauri::{
     AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
@@ -57,11 +57,6 @@ fn start() -> Result<(), Box<dyn Error>> {
         .plugin(tray::single_instance(integration::dispatch()))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(
-            tauri_plugin_opener::Builder::new()
-                .open_js_links_on_click(false)
-                .build(),
-        )
         .invoke_handler(ipc::commands::handle)
         .on_window_event(|_, event| forward(event))
         .setup(move |app| {
@@ -114,7 +109,8 @@ fn install(
     let clock = Clock(Instant::now());
     let settings = settings::load(profile.root(), clock.now().unix_ms);
     let saved = settings.settings();
-    diagnostics::install(profile.logs(), saved.desktop.debug_logging)
+    let version = app.package_info().version.to_string();
+    diagnostics::install(profile.logs(), version, saved.desktop.debug_logging)
         .map_err(|_| "The log is not available.")?;
     log::info!("started");
 
@@ -150,7 +146,7 @@ fn install(
         host_session: session,
         account,
         session: Default::default(),
-        chat: Default::default(),
+        chat: crate::chat::Chat::new(config::RELAY_KNOWS_GAME_CONTEXT),
         settings,
         lifecycle: Lifecycle::new(HOST),
         window,
@@ -165,6 +161,8 @@ fn install(
         shortcut_adapter: keys::adapter(app.clone()),
         shortcut_scope: Shortcuts::Off,
         shared_shortcuts: shortcuts,
+        reported_keys: HashSet::new(),
+        taken_keys: Vec::new(),
         sign_in: Default::default(),
         chat_settings: None,
         bridge_view: Default::default(),
@@ -186,6 +184,7 @@ fn build(app: &AppHandle) -> Build {
         platform: std::env::consts::OS.into(),
         portable: config::PORTABLE,
         profiling: cfg!(feature = "perf-probes"),
+        game_channels: config::RELAY_KNOWS_GAME_CONTEXT,
     }
 }
 
@@ -212,9 +211,10 @@ fn is_own_page(url: &tauri::Url) -> bool {
     match (url.scheme(), url.host_str()) {
         ("about", _) => url.path() == "blank" || url.path() == "srcdoc",
         ("tauri", Some("localhost")) => true,
-        ("http" | "https", Some("tauri.localhost")) => cfg!(windows),
-        ("http" | "https", Some(host)) => {
-            cfg!(windows) && is_isolation(host) && host.ends_with(".localhost")
+        ("http", Some(host)) => {
+            let is_own =
+                host == "tauri.localhost" || is_isolation(host) && host.ends_with(".localhost");
+            cfg!(windows) && url.port().is_none() && is_own
         }
         (scheme, Some("localhost")) => is_isolation(scheme),
         _ => false,
@@ -246,6 +246,9 @@ mod tests {
         for address in [
             "https://example.org/",
             "https://isolation-0a1b.localhost.example.org/",
+            "https://tauri.localhost/",
+            "http://tauri.localhost:8080/",
+            "http://isolation-0a1b.localhost:8080/",
             "tauri://example.org/",
             "file:///etc/hosts",
             "javascript:alert(1)",

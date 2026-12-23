@@ -51,10 +51,6 @@ pub enum ServerFrame {
     },
     SignedIn(Credential),
     Message(IncomingMessage),
-    GameContextState {
-        world: String,
-        channels: Vec<Channel>,
-    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

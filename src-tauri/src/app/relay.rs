@@ -38,10 +38,10 @@ impl Link {
     }
 
     fn write(&mut self, frame: ClientFrame, operation: Option<Id>) -> Result<(), Code> {
-        let connection = self.connection.as_ref().ok_or(Code::Disconnected)?;
+        let connection = self.connection.as_ref().ok_or(Code::Unwritten)?;
         connection.write(frame).map_err(|failure| match failure {
             Failure::Overload => Code::Busy,
-            _ => Code::Disconnected,
+            _ => Code::Unwritten,
         })?;
         self.writes.push_back(operation);
         Ok(())
@@ -132,15 +132,6 @@ impl App {
             Effect::Live(message) => {
                 if let Some(socket) = self.session.can_send() {
                     self.chat(chat::Event::Live { socket, message });
-                }
-            }
-            Effect::Context { world, channels } => {
-                if let Some(socket) = self.session.can_send() {
-                    self.bridge(bridge::Event::Reply {
-                        socket,
-                        world,
-                        channels,
-                    });
                 }
             }
             Effect::Notice(code) => self.notice(code),

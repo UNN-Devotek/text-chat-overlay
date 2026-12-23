@@ -1,6 +1,9 @@
 use super::*;
 use Channel::{Alert, Dm, Global, Server};
 
+const MAX_ROWS: usize = 2000;
+const MAX_BYTES: usize = 16 * 1024 * 1024;
+
 pub(super) fn keyword(words: &[String], text: &str) -> bool {
     if words.is_empty() {
         return false;
@@ -27,7 +30,7 @@ impl Entry {
 }
 
 impl Chat {
-    fn ignored(&self, row: &Row) -> bool {
+    pub(super) fn ignored(&self, row: &Row) -> bool {
         row.channel != Alert && ignores(&self.layout, &row.sender)
     }
     pub fn rows(&self) -> Vec<Row> {
@@ -97,6 +100,8 @@ impl Chat {
     ) {
         let prior = self.sequence;
         let mut remove = Vec::new();
+        let mut stored: usize = self.rows.iter().map(|e| e.raw.len()).sum();
+        let mut corrected = false;
         for msg in batch {
             if playback
                 && self.rows.iter().any(|e| {
@@ -111,11 +116,12 @@ impl Chat {
             self.sequence += 1;
             let spans = format::spans(&msg.message);
             let text = format::plain(&spans);
-            let peer = (msg.channel == Dm).then(|| {
-                msg.whisper_target
-                    .filter(|n| !n.trim().is_empty())
-                    .unwrap_or_else(|| msg.sender.clone())
-            });
+            let target = msg.whisper_target;
+            let echo = !playback && self.is_echo(msg.channel, &text, target.as_deref());
+            if echo && (msg.channel == Dm || self.own_names.is_repeated(&msg.sender)) {
+                corrected |= self.learn_name(&msg.sender, true, effects);
+            }
+            let peer = (msg.channel == Dm).then(|| self.peer(&msg.sender, target.as_deref()));
             let tag = format::tag(msg.tag);
             let row = Row {
                 key: Id(self.sequence),
@@ -136,6 +142,7 @@ impl Chat {
             let mut entry = Entry {
                 row,
                 raw: msg.message,
+                target,
                 dot: false,
                 unread: false,
                 mention: false,
@@ -145,16 +152,21 @@ impl Chat {
                 self.reveal(msg.channel);
             }
             if !playback {
-                self.echo(msg.channel, &text);
-                self.attention(time, &mut entry, effects);
+                let own = echo
+                    || self
+                        .own_names
+                        .sent(&entry.row.sender, entry.target.as_deref());
+                self.attention(time, own, &mut entry, effects);
             }
+            stored += entry.raw.len();
             self.rows.push_back(entry);
-            if self.rows.len() > 2000
+            while (self.rows.len() > MAX_ROWS || stored > MAX_BYTES)
                 && let Some(old) = self.rows.pop_front()
-                && old.row.key.0 <= prior
-                && !self.ignored(&old.row)
             {
-                remove.push(old.row.key);
+                stored -= old.raw.len();
+                if old.row.key.0 <= prior && !self.ignored(&old.row) {
+                    remove.push(old.row.key);
+                }
             }
         }
         let mut append: Vec<_> = self
@@ -166,11 +178,19 @@ impl Chat {
             .map(Entry::projected)
             .collect();
         append.reverse();
-        if !remove.is_empty() || !append.is_empty() {
+        if corrected {
+            effects.insert(0, Effect::Snapshot);
+        } else if !remove.is_empty() || !append.is_empty() {
             effects.insert(0, update(UpdateBody::Feed { remove, append }));
         }
     }
-    fn attention(&mut self, time: Duration, entry: &mut Entry, effects: &mut Vec<Effect>) {
+    fn attention(
+        &mut self,
+        time: Duration,
+        own: bool,
+        entry: &mut Entry,
+        effects: &mut Vec<Effect>,
+    ) {
         let row = &entry.row;
         if self.ignored(row) || !self.visible(row.channel) {
             return;
@@ -191,10 +211,10 @@ impl Chat {
             }
             entry.unread = peer == &row.sender
                 && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
-                && self.own_name.as_ref() != Some(&row.sender);
+                && !own;
             return;
         }
-        if self.own_name.as_ref() == Some(&row.sender) {
+        if own {
             return;
         }
         entry.dot = self.dots && self.view != (View::Channel { id: row.channel });

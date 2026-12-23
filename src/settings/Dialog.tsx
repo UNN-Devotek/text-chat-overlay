@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { focusComposer } from '../shell/useComposerFocus'
+import { keyOf } from './shortcuts'
 
 const FOCUSABLE = 'button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex]'
 
-/** Holds the focus while it is open and gives it back to the element that had it before. */
+/** Holds the focus while it is open and gives it back to the element that had it before, else to the composer. */
 export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = true, children }: {
   title: string
   detail?: string
@@ -21,7 +23,8 @@ export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = t
   useEffect(() => {
     panel.current!.focus()
     return () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+      if (!previous?.isConnected) focusComposer()
+      else if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
     }
   }, [previous])
 
@@ -32,7 +35,7 @@ export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = t
         event.preventDefault()
         close.current()
       }
-      if (event.key !== 'Tab') return
+      if (keyOf(event) !== 'Tab') return
       const stops = [...panel.current!.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(({ tabIndex }) => tabIndex >= 0)
       const index = stops.indexOf(document.activeElement as HTMLElement)
       const inside = index >= 0 && index !== (event.shiftKey ? 0 : stops.length - 1)

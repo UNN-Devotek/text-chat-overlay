@@ -47,7 +47,7 @@
   background: none;
   color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
   font-weight: bold;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tco-tab-spacing);
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -94,7 +94,7 @@
 .sub-tabs {
   display: flex;
   flex: none;
-  gap: 12px;
+  gap: var(--tco-tab-gap);
   align-items: center;
   height: 22px;
   padding: 0 6px 0 16px;
@@ -112,21 +112,17 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: 13px;
+  font-size: calc(var(--tco-chat-size) - 1px);
   font-weight: bold;
+  letter-spacing: var(--tco-tab-spacing);
   text-transform: uppercase;
   white-space: nowrap;
 }
 .sub-tab {
-  opacity: 0.72;
+  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
 }
 .sub-tab:hover, .sub-tab.active {
-  opacity: 1;
-}
-.sub-tab.active {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
+  color: var(--accent);
 }
 .drop-before {
   box-shadow: -2px 0 var(--tco-accent);
@@ -166,9 +162,9 @@
   flex-direction: column;
   min-height: 0;
 }
-.feed, .threads, .picker-grid, .suggestions, .composer textarea {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
+/* The outer 6 px resize the window, so a scrollbar there could not be dragged. */
+.feed, .threads {
+  margin-right: 6px;
 }
 .feed {
   position: relative;
@@ -195,14 +191,17 @@
   padding: 0;
   border: 0;
   background: none;
+}
+.conversation button {
   font-weight: bold;
 }
 button.chip:hover {
   background: color-mix(in srgb, var(--tint) 16%, transparent);
 }
 .time {
-  color: color-mix(in srgb, var(--tco-text) calc(var(--tco-text-alpha) * 60%), transparent);
+  color: color-mix(in srgb, var(--tco-text) calc(var(--tco-text-alpha) * 45%), transparent);
   font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
 }
 .tag {
   font-size: 0.82em;
@@ -218,20 +217,46 @@ button.chip:hover {
 }
 .body {
   font-weight: 600;
+  unicode-bidi: plaintext;
+}
+.sender {
+  unicode-bidi: isolate;
 }
 .mention, .link {
   color: var(--accent);
   font-weight: bold;
+  unicode-bidi: isolate;
 }
 .link {
   cursor: pointer;
-  text-decoration: underline;
+  /* WebKitGTK draws a translucent underline in the wrong place. */
+  text-decoration: underline var(--tco-accent);
 }
 .empty {
   margin: 0;
   padding: 24px 8px;
-  color: var(--accent);
+  color: color-mix(in srgb, var(--tco-accent-dim) 40%, transparent);
   text-align: center;
+}
+.feed .empty {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+}
+
+/* Phosphor glow */
+:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .active:is(.main-tab, .sub-tab) {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent), var(--halo);
+}
+:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .chip {
+  text-shadow: 0 0 3px color-mix(in srgb, currentcolor 50%, transparent), var(--halo);
+}
+:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .body {
+  text-shadow: 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), var(--halo);
+}
+:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .mention {
+  text-shadow: 0 0 4px color-mix(in srgb, var(--accent) 50%, transparent);
 }
 
 /* Whispers */

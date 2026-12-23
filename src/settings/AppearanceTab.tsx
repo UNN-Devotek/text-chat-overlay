@@ -4,9 +4,9 @@ import { FONT_OPTIONS, FONT_SAMPLE, THEMES } from '../styles/themes'
 import { ChannelLayout } from './ChannelLayout'
 import { SelectPopover, Slider, Toggle } from './controls'
 import type { Edits, SliderKind } from './edits'
-import { formatFault } from './faults'
+import { formatFault, type OnError } from './faults'
 
-export function AppearanceTab({ edits: { drafts, send, flush, input } }: { edits: Edits }) {
+export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }: { edits: Edits, onError: OnError }) {
   const store = useStore()
   const appearance = useProjection(({ state }) => state.preferences.appearance)
   const fadeWhenIdle = useProjection(({ state }) => state.preferences.fadeWhenIdle)
@@ -19,7 +19,6 @@ export function AppearanceTab({ edits: { drafts, send, flush, input } }: { edits
   const [heightText, setHeightText] = useState(String(bounds.height))
   const [sizeStatus, setSizeStatus] = useState<string | null>(null)
   const [sizeBusy, setSizeBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   const widthId = useId()
   const heightId = useId()
@@ -55,11 +54,11 @@ export function AppearanceTab({ edits: { drafts, send, flush, input } }: { edits
   }
 
   async function resetLayout() {
-    setError(null)
+    onError(null)
     try {
       await store.call('preferences', { kind: 'resetLayout' })
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     }
   }
 
@@ -262,8 +261,6 @@ export function AppearanceTab({ edits: { drafts, send, flush, input } }: { edits
           </div>
         </>
       )}
-
-      {error && <div className="tco-inline-err" role="alert">{error}</div>}
     </div>
   )
 }

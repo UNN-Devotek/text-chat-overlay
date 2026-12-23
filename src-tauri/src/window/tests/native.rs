@@ -137,7 +137,7 @@ fn temporary_modal_placement_never_replaces_normal_origin() {
         }
         w.handle(at(3), Event::Panel(Panel::None));
         assert_eq!(w.expanded_bounds(), ordinary);
-        assert_eq!(w.bounds, ordinary);
+        assert_eq!(w.bounds == ordinary, open_first);
     }
 }
 #[test]
@@ -154,4 +154,166 @@ fn linux_activation_waits_for_owner_change() {
         w.handle(at(499), read(Owner::Overlay)),
         [Effect::FocusWebview, Effect::FocusComposer]
     );
+}
+#[test]
+fn a_display_change_during_a_native_drag_waits_for_the_release() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    w.handle(at(0), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    let moved = PhysicalRect {
+        x: 200,
+        ..w.placement()
+    };
+    w.handle(at(10), observed(moved));
+    let scaled = vec![monitor(0, 1.25), monitor(-1920, 1.5)];
+    assert!(w.handle(at(20), Event::Monitors(scaled)).is_empty());
+    assert_eq!(w.client(), moved);
+    let effects = w.handle(at(30), Event::Gesture(Gesture::End));
+    let placed = PhysicalRect {
+        x: 200,
+        y: moved.y,
+        width: 650,
+        height: 625,
+    };
+    assert!(effects.contains(&Effect::Place(placed)), "{effects:?}");
+}
+#[test]
+fn unchanged_displays_keep_a_maximized_window() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    let rect = PhysicalRect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1040,
+    };
+    let maximized = Event::Observed {
+        rect,
+        maximized_or_snapped: true,
+    };
+    w.handle(at(1), maximized);
+    let monitors = w.monitors.clone();
+    assert!(w.handle(at(2), Event::Monitors(monitors)).is_empty());
+    assert_eq!(w.client(), rect);
+}
+#[test]
+fn bounds_return_with_their_display() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    let ordinary = Bounds {
+        x: Some(-1900),
+        y: Some(20),
+        width: 1000,
+        height: 600,
+    };
+    w.handle(at(0), Event::Preset(ordinary));
+    let mut small = monitor(0, 1.);
+    small.work.width = 800;
+    let effects = w.handle(at(1), Event::Monitors(vec![small]));
+    assert_eq!(w.current_bounds().width, 800);
+    assert!(effects.contains(&Effect::Persist(ordinary)));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    w.handle(at(1), Event::Gesture(Gesture::End));
+    assert_eq!(w.expanded_bounds(), ordinary);
+    w.handle(
+        at(2),
+        Event::Monitors(vec![monitor(0, 1.), monitor(-1920, 1.5)]),
+    );
+    assert_eq!(w.current_bounds(), ordinary);
+}
+#[test]
+fn a_start_without_the_display_keeps_its_bounds() {
+    let ordinary = Bounds {
+        x: Some(-1900),
+        y: Some(20),
+        width: 1000,
+        height: 600,
+    };
+    let mut w = Window::new(Host::Windows, vec![monitor(0, 1.)], ordinary).unwrap();
+    assert_eq!(w.current_bounds().x, Some(0));
+    assert_eq!(w.expanded_bounds(), ordinary);
+    let both = vec![monitor(0, 1.), monitor(-1920, 1.5)];
+    w.handle(at(0), Event::Monitors(both));
+    assert_eq!(w.current_bounds(), ordinary);
+}
+#[test]
+fn a_placement_of_a_minimized_window_is_repeated_after_the_restore() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    w.handle(
+        at(1),
+        Event::Confirm(Status {
+            visible: true,
+            minimized: true,
+            focused: false,
+        }),
+    );
+    w.handle(at(2), Event::Panel(Panel::Settings));
+    let placed = w.placement();
+    assert_eq!((placed.width, placed.height), (560, 720));
+    let effects = w.handle(at(3), visible(true));
+    assert!(effects.contains(&Effect::Place(placed)));
+}
+#[test]
+fn a_captured_drag_of_a_maximized_window_is_saved() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    let ordinary = w.expanded_bounds();
+    let maximized = Event::Observed {
+        rect: monitor(0, 1.).physical,
+        maximized_or_snapped: true,
+    };
+    w.handle(at(1), maximized);
+    w.handle(at(2), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    let click = w.handle(at(3), Event::Gesture(Gesture::Move { dx: 1., dy: -1. }));
+    assert_eq!(click, []);
+    w.handle(at(3), Event::Gesture(Gesture::Move { dx: 39., dy: 31. }));
+    w.handle(at(4), Event::Gesture(Gesture::End));
+    let moved = Bounds {
+        x: Some(40),
+        y: Some(30),
+        ..ordinary
+    };
+    assert_eq!((w.bounds, w.expanded_bounds()), (moved, moved));
+}
+#[test]
+fn a_drag_of_a_maximized_window_restores_its_size() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    let ordinary = w.expanded_bounds();
+    let maximized = Event::Observed {
+        rect: monitor(0, 1.).physical,
+        maximized_or_snapped: true,
+    };
+    w.handle(at(1), maximized);
+    let effects = w.handle(at(2), Event::Panel(Panel::Settings));
+    assert!(!effects.iter().any(|e| matches!(e, Effect::Place(_))));
+    w.handle(at(3), Event::Panel(Panel::None));
+    w.handle(at(4), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    let restored = PhysicalRect {
+        x: 300,
+        y: 10,
+        width: 700,
+        height: 700,
+    };
+    w.handle(at(5), observed(restored));
+    w.handle(at(6), Event::Gesture(Gesture::End));
+    assert_eq!(
+        w.expanded_bounds(),
+        Bounds {
+            x: Some(300),
+            y: Some(10),
+            ..ordinary
+        }
+    );
+}
+#[test]
+fn a_page_that_keeps_crashing_loads_again_after_the_pause() {
+    let mut w = window(Host::Linux);
+    let reloads = |effects: Vec<Effect>| effects.contains(&Effect::Reload);
+    assert!(reloads(w.handle(at(0), Event::RendererExited)));
+    assert!(!reloads(w.handle(at(1000), Event::RendererExited)));
+    assert_eq!(w.next_deadline(), Some(at(5000).mono));
+    assert!(reloads(w.handle(at(5000), Event::Deadline)));
+    assert!(reloads(w.handle(at(20_000), Event::RendererExited)));
 }

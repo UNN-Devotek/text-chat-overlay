@@ -3,6 +3,10 @@ class TextChatHudRosterReader {
     var nextRevision:Int = 0;
     public function new() {}
     public function clear():Void { sources = []; } // Never reuse revision numbers after detach.
+    // The game does not repeat a side list that it published behind the menu or a loading screen.
+    public function missed(key:String):Void {
+        if (key == "PartyMenuList" || key == "VoiceChatAreaData") sources = [for (source in sources) if (source.key != key) source];
+    }
     public static function field(value:Dynamic, key:String):Dynamic return TextChatRoster.field(value, key);
     public static function providerReason(provider:Dynamic):String {
         if (provider == null) return "missing provider";

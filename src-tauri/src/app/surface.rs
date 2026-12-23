@@ -5,12 +5,12 @@ use tauri::{LogicalSize, PhysicalPosition, PhysicalSize, Webview};
 use super::{App, Event, native};
 use crate::{
     account, bridge, chat,
-    desktop::notifications::Notice,
+    desktop::{notifications::Notice, shortcuts},
     ids::Id,
     ipc::types::{Code, Gesture, GestureMode, UiAction},
     lifecycle::{self, Effect as Life},
     platform::{DetectionError, GameSample, InputGrab, OverlayWindow, Owner, Target, WindowError},
-    session, settings,
+    session,
     window::{self, Effect, Status},
 };
 
@@ -135,7 +135,11 @@ impl App {
 
     fn warn_input_grab(&mut self) {
         let grab: Option<InputGrab> = self.game.input_grab;
-        if grab.is_some() && self.lifecycle.running() && !self.presentation.warned_input_grab {
+        if grab.is_some()
+            && self.lifecycle.running()
+            && self.stream.is_open()
+            && !self.presentation.warned_input_grab
+        {
             self.presentation.warned_input_grab = true;
             log::warn!("exclusive input grab detected");
             self.notice(Code::InputGrab);
@@ -226,23 +230,25 @@ impl App {
             Effect::Context(context) => self.lifecycle(lifecycle::Event::Context(context)),
             Effect::Limits { min, max } => {
                 let size = |(width, height)| LogicalSize::new(width, height);
-                let window = &self.surface.window;
-                let limited = window
-                    .set_min_size(Some(size(min)))
-                    .and_then(|()| window.set_max_size(max.map(size)));
-                report(limited);
+                report(self.surface.arrange(|window| {
+                    window.set_min_size(Some(size(min)))?;
+                    window.set_max_size(max.map(size))
+                }));
             }
             Effect::Place(rect) => {
-                let window = &self.surface.window;
-                // A move to a monitor with another scale resizes the window, so the size comes last.
-                let placed = window
-                    .set_position(PhysicalPosition::new(rect.x, rect.y))
-                    .and_then(|()| window.set_size(PhysicalSize::new(rect.width, rect.height)));
-                report(placed);
+                report(self.surface.arrange(|window| {
+                    if window.is_maximized()? {
+                        window.unmaximize()?;
+                    }
+                    // A move to a monitor with another scale resizes the window, so the size comes last.
+                    window.set_position(PhysicalPosition::new(rect.x, rect.y))?;
+                    window.set_size(PhysicalSize::new(rect.width, rect.height))
+                }));
             }
             Effect::Begin(mode) => self.begin_gesture(mode),
+            Effect::Reload => report(self.surface.window.reload()),
             Effect::Persist(bounds) => {
-                self.event(Event::Settings(settings::Event::ExpandedBounds(bounds)));
+                self.store_bounds(bounds);
             }
             Effect::Observe => super::post(native::Event::Moved.into()),
             Effect::Readback(generation) => {
@@ -333,6 +339,11 @@ impl App {
             self.presentation.next_poll = now + POLL;
             return;
         }
+        // Windows starts no move for a released button, and Tao then refuses every later one.
+        if self.surface.has_released_gesture() {
+            self.window(window::Event::Gesture(Gesture::End));
+            return;
+        }
         let started = self.surface.window.start_dragging();
         if started.is_err() {
             self.presentation.begun = None;
@@ -375,11 +386,10 @@ impl App {
             }
             native::Event::StackingFailed => self.show_notice(Notice::Stacking),
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
-            native::Event::RendererExited { reloading } => {
+            native::Event::RendererExited => {
                 log::error!("webview_failure");
-                if reloading {
-                    self.window(window::Event::Reload);
-                }
+                self.shortcuts(shortcuts::Event::PageExited);
+                self.window(window::Event::RendererExited);
             }
             native::Event::BrowserExited => {
                 log::error!("webview_failure");

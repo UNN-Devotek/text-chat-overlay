@@ -34,7 +34,7 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 | SET-008 | discordAvatarUrl | Status image. | No provider image. | Dropped | O/src/shell.ts buildSettingsPanel |
 | SET-009 | Link Steam · steamLinked | Link, refresh or unlink. | Remove Steam login. | Dropped | O/src/shell.ts buildSettingsPanel |
 | SET-010 | steamDisplayName | Display fallback. | No Steam lookup. | Dropped | O/src/shell.ts buildSettingsPanel |
-| SET-011 | New · Game directory · gameDirectory | — | Optional absolute path, initially null. Used by the [bridge](../bridge/server-bridge.md) and mod accounts. On confirmation Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes accounts. | Adapted | docs/api/backend-api-spec.md auth |
+| SET-011 | New · Game directory · gameDirectory | — | Optional absolute path, initially null. Used by the [bridge](../bridge/server-bridge.md) and mod accounts. On confirmation Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes accounts. `lastGameDirectory` holds the folder in use for a start without the game. | Adapted | docs/api/backend-api-spec.md auth |
 | SET-012 | New · Active account · activeAccount | — | Save optional source (service or mod) and signed 64-bit ID, initially null. Expose decimal strings. Switching offered accounts disconnects, clears account state and queue, then authenticates. | Adapted | docs/api/backend-api-spec.md auth |
 
 ## Keybinds
@@ -50,7 +50,7 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 | SET-019 | Go to Fallout 76 tab · goFo76 | Opens General. | Go to Global (goGlobal), unbound. Open visible Global (1). | Adapted | O/main.js GO_FO76_SHORTCUT and O/src/shell.ts DEFAULT_SHELL_SETTINGS |
 | SET-020 | Toggle click-through · clickThrough | K End. Disable automatic mode and invert pass-through. | Apply immediately. | Parity | O/main.js registerHotkeys |
 | SET-021 | Blocked users | Searchable account chips. | Manage local ignores by exact trimmed sender per account. Apply [ignore rules](../chat/chat-functionality.md#attention-and-ignore-rules). | Adapted | O/src/shell.ts accountBlockField |
-| SET-022 | Notify keywords · notifyKeywords | S W string list empty. Add trimmed chips with Enter or Tab. Ignore empty and case duplicates. Remove by chip or Backspace. | Keep chips. Match prefixes in decoded text per [CHAT-028](../chat/chat-functionality.md#attention-and-ignore-rules). | Adapted | O/src/shell.ts chipField |
+| SET-022 | Notify keywords · notifyKeywords | S W string list empty. Add trimmed chips with Enter or Tab. Ignore empty and case duplicates. Remove by chip or Backspace. | Keep chips. Refuse a keyword with fewer than two characters. Match prefixes in decoded text per [CHAT-028](../chat/chat-functionality.md#attention-and-ignore-rules). | Adapted | O/src/shell.ts chipField |
 | SET-023 | Play a sound on mentions and keywords · notifySoundEnabled | S W bool false. Rate-limited ping. | Use the same switch for incoming matches. | Parity | O/src/shell.ts buildSettingsPanel |
 | SET-024 | Notification volume · notifySoundVolume | S W number 0.5, 0–1 step 0.01. Live percent. | Set ping volume. | Parity | O/src/shell.ts buildSettingsPanel |
 | SET-025 | Preset 1–8 · presets[i].keybind | S accelerator string Shift+F1 through Shift+F8 respectively. Escape clears until reload restores a blank to default. | Persist explicit clears. Register only populated slots. | Adapted | O/src/shell.ts loadShellSettings |
@@ -132,9 +132,9 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 | SET-086 | userRole | Controls tray eligibility. | No role contract. | Dropped | O/main.js startRelay |
 | SET-087 | avatarUrl | Profile fallback. | No avatar contract. | Dropped | O/main.js startRelay |
 | SET-088 | External key editor | External edits reload automatically. | Single settings.json. Support offline edits on next start. No second writable source. | Adapted | O/main.js parseKeybindsCfg |
-| SET-089 | Escape | M fixed local key. Clears capture, dismisses popup or exits focused composer. | Handle innermost first. Never grab globally. | Parity | O/src/main.tsx shouldExitTextEntryOnEscape |
+| SET-089 | Escape | M fixed local key. Clears capture, dismisses popup or exits focused composer. | Handle innermost first. Without an open panel, any focused control blurs and focus returns to the game. Never grab globally. | Parity | O/src/main.tsx shouldExitTextEntryOnEscape |
 | SET-090 | Collapse shortcut | No dedicated accelerator. Idle delay controls collapse. | Keep distinct from Delete and full manual hide. | Parity | O/src/shell.ts setCollapsed |
-| SET-099 | Recent emoji · fcm-recent-emojis | L JSON string list, initially empty. Keeps 16 distinct tokens across launches. | Persist native selections per account. Apply [picker rules](../chat/chat-functionality.md#emoji-and-media) on load and change. | Adapted | C/EmojiPicker.tsx RECENT_EMOJI_STORAGE_KEY, saveRecentEmojiTokens |
+| SET-099 | Recent emoji · fcm-recent-emojis | L JSON string list, initially empty. Keeps 16 distinct tokens across launches. | Persist native selections and the emoji of sent messages per account. Apply [picker rules](../chat/chat-functionality.md#emoji-and-media) on load and change. | Adapted | C/EmojiPicker.tsx RECENT_EMOJI_STORAGE_KEY, saveRecentEmojiTokens |
 
 ## Onboarding
 
@@ -160,19 +160,19 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 - Layout, tab context and overflow menus share one account layout. Use [channel IDs](../chat/chat-functionality.md#channel-model).
 - The first incoming row on 0, 4 or 7 or the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) reveals the corresponding tab.
 - A preference cannot grant access or make Alert sendable. Keep unavailable choices dormant per [chat functionality](../chat/chat-functionality.md). Visibility controls presentation only. No command may transmit layout or color settings.
-- Apply order and visibility without reconnecting. Reveal explicitly selected defaults. Reapply Server when available.
+- Apply order and visibility without reconnecting. Reveal explicitly selected defaults. Reapply Server [when it becomes available](../chat/chat-functionality.md#default-channel).
 - When hiding the default, choose visible Global, then first visible, then combined feed with layout access.
 
 ## Keyboard contract
 
 Windows and Linux share defaults. Each action or preset accepts one accelerator or an empty string. See SET-025 for slot defaults. All start without coordinates.
 
-Collapse has no separate key. Delete is manual hide, Insert restores and expands. Return focus to the game after sending per [CHAT-042](../chat/chat-functionality.md#composition-and-feed). Bare Escape in focused text entry must blur and return focus through the send path.
+Collapse has no separate key. Delete is manual hide, Insert restores and expands. Return focus to the game after sending per [CHAT-042](../chat/chat-functionality.md#composition-and-feed). Bare Escape in focused text entry must blur and return focus through the send path. Home opens Settings, or closes Settings that are on screen. Settings reopen on the last section of the session.
 
 ### Capture and conflicts
 
-1. Suspend grabs during capture. Consume the next valid keydown. Escape clears only that binding. Cancel on loss of capture and restore the previous registrations. A closed picker or menu must restore normal handling.
-2. Follow `O/src/shell-core.ts` `accelFromEvent` and `BLOCKED_KEYS`. Fold Control or Meta into CommandOrControl, then add Alt and Shift. Display Ctrl on both targets. Normalize letters to uppercase, space to Space, Arrow directions to direction names and Enter to Return. Translate canonical values to supported native key codes before registration. Do not split a literal plus into empty tokens.
+1. Suspend grabs during capture. Consume the next valid keydown. Escape clears only that binding. Cancel on loss of capture or a press outside the binding, and restore the previous registrations. A closed picker or menu must restore normal handling.
+2. Follow `O/src/shell-core.ts` `accelFromEvent`. Ignore every key that cannot be registered. Fold Control or Meta into CommandOrControl, then add Alt and Shift. Display Ctrl on both targets. Normalize letters to uppercase, space to Space, Arrow directions to direction names and Enter to Return. Translate canonical values to supported native key codes before registration. Do not split a literal plus into empty tokens.
 3. Ignore modifier-only Control, Shift, Alt, Meta, AltGraph, Hyper and Super. Ignore CapsLock, NumLock, ScrollLock, Pause, ContextMenu, Unidentified, Dead prefixes, Process, Compose, brightness, keyboard backlight, power, standby, wake, hibernate and sleep keys. Keep listening.
 4. For bare Tab (Pip-Boy), Space (jump), E (interact), R (reload), Q (quick action), F (melee/take all), C (crouch), V (bash), T (voice) and WASD (movement), show the game action and warn that capture can prevent game input or the game may also respond. Suggest a modifier. Require explicit acceptance. Declining retains the old binding. Warn for actions and presets.
 5. Rust must reject normalized duplicates across all actions and slots, naming the owner. Test eligible changes before committing. Roll back failed replacements and report failed restoration. If testing must wait for focus, mark pending and report failure when registration is attempted. Keep a usable route to Settings.
@@ -185,7 +185,7 @@ Rust must own all registrations, through `global-hotkey` on Windows and `x11rb` 
 | Context | Required behavior |
 | --- | --- |
 | Game foreground | Register nonempty actions and saved preset accelerators. Manual hide must leave summon actions usable. |
-| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. An editor, menu or picker keeps Home, End, the arrows, Tab, Return, Backspace and Delete with any modifier. A menu or picker also keeps PageUp and PageDown. |
+| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. An editor, menu or picker keeps the arrows, Tab, Return and Backspace with any modifier. A menu or picker also keeps Home, End, Delete, PageUp and PageDown. |
 | Another application foreground | Release all grabs. With no tray, keep only focus and toggle where supported, matching Electron recovery. Warn if these intercept input outside the game. |
 | Capture, rebind, reset, shutdown | Release suspended or obsolete grabs before replacement. On shutdown unregister all owned shortcuts. Recompute after focus, game, tray or configuration changes. Skip unchanged sets. |
 | No working summon route | Keep setup accessible. Restore on a second launch or tray Show. Do not strand the user behind a hidden window. |
@@ -204,12 +204,12 @@ Rust must use one schema version and default map. Default missing keys once. Ret
 
 Setup works without the game. Back preserves unsaved choices. Closing early hides the overlay and leaves onboarded false.
 
-1. **Sign in.** Offer **Sign in** and the accounts of the mod under the [account rules](../auth/auth-and-token-storage.md#account-and-session-states). Present IDs, source, expiry and availability only. Never advance without a usable account. A network outage alone must not erase setup.
+1. **Sign in.** Offer the accounts of the mod, and **Sign in** in a build with a sign-in page, under the [account rules](../auth/auth-and-token-storage.md#account-and-session-states). Present IDs, source, expiry and availability only. Never advance without a usable account. A network outage alone must not erase setup.
 2. **Set up the server bridge.** Explain that only Local, Party and Server sends need the [bridge mod](../bridge/server-bridge.md#bridge-mod). Allow skipping.
    - Revalidate the saved root, discover installations and offer a native picker. Accept Fallout76.exe or Project76_GamePass.exe.
    - Require selection among multiple installations. Show local bridge status.
 3. **Choose keys.** Show defaults, conflicts and platform limits. Recommend separate overlay and mod chat keys. Allow clears and verify recovery.
-   - Finish commits validated choices and onboarded together, restores visibility policy and shows setup status.
+   - Finish commits validated choices and onboarded together, restores visibility policy and shows setup status. Show one notice that names the keys that other programs hold.
    - Chat requires authentication. Repeat only necessary recovery or account selection.
 
 ## Persistence contract
@@ -236,7 +236,8 @@ struct Settings {
     accounts: BTreeMap<PlayerId, Layout>,
 }
 struct Setup {
-    game_directory: Option<PathBuf>, active_account: Option<AccountRef>,
+    game_directory: Option<PathBuf>, last_game_directory: Option<PathBuf>,
+    active_account: Option<AccountRef>,
     onboarded: bool, signed_out: bool,
 }
 struct AccountRef { source: Source, id: PlayerId }
@@ -268,7 +269,7 @@ struct Layout {
 - Reject invalid commands without changing state. For invalid saved fields use the field default and surface a sanitized warning. Ignore unknown fields in a known schema. Migrate supported older versions in order and stamp only on successful write. Never rewrite an unknown newer version. Show an incompatibility notice.
 - Serialize updates in Rust. Paint accepted changes immediately. Coalesce continuous edits and window moves for 400 ms after the latest change. Commit discrete changes immediately, cancel stale timers and flush pending changes on panel close and orderly exit. Skip identical writes.
 - Write a private, uniquely created sibling temporary file, flush and sync it, then atomically replace the destination on the same filesystem. Sync the directory where supported. Never truncate the live file first. On failure retain the previous file, clean up the temporary file, keep unsaved state marked dirty and offer Retry.
-- On malformed JSON or an invalid root, preserve the original under a unique `settings.corrupt-<timestamp>.json` name before writing defaults. Report recovery without logging contents. If quarantine fails, keep defaults in memory and block overwrite. Read errors must never be mistaken for a fresh profile.
+- On malformed JSON or an invalid root, preserve the original under a unique `settings.corrupt-<timestamp>.json` name before writing defaults. Report recovery without logging contents. If quarantine fails, keep defaults in memory and block overwrite. While overwrite is blocked, require only a usable account, not the other setup steps. Read errors must never be mistaken for a fresh profile.
 
 ## Electron import after the first release
 

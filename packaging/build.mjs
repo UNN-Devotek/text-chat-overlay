@@ -30,8 +30,8 @@ if (windows) {
     [`/usr/share/doc/${mainBinaryName}/${notices}`]: `../packaging/generated/${notices}`,
   }
   config.bundle.linux = {
-    appimage: { files },
-    deb: { files },
+    appimage: { files, bundleMediaFramework: true },
+    deb: { files, recommends: ['kdotool', 'xdotool'] },
   }
 }
 

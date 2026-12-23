@@ -45,7 +45,12 @@ precedence over the reference overlay.
 | Dev | `TCO_DEV_RELAY_URL` | Development and testing |
 
 Fix the channel at compile time. Dev must never connect to Prod. The [build variables](docs/build/build-and-packaging.md#build-variables)
-set the Dev addresses. Dev uses the mock relay until the backend author supplies a Dev relay. Never commit a Dev address.
+set the Dev addresses. Dev uses the relay of the backend author or the [mock relay](docs/api/mock-relay.md). Never commit a Dev address.
+
+## Branches
+
+`dev` is the default branch. Work on a branch from `dev` and merge it through a pull request. `main` holds
+the released state and receives only pull requests from `dev`. Both are [protected](docs/build/build-and-packaging.md#branches).
 
 ## Code rules
 
@@ -100,7 +105,7 @@ set the Dev addresses. Dev uses the mock relay until the backend author supplies
 ### Checks
 
 - Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, and tests for changed behavior.
-- TypeScript: strict mode, no `any`, lint, and tests for changed behavior.
+- TypeScript: `npm run typecheck`, `npm run lint`, no `any`, and tests for changed behavior.
 - Haxe: a build of the bridge mod for both channels, and tests for changed behavior.
 
 ## Security rules

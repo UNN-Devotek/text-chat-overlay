@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 const MAX_OUTPUT: u64 = 8 * 1024 * 1024;
 const SIGKILL: i32 = 9;
+/// A launcher that fails does so at once. One that keeps running has become the browser.
+const LAUNCH_LIMIT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CommandError {
@@ -41,10 +43,38 @@ pub fn run_silently(command: Command, limit: Duration) -> Result<(), CommandErro
     execute(command, Stdio::null(), limit).map(|_| ())
 }
 
+/// Hands an address or a folder to the program that the desktop has for it. Blocks for up to two
+/// seconds per launcher.
+pub fn open(target: &str) -> Result<(), CommandError> {
+    for (launcher, verb) in [("xdg-open", None), ("gio", Some("open"))] {
+        let mut command = Command::new(launcher);
+        command.args(verb).arg(target);
+        restore_environment(&mut command);
+        let started = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn();
+        if started.is_ok_and(|child| launches(child, LAUNCH_LIMIT)) {
+            return Ok(());
+        }
+    }
+    Err(CommandError::NotStarted)
+}
+
+fn launches(mut child: Child, limit: Duration) -> bool {
+    let status = wait(&mut child, Instant::now() + limit);
+    if status.is_none() {
+        thread::spawn(move || child.wait());
+    }
+    status.is_none_or(|status| status.success())
+}
+
 /// Kills the whole process group at the time limit.
 fn execute(mut command: Command, stdout: Stdio, limit: Duration) -> Result<Vec<u8>, CommandError> {
     let deadline = Instant::now() + limit;
-    leave_bundle(&mut command);
+    restore_environment(&mut command);
     let mut child = command
         .stdin(Stdio::null())
         .stdout(stdout)
@@ -104,13 +134,24 @@ fn kill_group(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// An AppImage points library and interpreter paths at its own mount, which breaks host programs.
-fn leave_bundle(command: &mut Command) {
+/// Host programs get neither the display settings of the overlay nor the paths and the theme of
+/// its AppImage.
+fn restore_environment(command: &mut Command) {
+    for (name, value) in super::backend::replaced() {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
     let Some(bundle) = std::env::var_os("APPDIR").map(PathBuf::from) else {
         return;
     };
     for (name, value) in std::env::vars_os() {
         if name == "APPDIR" {
+            continue;
+        }
+        if name == "GTK_THEME" {
+            command.env_remove(name);
             continue;
         }
         match without_bundle(&value, &bundle) {
@@ -161,6 +202,17 @@ mod tests {
             run(Command::new("/nonexistent"), limit),
             Err(CommandError::NotStarted)
         );
+    }
+
+    #[test]
+    fn only_a_launcher_that_fails_at_once_has_not_launched() {
+        let launch = |script| {
+            let child = shell(script).spawn().expect("sh runs");
+            launches(child, Duration::from_millis(500))
+        };
+        assert!(!launch("exit 3"));
+        assert!(launch("exit 0"));
+        assert!(launch("sleep 1; exit 3"));
     }
 
     #[test]

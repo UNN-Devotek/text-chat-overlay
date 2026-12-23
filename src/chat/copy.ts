@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShell } from '../shell/surface'
 
 const FLASH_MS = 1200
@@ -7,6 +7,8 @@ const FLASH_MS = 1200
 export function useCopy(onDone: () => void) {
   const { notify } = useShell()
   const [copied, setCopied] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
   async function copy(label: string, text: string) {
     try {
       await navigator.clipboard.writeText(text)
@@ -15,7 +17,8 @@ export function useCopy(onDone: () => void) {
       return onDone()
     }
     setCopied(label)
-    setTimeout(onDone, FLASH_MS)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(onDone, FLASH_MS)
   }
   return { copied, copy }
 }

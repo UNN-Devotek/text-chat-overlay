@@ -33,7 +33,8 @@ export function useIdle(surface: Surface, collapse: () => void) {
     function tick() {
       const { panel, mode } = store.get()!.state.window
       if (!fadeWhenIdle) return wake()
-      if (panel !== 'none' || surface.hasLayers() || gestureActive() || isEditable(document.activeElement)) {
+      const typing = document.hasFocus() && isEditable(document.activeElement)
+      if (panel !== 'none' || surface.hasLayers() || gestureActive() || typing) {
         last = Date.now()
       }
       if (mode === 'expanded' && Date.now() - last >= idleCollapseSeconds * 1000) collapse()

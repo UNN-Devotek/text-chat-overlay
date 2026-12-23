@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { visualRect } from '../shell/geometry'
 
 const THRESHOLD = 5
 
@@ -29,7 +30,7 @@ export function useTabDrag(tabs: number[], onMove: (source: number, target: numb
   const targetAt = (row: HTMLElement, x: number): Drop | null => {
     const source = drag.current!.source
     const over = [...row.querySelectorAll<HTMLElement>('[data-tab]')].find(tab => {
-      const { left, right } = tab.getBoundingClientRect()
+      const { left, right } = visualRect(tab)
       return x >= left && x <= right
     })
     const target = Number(over?.dataset.tab ?? source)
@@ -54,6 +55,8 @@ export function useTabDrag(tabs: number[], onMove: (source: number, target: numb
       },
       onPointerMove(event: PointerEvent<HTMLElement>) {
         const current = drag.current
+        // The release can happen outside the window before the drag captures the pointer.
+        if (current && !(event.buttons & 1)) return cancel()
         if (!current || (!current.moved && Math.abs(event.clientX - current.x) < THRESHOLD)) return
         if (!current.moved) event.currentTarget.setPointerCapture(event.pointerId)
         current.moved = true

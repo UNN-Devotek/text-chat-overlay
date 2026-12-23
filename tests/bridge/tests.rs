@@ -87,7 +87,72 @@ fn pass(b: &mut Bridge, ms: u64, docs: Vec<Value>) -> Vec<Effect> {
 }
 
 #[test]
-fn context_requires_confirmation_and_expires_on_use() {
+fn discovery_repeats_until_a_mod_answers_and_keeps_known_files() {
+    let candidate = |path: &str| Candidate {
+        path: path.into(),
+        provider: Provider::Xscal,
+    };
+    let mut b = Bridge::default();
+    b.handle(now(0), Event::Start);
+    b.handle(
+        now(0),
+        Event::Discovered(b.generation, vec![candidate("old")]),
+    );
+    pass(&mut b, 0, vec![sample(1)]);
+    assert!(matches!(
+        b.handle(now(5000), Event::Tick)[..],
+        [Effect::Read(..)]
+    ));
+    b.handle(now(5000), Event::Read(b.generation, vec![]));
+    assert!(matches!(
+        b.handle(now(10_000), Event::Tick)[..],
+        [Effect::Discover(_)]
+    ));
+    let found = vec![candidate("new"), candidate("old")];
+    let effects = b.handle(now(10_000), Event::Discovered(b.generation, found));
+    assert!(matches!(&effects[..], [Effect::Read(_, paths)] if paths.len() == 2));
+    let none = Reading {
+        started: now(10_000).mono,
+        export: None,
+    };
+    let answer = Reading {
+        started: now(10_000).mono,
+        export: Some(doc(sample(2))),
+    };
+    b.handle(now(10_000), Event::Read(b.generation, vec![none, answer]));
+    assert_eq!(b.projection(now(10_000)).status, BridgeStatus::Live);
+    assert!(matches!(
+        b.handle(now(21_000), Event::Tick)[..],
+        [Effect::Read(..)]
+    ));
+}
+
+#[test]
+fn a_mod_that_writes_outside_a_world_counts_as_installed() {
+    let mut b = Bridge::default();
+    b.handle(now(0), Event::Start);
+    let path = Candidate {
+        path: "menu".into(),
+        provider: Provider::Xscal,
+    };
+    b.handle(now(0), Event::Discovered(Id(1), vec![path]));
+    let menu = |sequence| {
+        let mut v = sample(sequence);
+        v["state"] = json!("inactive");
+        v
+    };
+    for (ms, sequence, status) in [
+        (0, 1, BridgeStatus::Waiting),
+        (1100, 1, BridgeStatus::Waiting),
+        (5000, 2, BridgeStatus::Expired),
+    ] {
+        pass(&mut b, ms, vec![menu(sequence)]);
+        assert_eq!(b.projection(now(ms)).status, status);
+    }
+}
+
+#[test]
+fn context_enables_listed_channels_and_expires_on_use() {
     let mut b = Bridge::default();
     b.handle(now(0), Event::Start);
     let path = Candidate {
@@ -117,17 +182,7 @@ fn context_requires_confirmation_and_expires_on_use() {
             }
         ]
     ));
-    for (world, count) in [("old", 0), ("world-quiet", 1)] {
-        b.handle(
-            now(1200),
-            Event::Reply {
-                socket: Id(5),
-                world: world.into(),
-                channels: vec![Channel::Server],
-            },
-        );
-        assert_eq!(b.projection(now(1200)).sendable.len(), count);
-    }
+    assert_eq!(b.projection(now(1200)).sendable, [Channel::Server]);
     assert_eq!(b.projection(now(29900)).count, 0);
     let effects = pass(&mut b, 2200, vec![sample(2), sample(2)]);
     assert!(matches!(
