@@ -21,12 +21,13 @@ pub struct Client {
     pub name: String,
     pub tx: Option<mpsc::Sender<Output>>,
     pub silent: Instant,
+    pub pending_context: Option<Value>,
     pub expiry: u64,
 }
 impl Client {
     pub fn queue(&mut self, out: Output) -> bool {
         if self.silent > Instant::now() {
-            return true;
+            return false;
         }
         if self.tx.as_ref().is_some_and(|tx| tx.try_send(out).is_ok()) {
             true
@@ -37,6 +38,18 @@ impl Client {
     }
     pub fn send(&mut self, v: Value) {
         self.queue(Output::Frame(Message::Text(v.to_string().into())));
+    }
+    pub fn context_state(&mut self, world: &str, channels: &[u8]) {
+        self.pending_context =
+            Some(json!({"type":"gameContextState","world":world,"channels":channels}));
+        self.flush_context();
+    }
+    fn flush_context(&mut self) {
+        if self.silent <= Instant::now()
+            && let Some(reply) = self.pending_context.take()
+        {
+            self.send(reply);
+        }
     }
     pub fn close(&mut self, code: u16) {
         self.queue(Output::Frame(Message::Close(Some(CloseFrame {
@@ -79,11 +92,16 @@ fn row(ch: u8, sender: &str, text: &str) -> Value {
     })
 }
 fn personalize(mut v: Value, name: &str) -> Value {
-    v["has_mention"] = Value::Bool(
-        v["message"]
-            .as_str()
-            .is_some_and(|s| s.to_lowercase().contains(&format!("@{}", norm(name)))),
-    );
+    v["has_mention"] = Value::Bool(v["message"].as_str().is_some_and(|text| {
+        let mention = format!("@{}", norm(name));
+        let lower = text.to_lowercase();
+        lower.match_indices(&mention).any(|(offset, _)| {
+            lower[offset + mention.len()..]
+                .chars()
+                .next()
+                .is_none_or(|next| !next.is_alphanumeric() && !matches!(next, '_' | '-' | '.'))
+        })
+    }));
     v
 }
 fn whisper(sender: &str, peer: &str, text: &str) -> Value {
@@ -130,6 +148,9 @@ impl Hub {
     }
     pub fn tick(&mut self, c: &Config) {
         self.refresh(c.simulate_peers);
+        for client in self.clients.values_mut() {
+            client.flush_context()
+        }
         if c.bot_interval_s == 0
             || self.last_bot.get_or_insert_with(Instant::now).elapsed()
                 < Duration::from_secs(c.bot_interval_s)

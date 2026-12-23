@@ -73,12 +73,13 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
   over two seconds disconnects the client.
 - All accounts share one clan. Playback includes Global, Trade, Clan and Event
   rows strictly newer than `lastMsgGot`, or all retained rows without a cursor.
-  Whisper echoes identify the recipient as peer. Incoming whispers identify the sender.
+  Mentions require a boundary after the name. Letters, digits, underscores, periods
+  and hyphens continue the name. Whisper echoes identify the recipient as peer. Incoming whispers identify the sender.
   Whisper `RelayBot` for a reply when bots are enabled.
 - World IDs belong to individual connections. Server and Party use transitive
   mutual matches. Local requires direct mutual proximity. Missing list entries
   retain Server and Party matches for at most ten seconds. Null lists, world
-  changes and observation expiry clear matches immediately. Simulated peers echo
+  changes and observation expiry clear matches immediately. After silence the relay sends only the latest pending channel state. Simulated peers echo
   the tester's message back on the matching channel.
 
 ## Commands

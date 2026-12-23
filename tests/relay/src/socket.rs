@@ -68,6 +68,7 @@ async fn authenticate(
         game: account.game,
         tx: Some(tx),
         silent: Instant::now(),
+        pending_context: None,
         expiry: login.expires_at,
     };
     if let Some(token) = login.issued {

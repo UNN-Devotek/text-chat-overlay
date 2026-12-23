@@ -22,8 +22,9 @@ pub struct Context {
     world: String,
     expires: Instant,
     name: String,
-    lists: [Option<Vec<String>>; 3],
-    sent: Option<Vec<u8>>,
+    lists: [Option<HashSet<String>>; 3],
+    first: [Option<String>; 3],
+    channels: Option<Vec<u8>>,
 }
 impl Context {
     fn parse(v: &Value) -> Option<(Self, String)> {
@@ -52,16 +53,16 @@ impl Context {
                 world: s.world,
                 expires: Instant::now() + Duration::from_secs_f64((30.0 - s.age / 1000.0).max(0.0)),
                 name: norm(&s.name),
-                lists,
-                sent: None,
+                first: lists.each_ref().map(|list| list.as_ref()?.first().cloned()),
+                lists: lists
+                    .map(|list| list.map(|names| names.iter().map(|name| norm(name)).collect())),
+                channels: None,
             },
             s.name.trim().to_owned(),
         ))
     }
     fn lists(&self, i: usize, name: &str) -> bool {
-        self.lists[i]
-            .as_ref()
-            .is_some_and(|l| l.iter().any(|n| norm(n) == name))
+        self.lists[i].as_ref().is_some_and(|l| l.contains(name))
     }
 }
 type Edge = (u64, u64, usize);
@@ -145,7 +146,7 @@ impl Matches {
                     self.reachable.insert((id, ch), seen);
                 }
                 if simulate
-                    && let Some(name) = x.lists[i].as_ref().and_then(|l| l.first())
+                    && let Some(name) = &x.first[i]
                     && !online.contains(&norm(name))
                 {
                     self.peers.insert((id, ch), name.clone());
@@ -166,10 +167,14 @@ impl Hub {
             if x.expires > now {
                 return true;
             }
-            if x.sent.as_ref().is_some_and(|v| !v.is_empty())
+            if (x.channels.as_ref().is_some_and(|v| !v.is_empty())
+                || self
+                    .clients
+                    .get(&id)
+                    .is_some_and(|client| client.pending_context.is_some()))
                 && let Some(c) = self.clients.get_mut(&id)
             {
-                c.send(json!({"type":"gameContextState","world":x.world,"channels":[]}));
+                c.context_state(&x.world, &[]);
             }
             false
         });
@@ -183,16 +188,19 @@ impl Hub {
                     m.reachable.contains_key(&(id, ch)) || m.peers.contains_key(&(id, ch))
                 })
                 .collect();
-            if x.sent.as_ref() != Some(&channels)
+            if x.channels.as_ref() != Some(&channels)
                 && let Some(c) = self.clients.get_mut(&id)
             {
-                c.send(json!({"type":"gameContextState","world":x.world,"channels":channels}));
-                x.sent = Some(channels)
+                c.context_state(&x.world, &channels);
+                x.channels = Some(channels)
             }
         }
     }
     pub fn context(&mut self, id: u64, v: &Value, simulate: bool) {
         if v.is_null() {
+            if let Some(client) = self.clients.get_mut(&id) {
+                client.pending_context = None;
+            }
             self.matches.clear(id);
             self.refresh(simulate);
             return;
@@ -206,10 +214,9 @@ impl Hub {
         let account = client.account;
         if x.expires <= Instant::now() || !self.claim(id, account, &name) {
             self.matches.clear(id);
-            self.send(
-                id,
-                json!({"type":"gameContextState","world":x.world,"channels":[]}),
-            );
+            if let Some(client) = self.clients.get_mut(&id) {
+                client.context_state(&x.world, &[]);
+            }
             self.refresh(simulate);
             return;
         }
@@ -217,7 +224,7 @@ impl Hub {
             && old.world == x.world
             && old.name == x.name
         {
-            x.sent = old.sent.clone()
+            x.channels = old.channels.clone()
         } else {
             self.matches.clear(id)
         }
@@ -269,8 +276,7 @@ impl Hub {
             if connection != id
                 && let Some(previous) = self.matches.contexts.get(&connection)
             {
-                client
-                    .send(json!({"type":"gameContextState","world":previous.world,"channels":[]}));
+                client.context_state(&previous.world, &[]);
             }
             self.matches.clear(connection);
         }

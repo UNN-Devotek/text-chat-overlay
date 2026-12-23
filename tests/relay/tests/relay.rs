@@ -594,3 +594,24 @@ async fn bridge_rename_sign_in_and_restart() {
     context(&mut challenger, "Game", "other", json!([null, null, []]), 0).await;
     assert_eq!(recv(&mut challenger).await["message"], "Game name is taken");
 }
+
+#[tokio::test]
+async fn mention_requires_a_complete_name() {
+    let relay = start().await;
+    let mut ws = player(&relay, "Ann").await;
+    for (text, expected) in [("@Anne @Ann_2 @Ann-x @Ann.y", false), ("@Anne @ANN!", true)] {
+        chat(&mut ws, 1, text).await;
+        assert_eq!(recv(&mut ws).await["has_mention"], expected);
+    }
+}
+#[tokio::test]
+async fn silence_defers_only_the_latest_context_reply() {
+    let relay = start().await;
+    let mut ws = player(&relay, "A").await;
+    chat(&mut ws, 1, "/mock silent 1").await;
+    assert_eq!(recv(&mut ws).await["channel"], 2);
+    for world in ["old", "new"] {
+        context(&mut ws, "A", world, json!([null, null, []]), 0).await;
+    }
+    state(&mut ws, "new", &[]).await;
+}
