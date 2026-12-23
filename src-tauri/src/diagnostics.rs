@@ -95,27 +95,15 @@ impl Log for Logger {
                 )
             })
             .unwrap_or("app");
-        let event = record
-            .args()
-            .as_str()
-            .filter(|name| {
-                matches!(
-                    *name,
-                    "panic"
-                        | "webview_failure"
-                        | "startup"
-                        | "shutdown"
-                        | "tick"
-                        | "connected"
-                        | "disconnected"
-                        | "unavailable"
-                        | "failed"
-                        | "timeout"
-                        | "invalid"
-                        | "retry"
-                )
-            })
-            .unwrap_or("redacted");
+        let redacted;
+        let event = match (record.args().as_str(), record.line()) {
+            (Some(message), _) => message,
+            (None, Some(line)) => {
+                redacted = format!("redacted line={line}");
+                &redacted
+            }
+            (None, None) => "redacted",
+        };
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
@@ -201,8 +189,8 @@ mod tests {
         };
         let old = log::max_level();
         log::set_max_level(LevelFilter::Trace);
-        let token = "synthetic-sensitive-value";
-        let renewed = "synthetic-renewed-value";
+        let token = String::from("synthetic-sensitive-value");
+        let renewed = String::from("synthetic-renewed-value");
         for target in [
             "tungstenite",
             "text_chat_overlay::relay",
@@ -211,15 +199,25 @@ mod tests {
             logger.log(
                 &Record::builder()
                     .target(target)
+                    .line(Some(123))
                     .level(log::Level::Trace)
                     .args(format_args!("token={token} newAuthToken={renewed}"))
                     .build(),
             );
         }
+        logger.log(
+            &Record::builder()
+                .target("text_chat_overlay::desktop")
+                .level(log::Level::Warn)
+                .args(format_args!("tray unavailable"))
+                .build(),
+        );
         log::set_max_level(old);
         let content = fs::read_to_string(&path).unwrap();
-        assert_eq!(content.lines().count(), 2);
-        assert!(!content.contains(token) && !content.contains(renewed));
+        assert_eq!(content.lines().count(), 3);
+        assert_eq!(content.matches("redacted line=123").count(), 2);
+        assert!(content.contains("desktop tray unavailable"));
+        assert!(!content.contains(&token) && !content.contains(&renewed));
         assert!(path.with_extension("log.1").exists());
         fs::remove_dir_all(dir).unwrap();
         assert_eq!(timestamp(0), "1970-01-01T00:00:00.000Z");
