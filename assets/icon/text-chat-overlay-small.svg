@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="Text Chat Overlay">
+  <path d="M2 1H14A2 2 0 0 1 16 3V10A2 2 0 0 1 14 12H8L4 16V12H2A2 2 0 0 1 0 10V3A2 2 0 0 1 2 1Z" fill="#E3C257"/>
+  <path d="M2 2H14A1 1 0 0 1 15 3V10A1 1 0 0 1 14 11H2A1 1 0 0 1 1 10V3A1 1 0 0 1 2 2Z" fill="#06150B"/>
+  <path d="M2 3H5V4H4V10H3V4H2ZM6 3H9V4H7V9H9V10H6ZM10 3H14V10H10ZM11 4V9H13V4Z" fill="#3DFF7C" fill-rule="evenodd"/>
+</svg>

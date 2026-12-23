@@ -1,0 +1,198 @@
+# Server bridge
+
+The optional bridge mod enables sending on Local (0), Party (4) and Server (7). It writes server, party and nearby player names to a file. The overlay forwards them to the relay, which selects recipients. Sign-in and all other channels work without the mod.
+
+The player can edit the file, so the names cannot prove membership. Never describe these channels as private. A message sent just after a world change may still reach the previous world.
+
+## Feature inventory
+
+Paths in this table refer to the [reference repository](#references) unless prefixed with `docs/api/`.
+
+| ID | Feature | Existing behavior | New behavior | Disposition | Source |
+| --- | --- | --- | --- | --- | --- |
+| BRG-001 | Optional HUD bridge | Separate credential-free HUDModLoader archive | Extend the [mod](#bridge-mod) for party and nearby names | Adapted | game-mods/FCMBridge/hudmodloader-bridge/package.py build |
+| BRG-002 | Windows discovery | Running install, Steam libraries and ZFE fallbacks | Check the same roots in Rust | Adapted | cross-platform-overlay/local-bridge-paths.js discoverBridgePaths |
+| BRG-003 | Proton discovery | Process metadata, Steam manifests and matching prefixes | Preserve discovery bounds and precedence | Parity | cross-platform-overlay/local-bridge-paths.js steamLibraries |
+| BRG-004 | ZFE support | Scoped storage and fallback locations | Read the same locations under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx save |
+| BRG-005 | xScal support | Named or registered mod storage | Read the same location under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx xscal |
+| BRG-006 | Startup and recovery | Waits for advancing files | Require liveness. Retry empty discovery | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
+| BRG-007 | Multiple providers | Selection clears | Report conflict. Select neither | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
+| BRG-008 | Loading and HUD rebuild | Briefly retain prior evidence | Keep live evidence during holding and the bounded HUD handoff | Parity | cross-platform-overlay/local-bridge-files.js ExportCursor |
+| BRG-009 | Expiry and damaged files | Evidence expires | Retain valid samples until expiry | Adapted | cross-platform-overlay/local-bridge-files.js readBoundedFile |
+| BRG-010 | Game exit and account changes | Leave and clear ownership | Clear local state and discard pending reads | Adapted | cross-platform-overlay/local-bridge-relay.js LocalBridgeRelay.clear |
+| BRG-011 | Shared Server room | Reciprocal sightings | Send the [game context](#proposed-relay-frames). The relay matches players who list each other | Adapted | backend/src/services/relay/worldRosterService.ts computeRooms |
+| BRG-012 | Server composer | Requires exact live binding | Enable channel 7 under the [send rule](#overlay-state-and-send-rule) | Adapted | admin-dashboard/src/features/chat/bridgeFeed.ts bridgeSendPayload |
+| BRG-013 | Party composer | Independent of roster | Enable channel 4 under the send rule | Adapted | docs/api/backend-api-spec.md channels and limits |
+| BRG-014 | Local composer | No export route | Enable channel 0 under the send rule | Adapted | docs/api/backend-api-spec.md channels and limits |
+| BRG-015 | Server tab and connection feedback | Appears after first confirmation, reports disconnected sends | Show local status independently of relay availability | Adapted | admin-dashboard/src/features/chat/ChatOverlay.tsx lastBridgeChannelId |
+| BRG-016 | Live and self messages | Server and General merge | Display relay rows under the chat rules | Adapted | admin-dashboard/src/features/chat/bridgeFeed.ts mergeBridgeRows |
+| BRG-017 | Reconnect and room replay | Room replay | Use connected playback and lastMsgGot. No room history request | Adapted | backend/src/websocket/bridgeConnection.ts watch |
+| BRG-018 | Session transcript | Survives hops and reconnects, cleared at game-session end | Keep accepted rows separate from send authority | Parity | admin-dashboard/src/features/chat/bridgeFeed.ts clearBridgeSessionRows |
+| BRG-019 | Observed player count | Bound count | Show local names and count without participation flags | Adapted | backend/src/websocket/bridgeConnection.ts observedPlayerStats |
+| BRG-020 | Native prototype | Development pairing | Requires FCM relay | Dropped | cross-platform-overlay/native-bridge-prototype.js NativeBridgePrototypeRelay |
+| BRG-021 | Cosmetic nameplates | Optional native FCM receiver | Omit the separate FCM transport | Dropped | game-mods/FCMBridge/hudmodloader-bridge/FCMServerBridge.hx updateNameplates |
+| BRG-022 | Account-wide legacy lookup | Device lease lookup | No legacy lookup or fallback | Dropped | backend/src/services/relay/overlayServerBridge.ts resolveOverlayBridge |
+| BRG-023 | Delivery failures | Send errors | Follow Text Chat errors. Keep drafts. Never retry automatically | Adapted | backend/src/websocket/bridgeConnection.ts send |
+
+## Bridge mod
+
+The mod is named `TextChatServerBridge`. Its Haxe source is in `bridge-mod/`. Port provider discovery, roster parsing, world tracking and export timing from `game-mods/FCMBridge/hudmodloader-bridge/`. Leave out nameplates, native chat and the native prototype.
+
+- HUDModLoader 72 or later loads `Interface/TextChatServerBridge.swf` from `Data/TextChatServerBridge.ba2`. The player installs HUDModLoader and exactly one script extender, ZFE with `zfe-storage-v1` or xScal 0.2.17 or later.
+- HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The install guide must tell the player to add the line `TextChatServerBridge` to `Data/hudmodloader.ini` until HUDModLoader lists it.
+- The mod must read only data that the game gives its HUD. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
+- A second copy of the mod must stop itself. The files are separate from those of FCMServerBridge, so both mods may be installed.
+- Dev and Prod are separate builds with separate files.
+
+### HUD data
+
+| List | Source | Evidence |
+| --- | --- | --- |
+| `server` | `MapMenuData`, then `PlayerListData`, then `PublicTeamsData` | Used by the reference mod |
+| `party` | `PartyMenuList`, otherwise the team in `PublicTeamsData` that contains the player | The reference mod parses both. Their meaning as the party is **Unverified** |
+| `nearby` | `VoiceChatAreaData` | The reference mod parses it. Its range and its dependence on voice chat settings are **Unverified** |
+
+A trial in [Phase 0](../plan/implementation-plan.md#phase-0--foundation-and-feasibility) settles the unverified sources. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
+
+### Export timing
+
+- Observe the sources every two seconds and on HUD events. Export a list only while its own data is younger than 30 seconds, otherwise null.
+- Write at most once per second. Write a change of world, state, own name, `server` or `party` at once. Write a change of only `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
+- Keep the lists in state `holding` during loading screens. Write state `inactive` in the main menu.
+
+## Discovery and bounded reads
+
+Rust owns discovery, the bounded reader and the cursor, and runs them off the UI thread. The build channel sets E to `prod` for Prod or `dev` for Dev.
+
+| Base folder | Provider | Relative file |
+| --- | --- | --- |
+| Game | xScal | `Data/modsdata/textchatserverbridge-E.json` |
+| Game | ZFE | `Data/ZFE/Storage/TextChatServerBridge/E-state.json` |
+| Fallback | ZFE | `ZFE/Storage/TextChatServerBridge/E-state.json` |
+
+1. Start while [game detection](../overlay/game-lifecycle.md) reports running. Take game folders from the [shared installation discovery](../auth/auth-and-token-storage.md#locate-the-file). Prefer the running game's folder over manifest installs.
+2. On Windows the fallback folders are `My Games/Fallout 76` under the system Documents folder, and LOCALAPPDATA.
+3. On Linux start at `steamapps/compatdata/1151340/pfx/drive_c/users/steamuser` in the library that holds the running game, or in every valid library if none is known. The fallback folders below it are `Documents/My Games/Fallout 76`, `My Documents/My Games/Fallout 76` and `AppData/Local`.
+4. On Linux resolve `Data/modsdata` and `Data/ZFE` with the case rule in step 5 of the shared discovery. Deduplicate resolved paths and keep at most 64 candidates. Do not search recursively.
+5. Discover immediately and retry an empty result every 10 seconds. Keep a nonempty list until the game exits. Run one read pass at a time, with 1,000 ms after completion. Check expiry every 1,000 ms and on each use. Discard outstanding results on account change, game exit or shutdown.
+
+Open files read-only and nonblocking. Require a regular file. Reject more than 8,192 bytes, invalid UTF-8 or a document that fails [Schema 2](#schema-2). A partial write fails validation and is read again on the next pass. Never log paths, document contents, credentials, names or identifiers.
+
+### Schema 2
+
+The mod passes one JSON document to provider storage. Writer and reader cap it at 8,192 UTF-8 bytes. If a document is larger, the mod sets `nearby` to null, then `party`. The reader requires an object with exactly these keys. String limits count UTF-16 units.
+
+| Field | Type and validation | Meaning |
+| --- | --- | --- |
+| schemaVersion | integer 2 | Export format. The reference mod writes 1 |
+| environment | dev or prod | Compile-time target, must match the overlay channel |
+| provider | zfe or xscal | Selected storage adapter, must match the path |
+| build | string 1–64 | Version of the mod |
+| sessionId | string matching `^[a-z0-9-]{1,64}$` | Random per HUD movie |
+| worldGeneration | same syntax | Random per world session of this player. Never a shared room key |
+| sequence | positive safe integer up to 9007199254740991 | Incremented before each save attempt, gaps permitted |
+| observationSequence | same integer range | Starts at 1. Advances on a newer observation or a changed world, own name or list while fresh and outside holding |
+| observationAgeMs | finite number 0–60000 | Age of the oldest list in the document |
+| state | active, holding or inactive | Settled fresh sample, pinned transition or loss of evidence |
+| ownName | string 0–64 | Name of the local player in the roster, otherwise the account name of the HUD. Nonblank while active |
+| server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. Null means that no fresh data exists. `server` is never null while active |
+
+### Cursor rules
+
+`ExportCursor` keeps watermarks across failed reads.
+
+- Baseline each movie on its first sample. A later advancing active write with nonblank self can establish liveness even for that baseline observation. Holding can only retain an identical live observation.
+- Compare provider, trimmed lowercase self and all three sorted normalized lists. Ignore identical repeats.
+- Reject either counter regressing within a session, content changes at equal write sequence, or noninactive evidence or generation changes at equal observation sequence.
+- Retire provider/session/world tuples and replaced sessions. Reject reuse. Stop accepting at 512 retired entries.
+
+Both deadlines are exclusive. The writer expires 30 seconds after read start. Evidence expires at read start plus 30 seconds minus reported age. Repeats can only shorten evidence validity.
+
+- Missing or malformed reads preserve only valid evidence until its existing deadlines.
+- While establishing a baseline, a new active movie with nonblank self can retain the previous live snapshot for at most 5 seconds within its evidence deadline. Inactive or holding replacements cannot.
+- Explicit inactive writes clear liveness.
+
+Exactly one live path must remain at pass completion. Zero clears selection. Multiple live paths cause provider conflict. Emit one local update per path, generation and write sequence, adding read-to-completion time to age, capped at 60,000 ms. Repeated file contents cannot renew a lease.
+
+## Overlay state and send rule
+
+From a live export show the distinct nonblank names of `server` with `ownName`, and their count up to 24. Show unavailable without live data.
+
+Keep the current live snapshot and the last relay reply. Clear the reply on disconnect, world change or loss of the snapshot. Clear both on game exit or account change. Keep the cursor across reconnects within the same game and account.
+
+- Send `gameContext` after `connected` and when the world, own name or a list changes, at most once per second. Otherwise send it every 10 seconds if the observation has advanced. Send a null context once when the snapshot is lost. Send a pending context before a later chat message on the same socket.
+- Enable a channel only while the snapshot is live and the latest reply for this world contains it. Reveal its tab at that moment or with its first row, whichever comes first.
+- When a channel is unavailable, show the message below and retain the draft. Resume without reselection. Never queue, redirect or automatically retry these sends. Apply the same rule to `/s`.
+
+| First matching condition | Message |
+| --- | --- |
+| The game is closed | “Start Fallout 76 to send to {channel}.” |
+| No live export | “Install the server bridge mod to send to {channel}.” |
+| The latest reply does not contain the channel | “No other chat player found in {channel}.” |
+
+## Proposed relay frames
+
+Both frames are proposals outside the current [API](../api/backend-api-spec.md). The overlay must not send either to a relay that has not adopted them. The first release requires their adoption (OQ-BRG-03). Chat messages keep their existing fields.
+
+### Overlay to relay — proposed `gameContext`
+
+```json
+{"type":"gameContext","context":{"world":"48213-771204","ageMs":1200,"name":"Player_A","server":["Player_B","Player_C"],"party":["Player_B"],"nearby":null}}
+```
+
+| Field | Value |
+| --- | --- |
+| type | Literal `gameContext` |
+| context | Object with the fields below, or null to clear the context of this connection |
+| world | `worldGeneration` of the export |
+| ageMs | `observationAgeMs` plus the time until the frame is written |
+| name | `ownName` of the export |
+| server, party, nearby | Lists of the export |
+
+### Relay to overlay — proposed `gameContextState`
+
+```json
+{"type":"gameContextState","world":"48213-771204","channels":[4,7]}
+```
+
+| Field | Value |
+| --- | --- |
+| type | Literal `gameContextState` |
+| world | `world` of the context that this reply applies to |
+| channels | Complete list of the channels 0, 4 and 7 on which the player reaches at least one other player |
+
+## Relay requirements
+
+1. Keep one context per authenticated connection. Compare `name` with the registered name of the account, trimmed and ignoring case. Reject a different name with `channels` empty and an Alert that names both.
+2. Compare listed names in the same way. Two players match on a list only if each names the other in that list. A one-sided entry never creates a match.
+3. Server and Party reach every player connected through matches on `server` or `party`. Local reaches only the direct matches of the sender on `nearby`.
+4. Expire a context 30 seconds after its observation, subtracting `ageMs` at receipt. Clear it on null or disconnect and replace it on a new world. A name missing from a new `server` or `party` list may keep an existing match for up to 10 seconds, but not beyond the expiry.
+5. Reply to every new world and whenever `channels` changes. Check the matches again before each delivery.
+6. Apply the same rules to players of the in-game Text Chat mod, so that both groups share one conversation (OQ-BRG-05).
+
+## Acceptance cases
+
+| Scenario | Required result |
+| --- | --- |
+| No bridge mod | Sign-in and all other channels work. Rows on 0, 4 and 7 are shown. Sending there explains the missing mod |
+| Static file at startup, wrong environment, schema 1, pipe, partial JSON or 8,193 bytes | No initial live snapshot |
+| Two live paths or an inactive write from the sole provider | Clear selection and count |
+| Holding, repeated reads or HUD replacement | Preserve only the remaining deadline and enforce the handoff cap |
+| Two players who list each other on a list | Both can send on its channel and receive the other's messages |
+| One-sided entry or a name that differs from the account | No match and no delivery |
+| A near B, B near C, A not near C | A message from A on Local reaches B but not C |
+| Party members in different worlds | Party works. Server and Local do not connect them |
+| `party` or `nearby` is null | Only Party or Local is unavailable |
+| Reply for a previous world | Ignored |
+| Expiry, world change or disconnect during composition | Disable the channel until reconfirmed and retain the text |
+
+## Open questions
+
+[Author requests](../api/author-requests.md) holds OQ-BRG-03, 05, 06, 08 with the default that applies until the author answers.
+
+## References
+
+- [Reference source at the reviewed revision](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6). Discovery paths and provider versions above describe this code's behavior. They are not platform guarantees.
+- [Reference bridge mod](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6/game-mods/FCMBridge/hudmodloader-bridge) and its [roster parser](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/game-mods/FCMBridge/hudmodloader-chat/FcmHudRosterReader.hx)
+- [Room continuity and native HUD exceptions](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/docs/realtime/server-room-continuity.md)
+- [HUDModLoader](https://www.nexusmods.com/fallout76/mods/3144)
