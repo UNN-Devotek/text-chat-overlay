@@ -118,7 +118,7 @@ fn resolve(view: &View, text: &str, last: Option<&str>) -> Result<(Route, String
                 channel: active,
                 peer: recipient,
             },
-            text.to_owned(),
+            trimmed.to_owned(),
         ));
     }
     let (verb, args) = trimmed
@@ -157,7 +157,7 @@ fn resolve(view: &View, text: &str, last: Option<&str>) -> Result<(Route, String
                         channel: active,
                         peer: recipient,
                     },
-                    text.to_owned(),
+                    trimmed.to_owned(),
                 ));
             };
             if !args.is_empty() {

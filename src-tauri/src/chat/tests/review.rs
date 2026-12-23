@@ -30,6 +30,47 @@ fn lost_flush_restores_draft_without_retry_or_expiring_in_flight() {
 }
 
 #[test]
+fn a_message_sent_while_the_queue_drains_waits_its_turn() {
+    let mut c = account();
+    c.handle(now(0), submit(&c, "first"));
+    c.handle(now(0), submit(&c, "second"));
+    let effects = c.handle(now(1), connect(1, vec![]));
+    let (op, _) = written(&effects);
+    let effects = c.handle(now(1), submit(&c, " third "));
+    assert!(matches!(
+        effects.iter().find(|e| matches!(e, Effect::Submitted(_))),
+        Some(Effect::Submitted(Ok(Submission::Queued)))
+    ));
+    c.handle(now(1), done(op));
+    for (time, text) in [(2, "second"), (3, "third")] {
+        let effects = c.handle(now(time), Event::Tick);
+        let (op, message) = written(&effects);
+        assert_eq!(message.message, text);
+        c.handle(now(time), done(op));
+    }
+    let effects = c.handle(now(4), submit(&c, "direct"));
+    assert_eq!(written(&effects).1.message, "direct");
+}
+
+#[test]
+fn an_uncertain_queued_write_returns_to_the_composer() {
+    let mut c = account();
+    c.handle(now(0), submit(&c, "first"));
+    c.handle(now(0), submit(&c, "second"));
+    let effects = c.handle(now(1), connect(1, vec![]));
+    let effects = c.handle(
+        now(1),
+        Event::Completed {
+            operation: written(&effects).0,
+            result: Err(Code::Uncertain),
+        },
+    );
+    assert!(has_notice(&effects, Code::Uncertain));
+    assert_eq!(c.draft(&c.view).text, "first");
+    assert_eq!(c.section().queued, 1);
+}
+
+#[test]
 fn outage_notice_only_after_thirty_seconds() {
     let mut c = account();
     c.handle(now(0), connect(1, vec![]));

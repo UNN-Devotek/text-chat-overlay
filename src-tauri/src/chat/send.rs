@@ -42,6 +42,9 @@ impl Outbox {
     fn flushing(&self) -> bool {
         self.pending.as_ref().is_some_and(|p| p.queued)
     }
+    fn draining(&self) -> bool {
+        !self.stopped && !self.queue.is_empty()
+    }
 }
 
 impl Chat {
@@ -118,7 +121,16 @@ impl Chat {
         if draft.limit.is_some_and(|limit| draft.used > limit) {
             return Err(Code::TooLong);
         }
-        if self.outbox.pending.is_some() {
+        let queueable = !draft.text.trim_start().starts_with('/')
+            && matches!(
+                draft.route,
+                Route::Message {
+                    channel: Channel::Global | Channel::Trade | Channel::Event,
+                    ..
+                }
+            );
+        let queued = queueable && (self.socket.is_none() || self.outbox.draining());
+        if self.outbox.submitting() || (self.outbox.flushing() && !queued) {
             return Err(Code::Busy);
         }
         self.operation += 1;
@@ -157,14 +169,10 @@ impl Chat {
                     message: body,
                     whisper_target: peer.clone(),
                 };
-                let Some(socket) = self.socket else {
-                    if draft.text.trim_start().starts_with('/')
-                        || !matches!(channel, Channel::Global | Channel::Trade | Channel::Event)
-                    {
-                        return Err(Code::NotQueueable);
-                    }
+                if queued {
                     if self.outbox.queue.len() >= 50 {
-                        self.outbox.queue.pop_front();
+                        let oldest = usize::from(self.outbox.flushing());
+                        self.outbox.queue.remove(oldest);
                     }
                     self.clear(&draft, effects);
                     self.outbox.queue.push_back(Queued {
@@ -175,7 +183,8 @@ impl Chat {
                     effects.push(Effect::Submitted(Ok(Submission::Queued)));
                     effects.push(Effect::ReturnFocus);
                     return Ok(());
-                };
+                }
+                let socket = self.socket.ok_or(Code::NotQueueable)?;
                 effects.push(Effect::Write {
                     operation,
                     socket,
@@ -251,12 +260,14 @@ impl Chat {
             return;
         };
         if pending.queued {
-            if result != Err(Code::Unwritten) {
-                self.outbox.queue.pop_front();
+            self.outbox.stopped = result.is_err();
+            if result == Err(Code::Unwritten) {
+                return;
             }
+            self.outbox.queue.pop_front();
             if let Err(code) = result {
-                self.outbox.stopped = true;
                 effects.push(notice(code));
+                self.restore(&pending.draft, effects);
                 return;
             }
         } else {
@@ -317,10 +328,14 @@ impl Chat {
             effects.push(notice(Code::DeliveryUnconfirmed));
         }
         for draft in uncertain.into_iter().chain(echo) {
-            if !self.drafts.contains_key(&draft.view) {
-                self.store(&draft.view, &draft.text);
-                effects.push(reroute(self.draft(&draft.view)));
-            }
+            self.restore(&draft, effects);
+        }
+    }
+    /// Puts the text back only into an empty composer.
+    fn restore(&mut self, draft: &Draft, effects: &mut Vec<Effect>) {
+        if !self.drafts.contains_key(&draft.view) {
+            self.store(&draft.view, &draft.text);
+            effects.push(reroute(self.draft(&draft.view)));
         }
     }
 }

@@ -82,6 +82,15 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
   changes and observation expiry clear matches immediately. After silence the relay sends only the latest pending channel state. Simulated peers echo
   the tester's message back on the matching channel.
 
+## Differences from a real relay
+
+The mock is more forgiving than the production relay may be. A passing test does not settle these points.
+
+- Several connections of one account stay open side by side.
+- A replaced token stays valid until it expires.
+- A missing Pong has no consequence.
+- An overlong message is dropped, not shortened or rejected with an error.
+
 ## Commands
 
 Send commands as chat on a permitted channel. Only the caller receives the Alert
