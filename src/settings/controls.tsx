@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { Binding, BindingTarget, Key } from '../ipc/types'
 import { useStore } from '../ipc/store'
 import { formatFault, isFault } from './faults'
@@ -193,6 +193,9 @@ export function SelectPopover<T extends string>({
   )
 }
 
+/** Ends the capture of the last button that started one. Rust has a single capture for all of them. */
+let endCurrent: (() => Promise<void>) | null = null
+
 export function ShortcutButton({
   target,
   label,
@@ -211,43 +214,49 @@ export function ShortcutButton({
   const [pendingWarning, setPendingWarning] = useState<{ accel: string, message: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const listeningRef = useRef(false)
+  const capturing = useRef(false)
 
-  useEffect(() => {
-    listeningRef.current = listening
-  }, [listening])
+  const cancel = useCallback(
+    () => store.call('binding', { kind: 'cancel' }).then(() => {}, () => {}),
+    [store],
+  )
+  const endCapture = useCallback(async () => {
+    setListening(false)
+    if (!capturing.current) return
+    capturing.current = false
+    await cancel()
+  }, [cancel])
 
-  useEffect(() => {
-    return () => {
-      if (listeningRef.current) {
-        void store.call('binding', { kind: 'cancel' }).catch(() => {})
-      }
-    }
-  }, [store])
+  useEffect(() => () => void endCapture(), [endCapture])
 
   async function startCapture() {
     setError(null)
     setPendingWarning(null)
+    const ended = endCurrent?.()
+    endCurrent = endCapture
+    capturing.current = true
+    await ended
+    if (!capturing.current) return
     try {
       await store.call('binding', { kind: 'begin', action: target })
-      setListening(true)
     } catch (err) {
+      capturing.current = false
       setError(formatFault(err))
+      return
     }
-  }
-
-  function cancelCapture() {
-    if (!listening) return
-    setListening(false)
-    void store.call('binding', { kind: 'cancel' }).catch(() => {})
+    if (capturing.current) setListening(true)
+    else if (endCurrent === endCapture) await cancel()
   }
 
   async function submitBinding(accel: string, accepted: boolean) {
     setError(null)
     setPendingWarning(null)
+    setListening(false)
+    capturing.current = false
     try {
       await onCommit({ action: target, keybind: accel, accepted })
     } catch (err) {
+      if (endCurrent === endCapture) void cancel()
       if (isFault(err) && err.code === 'warning' && !accepted) {
         const message = gameReservedWarning(accel) ?? formatFault(err)
         setPendingWarning({ accel, message })
@@ -263,25 +272,20 @@ export function ShortcutButton({
       e.preventDefault()
       e.stopPropagation()
       if (e.key === 'Escape') {
-        setListening(false)
         void submitBinding('', false)
         return
       }
       const accel = accelFromEvent(e)
       if (!accel) return
-      setListening(false)
       const warning = gameReservedWarning(accel)
       if (warning) {
-        void store.call('binding', { kind: 'cancel' }).catch(() => {})
+        void endCapture()
         setPendingWarning({ accel, message: warning })
         return
       }
       void submitBinding(accel, false)
     }
-    const onBlur = () => {
-      setListening(false)
-      void store.call('binding', { kind: 'cancel' }).catch(() => {})
-    }
+    const onBlur = () => void endCapture()
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('blur', onBlur)
     return () => {
@@ -305,7 +309,7 @@ export function ShortcutButton({
           className={listening ? 'tco-kbbtn listening' : 'tco-kbbtn'}
           aria-label={`${label} shortcut: ${listening ? 'listening for key' : prettyAccel(keybind)}`}
           aria-pressed={listening}
-          onClick={() => (listening ? cancelCapture() : void startCapture())}
+          onClick={() => void (listening ? endCapture() : startCapture())}
         >
           {listening ? 'Press keys or Esc to clear…' : prettyAccel(keybind)}
         </button>

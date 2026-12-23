@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useProjection } from '../ipc/store'
 import { chatZoom } from './geometry'
 import { useLayer, useShell, type Layer } from './surface'
 
@@ -40,6 +41,8 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
 
   const close = useRef(onClose)
   useEffect(() => { close.current = onClose })
+  const covered = useProjection(({ state }) => state.window.panel !== 'none')
+  useEffect(() => { if (covered) close.current() }, [covered])
   useEffect(() => {
     const element = ref.current!
     const press = (event: PointerEvent) => {
@@ -93,7 +96,10 @@ export function Menu({ items, onClose, ...popup }: Omit<Props, 'layer' | 'role' 
       <div ref={ref} onKeyDown={moveFocus}>
         {items.map(({ label, run, disabled, keepOpen }) => (
           <button key={label} type="button" role="menuitem" className="menu-item" disabled={disabled} onClick={() => {
-            if (!keepOpen) onClose()
+            if (!keepOpen) {
+              onClose()
+              if (popup.opener instanceof HTMLElement) popup.opener.focus()
+            }
             run()
           }}>{label}</button>
         ))}

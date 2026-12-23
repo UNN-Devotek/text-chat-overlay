@@ -64,6 +64,25 @@ test('a rejected message stays in the composer and shows the reason', async () =
   expect(screen.getByRole('status').textContent).not.toBe('')
 })
 
+test('a panel closes open popups, holds the focus and gives it back', async () => {
+  const user = userEvent.setup()
+  const opener = screen.getByRole('button', { name: 'Overlay actions' })
+  await user.click(opener)
+  await user.click(screen.getByRole('menuitem', { name: 'Settings' }))
+  const panel = screen.getByRole('dialog', { name: 'Settings' })
+  expect(document.activeElement).toBe(panel)
+  await user.tab({ shift: true })
+  expect(document.activeElement?.textContent).toBe('CLOSE')
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close settings' }))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(opener))
+
+  await user.click(opener)
+  await act(async () => fake.set('window', { panel: 'account' }))
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
 test('relay text never becomes markup', async () => {
   await act(async () => fake.arrive(1, { sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }] }))
   expect(document.querySelector('.feed img, .feed i')).toBeNull()

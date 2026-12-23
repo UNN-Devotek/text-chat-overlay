@@ -23,6 +23,10 @@
   overflow: hidden;
 }
 
+.tco-panel:focus {
+  outline: none;
+}
+
 .tco-head {
   display: flex;
   align-items: center;

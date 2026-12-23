@@ -15,17 +15,6 @@ export const PRESET_TARGETS: readonly BindingTarget[] = [
   'preset1', 'preset2', 'preset3', 'preset4', 'preset5', 'preset6', 'preset7', 'preset8',
 ]
 
-export const GAME_CHANNELS: readonly { id: number, label: string, defaultColor: string | null }[] = [
-  { id: 1, label: 'Global', defaultColor: '#C8A840' },
-  { id: 3, label: 'Trade', defaultColor: '#4A9FE0' },
-  { id: 6, label: 'Event', defaultColor: '#50C878' },
-  { id: 0, label: 'Local', defaultColor: null },
-  { id: 4, label: 'Party', defaultColor: null },
-  { id: 7, label: 'Server', defaultColor: null },
-]
-
-export const CLAN_CHANNEL = { id: 5, label: 'Clan', defaultColor: null as string | null }
-
 export function bindingTargetLabel(target: BindingTarget): string {
   const action = ACTION_META.find(item => item.id === target)
   if (action) return action.label

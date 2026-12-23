@@ -1,33 +1,35 @@
 import { useEffect } from 'react'
 import { useProjection } from '../ipc/store'
+import type { Appearance } from '../ipc/types'
 import './tokens.css'
 import './themes.css'
 import './base.css'
 import { clampRange, resolveFontFamily, scaleZoomValue } from './themes'
 
+export function applyAppearance(appearance: Appearance): void {
+  const root = document.documentElement
+  const chromeAlpha = clampRange(appearance.windowOpacity, 0, 1, 0.9)
+  const textAlpha = clampRange(appearance.textOpacity, 0.3, 1, 1)
+  const scanline = clampRange(appearance.scanlineIntensity, 0, 1, 0.08)
+  const zoom = scaleZoomValue(appearance.fontSize)
+
+  root.dataset.theme = appearance.themeId
+  root.dataset.scanlines = scanline > 0 ? 'on' : 'off'
+  root.style.setProperty('--tco-chrome-alpha', String(chromeAlpha))
+  root.style.setProperty('--tco-text-alpha', String(textAlpha))
+  root.style.setProperty('--tco-scanline', String(scanline))
+  root.style.setProperty('--tco-font', resolveFontFamily(appearance.fontId, appearance.themeId))
+
+  if (zoom) {
+    root.dataset.chatScaled = 'true'
+    root.style.setProperty('--tco-chat-zoom', zoom)
+  } else {
+    delete root.dataset.chatScaled
+    root.style.removeProperty('--tco-chat-zoom')
+  }
+}
+
 export function useAppearance(): void {
   const appearance = useProjection(({ state }) => state.preferences.appearance)
-
-  useEffect(() => {
-    const root = document.documentElement
-    const chromeAlpha = clampRange(appearance.windowOpacity, 0, 1, 0.9)
-    const textAlpha = clampRange(appearance.textOpacity, 0.3, 1, 1)
-    const scanline = clampRange(appearance.scanlineIntensity, 0, 1, 0.08)
-    const zoom = scaleZoomValue(appearance.fontSize)
-
-    root.dataset.theme = appearance.themeId
-    root.dataset.scanlines = scanline > 0 ? 'on' : 'off'
-    root.style.setProperty('--tco-chrome-alpha', String(chromeAlpha))
-    root.style.setProperty('--tco-text-alpha', String(textAlpha))
-    root.style.setProperty('--tco-scanline', String(scanline))
-    root.style.setProperty('--tco-font', resolveFontFamily(appearance.fontId, appearance.themeId))
-
-    if (zoom) {
-      root.dataset.chatScaled = 'true'
-      root.style.setProperty('--tco-chat-zoom', zoom)
-    } else {
-      delete root.dataset.chatScaled
-      root.style.removeProperty('--tco-chat-zoom')
-    }
-  }, [appearance])
+  useEffect(() => applyAppearance(appearance), [appearance])
 }
