@@ -57,6 +57,7 @@ impl Account {
     pub(super) fn start_sign_in(&mut self, out: &mut Vec<Effect>) -> Result<Wait, Code> {
         let page = self.sign_in_page.ok_or(Code::Unavailable)?;
         self.cancel_sign_in(out);
+        self.sign_in_failed = false;
         let attempt = self.tag();
         self.sign_in = Some(SignIn {
             attempt,
@@ -71,6 +72,12 @@ impl Account {
             out.push(Effect::StopSignIn { attempt });
             self.reply_waiting(Wait::Browser, Err(Code::Cancelled), out);
         }
+    }
+
+    pub(super) fn fail_sign_in(&mut self, out: &mut Vec<Effect>) {
+        self.sign_in = None;
+        self.sign_in_failed = true;
+        out.push(Effect::Notice(Code::SignInFailed));
     }
 
     /// Call only without an unfinished save, because it belongs to the previous account.

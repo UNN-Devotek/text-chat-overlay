@@ -62,7 +62,7 @@ Sources refer to Fallout Chat Mod 1.4.5. In the Source column `O/` is `cross-pla
 | LIFE-052 | Capture harness | Scripted screenshots. | No runtime script injection or capture switches. | Dropped | O/main.js OVERLAY_SHOT |
 | LIFE-053 | Chromium switches | Chromium startup and debugging flags. | No Electron flags or arbitrary renderer URL. | Dropped | O/main.js app.commandLine, O/overlay-core.js configureDevelopmentDevtools |
 | LIFE-054 | Legacy service selection | Service and persona overrides. | Remove old service, persona and prototype controls. | Dropped | O/main.js BUILD_CHANNEL, BridgeRelayClass, O/overlay-core.js resolveRelayUrls, resolveAppClientKey |
-| LIFE-055 | Input grab warning | Linux warns once per detected run for gamescope --force-grab-cursor or fullscreen -f. | Warn once per run and link to [desktop support](window-and-rendering.md#linux-desktops). Record the warning category only. Reset on game exit. | Adapted | O/overlay-core.js classifyInputGrab, O/main.js scanForGame |
+| LIFE-055 | Input grab warning | Linux warns once per detected run for gamescope --force-grab-cursor or fullscreen -f. | Warn once per run and name borderless windowed mode as the fix, per [desktop support](window-and-rendering.md#linux-desktops). Record the warning category only. Reset on game exit. | Adapted | O/overlay-core.js classifyInputGrab, O/main.js scanForGame |
 | LIFE-056 | Desktop crash recovery | Restores panels and desktop rules. | Restore panel modes from panel-recovery.json beside settings.json before detection. Delete it only after successful restoration. Reconcile owned desktop rules. | Adapted | O/main.js readSavedPanelHiding, restorePanelHiding, writeLinuxHelperFiles |
 
 ## Rust state machine
@@ -105,7 +105,7 @@ Automatic eligibility must follow this order. No backend role or command may ove
 3. Ready without a game never qualifies.
 
 - Start in Setup if local action is required or no credential is stored, otherwise Ready. Enter Ready before notifying. Transport loss never restarts onboarding.
-- Reset or sign-out clears userHidden and returns to Setup.
+- Sign-out clears userHidden and returns to Setup.
 - Apply LIFE-017 before reevaluation. Start the [bridge](../bridge/server-bridge.md).
 - On exit apply LIFE-018, stop game work, clear stale focus and reevaluate. Publish local game state on both edges.
 - On Linux, count the overlay itself, either game basename with optional .exe, steam_app_1151340 and a successful empty or (null) class as focused while running. Compare case-insensitively. Failed probes must not count as successful empty classes. Without detection, use presence for stacking and shortcut fallback. [Window management](window-and-rendering.md) owns input, geometry and stacking.
@@ -155,8 +155,8 @@ Use Tauri 2 stable and v2 plugins from Rust. Webviews must have no direct lifecy
 | Facility | Requirements and limits |
 | --- | --- |
 | tauri-plugin-single-instance | Register first. Ignore forwarded paths and arguments. Linux uses session D-Bus and sandboxed overlay packages need additional integration. Flatpak Steam does not change the overlay package. |
-| auto-launch | Rust owns registration on both platforms. Register the AppImage file when there is one. Never register a temporary mount. Refresh enabled entries after a move. |
-| tauri tray-icon API | Keep the tray handle alive. Use menu order of LIFE-030 heading, Show, Hide, Focus to chat, LIFE-032 through LIFE-038 where applicable, Quit. Windows left click toggles. Default Linux tray events and tooltips are unreliable or unsupported. Use menu actions. GNOME may need AppIndicator support. Construction alone does not prove a visible host. Preserve second-launch recovery. |
+| Start at login | Rust owns registration on both platforms. Windows uses auto-launch. Linux writes one entry in `autostart` of the XDG configuration folder. An AppImage registers its own file and never its temporary mount. Refresh enabled entries after a move. |
+| tauri tray-icon API | Keep the tray handle alive. Use menu order of LIFE-030 heading, Show and Hide, `Focus to chat (<key>)` with LIFE-032 through LIFE-034, LIFE-035 and LIFE-036, LIFE-037 and LIFE-038, Quit, with a separator between the groups. Windows left click toggles, a double click only once. Default Linux tray events and tooltips are unreliable or unsupported. Use menu actions. GNOME may need AppIndicator support. Construction alone does not prove a visible host. Preserve second-launch recovery. |
 | tauri-plugin-notification | Use product icon and default sound where supported. Windows requires installed app support. Linux delivery depends on desktop service. Unsupported or denied notifications must not block transitions. Cross-platform desktop click callbacks are **Unverified**. Keep equivalent actions available in app and tray. |
 | Log file | One `log::Log` implementation writes the file with LIFE-047 naming and rotation. Accept only records whose target starts with the application crate name, because the WebSocket library logs whole frames at trace level. Set the `log` feature `release_max_level_debug`. Serialize writes. Write only the fixed event text, timestamp, level, component, version, platform and fields with an allowed name. Fields hold state enums, counts, timings and safe error categories. Replace formatted event text with its line number. Never log tokens, headers, frames, chat, names, paths, arguments, environment values or raw errors. Log failure must not terminate chat. |
 

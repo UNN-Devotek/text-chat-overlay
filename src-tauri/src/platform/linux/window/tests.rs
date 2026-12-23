@@ -188,6 +188,18 @@ fn follows_the_window_contract_on_x11() {
     assert_eq!(gtk_window.position(), (140, 130));
     assert!(takes_input_at(&gtk_window, 250, 250));
 
+    let start = Instant::now();
+    for _ in 0..50 {
+        overlay.hide().unwrap();
+        overlay.show_passive().unwrap();
+    }
+    assert!(
+        start.elapsed() < LIMIT,
+        "the window manager was not noticed"
+    );
+    overlay.set_topmost(true).unwrap();
+    run_events(SETTLE);
+    assert!(property(&overlay, "_NET_WM_STATE").contains("_NET_WM_STATE_ABOVE"));
     overlay.activate(Target::Overlay).unwrap();
     owner(Owner::Overlay);
     overlay.activate(Target::Game).unwrap();

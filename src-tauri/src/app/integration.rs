@@ -11,7 +11,12 @@ use crate::{
         tray::{Action, State, Tray},
     },
     ipc::types::{Code, PointerMode},
-    lifecycle, window,
+    lifecycle,
+    settings::{
+        bindings,
+        model::{Action as Shortcut, BindingTarget},
+    },
+    window,
 };
 
 /// Tray, notifications and start at login.
@@ -28,7 +33,7 @@ pub(super) struct Integration {
 
 impl Integration {
     pub(super) fn install(app: &AppHandle) -> Self {
-        let tray = Tray::install(app, State::default(), dispatch());
+        let tray = Tray::install(app, &State::default(), dispatch());
         if notifications::listen(app, dispatch()).is_err() {
             log::warn!("notification clicks unavailable");
         }
@@ -82,10 +87,9 @@ impl App {
             Action::Debug => self.change_desktop(|desktop| desktop.debug_logging ^= true),
             Action::CursorFix => self.repair_cursor(),
             Action::Logs => {
-                let app = self.handle.clone();
                 let logs = self.profile.logs().to_owned();
                 tauri::async_runtime::spawn_blocking(move || {
-                    if opener::open_folder(&app, &logs).is_err() {
+                    if opener::open_folder(&logs).is_err() {
                         log::warn!("log folder not opened");
                     }
                 });
@@ -96,7 +100,9 @@ impl App {
     }
 
     pub(super) fn refresh_tray(&mut self) {
-        let desktop = self.settings.settings().desktop;
+        let settings = self.settings.settings();
+        let desktop = settings.desktop;
+        let focus = BindingTarget::Action(Shortcut::Focus);
         let pointer = self.window.projection(true).pointer;
         let state = State {
             click_through: pointer == PointerMode::Manual,
@@ -104,15 +110,20 @@ impl App {
             login: self.integration.login,
             panel_hide: desktop.kde_panel_hide_in_game,
             debug: desktop.debug_logging,
+            focus: bindings::all(&settings.shortcuts)
+                .find_map(|(target, key)| (target == focus).then_some(key))
+                .unwrap_or_default()
+                .replace("CommandOrControl", "Ctrl"),
         };
-        if self.integration.shown.replace(state) == Some(state) {
+        if self.integration.shown.as_ref() == Some(&state) {
             return;
         }
         if let Some(tray) = &self.integration.tray
-            && tray.refresh(state).is_err()
+            && tray.refresh(&state).is_err()
         {
             log::warn!("tray refresh failed");
         }
+        self.integration.shown = Some(state);
     }
 
     pub(super) fn apply_login(&self) {

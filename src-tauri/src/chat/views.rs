@@ -49,7 +49,16 @@ impl Chat {
             .map_or_else(|| self.fallback(), |id| View::Channel { id })
     }
     pub(super) fn reveal(&mut self, id: Channel) {
-        if id.needs_game_context() && self.revealed.insert(id) && self.startup {
+        if !id.needs_game_context() {
+            return;
+        }
+        let before = self.initial();
+        self.revealed.insert(id);
+        let moved = self.startup && self.initial() != before;
+        let server_opened = id == Server && !std::mem::replace(&mut self.server, true);
+        let reapply =
+            server_opened && self.layout.default_key == Some(Server) && self.visible(Server);
+        if moved || (reapply && !self.drafts.contains_key(&self.view)) {
             self.public = self.initial();
             self.view = self.public.clone();
             self.mark_read();

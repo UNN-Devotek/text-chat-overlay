@@ -1,4 +1,5 @@
 mod review;
+mod whispers;
 use super::*;
 use Channel::{Clan, Dm, Global, Server, Trade};
 use review::has_notice;
@@ -10,7 +11,10 @@ fn now(seconds: u64) -> Now {
     }
 }
 fn account() -> Chat {
-    let mut c = Chat::default();
+    with_relay(true)
+}
+fn with_relay(game_channels: bool) -> Chat {
+    let mut c = Chat::new(game_channels);
     c.handle(
         now(0),
         Event::Account {
@@ -110,6 +114,17 @@ fn history_is_arrival_ordered_and_live_duplicates_survive() {
     c.handle(now(3), connect(2, vec![msg(Global, "2000")]));
     c.handle(now(4), live(msg(Trade, "stale")));
     assert_eq!(c.rows.back().unwrap().row.key, Id(2002));
+}
+
+#[test]
+fn long_messages_leave_the_feed_before_the_row_limit() {
+    let mut c = account();
+    let long = "x".repeat(4 * 1024 * 1024 - 1);
+    let batch = (0..5).map(|i| msg(Global, &format!("{i}{long}")));
+    c.handle(now(0), connect(1, batch.collect()));
+    assert_eq!(c.rows.len(), 4);
+    c.handle(now(1), live(msg(Global, "short")));
+    assert_eq!(c.rows.front().unwrap().row.key, Id(3));
 }
 
 #[test]
@@ -260,6 +275,30 @@ fn queue_is_bounded_paced_and_only_unwritten_retries() {
 }
 
 #[test]
+fn a_sleep_drops_old_messages_and_warns_after_the_connection() {
+    let mut c = account();
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(10), Event::Lost { socket: Id(1) });
+    c.handle(now(11), submit(&c, "old"));
+    let woken = |seconds| Now {
+        unix_ms: 3_600_000,
+        ..now(seconds)
+    };
+    c.handle(woken(12), Event::Resumed);
+    assert_eq!(c.section().queued, 0);
+    let connected = c.handle(woken(13), connect(2, vec![]));
+    assert!(has_notice(&connected, Code::MissedMessages));
+
+    c.handle(woken(14), Event::Resumed);
+    c.handle(woken(14), Event::Lost { socket: Id(2) });
+    let connected = c.handle(woken(15), connect(3, vec![]));
+    assert!(has_notice(&connected, Code::MissedMessages));
+    c.handle(woken(16), Event::Lost { socket: Id(3) });
+    let connected = c.handle(woken(17), connect(4, vec![]));
+    assert!(!has_notice(&connected, Code::MissedMessages));
+}
+
+#[test]
 fn delivery_keeps_newer_draft_and_matches_decoded_echo() {
     let mut c = account();
     c.handle(now(0), connect(1, vec![]));
@@ -284,6 +323,15 @@ fn delivery_keeps_newer_draft_and_matches_decoded_echo() {
     c.handle(now(6), done(op));
     c.handle(now(7), Event::Lost { socket: Id(2) });
     assert_eq!(c.draft(&c.view).text, "/en");
+}
+
+#[test]
+fn a_relay_without_game_channels_is_the_first_reason() {
+    let mut c = with_relay(false);
+    assert_eq!(c.game_error(Server), Some(Code::NoGameChannels));
+    c.handle(now(0), Event::Game(true));
+    assert_eq!(c.game_error(Channel::Local), Some(Code::NoGameChannels));
+    assert_eq!(c.game_error(Global), None);
 }
 
 #[test]
@@ -329,6 +377,22 @@ fn server_default_reveals_without_granting_access() {
     assert!(c.rows.is_empty());
     assert_eq!(c.game_error(Server), Some(Code::GameNotRunning));
     assert_eq!(c.draft(&c.view).text, "hey");
+
+    let row = || Event::Live {
+        socket: Id(1),
+        message: msg(Server, "joined"),
+    };
+    let trade = View::Channel { id: Trade };
+    c.handle(now(4), select(trade.clone()));
+    c.handle(now(5), row());
+    assert_eq!(c.view, View::Channel { id: Server });
+    c.handle(now(6), select(trade.clone()));
+    c.handle(now(7), row());
+    assert_eq!(c.view, trade);
+    c.handle(now(8), Event::Game(false));
+    c.drafts.insert(trade.clone(), "typing".into());
+    c.handle(now(10), row());
+    assert_eq!(c.view, trade);
 }
 
 #[test]
@@ -386,13 +450,13 @@ fn layout_retains_dormant_slots_and_falls_back_to_parent() {
 }
 
 #[test]
-fn commands_stay_verbatim_and_notice_contains_only_verb() {
+fn commands_keep_inner_text_and_notice_contains_only_verb() {
     let mut c = account();
     c.handle(now(0), connect(1, vec![]));
     let line = "  /Unknown  private arguments ";
     let effects = c.handle(now(1), submit(&c, line));
     let (op, message) = written(&effects);
-    assert_eq!(message.message, line);
+    assert_eq!(message.message, line.trim());
     let effects = c.handle(now(2), done(op));
     assert!(effects.iter().any(|e|matches!(e,Effect::Update(body) if matches!(&**body,UpdateBody::Action{value:UiAction::Notice{code:Code::SentCommand,verb:Some(verb)}} if verb=="/Unknown"))));
     let effects = c.handle(now(3), submit(&c, "hello"));

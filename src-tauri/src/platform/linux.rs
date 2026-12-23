@@ -3,7 +3,7 @@ pub mod backend;
 #[cfg(feature = "desktop")]
 mod bus;
 #[cfg(feature = "desktop")]
-mod command;
+pub mod command;
 #[cfg(feature = "desktop")]
 pub mod cursor_lock;
 pub mod detector;
@@ -44,7 +44,7 @@ fn is_game_class(class: &str) -> bool {
 }
 
 #[cfg(all(test, feature = "desktop"))]
-mod tests {
+pub(crate) mod tests {
     use std::fs;
     use std::path::PathBuf;
     use std::process::Command;

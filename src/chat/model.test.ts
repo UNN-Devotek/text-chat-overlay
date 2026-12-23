@@ -3,9 +3,10 @@ import { rows, state } from '../ipc/fixtures'
 import type { Row } from '../ipc/types'
 import { EMPTY_LAYOUT, blockedReason, hideTab, moveTab, rowsOf, visibleTabs } from './channels'
 import { readable } from './contrast'
+import { emojisIn } from './emoji'
 import { createHeights, mountedRange, shiftedStart } from './feedWindow'
 import { suggest } from './suggestions'
-import { searchThreads, threads } from './whispers'
+import { isOwnWhisper, searchThreads, threads } from './whispers'
 
 const row = (key: number, change: Partial<Row> = {}): Row => ({
   ...rows[0], key: String(key), channel: 1, sender: 'Player B', peer: null,
@@ -29,11 +30,20 @@ test('hiding the default channel chooses the next one and removes its rows from 
 })
 
 test('a bridge channel names the first thing that stops sending', () => {
-  const live = { window: { ...state.window, running: true }, bridge: { ...state.bridge, status: 'live' as const, sendable: [] } }
+  const live = {
+    build: state.build,
+    window: { ...state.window, running: true },
+    bridge: { ...state.bridge, status: 'live' as const, sendable: [] },
+    session: { ...state.session, phase: 'connected' as const },
+  }
   expect(blockedReason(1, { ...live, window: { ...live.window, running: false } })).toBeNull()
+  expect(blockedReason(7, { ...live, build: { ...live.build, gameChannels: false } })).toContain('does not accept')
   expect(blockedReason(7, { ...live, window: { ...live.window, running: false } })).toContain('Start Fallout 76')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'waiting' } })).toContain('Install')
-  expect(blockedReason(7, live)).toContain('No other chat player')
+  expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'expired' } })).toContain('Enter a world')
+  expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'conflicting' } })).toContain('one script extender')
+  expect(blockedReason(7, { ...live, session: { ...live.session, phase: 'backoff' } })).toContain('Not connected')
+  expect(blockedReason(7, live)).toContain('No other player')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, sendable: [7] } })).toBeNull()
 })
 
@@ -81,7 +91,16 @@ test('whispers form one thread per name, and a search reads every message', () =
   const all = [whisper(1, 'Player B'), whisper(2, 'Player C'), whisper(3, 'Player B', 'Player A')]
   const found = threads(all, ['1', '2'])
   expect(found.map(({ peer, unread, preview }) => [peer, unread, preview])).toEqual([
-    ['Player B', 1, 'You: text 3'], ['Player C', 1, 'Player C: text 2'],
+    ['Player B', 1, 'to Player B: text 3'], ['Player C', 1, 'Player C: text 2'],
   ])
   expect(searchThreads(found, all, 'TEXT 1').map(({ peer }) => peer)).toEqual(['Player B'])
+})
+
+test('a sent message gives its emoji once and in order', () => {
+  expect(emojisIn('go \u{1F600} now \u{1F44D}\u{1F600} 100')).toEqual(['\u{1F600}', '\u{1F44D}'])
+})
+
+test('a peer with directional controls is not mistaken for the player', () => {
+  expect(isOwnWhisper(row(1, { channel: 8, sender: 'Peer', peer: '\u202ePeer' }))).toBe(false)
+  expect(isOwnWhisper(row(2, { channel: 8, sender: 'Me', peer: 'Peer' }))).toBe(true)
 })

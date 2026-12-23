@@ -7,7 +7,7 @@ use crate::{
     desktop::shortcuts::{self, Adapter, Availability, Effect, Foreground, Manager},
     ipc::{
         request::Reply,
-        types::{BindingOp, Code, InputContext},
+        types::{BindingOp, Code, InputContext, UiAction},
     },
     lifecycle::{self, Shortcuts as Scope},
     settings::{
@@ -89,9 +89,43 @@ impl App {
                     waiting.finish(self, result);
                 }
             }
-            // The page shows the status of each key.
-            Effect::Failed(..) => log::warn!("shortcut registration failed"),
-            Effect::Idle => self.shortcuts_idle(),
+            Effect::Failed(target, code) => {
+                log::warn!("shortcut registration failed");
+                if code == Code::Conflict {
+                    self.note_taken_key(target);
+                }
+            }
+            Effect::Idle => {
+                self.report_taken_keys();
+                self.shortcuts_idle();
+            }
+        }
+    }
+
+    /// Once per key, because every change of the foreground registers the keys again. A binding
+    /// command reports its own failure.
+    fn note_taken_key(&mut self, target: BindingTarget) {
+        let keys = self.shortcuts.keys();
+        let Some(key) = keys.into_iter().find(|key| key.action == target) else {
+            return;
+        };
+        if self.waiting.binding.is_none()
+            && self.stream.is_open()
+            && self.reported_keys.insert(key.keybind.clone())
+        {
+            let name = key.keybind.replace("CommandOrControl", "Ctrl");
+            self.taken_keys.push(name);
+        }
+    }
+
+    /// One notice for all keys, because a newer notice replaces the one on screen.
+    fn report_taken_keys(&mut self) {
+        if !self.taken_keys.is_empty() {
+            let names = std::mem::take(&mut self.taken_keys).join(", ");
+            self.act(UiAction::Notice {
+                code: Code::Conflict,
+                verb: Some(names),
+            });
         }
     }
 
@@ -124,18 +158,7 @@ fn availability(scope: Scope, shortcuts: &Shortcuts) -> Availability {
 fn reserved(context: InputContext, shortcuts: &Shortcuts) -> BTreeSet<BindingTarget> {
     let keys: &[&str] = match context {
         InputContext::Normal | InputContext::Capture => &[],
-        InputContext::Editor => &[
-            "Home",
-            "End",
-            "Left",
-            "Right",
-            "Up",
-            "Down",
-            "Tab",
-            "Return",
-            "Backspace",
-            "Delete",
-        ],
+        InputContext::Editor => &["Left", "Right", "Up", "Down", "Tab", "Return", "Backspace"],
         InputContext::Menu | InputContext::Picker => &[
             "Home",
             "End",
@@ -166,14 +189,18 @@ mod tests {
     use crate::settings::model::Action;
 
     #[test]
-    fn an_editor_keeps_its_caret_keys_but_not_the_channel_keys() {
-        let shortcuts = Shortcuts::default();
+    fn an_editor_keeps_its_arrows_and_a_menu_also_its_other_keys() {
+        let mut shortcuts = Shortcuts::default();
+        shortcuts.keybinds.insert(Action::GoGlobal, "Up".into());
         let editor = reserved(InputContext::Editor, &shortcuts);
-        let kept = |action| editor.contains(&BindingTarget::Action(action));
-        assert!(kept(Action::Settings) && kept(Action::Toggle) && kept(Action::ClickThrough));
-        assert!(!kept(Action::NextChannel) && !kept(Action::Focus));
+        assert_eq!(
+            editor,
+            BTreeSet::from([BindingTarget::Action(Action::GoGlobal)])
+        );
         assert!(reserved(InputContext::Normal, &shortcuts).is_empty());
         let menu = reserved(InputContext::Menu, &shortcuts);
-        assert!(menu.contains(&BindingTarget::Action(Action::NextChannel)));
+        for action in [Action::NextChannel, Action::Settings, Action::Toggle] {
+            assert!(menu.contains(&BindingTarget::Action(action)));
+        }
     }
 }

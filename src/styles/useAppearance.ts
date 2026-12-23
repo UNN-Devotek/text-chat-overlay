@@ -1,10 +1,10 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { useProjection } from '../ipc/store'
 import type { Appearance } from '../ipc/types'
 import './tokens.css'
 import './themes.css'
 import './base.css'
-import { clampRange, resolveFontFamily, scaleZoomValue } from './themes'
+import { MONOSPACE_FONT, clampRange, resolveFontFamily, scaleZoomValue } from './themes'
 
 export function applyAppearance(appearance: Appearance): void {
   const root = document.documentElement
@@ -12,13 +12,15 @@ export function applyAppearance(appearance: Appearance): void {
   const textAlpha = clampRange(appearance.textOpacity, 0.3, 1, 1)
   const scanline = clampRange(appearance.scanlineIntensity, 0, 1, 0.08)
   const zoom = scaleZoomValue(appearance.fontSize)
+  const font = resolveFontFamily(appearance.fontId, appearance.themeId)
 
   root.dataset.theme = appearance.themeId
   root.dataset.scanlines = scanline > 0 ? 'on' : 'off'
   root.style.setProperty('--tco-chrome-alpha', String(chromeAlpha))
   root.style.setProperty('--tco-text-alpha', String(textAlpha))
   root.style.setProperty('--tco-scanline', String(scanline))
-  root.style.setProperty('--tco-font', resolveFontFamily(appearance.fontId, appearance.themeId))
+  root.style.setProperty('--tco-font', font)
+  root.toggleAttribute('data-mono', font === MONOSPACE_FONT)
 
   if (zoom) {
     root.dataset.chatScaled = 'true'
@@ -31,5 +33,6 @@ export function applyAppearance(appearance: Appearance): void {
 
 export function useAppearance(): void {
   const appearance = useProjection(({ state }) => state.preferences.appearance)
-  useEffect(() => applyAppearance(appearance), [appearance])
+  // Effects of the components may measure the new font.
+  useLayoutEffect(() => applyAppearance(appearance), [appearance])
 }

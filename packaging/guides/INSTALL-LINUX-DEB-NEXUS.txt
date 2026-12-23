@@ -13,7 +13,19 @@ Settings > Window Management > Window Rules > Import and choose
 text-chat-overlay-keepabove.kwinrule. Remove an imported rule there.
 The package installs the rule in /usr/share/text-chat-overlay/.
 
-Only sending on Local, Party and Server requires the optional bridge.
-Follow INSTALL.txt in the bridge archive. Install HUDModLoader 72 or
-later and exactly one of xScal 0.2.17 or later or the latest ZFE.
-Add TextChatServerBridge once to Data/hudmodloader.ini.
+Set the display mode of Fallout 76 to Borderless Windowed. No overlay can
+show over exclusive fullscreen. Do not run the game inside gamescope.
+
+Install kdotool on KDE Wayland or xdotool on X11 from your distribution.
+Hyprland needs neither. Without it the overlay does not hide with the game,
+and its keys stay active in other programs.
+
+Register once with the in-game Text Chat mod. The overlay then uses that
+account.
+
+Sending on Local, Party and Server awaits support in the chat service.
+Keep the in-game mod until then. Afterwards sending there requires the
+optional bridge. Remove the in-game mod and follow INSTALL.txt in the
+bridge archive. Install HUDModLoader 72 or later and exactly one of
+xScal 0.2.17 or later or the latest ZFE. Add TextChatServerBridge once
+to Data/hudmodloader.ini.

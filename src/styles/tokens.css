@@ -6,6 +6,10 @@
   --tco-chrome-alpha: 0.9;
   --tco-text-alpha: 1;
   --tco-font: "Segoe UI", system-ui, sans-serif;
+  --tco-chat-size: 14px;
+  --tco-chat-line: 18px;
+  --tco-tab-gap: 12px;
+  --tco-tab-spacing: 0.04em;
   --tco-scanline: 0.08;
   --tco-panel-bg: rgb(8 12 8 / 0.985);
   --tco-panel-head: rgb(14 22 14 / 0.94);
@@ -15,4 +19,12 @@
   --tco-danger: #ff6644;
   --tco-warn: #ffa53c;
   --tco-ok: #8cdb57;
+}
+
+/* Courier New is wider and looks larger than the other fonts at the same size. */
+:root[data-mono] {
+  --tco-chat-size: 13px;
+  --tco-chat-line: 16px;
+  --tco-tab-gap: 11px;
+  --tco-tab-spacing: 0.01em;
 }

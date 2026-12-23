@@ -39,7 +39,8 @@ impl Cursor {
         self.live.as_ref().filter(|s| now < s.until)
     }
 
-    pub fn accept(&mut self, doc: Export, start: Duration, now: Duration) {
+    /// Whether the document is newer than an earlier one of the same file.
+    pub fn accept(&mut self, doc: Export, start: Duration, now: Duration) -> bool {
         let previous = self.last.as_ref();
         let session_changed = previous.is_none_or(|old| old.session_id != doc.session_id);
         let world_changed =
@@ -64,10 +65,10 @@ impl Cursor {
         {
             self.live = None;
             self.baseline = false;
-            return;
+            return false;
         }
         if previous == Some(&doc) {
-            return;
+            return false;
         }
         if let Some(old) = previous
             && (session_changed || world_changed)
@@ -112,6 +113,6 @@ impl Cursor {
             None
         };
         self.baseline = session_changed;
-        self.last = Some(doc);
+        self.last.replace(doc).is_some()
     }
 }

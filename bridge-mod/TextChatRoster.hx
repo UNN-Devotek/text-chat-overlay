@@ -30,7 +30,7 @@ class TextChatRoster {
             if (key == "MapMenuData") {
                 var marker = field(row, "markerType");
                 if (marker == "PlayerRemote") add(field(row, "text"));
-                else if (marker == "PlayerLocal") lastSelfName = cleanName(Std.string(field(row, "text")));
+                else if (marker == "PlayerLocal") lastSelfName = cleanName(field(row, "text"));
             } else {
                 var members:Dynamic = field(row, "members");
                 var count:Dynamic = field(members, "length");
@@ -39,7 +39,7 @@ class TextChatRoster {
                 if (memberCount != count || memberCount < 0 || memberCount > 24) return null;
                 for (j in 0...memberCount) {
                     var member = members[j];
-                    var memberName = cleanName(Std.string(field(member, "playerName")));
+                    var memberName = cleanName(field(member, "playerName"));
                     if (field(member, "isLocalPlayer") == true || field(member, "isLocal") == true
                             || field(member, "isSelf") == true || memberName.toLowerCase() == localName.toLowerCase())
                         lastSelfName = memberName;

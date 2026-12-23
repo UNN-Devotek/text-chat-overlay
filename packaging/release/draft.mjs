@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import process from 'node:process'
-import { archives, linux, measure, product, version, windows } from './files.mjs'
+import { archives, bridge, linux, measure, product, version, windows } from './files.mjs'
 import { index, receipts, verifyAsset } from './metadata.mjs'
 
 const { GITHUB_REPOSITORY, GITHUB_SHA, SIGNING, WINDOWS_LAUNCH, LINUX_LAUNCH, SCAN } = process.env
@@ -11,7 +11,7 @@ const tag = 'v' + version
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 const api = (...args) => JSON.parse(gh('api', ...args))
 
-const raw = { ...windows, ...linux, 'bridge-mod': `TextChatServerBridge-${version}-prod.zip` }
+const raw = { ...windows, ...linux, 'bridge-mod': bridge }
 assert.deepEqual(readdirSync('artifacts').sort(), Object.values(raw).sort())
 assert.deepEqual(readdirSync('archives').sort(), Object.values(archives).sort())
 const records = {}

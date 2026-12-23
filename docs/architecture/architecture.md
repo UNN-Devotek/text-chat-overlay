@@ -26,7 +26,7 @@ The main-thread coordinator owns application state and native handles. `dispatch
 | `desktop` | Registered shortcuts, registration status, capture suspension and tray availability. |
 | `lifecycle` | Setup and other phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand and grace deadline. Consume window outcomes as events. |
 | `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. Compute same-output once for lifecycle and stacking. Derive the setup panel from lifecycle. |
-| `bridge` | Snapshot, relay reply and cursor. Pass [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat for sending only. |
+| `bridge` | Snapshot and cursor. Pass [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat for sending only. |
 | React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus and audio. Play every `ping`. |
 
 Tag completions with applicable account, socket, game and operation generations. Discard stale work. The coordinator owns deadlines under the [activation contract](../overlay/window-and-rendering.md#platform-boundary).
@@ -116,7 +116,7 @@ type Code =
   | "denied" | "invalid" | "stale" | "busy" | "closing" | "disconnected"
   | "unavailable" | "storage" | "cancelled" | "conflict" | "warning" | "native"
   | "offline" | "tooLong" | "wrongTarget" | "unwritten" | "uncertain"
-  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "gameNotRunning" | "notQueueable"
+  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "noGameChannels" | "gameNotRunning" | "notQueueable"
   | "unconfigured" | "slowSignIn" | "rateLimited" | "transport" | "certificate"
   | "protocol" | "unsupportedMessage" | "readOnly" | "corrupt" | "incompatible"
   | "focusDenied" | "inputGrab" | "renewed" | "sentCommand" | "deliveryUnconfirmed"
@@ -160,7 +160,7 @@ type PreferenceOp = {kind: "edit", change: Change}
 
 - Recheck offered accounts and zero-based root indices. Slots run from 1 through 8.
 - Commit setup bindings together. Require explicit warning acceptance. Only conflicts set fault owner.
-- Suspend grabs through capture until completion, cancellation, blur or reload.
+- Suspend grabs through capture until completion, cancellation, blur or a page reload.
 
 ```ts
 type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
@@ -191,7 +191,7 @@ Serialize edits by view and coalesce pending input. Preserve newer DOM text. Rus
 
 - First CSS pixel layout signals readiness. On Linux it has width and height 0, because a window without a first map has no size. The page measures again after the map. Request remeasurement on stale layouts. Shrink only on matching settlement.
 - Only composer focus sets `editor`. Header double-click requests `toggleMaximize`.
-- Send move, end and cancel only during capture. Rust ends gestures on `WM_EXITSIZEMOVE` or first X11 sample without pressed buttons.
+- Send move, end and cancel only during capture. Rust ends gestures on `WM_EXITSIZEMOVE` or first X11 sample without pressed buttons. On Windows it starts no move if the button is already released.
 
 ### Stream events
 
@@ -199,10 +199,11 @@ Serialize edits by view and coalesce pending input. Preserve newer DOM text. Rus
 type Choice = {account: AccountRef, expiryMs: string | null, available: boolean}
 type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
-    portable: boolean, profiling: boolean}
+    portable: boolean, profiling: boolean, gameChannels: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "signedOut", canSignIn: boolean, refreshUnsaved: boolean, onboarded: boolean}
+      | "invalid" | "signedOut", canSignIn: boolean, signInFailed: boolean,
+    refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}
   window: {running: boolean, visible: boolean, focused: boolean,
@@ -256,7 +257,7 @@ Exclude `probe` from that file. Only builds with the `perf-probes` Cargo feature
 
 The hook in `src-tauri/isolation/` permits the command table and `plugin:__TAURI_CHANNEL__|fetch`. It may list probe in every build. The ACL rejects unregistered commands. For any other name, return the message with `cmd` replaced by unregistered `denied` so the promise rejects. Never throw.
 
-Renderer code makes no plugin invokes. Notification and dialog inject scripts that cannot be disabled. Deny their calls. Expect one denied `is_permission_granted` per Linux page load. Disable opener interception with `open_js_links_on_click(false)`. Packaged isolation compatibility is **Unverified**.
+Renderer code makes no plugin invokes. Notification and dialog inject scripts that cannot be disabled. Deny their calls. Expect one denied `is_permission_granted` per Linux page load. Packaged isolation compatibility is **Unverified**.
 
 ## Direct Rust dependencies
 
@@ -267,11 +268,11 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [tauri 2.13.1](https://docs.rs/crate/tauri/2.13.1) | Desktop event loop, webview, tray-icon, menus, isolation and IPC |
 | [tauri-build 2.8.1](https://docs.rs/crate/tauri-build/2.8.1) | Build script, isolation assets and command permissions |
 | [tauri-plugin-single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5) | Register first for launch recovery |
-| [auto-launch 0.6.1](https://docs.rs/crate/auto-launch/0.6.1) | Windows and Linux login registration. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. |
+| [auto-launch 0.6.1](https://docs.rs/crate/auto-launch/0.6.1) | Windows login registration. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. |
 | [global-hotkey 0.8.0](https://docs.rs/crate/global-hotkey/0.8.0) | Global key registration on Windows. It is not used on Linux, because it ignores the next press after a lost key release. |
 | [tauri-plugin-notification 2.8.1](https://docs.rs/crate/tauri-plugin-notification/2.8.1) | Setup and cursor notices |
 | [tauri-plugin-dialog 2.9.0](https://docs.rs/crate/tauri-plugin-dialog/2.9.0) | Native picker for the installation folder |
-| [tauri-plugin-opener 2.7.3](https://docs.rs/crate/tauri-plugin-opener/2.7.3) | Open the fixed log folder and validated external links |
+| [tauri-plugin-opener 2.7.3](https://docs.rs/crate/tauri-plugin-opener/2.7.3) | Open the fixed log folder and validated external links on Windows. Call it as a library and register no plugin. Linux starts `xdg-open`, then `gio open`, without the library paths of the AppImage. |
 | [log 0.4.35](https://docs.rs/crate/log/0.4.35) | Enable `release_max_level_debug` |
 | [serde 1.0.230](https://docs.rs/crate/serde/1.0.230) | Typed wire, file and IPC serialization |
 | [serde_json 1.0.157](https://docs.rs/crate/serde_json/1.0.157) | JSON decoding and credential updates |
@@ -321,7 +322,7 @@ Verify denied labels, redaction, large snapshots and reload during playback in b
 - [Webview focus](https://docs.rs/tauri/2.13.1/tauri/webview/struct.Webview.html#method.set_focus), [Rust rename](https://doc.rust-lang.org/std/fs/fn.rename.html) and [login registration modes](https://docs.rs/auto-launch/0.6.1/auto_launch/enum.WindowsEnableMode.html)
 - [Tauri process model](https://v2.tauri.app/concept/process-model/), [async runtime](https://docs.rs/tauri/2.13.1/tauri/async_runtime/), [main thread](https://docs.rs/tauri/2.13.1/tauri/struct.AppHandle.html#method.run_on_main_thread) and [window builder](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html)
 - [Application manifest](https://docs.rs/tauri-build/2.8.1/tauri_build/struct.AppManifest.html), [permission generator](https://docs.rs/crate/tauri-utils/2.11.1/source/src/acl/build.rs), [capabilities](https://v2.tauri.app/security/capabilities/), [permissions](https://v2.tauri.app/security/permissions/), [channels](https://v2.tauri.app/develop/calling-frontend/#channels) and [channel fetch implementation](https://docs.rs/tauri/2.13.1/src/tauri/ipc/channel.rs.html)
-- [Isolation](https://v2.tauri.app/concept/inter-process-communication/isolation/), [CSP](https://v2.tauri.app/security/csp/), [security configuration](https://v2.tauri.app/reference/config/#securityconfig), [opener builder](https://docs.rs/tauri-plugin-opener/2.7.3/tauri_plugin_opener/struct.Builder.html), [single instance source](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5/source/src/platform_impl/windows.rs)
+- [Isolation](https://v2.tauri.app/concept/inter-process-communication/isolation/), [CSP](https://v2.tauri.app/security/csp/), [security configuration](https://v2.tauri.app/reference/config/#securityconfig), [single instance source](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5/source/src/platform_impl/windows.rs)
 - [Isolation hook](https://docs.rs/crate/tauri-utils/2.11.1/source/src/pattern/isolation.js), [notification script](https://docs.rs/crate/tauri-plugin-notification/2.8.1/source/src/init-iife.js), [dialog initialization](https://docs.rs/crate/tauri-plugin-dialog/2.9.0/source/src/lib.rs) and [ACL validation](https://docs.rs/crate/tauri-build/2.8.1/source/src/acl.rs)
 - [Reference shell](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6/cross-platform-overlay), especially overlay-core.js nextPresenceState and src/main.tsx hide handling
 - [Window platform evidence](../overlay/window-and-rendering.md#references), [lifecycle](../overlay/game-lifecycle.md#references), [credential filesystem contracts](../auth/auth-and-token-storage.md#references) and [package profiles](../build/build-and-packaging.md)

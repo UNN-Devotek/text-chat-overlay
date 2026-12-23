@@ -10,6 +10,8 @@ assert.equal(product, 'Text Chat Overlay')
 const setup = `${product} Setup ${version}`
 const portable = `${product} Portable ${version}`
 const image = `${product}-${version}.AppImage`
+const mod = readFileSync(new globalThis.URL('../../bridge-mod/package.py', import.meta.url), 'utf8')
+export const bridge = `TextChatServerBridge-${mod.match(/^VERSION = "([\d.]+)"$/m)[1]}-prod.zip`
 
 export const windows = {
   'windows-setup': setup + '.exe',

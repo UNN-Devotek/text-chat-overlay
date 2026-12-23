@@ -18,6 +18,7 @@ import { MessageMenu, type MenuTarget } from './MessageMenu'
 import { playPings } from './sound'
 import { SubTabs } from './SubTabs'
 import { useNavigation, useView, type Navigate } from './useNavigation'
+import { visibleName } from './whispers'
 
 function JumpToMention({ navigate }: { navigate: Navigate }) {
   const target = useProjection(({ state }) => state.chat.jump)
@@ -43,29 +44,39 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
   useEffect(() => store.onAction(action => { if (action.kind === 'center') setCenter(action.key) }), [store])
 
   const actions = useMemo<RowActions>(() => ({
-    openChannel: id => navigate.select(id === 8 ? { kind: 'inbox' } : channelView(id)),
+    openChannel: id => navigate.select(channelView(id)),
     mention: readOnly ? null : name => composer.current?.mention(name),
     openLink: (key, span) => void store.call('open_link', { kind: 'chat', key, span }).catch(report),
     menu: (row, x, y) => setMenu({ row, x, y }),
   }), [navigate, store, report, readOnly])
 
+  const opening = useRef(false)
   const whisper = (peer: string) => {
+    opening.current = true
     navigate.select({ kind: 'whisper', peer })
     requestAnimationFrame(focusComposer)
   }
+  useEffect(() => {
+    if (opening.current && view.kind === 'whisper') focusComposer()
+    opening.current = false
+  }, [view])
   const showResult = (result: Submission) => {
     if (result === 'help' || result === 'keybinds') setHelp(result)
+  }
+  const closeHelp = () => {
+    setHelp(null)
+    requestAnimationFrame(() => { if (document.activeElement === document.body) focusComposer() })
   }
   return (
     <DraftsContext value={drafts}>
       <MainTabs view={view} navigate={navigate} controls={<HeaderControls />} />
       {mainTab(view) !== 'pm' && <SubTabs view={view} navigate={navigate} />}
       <div className="collapsible chat">
-        {view.kind === 'inbox' ? <Inbox navigate={navigate} /> : <>
+        {view.kind === 'inbox' ? <Inbox onOpen={whisper} /> : <>
           {view.kind === 'whisper' && (
             <header className="conversation">
               <button type="button" onClick={() => navigate.select({ kind: 'inbox' })}>&lt; BACK TO INBOX</button>
-              <b>{view.peer}</b>
+              <b>{visibleName(view.peer)}</b>
             </header>
           )}
           <Feed key={`${generation} ${JSON.stringify(view)}`} view={view} actions={actions} center={center} onCentered={() => setCenter(null)} />
@@ -74,7 +85,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
           <JumpToMention navigate={navigate} />
           {notice}
           {(view.kind === 'channel' || view.kind === 'whisper') && (
-            <Composer ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />
+            <Composer key={generation} ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />
           )}
           {readOnly && <p className="read-only">Combined feed. Choose a channel to send.</p>}
         </div>
@@ -84,7 +95,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
         <MessageMenu target={menu} onClose={() => setMenu(null)} onWhisper={whisper} onIgnore={navigate.ignore}
           onReply={readOnly ? null : name => composer.current?.reply(name)} />
       )}
-      {help && <LocalHelp topic={help} onClose={() => setHelp(null)} />}
+      {help && <LocalHelp topic={help} onClose={closeHelp} />}
     </DraftsContext>
   )
 }

@@ -1,7 +1,5 @@
-use std::cell::Cell;
 use std::ptr;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use gtk::gdk::{EventMask, RGBA};
 use gtk::gio;
@@ -12,23 +10,8 @@ use webkit2gtk::{
     HitTestResultExt, WebView, WebViewExt,
 };
 
-const RELOAD_PAUSE: Duration = Duration::from_secs(5);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RendererExit {
-    /// The page loads again. Reset temporary window constraints and gestures.
-    Reloading,
-    /// The process ended again within the pause. The page stays empty.
-    Stopped,
-}
-
 /// Call on the GTK thread inside `with_webview`. `on_exit` runs when the render process ends.
-pub fn configure(
-    webview: &WebView,
-    composited: bool,
-    wayland: bool,
-    on_exit: impl Fn(RendererExit) + 'static,
-) {
+pub fn configure(webview: &WebView, composited: bool, wayland: bool, on_exit: impl Fn() + 'static) {
     let alpha = if composited { 0.0 } else { 1.0 };
     webview.set_background_color(&RGBA::new(0.0, 0.0, 0.0, alpha));
     if wayland {
@@ -36,7 +19,7 @@ pub fn configure(
     }
     leave_edges_to_the_page(webview);
     install_editing_menu(webview);
-    recover_renderer(webview, on_exit);
+    webview.connect_web_process_terminated(move |_, _| on_exit());
 }
 
 /// Tauri starts a native resize in the outer 5 px of the window and hides those events from the
@@ -77,24 +60,6 @@ fn use_discrete_scrolling(webview: &WebView) {
     };
     apply(webview);
     webview.connect_realize(apply);
-}
-
-fn recover_renderer(webview: &WebView, on_exit: impl Fn(RendererExit) + 'static) {
-    let last_reload = Cell::new(None);
-    webview.connect_web_process_terminated(move |webview, _| {
-        let now = Instant::now();
-        if may_reload(last_reload.get(), now) {
-            last_reload.set(Some(now));
-            on_exit(RendererExit::Reloading);
-            webview.reload();
-        } else {
-            on_exit(RendererExit::Stopped);
-        }
-    });
-}
-
-fn may_reload(last: Option<Instant>, now: Instant) -> bool {
-    last.is_none_or(|last| now.duration_since(last) >= RELOAD_PAUSE)
 }
 
 fn install_editing_menu(webview: &WebView) {
@@ -149,20 +114,10 @@ fn filter_menu(menu: &ContextMenu, editable: bool, history: &[ContextMenuItem]) 
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
+    use std::time::{Duration, Instant};
 
     use super::*;
-
-    #[test]
-    fn reloads_once_within_the_pause() {
-        let start = Instant::now();
-        assert!(may_reload(None, start));
-        assert!(!may_reload(
-            Some(start),
-            start + Duration::from_millis(4_999)
-        ));
-        assert!(may_reload(Some(start), start + RELOAD_PAUSE));
-    }
 
     fn run_until(what: &str, condition: impl Fn() -> bool) {
         let end = Instant::now() + Duration::from_secs(20);
@@ -203,11 +158,9 @@ mod tests {
         let window = gtk::Window::new(gtk::WindowType::Popup);
         window.set_default_size(400, 300);
         let webview = WebView::new();
-        let exits = Rc::new(RefCell::new(Vec::new()));
+        let exits = Rc::new(Cell::new(0));
         let seen = exits.clone();
-        configure(&webview, true, true, move |exit| {
-            seen.borrow_mut().push(exit);
-        });
+        configure(&webview, true, true, move || seen.set(seen.get() + 1));
         let menus = Rc::new(RefCell::new(Vec::new()));
         let shown = menus.clone();
         webview.connect_context_menu(move |_, menu, _, _| {
@@ -240,11 +193,7 @@ mod tests {
         ];
         assert_eq!(open_menu(&webview, &menus), editing);
 
-        for expected in [RendererExit::Reloading, RendererExit::Stopped] {
-            webview.terminate_web_process();
-            run_until("the exit", || exits.borrow().last() == Some(&expected));
-            run_until("the page", || !webview.is_loading());
-        }
-        assert_eq!(exits.borrow().len(), 2);
+        webview.terminate_web_process();
+        run_until("the exit", || exits.get() == 1);
     }
 }

@@ -1,5 +1,8 @@
 import type { Action, BindingTarget, Code, Fault } from '../ipc/types'
 
+/** `null` clears the message of the panel. */
+export type OnError = (message: string | null) => void
+
 export const ACTION_META: readonly { id: Action, label: string, defaultKey: string }[] = [
   { id: 'focus', label: 'Open chat input', defaultKey: 'Insert' },
   { id: 'toggle', label: 'Show / hide overlay', defaultKey: 'Delete' },
@@ -44,6 +47,7 @@ const CODE_MESSAGES: Record<Code, string> = {
   noReplyPeer: 'No recent whisper peer to reply to.',
   noBridge: 'Server bridge is not connected.',
   noGameRoute: 'Game channel is not currently available.',
+  noGameChannels: 'The chat service does not accept this channel from the overlay yet.',
   gameNotRunning: 'Fallout 76 is not running.',
   notQueueable: 'Cannot queue this message while offline.',
   unconfigured: 'Dev backend not configured.',
@@ -52,7 +56,7 @@ const CODE_MESSAGES: Record<Code, string> = {
   transport: 'Connection failed. Check your network and try again.',
   certificate: 'Secure connection failed.',
   protocol: 'Unexpected response from the chat server.',
-  unsupportedMessage: 'Unsupported server message.',
+  unsupportedMessage: 'The relay does not support that action.',
   readOnly: 'File is read-only. Check file permissions and retry.',
   corrupt: 'Saved settings were corrupted and reset to defaults.',
   incompatible: 'Saved settings use a newer format and cannot be overwritten.',

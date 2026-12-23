@@ -1,4 +1,6 @@
 use super::*;
+/// Logical pixels of travel that tell a drag of the maximized window from a click on its header.
+const DRAG_START: f64 = 4.;
 impl Drag {
     /// The rectangle under the pointer. A resize holds the opposite edges.
     fn bounds(&self) -> Bounds {
@@ -34,6 +36,7 @@ impl Window {
     fn place(&mut self, b: Bounds, e: &mut Vec<Effect>) {
         let resized = self.bounds.width != b.width || self.bounds.height != b.height;
         self.observed = None;
+        self.temporary = false;
         self.bounds = b;
         e.push(Effect::Place(self.placement()));
         if resized {
@@ -41,6 +44,9 @@ impl Window {
         }
     }
     pub(super) fn grow(&mut self, e: &mut Vec<Effect>) {
+        if self.temporary && self.bounds.width >= 560 && self.bounds.height >= 720 {
+            return;
+        }
         let base = if self.temporary {
             self.saved
         } else {
@@ -100,26 +106,67 @@ impl Window {
         let (Some(x), Some(y)) = (b.x, b.y) else {
             return;
         };
-        self.restore_on(now, b, geometry::nearest(&self.monitors, x, y, false), e)
+        self.restore_on(now, b, geometry::nearest(&self.monitors, x, y, false), e);
+        e.push(Effect::Persist(self.saved));
     }
-    pub(super) fn restore_on(
-        &mut self,
-        now: Duration,
-        b: Bounds,
-        monitor: Monitor,
-        e: &mut Vec<Effect>,
-    ) {
+    pub(super) fn displays(&mut self, now: Duration, monitors: Vec<Monitor>, e: &mut Vec<Effect>) {
+        // Windows also reports changes that leave every monitor as it was.
+        if self.temporary && self.monitors == monitors {
+            return;
+        }
+        let client = self.client();
+        self.monitors = monitors;
+        if self
+            .drag
+            .as_ref()
+            .is_some_and(|d| d.mode == GestureMode::Native)
+        {
+            // The system moves the window. The end of the gesture places it for the new scale.
+            self.monitor = geometry::nearest(&self.monitors, client.x, client.y, true);
+            self.bounds = self.monitor.bounds(client);
+            return;
+        }
+        self.end_gesture(now, e);
+        let (ordinary, monitor) = self.home.unwrap_or((self.saved, Some(self.monitor)));
+        let (wanted, destination) = match monitor {
+            Some(monitor) => {
+                let origin = monitor.physical_bounds(ordinary);
+                let destination = geometry::nearest(&self.monitors, origin.x, origin.y, true);
+                let position = destination.bounds(origin);
+                let wanted = Bounds {
+                    x: position.x,
+                    y: position.y,
+                    ..ordinary
+                };
+                (wanted, destination)
+            }
+            None => {
+                let (x, y) = (
+                    ordinary.x.unwrap_or_default(),
+                    ordinary.y.unwrap_or_default(),
+                );
+                (ordinary, geometry::nearest(&self.monitors, x, y, false))
+            }
+        };
+        self.restore_on(now, wanted, destination, e);
+        self.home = (self.saved != wanted).then_some((ordinary, monitor));
+        e.push(Effect::Persist(self.expanded_bounds()));
+        if self.panel != Panel::None {
+            self.grow(e)
+        }
+    }
+    fn restore_on(&mut self, now: Duration, b: Bounds, monitor: Monitor, e: &mut Vec<Effect>) {
         self.cancel_size(e);
         self.end_gesture(now, e);
         self.expand(now, true, e);
         self.modal_restore = None;
+        self.home = None;
         self.monitor = monitor;
         self.saved = self.monitor.fit(b, 280);
         self.limits(e);
         self.place(self.saved, e);
         self.invalidate(e);
         self.save = None;
-        e.push(Effect::Persist(self.saved));
         self.refresh_output(e)
     }
     pub(super) fn cancel_size(&mut self, e: &mut Vec<Effect>) {
@@ -193,6 +240,7 @@ impl Window {
             self.position()
         } else {
             self.saved = b;
+            self.home = None;
             self.modal_restore = None;
             self.save = None;
             e.push(Effect::Persist(b));
@@ -257,7 +305,7 @@ impl Window {
                 self.bounds.x = b.x;
                 self.bounds.y = b.y;
                 self.position();
-                self.save = Some(now + Duration::from_millis(400));
+                self.save_soon(now);
                 self.refresh_output(e);
             }
             if (previous.width, previous.height) != (rect.width, rect.height) {
@@ -295,7 +343,7 @@ impl Window {
         {
             self.saved = fit
         }
-        self.save = Some(now + Duration::from_millis(400));
+        self.save_soon(now);
         if changed {
             self.limits(e)
         }
@@ -324,10 +372,21 @@ impl Window {
                 };
                 self.probe = Id(0);
                 self.stacking(false, e);
+                // A drag of a maximized or snapped window restores its ordinary size.
+                let size = if self.temporary {
+                    self.saved
+                } else {
+                    self.bounds
+                };
                 self.drag = Some(Drag {
                     edge,
                     mode,
-                    start: self.bounds,
+                    origin: self.bounds,
+                    start: Bounds {
+                        width: size.width,
+                        height: size.height,
+                        ..self.bounds
+                    },
                     dx: 0.,
                     dy: 0.,
                 });
@@ -341,6 +400,9 @@ impl Window {
                 }
                 d.dx += dx;
                 d.dy += dy;
+                if self.temporary && d.dx.abs().max(d.dy.abs()) < DRAG_START {
+                    return;
+                }
                 let b = d.bounds();
                 let (x, y) = (b.x.unwrap_or_default(), b.y.unwrap_or_default());
                 let m = geometry::nearest(&self.monitors, x, y, false);
@@ -362,20 +424,27 @@ impl Window {
         let Some(drag) = self.drag.take() else { return };
         if self.temporary {
             self.invalidate(e);
-        } else if drag.mode == GestureMode::Native {
-            let b = Bounds {
-                width: drag.start.width,
-                height: drag.start.height,
-                ..self.bounds
-            };
-            self.commit_geometry(now, b, true, e)
-        } else if drag.edge != Edge::Drag {
-            self.commit_geometry(now, self.bounds, false, e)
+        } else if self.bounds != drag.origin {
+            match drag.mode {
+                GestureMode::Native => {
+                    let b = Bounds {
+                        width: drag.start.width,
+                        height: drag.start.height,
+                        ..self.bounds
+                    };
+                    self.commit_geometry(now, b, true, e)
+                }
+                GestureMode::Captured if drag.edge == Edge::Drag => self.save_soon(now),
+                GestureMode::Captured => self.commit_geometry(now, self.bounds, false, e),
+            }
         }
         if self.status.visible && !self.status.minimized {
             e.push(Effect::Topmost(true))
         }
-        self.save = Some(now + Duration::from_millis(400));
         self.refresh_output(e)
+    }
+    fn save_soon(&mut self, now: Duration) {
+        self.home = None;
+        self.save = Some(now + Duration::from_millis(400));
     }
 }

@@ -5,6 +5,15 @@ import { useShell } from '../shell/surface'
 import { formatFault, isFault } from './faults'
 import { accelFromEvent, gameReservedWarning, prettyAccel } from './shortcuts'
 
+/** Scrolls the control into view when a message appears below it. */
+function useReveal(message: unknown) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (message) void ref.current!.scrollIntoView?.({ block: 'nearest' })
+  }, [message])
+  return ref
+}
+
 export function Toggle({
   label,
   checked,
@@ -228,6 +237,7 @@ export function ShortcutButton({
   const [pendingWarning, setPendingWarning] = useState<{ accel: string, message: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const block = useReveal(error ?? pendingWarning)
   const capturing = useRef(false)
 
   const cancel = useCallback(
@@ -303,16 +313,21 @@ export function ShortcutButton({
       void submitBinding(accel, false)
     }
     const onBlur = () => endCapture()
+    const onPointerDown = ({ target }: PointerEvent) => {
+      if (!buttonRef.current!.contains(target as Node)) endCapture()
+    }
     window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('blur', onBlur)
     return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true)
       window.removeEventListener('keydown', onKeyDown, true)
       window.removeEventListener('blur', onBlur)
     }
   }, [listening])
 
   return (
-    <div className="tco-kbblock">
+    <div ref={block} className="tco-kbblock">
       <div className="tco-kbrow">
         <span className="tco-kb-lbl">
           {label}
@@ -364,22 +379,30 @@ export function ChipInput({
   label,
   placeholder,
   values,
+  minLength,
   caseInsensitive,
   onChange,
 }: {
   label: string
   placeholder: string
   values: string[]
+  minLength: number
   caseInsensitive?: boolean
   onChange: (next: string[]) => void
 }) {
   const [draft, setDraft] = useState('')
+  const [tooShort, setTooShort] = useState(false)
+  const row = useReveal(tooShort)
   const id = useId()
 
   function addDraft(): boolean {
     const trimmed = draft.trim()
     if (!trimmed) {
       setDraft('')
+      return false
+    }
+    if ([...trimmed].length < minLength) {
+      setTooShort(true)
       return false
     }
     const exists = values.some(item =>
@@ -392,7 +415,7 @@ export function ChipInput({
   }
 
   return (
-    <div className="tco-row">
+    <div ref={row} className="tco-row">
       <label className="tco-lbl" htmlFor={id}>{label}</label>
       <div className="tco-chips">
         {values.map(item => (
@@ -414,7 +437,10 @@ export function ChipInput({
           className="tco-chipinput"
           value={draft}
           placeholder={placeholder}
-          onChange={e => setDraft(e.target.value)}
+          onChange={e => {
+            setDraft(e.target.value)
+            setTooShort(false)
+          }}
           onKeyDown={e => {
             if (e.key === 'Enter' || e.key === 'Tab') {
               if (draft.trim()) {
@@ -427,6 +453,7 @@ export function ChipInput({
           }}
         />
       </div>
+      {tooShort && <div className="tco-inline-err" role="alert">Use at least {minLength} characters.</div>}
     </div>
   )
 }

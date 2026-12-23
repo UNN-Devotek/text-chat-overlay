@@ -17,7 +17,8 @@
         "decorations": false,
         "shadow": false,
         "focus": false,
-        "devtools": false
+        "devtools": false,
+        "browserAcceleratorKeys": false
       }
     ],
     "security": {
@@ -29,6 +30,7 @@
   },
   "bundle": {
     "active": true,
+    "category": "Game",
     "publisher": "Devotek",
     "targets": ["nsis", "appimage", "deb"],
     "createUpdaterArtifacts": false,

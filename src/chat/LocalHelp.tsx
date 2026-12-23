@@ -1,7 +1,7 @@
 import { useProjection } from '../ipc/store'
 import type { BindingTarget } from '../ipc/types'
 import catalog from '../shared/commands.json'
-import { Popup } from '../shell/Popup'
+import { CloseButton, Popup } from '../shell/Popup'
 
 const ACTIONS: Partial<Record<BindingTarget, string>> = {
   focus: 'Chat', toggle: 'Show or hide', settings: 'Settings', nextChannel: 'Next channel', prevChannel: 'Previous channel',
@@ -26,7 +26,7 @@ export function LocalHelp({ topic, onClose }: { topic: 'help' | 'keybinds', onCl
       <h2>{title}</h2>
       <p>Only you can see this.</p>
       <dl>{lines.map(([name, text]) => <div key={name + text}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
-      <button type="button" className="button" autoFocus onClick={onClose}>Close</button>
+      <CloseButton onClick={onClose} />
     </Popup>
   )
 }

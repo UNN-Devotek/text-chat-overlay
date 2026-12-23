@@ -8,11 +8,11 @@ impl Lifecycle {
         } else {
             Phase::Ready
         };
-        out.push(Effect::Window(Window::Panel(if setup {
-            Panel::Setup
-        } else {
-            Panel::None
-        })));
+        self.open(if setup { Panel::Setup } else { Panel::None }, out);
+    }
+    fn open(&mut self, panel: Panel, out: &mut Vec<Effect>) {
+        self.panel = panel;
+        out.push(Effect::Window(Window::Panel(panel)));
     }
     fn show(&mut self, show: Show, out: &mut Vec<Effect>) {
         self.intent = if show == Show::Passive {
@@ -63,7 +63,7 @@ impl Lifecycle {
             Event::Panel(Panel::None) if self.phase == Phase::Setup => self.hide(true, out),
             Event::Activity => out.push(Effect::Window(Window::Wake)),
             Event::Panel(panel) if self.phase == Phase::Ready && panel != Panel::Setup => {
-                out.push(Effect::Window(Window::Panel(panel)));
+                self.open(panel, out);
                 if panel != Panel::None {
                     self.show(Show::Interactive, out)
                 }
@@ -74,18 +74,26 @@ impl Lifecycle {
                 BindingTarget::Action(action) => match action {
                     Action::Focus => self.command(now, Event::Focus, out),
                     Action::Toggle => self.command(now, Event::Toggle, out),
-                    Action::Settings => self.command(now, Event::Panel(Panel::Settings), out),
+                    Action::Settings => {
+                        let shown = self.status.visible && !self.status.minimized;
+                        let panel = match self.panel {
+                            Panel::Settings if shown => Panel::None,
+                            _ => Panel::Settings,
+                        };
+                        self.command(now, Event::Panel(panel), out)
+                    }
                     Action::ClickThrough => out.push(Effect::Window(Window::ToggleManual)),
                     _ if self.phase == Phase::Ready => {
+                        // The composer to select belongs to the new channel.
+                        out.push(Effect::Navigate(action));
                         self.show(
                             if matches!(action, Action::ClanChat | Action::GoGlobal) {
                                 Show::Passive
                             } else {
-                                Show::Active
+                                Show::Composer
                             },
                             out,
-                        );
-                        out.push(Effect::Navigate(action))
+                        )
                     }
                     _ => {}
                 },

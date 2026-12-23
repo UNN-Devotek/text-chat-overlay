@@ -5,16 +5,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import test from 'node:test'
-import prod from '../../src-tauri/tauri.prod.conf.json' with { type: 'json' }
+import { bridge, version as v } from '../release/files.mjs'
 
-const v = prod.version
 const p = 'Text Chat Overlay'
 const setup = `${p} Setup ${v}.exe`
 const portable = `${p} Portable ${v}`
 const exe = portable + '.exe'
 const image = `${p}-${v}.AppImage`
 const deb = `${p}-${v}.deb`
-const bridge = `TextChatServerBridge-${v}-prod.zip`
 const rule = 'text-chat-overlay-keepabove.kwinrule'
 const notices = 'THIRD-PARTY-NOTICES.txt'
 const portableFiles = [exe, 'README.txt', 'TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt']

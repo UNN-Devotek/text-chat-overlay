@@ -5,7 +5,7 @@
 | [Backend API specification](api/backend-api-spec.md) | Wire protocol, connection lifecycle, errors, limits |
 | [Mock relay](api/mock-relay.md) | Local and container tests, configuration, commands and limits |
 | [Protocol notes](api/source/README.md) | Status of the backend author’s notes |
-| [Authentication and token storage](auth/auth-and-token-storage.md) | Browser sign-in, credential storage, renewal, account states, Tauri security model |
+| [Authentication and token storage](auth/auth-and-token-storage.md) | Accounts, sign-in, credential storage, renewal, account states, Tauri security model |
 | [Chat functionality](chat/chat-functionality.md) | Channels, feed, composer, commands, mentions, direct messages, notifications |
 | [Window and rendering](overlay/window-and-rendering.md) | Display over the game, stacking, click-through, focus, geometry |
 | [Game lifecycle](overlay/game-lifecycle.md) | Game detection and visibility, startup, tray, updates, logs |

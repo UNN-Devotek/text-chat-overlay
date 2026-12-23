@@ -17,7 +17,7 @@ mod surface;
 
 use std::{
     cell::RefCell,
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -61,6 +61,8 @@ enum Input {
 
 enum Event {
     Started,
+    /// The system woke from sleep.
+    Resumed,
     Tick,
     Lifecycle(crate::lifecycle::Event),
     Window(crate::window::Event),
@@ -197,6 +199,9 @@ struct App {
     shortcut_scope: Scope,
     /// The bindings that the shortcut manager knows.
     shared_shortcuts: Shortcuts,
+    /// Taken keys that the player already knows about.
+    reported_keys: HashSet<String>,
+    taken_keys: Vec<String>,
     sign_in: account::SignIn,
     chat_settings: chat::Applied,
     bridge_view: bridge::View,
@@ -227,6 +232,11 @@ impl App {
     fn event(&mut self, event: Event) {
         match event {
             Event::Started => self.start(),
+            Event::Resumed => {
+                self.chat(crate::chat::Event::Resumed);
+                self.event(Event::Account(crate::account::Event::Resumed));
+                self.session(crate::session::Event::Resumed);
+            }
             Event::Tick => self.tick(),
             Event::Lifecycle(event) => self.lifecycle(event),
             Event::Window(event) => self.window(event),

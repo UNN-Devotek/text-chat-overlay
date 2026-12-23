@@ -12,6 +12,20 @@ pub struct Snapshot {
     pub observed_at: Duration,
 }
 
+impl Snapshot {
+    /// The game channels with at least one other player.
+    fn shared_channels(&self) -> Vec<Channel> {
+        [
+            (Channel::Local, self.nearby.as_ref()),
+            (Channel::Party, self.party.as_ref()),
+            (Channel::Server, Some(&self.server)),
+        ]
+        .into_iter()
+        .filter_map(|(channel, names)| names.is_some_and(|n| !n.is_empty()).then_some(channel))
+        .collect()
+    }
+}
+
 mod cursor;
 mod export;
 mod paths;
@@ -38,16 +52,8 @@ pub enum Event {
     Tick,
     Discovered(Id, Vec<Candidate>),
     Read(Id, Vec<Reading>),
-    Connected {
-        socket: Id,
-        adopted: bool,
-    },
+    Connected { socket: Id, adopted: bool },
     Disconnected(Id),
-    Reply {
-        socket: Id,
-        world: String,
-        channels: Vec<Channel>,
-    },
 }
 
 pub enum Effect {
@@ -71,11 +77,14 @@ pub struct Bridge {
     generation: Id,
     busy: bool,
     next: Duration,
+    /// The game folder can become known, or change, while no mod answers.
+    discover: Duration,
     paths: Vec<Candidate>,
     cursors: Vec<Cursor>,
     selected: Option<(usize, Live)>,
     conflict: bool,
-    expired: bool,
+    /// The mod wrote since the game started. A file of an earlier game never changes.
+    answered: bool,
     sender: Sender,
 }
 
@@ -91,6 +100,7 @@ impl Bridge {
                 self.running &= switching;
                 self.busy = false;
                 self.next = now;
+                self.discover = now;
                 if !switching {
                     self.paths.clear()
                 } else {
@@ -99,17 +109,23 @@ impl Bridge {
                 self.cursors = (0..self.paths.len()).map(|_| Cursor::default()).collect();
                 self.clear(&mut effects);
                 self.conflict = false;
-                self.expired = false;
+                self.answered = false;
             }
-            Event::Discovered(id, mut paths)
-                if self.busy && id == self.generation && self.paths.is_empty() =>
-            {
+            Event::Discovered(id, mut paths) if self.busy && id == self.generation => {
                 self.busy = false;
                 paths.truncate(64);
+                let mut known: Vec<_> = self.paths.iter().zip(self.cursors.drain(..)).collect();
+                self.cursors = paths
+                    .iter()
+                    .map(|new| {
+                        let index = known.iter().position(|(old, _)| old.path == new.path);
+                        index.map_or_else(Cursor::default, |index| known.swap_remove(index).1)
+                    })
+                    .collect();
                 self.paths = paths;
-                self.cursors = (0..self.paths.len()).map(|_| Cursor::default()).collect();
+                self.discover = now + Duration::from_secs(10);
                 self.next = if self.paths.is_empty() {
-                    now + Duration::from_secs(10)
+                    self.discover
                 } else {
                     now
                 };
@@ -123,7 +139,7 @@ impl Bridge {
                     if let Some(doc) = reading.export
                         && reading.started <= now
                     {
-                        cursor.accept(doc, reading.started, now)
+                        self.answered |= cursor.accept(doc, reading.started, now)
                     }
                 }
                 self.select(now, &mut effects);
@@ -132,17 +148,6 @@ impl Bridge {
             Event::Disconnected(id) if self.sender.socket == Some(id) => {
                 self.sender = Sender::default()
             }
-            Event::Reply {
-                socket,
-                world,
-                channels,
-            } if self
-                .selected
-                .as_ref()
-                .is_some_and(|(_, s)| s.snapshot.world == world) =>
-            {
-                self.sender.reply(socket, &world, channels);
-            }
             _ => {}
         }
         self.sender
@@ -150,7 +155,8 @@ impl Bridge {
         if self.running && !self.busy && now >= self.next {
             self.busy = true;
             self.generation.0 += 1;
-            effects.push(if self.paths.is_empty() {
+            let unanswered = self.selected.is_none() && now >= self.discover;
+            effects.push(if self.paths.is_empty() || unanswered {
                 Effect::Discover(self.generation)
             } else {
                 Effect::Read(self.generation, self.paths.clone())
@@ -167,7 +173,6 @@ impl Bridge {
 
     fn clear(&mut self, effects: &mut Vec<Effect>) {
         if self.selected.take().is_some() {
-            self.expired = true;
             self.sender.lost();
             effects.push(Effect::Cleared);
         }
@@ -185,14 +190,13 @@ impl Bridge {
             self.clear(effects);
             return;
         };
-        if let Some((path, old)) = &self.selected {
-            if *path == index && old.session == s.session && old.sequence == s.sequence {
-                self.selected = Some((index, s.clone()));
-                return;
-            }
-            if old.snapshot.world != s.snapshot.world {
-                self.sender.channels.clear();
-            }
+        if let Some((path, old)) = &self.selected
+            && *path == index
+            && old.session == s.session
+            && old.sequence == s.sequence
+        {
+            self.selected = Some((index, s.clone()));
+            return;
         }
         effects.push(Effect::Updated {
             snapshot: s.snapshot.clone(),
@@ -223,7 +227,7 @@ impl Bridge {
         let mut view = types::Bridge {
             status: if self.conflict {
                 BridgeStatus::Conflicting
-            } else if self.expired || self.selected.is_some() {
+            } else if self.answered {
                 BridgeStatus::Expired
             } else {
                 BridgeStatus::Waiting
@@ -242,7 +246,9 @@ impl Bridge {
                 .map(|s| s.trim().to_owned())
                 .collect();
             view.count = view.names.len() as u32;
-            view.sendable = self.sender.channels.clone();
+            if self.sender.socket.is_some() {
+                view.sendable = live.snapshot.shared_channels();
+            }
         }
         view
     }

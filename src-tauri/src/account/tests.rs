@@ -22,18 +22,21 @@ impl Harness {
 
     /// Started, one game folder found and both sources read.
     fn started(setup: &Setup, service: Option<Credential>, accounts: Vec<ModAccount>) -> Self {
-        let mut harness = Self::new(setup);
-        let effects = harness.send(Event::Started);
+        Self::new(setup).start(service, accounts)
+    }
+
+    fn start(mut self, service: Option<Credential>, accounts: Vec<ModAccount>) -> Self {
+        let effects = self.send(Event::Started);
         let tag = tag_of(&effects, |effect| match effect {
             Effect::Discover { tag, .. } => Some(*tag),
             _ => None,
         });
-        let effects = harness.send(Event::Discovered {
+        let effects = self.send(Event::Discovered {
             tag,
             installations: vec![game("/library/steamapps/common/Fallout76")],
         });
-        harness.finish_read(&effects, service, Some(accounts));
-        harness
+        self.finish_read(&effects, service, Some(accounts));
+        self
     }
 
     /// Mod account 42 is selected and its token is `token-old`.
@@ -211,6 +214,19 @@ fn selects_the_service_account_first_and_a_sole_mod_account_second() {
 }
 
 #[test]
+fn a_relay_without_a_sign_in_page_gets_no_service_account() {
+    let setup = Setup {
+        active_account: Some(account(Source::Service, 7)),
+        ..Setup::default()
+    };
+    let mut harness = Harness::new(&setup);
+    harness.account = Account::new(&setup, None);
+    let harness = harness.start(Some(pair(7, "token-other")), vec![entry(42, "token-old")]);
+    assert_eq!(harness.account.selected, Some(account(Source::Mod, 42)));
+    assert_eq!(harness.account.projection(true).choices.len(), 1);
+}
+
+#[test]
 fn several_mod_accounts_need_a_choice() {
     let malformed = ModAccount {
         id: PlayerId(3),
@@ -345,6 +361,18 @@ fn only_a_changed_token_ends_a_rejection() {
 }
 
 #[test]
+fn retry_offers_a_rejected_token_again() {
+    let mut harness = Harness::with_mod_account();
+    harness.send(Event::Rejected {
+        generation: harness.account.generation(),
+        credential: pair(42, "token-old"),
+        code: AuthErrorCode::Invalid,
+    });
+    let retry = harness.op(AccountOp::Retry);
+    assert_eq!(offered(&retry), Some(Some("token-old")));
+}
+
+#[test]
 fn an_attempt_keeps_the_token_of_an_unreadable_file_but_not_of_a_removed_account() {
     let mut harness = Harness::with_mod_account();
     let resumed = harness.send(Event::Resumed);
@@ -466,8 +494,10 @@ fn a_failed_or_cancelled_sign_in_keeps_the_account() {
     let failed = harness.send(Event::ExchangeFailed { attempt });
     assert!(has_notice(&failed, Code::SignInFailed));
     assert_eq!(harness.status(), AccountStatus::Ready);
+    assert!(harness.account.projection(true).sign_in_failed);
 
     let attempt = harness.exchange();
+    assert!(!harness.account.projection(true).sign_in_failed);
     let cancelled = harness.op(AccountOp::CancelSignIn);
     assert!(matches!(cancelled[0], Effect::StopSignIn { .. }));
     assert!(!has_notice(&cancelled, Code::SignInFailed));
@@ -547,6 +577,39 @@ fn quit_waits_for_the_save_once() {
     let late = harness.op(AccountOp::SignIn);
     assert_eq!(answer(&late), Some(Err(Code::Closing)));
     assert!(!is_quiet(&late));
+
+    let mut harness = Harness::with_mod_account();
+    let save = harness.renew(42, "token-new");
+    harness.finish_save(&save, SaveOutcome::Failed { baseline: None });
+    let retry = harness.send(Event::Quit);
+    assert!(!is_quiet(&retry));
+    assert!(is_quiet(&harness.finish_save(&retry, SaveOutcome::Saved)));
+}
+
+#[test]
+fn the_folder_of_the_running_game_is_remembered() {
+    let (steam, store) = ("/library/steamapps/common/Fallout76", "/games/Fallout76");
+    let mut setup = Setup::default();
+    for running in [true, false] {
+        let mut harness = Harness::new(&setup);
+        let started = harness.send(Event::Started);
+        let (tag, last) = started
+            .iter()
+            .find_map(|effect| match effect {
+                Effect::Discover { tag, last, .. } => Some((*tag, last.clone())),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(last, setup.last_game_directory);
+        let other = Installation {
+            running,
+            ..game(store)
+        };
+        let installations = vec![game(steam), other];
+        harness.send(Event::Discovered { tag, installations });
+        assert_eq!(harness.account.root, Some(store.into()));
+        setup.last_game_directory = harness.account.last.clone();
+    }
 }
 
 #[test]
@@ -606,4 +669,39 @@ fn the_page_address_follows_pkce() {
             .expose_secret(),
         "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
     );
+}
+
+#[test]
+fn a_running_game_replaces_the_folder_of_a_rejected_account() {
+    let (old, new) = ("/library/steamapps/common/Fallout76", "/games/Fallout76");
+    let running = Installation {
+        running: true,
+        ..game(new)
+    };
+    let mut harness = Harness::with_mod_account();
+    let search = |effects: &[Effect]| {
+        tag_of(effects, |effect| match effect {
+            Effect::Discover { tag, .. } => Some(*tag),
+            _ => None,
+        })
+    };
+    let before = search(&harness.op(AccountOp::Discover));
+    let tag = search(&harness.send(Event::GameChanged { running: true }));
+    assert_ne!(before, tag);
+    let both = || vec![game(old), running.clone()];
+    for (tag, installations) in [(before, vec![]), (tag, both())] {
+        harness.send(Event::Discovered { tag, installations });
+    }
+    assert_eq!(harness.account.root, Some(old.into()));
+
+    let rejected = harness.send(Event::Rejected {
+        generation: harness.account.generation(),
+        credential: pair(42, "token-old"),
+        code: AuthErrorCode::Expired,
+    });
+    harness.send(Event::Discovered {
+        tag: search(&rejected),
+        installations: both(),
+    });
+    assert_eq!(harness.account.root, Some(new.into()));
 }

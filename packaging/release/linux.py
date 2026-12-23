@@ -20,6 +20,17 @@ def check_glibc(path):
             raise RuntimeError(f'{path} requires GLIBC_{version}')
 
 
+MEDIA = ('coreelements', 'playback', 'typefindfunctions', 'wavparse', 'audioconvert', 'audioresample',
+         'autodetect', 'pulseaudio')
+
+
+def check_media(root):
+    """WebKitGTK plays the notification sound only with these GStreamer plugins."""
+    for name in MEDIA:
+        if not list(root.rglob(f'gstreamer-1.0/libgst{name}.so')):
+            raise RuntimeError(f'The AppImage has no GStreamer plugin {name}')
+
+
 def check_bundle(executable):
     subprocess.run(['node', 'packaging/release/inspect.mjs', executable], check=True)
     for path in executable.parents[2].rglob('*'):
@@ -38,16 +49,19 @@ def launch(version, identifier, binary, *args):
             log = data / identifier / 'logs/main.log'
             deadline = time.monotonic() + 60
             lines = ''
+
+            def logged(event):
+                return re.search(rf' {event} {re.escape(version)}(-dev\.\d+)? linux', lines)
+
             while app.poll() is None:
                 if log.exists():
                     lines = log.read_text()
-                if f' page ready {version} linux' in lines or time.monotonic() >= deadline:
+                if logged('page ready') or time.monotonic() >= deadline:
                     break
                 time.sleep(0.5)
             if (app.poll() is not None or not (config / identifier).is_dir()
                     or re.search(' ERROR |panic|fatal', lines, re.I)
-                    or f' started {version} linux' not in lines
-                    or f' page ready {version} linux' not in lines):
+                    or not logged('started') or not logged('page ready')):
                 raise RuntimeError(f'Startup failed for {binary}')
             print(f'Verified started and page ready in {log}')
         finally:
@@ -70,6 +84,7 @@ def smoke(channel):
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run([image, '--appimage-extract'], cwd=folder, check=True, stdout=subprocess.DEVNULL)
         check_bundle(Path(folder) / 'squashfs-root/usr/bin' / binary)
+        check_media(Path(folder) / 'squashfs-root')
         subprocess.run(['dpkg-deb', '-x', deb, 'deb'], cwd=folder, check=True)
         check_bundle(Path(folder) / 'deb/usr/bin' / binary)
     launch(version, identifier, image)

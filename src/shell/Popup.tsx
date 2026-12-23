@@ -54,7 +54,7 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
       event.preventDefault()
       event.stopImmediatePropagation()
       close.current()
-      if (opener instanceof HTMLElement) opener.focus()
+      if (layer !== 'popup' && opener instanceof HTMLElement) opener.focus()
     }
     const resize = () => close.current()
     document.addEventListener('pointerdown', press, true)
@@ -65,13 +65,20 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
       document.removeEventListener('keydown', escape, true)
       removeEventListener('resize', resize)
     }
-  }, [surface, opener])
+  }, [surface, opener, layer])
 
   return createPortal(
     <div ref={ref} className={`popup ${className}`} role={role} aria-label={label} data-zoomed=""
       onPointerLeave={onPointerLeave}>{children}</div>,
     document.body,
   )
+}
+
+/** Takes the focus without a scroll, so that a long dialog opens at its start. */
+export function CloseButton({ onClick }: { onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => ref.current!.focus({ preventScroll: true }), [])
+  return <button ref={ref} type="button" className="button" onClick={onClick}>Close</button>
 }
 
 export type MenuItem = { label: string, run: () => void, disabled?: boolean, keepOpen?: boolean }
@@ -98,7 +105,7 @@ export function Menu({ items, onClose, ...popup }: Omit<Props, 'layer' | 'role' 
           <button key={label} type="button" role="menuitem" className="menu-item" disabled={disabled} onClick={() => {
             if (!keepOpen) {
               onClose()
-              if (popup.opener instanceof HTMLElement) popup.opener.focus()
+              if (popup.opener instanceof HTMLElement) popup.opener.focus({ preventScroll: true })
             }
             run()
           }}>{label}</button>

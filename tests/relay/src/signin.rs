@@ -58,17 +58,24 @@ impl Request {
 }
 pub async fn page(Query(query): Query<Request>) -> Result<Response, StatusCode> {
     query.validate()?;
+    Ok(form(&query, ""))
+}
+fn refuse(query: &Request, status: StatusCode, problem: &'static str) -> Response {
+    (status, form(query, problem)).into_response()
+}
+fn form(query: &Request, problem: &'static str) -> Response {
     let policy = format!(
         "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {}",
         query.redirect_uri
     );
-    Ok(([(header::CONTENT_SECURITY_POLICY,policy),(header::REFERRER_POLICY,"no-referrer".into()),(header::CACHE_CONTROL,"no-store".into())],Html(r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Text Chat test server</title>
+    ([(header::CONTENT_SECURITY_POLICY,policy),(header::REFERRER_POLICY,"no-referrer".into()),(header::CACHE_CONTROL,"no-store".into())],Html(format!(r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Text Chat test server</title>
 <h1>Text Chat test server</h1><p>Use a fictional player name and the test access code. Never enter real credentials.</p>
+<p role="alert">{problem}</p>
 <form method="post" autocomplete="off">
 <label>Player name <input name="name" maxlength="64" required></label>
 <label>Test access code <input name="access_code" type="password" required></label>
 <button name="action" value="signin">Sign in</button>
-<button name="action" value="cancel" formnovalidate>Cancel</button></form></html>"#)).into_response())
+<button name="action" value="cancel" formnovalidate>Cancel</button></form></html>"#))).into_response()
 }
 pub async fn submit(
     State(server): State<Shared>,
@@ -99,14 +106,26 @@ pub async fn submit(
         &server.config.access_code,
         &entry.access_code.unwrap_or_default(),
     ) {
-        return Err(StatusCode::FORBIDDEN);
+        return Ok(refuse(
+            &query,
+            StatusCode::FORBIDDEN,
+            "The access code is wrong.",
+        ));
     }
     let name = entry.name.unwrap_or_default().trim().to_owned();
     if !valid_name(&name) {
-        return Err(StatusCode::BAD_REQUEST);
+        return Ok(refuse(
+            &query,
+            StatusCode::BAD_REQUEST,
+            "This player name is not valid.",
+        ));
     }
     if hub.auth.sign_in_id(&name).is_none() {
-        return Err(StatusCode::CONFLICT);
+        return Ok(refuse(
+            &query,
+            StatusCode::CONFLICT,
+            "This player name was replaced by an in-game name. Enter your in-game name.",
+        ));
     }
     let now = Instant::now();
     let grants = &mut hub.auth.grants;

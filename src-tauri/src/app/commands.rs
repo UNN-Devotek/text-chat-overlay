@@ -86,10 +86,14 @@ impl App {
     }
 
     fn preferences(&mut self, op: PreferenceOp, reply: Reply<()>) {
-        if matches!(op, PreferenceOp::SavePreset { .. }) {
-            self.save_expanded_bounds();
+        let preset = matches!(op, PreferenceOp::SavePreset { .. });
+        if preset {
+            self.store_bounds(self.window.current_bounds());
         }
         self.change(settings::Event::Preference(op), Saved::new(reply));
+        if preset {
+            self.save_expanded_bounds();
+        }
     }
 
     fn surface_command(&mut self, op: SurfaceOp, reply: Reply<Option<Bounds>>) {
@@ -151,10 +155,9 @@ impl App {
     }
 
     pub(super) fn open(&self, address: String, link: Opened) {
-        let app = self.handle.clone();
         let poster = self.poster.clone();
         async_runtime::spawn_blocking(move || {
-            let result = Destination::new(&address).and_then(|page| page.open(&app));
+            let result = Destination::new(&address).and_then(Destination::open);
             poster.post(Event::LinkOpened(link, result));
         });
     }

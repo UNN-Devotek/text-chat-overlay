@@ -105,6 +105,7 @@ pub struct Lifecycle {
     stale: Option<Duration>,
     status: Status,
     context: InputContext,
+    panel: Panel,
     tray: bool,
     grace: Option<Duration>,
     notify: Option<Duration>,
@@ -127,6 +128,7 @@ impl Lifecycle {
             stale: None,
             status: Status::default(),
             context: InputContext::Normal,
+            panel: Panel::None,
             tray: false,
             grace: None,
             notify: None,
@@ -307,12 +309,14 @@ impl Lifecycle {
         ]);
         out
     }
+    /// Before the first sample the game counts as focused, or the overlay would hide and show again
+    /// while the game starts. That sample alone decides.
     fn seed_focus(&mut self) {
-        self.pending_focus_loss = false;
+        self.pending_focus_loss = self.owner.is_none() && !self.status.focused;
         self.game_focused = self.host == Host::Linux
             && self.running
             && self.detection
-            && (self.status.focused || self.owner.is_some_and(|owner| owner != Owner::Other));
+            && (self.status.focused || self.owner != Some(Owner::Other));
     }
     fn foreground(&mut self, now: Duration, owner: Option<Owner>) {
         let Some(owner) = owner else {
@@ -344,12 +348,15 @@ impl Lifecycle {
         }
         self.presence_streak = 0;
         self.running = !self.running;
+        if self.host == Host::Linux || !self.running {
+            // On Linux the last sample of the previous game can arrive after its end.
+            self.owner = None;
+        }
         self.seed_focus();
         if self.running {
             self.user_hidden = false
         } else {
             self.shared = None;
-            self.owner = None;
             self.stale = None
         }
         out.push(Effect::Window(Window::Running(self.running)));

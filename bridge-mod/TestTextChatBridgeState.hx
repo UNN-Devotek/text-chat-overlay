@@ -10,8 +10,11 @@ class TestTextChatBridgeState {
         var reader = null;
         for (entry in readers) if (entry.state == state) reader = entry.reader;
         if (reader == null) { reader = new TextChatHudRosterReader(); readers.push({state:state, reader:reader}); }
-        if (state.rosterGate() != "") state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, at, state.rosterGate()));
-        else state.observe(reader.provider(key, provider, local, at, pushed));
+        if (state.rosterGate() == "") state.observe(reader.provider(key, provider, local, at, pushed));
+        else {
+            if (pushed) reader.missed(key);
+            state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, at, state.rosterGate()));
+        }
     }
     static function evidenceAt(state:TextChatBridgeState, now:Float):Float {
         var list = state.list(state.rosterSource(now), now, "Self");
@@ -24,7 +27,8 @@ class TestTextChatBridgeState {
             {isLocalPlayer:true,displayName:"CharacterLabel"}, {displayName:"PrivatePeer"}
         ]), "AccountLabel", 1000, true);
         aliases.settle(1000);
-        check(aliases.rosterSelfName(1000, "AccountLabel") == "CharacterLabel", "selected self row supplies the bridge label");
+        check(aliases.ownName(1000, "AccountLabel") == "AccountLabel", "the account name wins over a roster label");
+        check(aliases.ownName(1000, "") == "CharacterLabel", "the roster label fills in for a missing account name");
         check(TextChatBridgeRead.retryDelay(1) == 2000 && TextChatBridgeRead.retryDelay(2) == 4000
             && TextChatBridgeRead.retryDelay(5) == 30000 && TextChatBridgeRead.retryDelay(99) == 30000,
             "repeated source exceptions back off within a fixed ceiling");
@@ -40,8 +44,6 @@ class TestTextChatBridgeState {
         observe(state, "PlayerListData", ready(data), "Self", 10);
         state.settle(10);
         check(state.fresh(10) && state.names(10).join("|") == "Other", "roster normalized and bounded to unique peers");
-        check(state.rosterSelfName(10, "AccountSelf") == "Self",
-            "same-source local roster name overrides account handle for grouping evidence");
         menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
         check(state.inWorld && state.session.requestId == "nonce-1",
             "same-server loading must retain the confirmed room and nonce");
@@ -382,6 +384,13 @@ class TestTextChatBridgeState {
         menu(state, ready({menuStackA:[{menuName:"MainMenu"}]}));
         step(54000, "Player_G");
         check(names("PartyMenuList", 54000) == "none", "the main menu blocks the cached party");
+        menu(state, ready({menuStackA:[{menuName:"MainMenu"}]}));
+        observe(state, "PartyMenuList", party, "Player_A", 55000, true);
+        menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
+        observe(state, "VoiceChatAreaData", near, "Player_A", 56000, true);
+        step(58000, "Player_G");
+        check(names("PartyMenuList", 58000) == "Player_B" && names("VoiceChatAreaData", 58000) == "Player_C",
+            "lists published behind the menu and the loading screen count once the world is back");
 
         var replaced = new TextChatBridgeState(function() return "replaced-" + ++worlds);
         menu(replaced, ready({menuStackA:[]}));

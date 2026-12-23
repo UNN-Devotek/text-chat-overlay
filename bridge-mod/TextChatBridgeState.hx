@@ -85,12 +85,14 @@ class TextChatBridgeState {
     public function fresh(now:Float):Bool { return inWorld && now - observedAt < SERVER_LIMIT; }
     public function names(now:Float):Array<String> { return roster.sessionNames(now, SERVER_LIMIT, lastNames); }
 
-    public function rosterSelfName(now:Float, fallback:String):String {
+    public function ownName(now:Float, account:String):String {
+        var name = cleanName(account);
+        if (name.length > 0) return name;
         var source = roster.sessionSource(now, SERVER_LIMIT, lastNames);
         for (entry in snapshots) if (!entry.blocked && now - entry.at < SERVER_LIMIT
                 && entry.key == source && entry.selfName.length > 0) return entry.selfName;
         for (entry in snapshots) if (!entry.blocked && now - entry.at < SERVER_LIMIT && entry.selfName.length > 0) return entry.selfName;
-        return cleanName(fallback);
+        return "";
     }
     public function rosterSource(now:Float):String {
         var source = roster.sessionSource(now, SERVER_LIMIT, lastNames);

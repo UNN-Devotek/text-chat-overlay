@@ -223,6 +223,18 @@ fn capture_interrupted_during_release_restores_grabs_and_finishes_once() {
 }
 
 #[test]
+fn a_capture_outlives_other_settings_but_not_the_page() {
+    let mut m = manager();
+    let grab = operation(&m.handle(now(0), Event::Availability(scope(Foreground::Overlay))));
+    m.handle(now(0), Event::Completed(grab.generation, Ok(())));
+    let release = operation(&m.handle(now(1), Event::Binding(BindingOp::Begin { action: FOCUS })));
+    m.handle(now(1), Event::Completed(release.generation, Ok(())));
+    let settings = Box::new(m.settings.clone());
+    assert_eq!(m.handle(now(2), Event::Reload(settings)), [Effect::Idle]);
+    assert!(operation(&m.handle(now(3), Event::PageExited)).register);
+}
+
+#[test]
 fn shutdown_finishes_command_before_late_result() {
     let mut m = manager();
     let op = operation(&m.handle(

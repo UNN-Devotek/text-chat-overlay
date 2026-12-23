@@ -132,6 +132,20 @@ fn auth_and_playback_precede_chat_and_resume_with_maximum() {
 }
 
 #[test]
+fn retry_sends_a_rejected_token_once_more() {
+    let mut s = start();
+    s.handle(now(0), socket(1, Wire::Opened));
+    s.handle(now(1), socket(1, written()));
+    let reject = Wire::Frame(ServerFrame::AuthError(AuthErrorCode::Other));
+    s.handle(now(2), socket(1, reject));
+    s.handle(now(3), socket(1, Wire::Closed(Failure::Io)));
+    assert!(matches!(
+        s.handle(now(4), Event::Retry).as_slice(),
+        [Effect::Open(Id(2))]
+    ));
+}
+
+#[test]
 fn rejection_wins_over_close_until_token_changes() {
     let mut s = start();
     s.handle(now(0), socket(1, Wire::Opened));
@@ -323,6 +337,22 @@ fn a_failed_exchange_returns_to_the_previous_account_once() {
 }
 
 #[test]
+fn a_proxy_without_a_running_relay_is_retried() {
+    let mut s = start();
+    let rejected = |status| {
+        Wire::Closed(Failure::Http {
+            status,
+            retry_after: None,
+        })
+    };
+    s.handle(now(1), socket(1, rejected(404)));
+    assert_eq!(s.projection().phase, Phase::Backoff);
+    s.handle(now(2000), tick());
+    s.handle(now(2001), socket(2, rejected(403)));
+    assert_eq!(s.projection().phase, Phase::Stopped);
+}
+
+#[test]
 fn rate_limit_survives_manual_retry_and_permanent_failure_stops() {
     let mut s = start();
     let failure = Failure::Http {
@@ -332,6 +362,11 @@ fn rate_limit_survives_manual_retry_and_permanent_failure_stops() {
     s.handle(now(1), socket(1, Wire::Closed(failure)));
     assert_eq!(s.projection().problem, Some(Code::RateLimited));
     assert!(s.handle(now(2), Event::Retry).is_empty());
+    assert!(matches!(
+        s.handle(now(3), exchange(5)).as_slice(),
+        [Effect::ExchangeFailed { attempt: Id(5) }]
+    ));
+    assert_eq!(s.projection().problem, Some(Code::RateLimited));
     assert_eq!(s.next_deadline(), Some(now(10001).mono));
     s.handle(now(10001), tick());
     s.handle(
@@ -390,11 +425,67 @@ fn jitter_doubles_up_to_its_limit_and_resets_after_recovery() {
         s.handle(at, socket(8, connected())).as_slice(),
         [Effect::Playback(_)]
     ));
-    s.handle(at, socket(8, Wire::Closed(Failure::Io)));
-    assert_eq!(
-        s.next_deadline().unwrap() - at.mono,
-        Duration::from_millis(999)
+    let mut unstable = at;
+    unstable.mono += STABLE - Duration::from_millis(1);
+    let mut stable = at;
+    stable.mono += STABLE;
+    for (end, delay) in [(unstable, 15999), (stable, 999)] {
+        s.connected_at = Some(at.mono);
+        s.active = true;
+        s.deadline = None;
+        s.handle(end, socket(8, Wire::Closed(Failure::Io)));
+        assert_eq!(
+            s.next_deadline().unwrap() - end.mono,
+            Duration::from_millis(delay)
+        );
+    }
+}
+
+#[test]
+fn waking_replaces_an_open_connection_and_keeps_the_cursor() {
+    let mut s = online();
+    s.handle(
+        now(3),
+        socket(1, Wire::Frame(ServerFrame::Message(row(22)))),
     );
+    assert!(matches!(
+        s.handle(now(4), Event::Resumed).as_slice(),
+        [Effect::Close(Id(1))]
+    ));
+    assert_eq!(s.can_send(), None);
+    assert!(matches!(
+        s.handle(now(5), socket(1, Wire::Closed(Failure::Local)))
+            .as_slice(),
+        [Effect::Open(Id(2))]
+    ));
+    assert!(matches!(
+        s.handle(now(6), socket(2, Wire::Opened)).as_slice(),
+        [Effect::Authenticate(
+            _,
+            ClientFrame::Auth {
+                last_msg_got: Some(22),
+                ..
+            }
+        )]
+    ));
+}
+
+#[test]
+fn signing_in_again_clears_a_permanent_failure() {
+    let mut s = online();
+    s.handle(now(3), socket(1, Wire::Closed(Failure::Remote(Some(1008)))));
+    assert_eq!(s.projection().problem, Some(Code::Protocol));
+    assert!(matches!(
+        s.handle(now(4), exchange(5)).as_slice(),
+        [Effect::Open(Id(2))]
+    ));
+    s.handle(now(5), socket(2, Wire::Opened));
+    s.handle(now(6), socket(2, written()));
+    let accepted = Wire::Frame(ServerFrame::SignedIn(credential("new")));
+    s.handle(now(7), socket(2, accepted));
+    assert!(s.handle(now(7), account(1, "new")).is_empty());
+    s.handle(now(8), socket(2, connected()));
+    assert_eq!(s.can_send(), Some(Id(2)));
 }
 
 #[test]

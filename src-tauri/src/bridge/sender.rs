@@ -1,9 +1,8 @@
-use super::{Channel, Duration, Effect, GameContext, Id, Live};
+use super::{Duration, Effect, GameContext, Id, Live};
 
 #[derive(Default)]
 pub(super) struct Sender {
     pub socket: Option<Id>,
-    pub channels: Vec<Channel>,
     sent: Option<Live>,
     at: Option<Duration>,
     clearing: bool,
@@ -18,23 +17,7 @@ impl Sender {
     }
 
     pub fn lost(&mut self) {
-        self.channels.clear();
         self.clearing = self.sent.is_some();
-    }
-
-    pub fn reply(&mut self, socket: Id, world: &str, mut channels: Vec<Channel>) {
-        if self.socket == Some(socket)
-            && !self.clearing
-            && self
-                .sent
-                .as_ref()
-                .is_some_and(|s| s.snapshot.world == world)
-            && channels.iter().all(|c| c.needs_game_context())
-        {
-            channels.sort();
-            channels.dedup();
-            self.channels = channels;
-        }
     }
 
     pub fn pending_change(&self, live: Option<&Live>) -> Option<Duration> {
