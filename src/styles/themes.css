@@ -1,0 +1,94 @@
+:root[data-theme="fo76-wasteland"] {
+  --tco-accent: #f5cb5b;
+  --tco-accent-dim: #c9a84e;
+  --tco-text: #faf4da;
+  --tco-bg: 10 9 7;
+  --tco-panel-bg: rgb(12 10 8 / 0.985);
+  --tco-panel-head: rgb(18 15 11 / 0.95);
+  --tco-control-bg: rgb(26 22 16 / 0.92);
+  --tco-active-tab-text: #120d00;
+  --tco-input-bg: rgb(10 9 7 / 0.94);
+}
+
+:root[data-theme="vault-tec-green"] {
+  --tco-accent: #18ff62;
+  --tco-accent-dim: #0ea843;
+  --tco-text: #18ff62;
+  --tco-bg: 10 15 10;
+  --tco-panel-bg: rgb(8 12 8 / 0.985);
+  --tco-panel-head: rgb(12 20 12 / 0.95);
+  --tco-control-bg: rgb(16 28 16 / 0.92);
+  --tco-active-tab-text: #001a08;
+  --tco-input-bg: rgb(12 18 12 / 0.94);
+}
+
+:root[data-theme="amber"] {
+  --tco-accent: #ffb000;
+  --tco-accent-dim: #b07000;
+  --tco-text: #ffb000;
+  --tco-bg: 15 10 0;
+  --tco-panel-bg: rgb(14 10 2 / 0.985);
+  --tco-panel-head: rgb(22 15 4 / 0.95);
+  --tco-control-bg: rgb(30 21 6 / 0.92);
+  --tco-active-tab-text: #1a0800;
+  --tco-input-bg: rgb(18 12 0 / 0.94);
+}
+
+:root[data-theme="white"] {
+  --tco-accent: #f0f0f0;
+  --tco-accent-dim: #a0a0a0;
+  --tco-text: #f0f0f0;
+  --tco-bg: 10 10 10;
+  --tco-panel-bg: rgb(10 10 10 / 0.985);
+  --tco-panel-head: rgb(18 18 18 / 0.95);
+  --tco-control-bg: rgb(26 26 26 / 0.92);
+  --tco-active-tab-text: #111111;
+  --tco-input-bg: rgb(12 12 12 / 0.94);
+}
+
+/* WIN-037 & WIN-038: static scanline layer behind content at z-index 0. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent 2px,
+    rgb(0 0 0 / 0.3) 2px,
+    rgb(0 0 0 / 0.3) 3px
+  );
+  background-size: 100% 3px;
+  opacity: var(--tco-scanline);
+}
+
+:root[data-scanlines="off"] body::before,
+:root[data-collapsed="true"] body::before,
+:root[data-collapsed="true"] body::after {
+  display: none;
+}
+
+/* WIN-038: fixed subtle CRT overlay over chat for green and amber themes. */
+:root[data-scanlines="on"][data-theme="vault-tec-green"] [data-chat-root]::after,
+:root[data-scanlines="on"][data-theme="amber"] [data-chat-root]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent 1px,
+    rgb(0 0 0 / 0.06) 1px,
+    rgb(0 0 0 / 0.06) 2px
+  );
+  background-size: 100% 2px;
+}
+
+/* WIN-052: zoom only the chat root; keep settings and setup at native scale. */
+:root[data-chat-scaled="true"] [data-chat-root] {
+  zoom: var(--tco-chat-zoom);
+}

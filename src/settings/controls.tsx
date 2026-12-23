@@ -1,0 +1,411 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import type { Binding, BindingTarget, Key } from '../ipc/types'
+import { useStore } from '../ipc/store'
+import { formatFault, isFault } from './faults'
+import { accelFromEvent, gameReservedWarning, prettyAccel } from './shortcuts'
+
+export function Toggle({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (value: boolean) => void
+}) {
+  const id = useId()
+  return (
+    <div className="tco-row">
+      <label className="tco-toggle" htmlFor={id}>
+        <input
+          id={id}
+          type="checkbox"
+          className="tco-checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={e => onChange(e.target.checked)}
+        />
+        <span>{label}</span>
+      </label>
+    </div>
+  )
+}
+
+export function Slider({
+  label,
+  min,
+  max,
+  step,
+  value,
+  format,
+  onInput,
+  onCommit,
+}: {
+  label: string
+  min: number
+  max: number
+  step: number
+  value: number
+  format: (v: number) => string
+  onInput: (v: number) => void
+  onCommit?: (v: number) => void
+}) {
+  const id = useId()
+  return (
+    <div className="tco-row">
+      <label className="tco-lbl" htmlFor={id}>{label}</label>
+      <div className="tco-line">
+        <input
+          id={id}
+          type="range"
+          className="tco-range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={e => onInput(Number(e.target.value))}
+          onPointerUp={e => onCommit?.(Number((e.target as HTMLInputElement).value))}
+          onKeyUp={e => onCommit?.(Number((e.target as HTMLInputElement).value))}
+        />
+        <span className="tco-val" aria-live="polite">{format(value)}</span>
+      </div>
+    </div>
+  )
+}
+
+export function SelectPopover<T extends string>({
+  label,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  ariaLabel: string
+  value: T
+  options: readonly { id: T, label: string }[]
+  onChange: (id: T) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const listId = useId()
+  const labelId = useId()
+
+  const selectedLabel = options.find(opt => opt.id === value)?.label ?? value
+
+  useEffect(() => {
+    if (!open) return
+    const index = Math.max(0, options.findIndex(opt => opt.id === value))
+    optionRefs.current[index]?.focus()
+  }, [open, options, value])
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    return () => window.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
+
+  function close(focusButton: boolean) {
+    setOpen(false)
+    if (focusButton) buttonRef.current?.focus()
+  }
+
+  return (
+    <div className="tco-row" ref={rootRef}>
+      <span className="tco-lbl" id={labelId}>{label}</span>
+      <div
+        className="tco-select"
+        onKeyDown={e => {
+          if (!open) return
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            close(true)
+          } else if (e.key === 'Tab') {
+            close(false)
+          } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+            e.preventDefault()
+            const current = optionRefs.current.findIndex(el => el === document.activeElement)
+            const next = e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? options.length - 1
+                : (current + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+            optionRefs.current[next]?.focus()
+          }
+        }}
+        onBlur={e => {
+          if (!rootRef.current?.contains(e.relatedTarget as Node | null)) setOpen(false)
+        }}
+      >
+        <button
+          ref={buttonRef}
+          type="button"
+          className="tco-select-btn"
+          aria-label={ariaLabel}
+          aria-labelledby={labelId}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen(v => !v)}
+          onKeyDown={e => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault()
+              e.stopPropagation()
+              setOpen(true)
+            }
+          }}
+        >
+          <span>{selectedLabel}</span>
+          <span className="tco-select-caret" aria-hidden="true">▾</span>
+        </button>
+        {open && (
+          <div id={listId} role="listbox" aria-label={ariaLabel} className="tco-select-pop">
+            {options.map((opt, index) => (
+              <button
+                key={opt.id}
+                ref={el => { optionRefs.current[index] = el }}
+                type="button"
+                role="option"
+                aria-selected={opt.id === value}
+                className={opt.id === value ? 'tco-select-item active' : 'tco-select-item'}
+                onClick={() => {
+                  onChange(opt.id)
+                  close(true)
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function ShortcutButton({
+  target,
+  label,
+  keybind,
+  status,
+  onCommit,
+}: {
+  target: BindingTarget
+  label: string
+  keybind: string
+  status?: Key['status']
+  onCommit: (binding: Binding) => Promise<void> | void
+}) {
+  const store = useStore()
+  const [listening, setListening] = useState(false)
+  const [pendingWarning, setPendingWarning] = useState<{ accel: string, message: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const listeningRef = useRef(false)
+
+  useEffect(() => {
+    listeningRef.current = listening
+  }, [listening])
+
+  useEffect(() => {
+    return () => {
+      if (listeningRef.current) {
+        void store.call('binding', { kind: 'cancel' }).catch(() => {})
+      }
+    }
+  }, [store])
+
+  async function startCapture() {
+    setError(null)
+    setPendingWarning(null)
+    try {
+      await store.call('binding', { kind: 'begin', action: target })
+      setListening(true)
+    } catch (err) {
+      setError(formatFault(err))
+    }
+  }
+
+  function cancelCapture() {
+    if (!listening) return
+    setListening(false)
+    void store.call('binding', { kind: 'cancel' }).catch(() => {})
+  }
+
+  async function submitBinding(accel: string, accepted: boolean) {
+    setError(null)
+    setPendingWarning(null)
+    try {
+      await onCommit({ action: target, keybind: accel, accepted })
+    } catch (err) {
+      if (isFault(err) && err.code === 'warning' && !accepted) {
+        const message = gameReservedWarning(accel) ?? formatFault(err)
+        setPendingWarning({ accel, message })
+      } else {
+        setError(formatFault(err))
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (!listening) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') {
+        setListening(false)
+        void submitBinding('', false)
+        return
+      }
+      const accel = accelFromEvent(e)
+      if (!accel) return
+      setListening(false)
+      const warning = gameReservedWarning(accel)
+      if (warning) {
+        void store.call('binding', { kind: 'cancel' }).catch(() => {})
+        setPendingWarning({ accel, message: warning })
+        return
+      }
+      void submitBinding(accel, false)
+    }
+    const onBlur = () => {
+      setListening(false)
+      void store.call('binding', { kind: 'cancel' }).catch(() => {})
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [listening])
+
+  return (
+    <div className="tco-kbblock">
+      <div className="tco-kbrow">
+        <span className="tco-kb-lbl">
+          {label}
+          {status && status !== 'active' && (
+            <span className={`tco-badge tco-badge-${status}`}>{status}</span>
+          )}
+        </span>
+        <button
+          ref={buttonRef}
+          type="button"
+          className={listening ? 'tco-kbbtn listening' : 'tco-kbbtn'}
+          aria-label={`${label} shortcut: ${listening ? 'listening for key' : prettyAccel(keybind)}`}
+          aria-pressed={listening}
+          onClick={() => (listening ? cancelCapture() : void startCapture())}
+        >
+          {listening ? 'Press keys or Esc to clear…' : prettyAccel(keybind)}
+        </button>
+      </div>
+      {pendingWarning && (
+        <div className="tco-inline-warn" role="alert">
+          <p>{pendingWarning.message}</p>
+          <div className="tco-inline-actions">
+            <button
+              type="button"
+              className="tco-btn"
+              onClick={() => void submitBinding(pendingWarning.accel, true)}
+            >
+              Bind anyway
+            </button>
+            <button
+              type="button"
+              className="tco-btn"
+              onClick={() => {
+                setPendingWarning(null)
+                buttonRef.current?.focus()
+              }}
+            >
+              Keep previous
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <div className="tco-inline-err" role="alert">{error}</div>}
+    </div>
+  )
+}
+
+export function ChipInput({
+  label,
+  placeholder,
+  values,
+  caseInsensitive,
+  onChange,
+}: {
+  label: string
+  placeholder: string
+  values: string[]
+  caseInsensitive?: boolean
+  onChange: (next: string[]) => void
+}) {
+  const [draft, setDraft] = useState('')
+  const id = useId()
+
+  function addDraft(): boolean {
+    const trimmed = draft.trim()
+    if (!trimmed) {
+      setDraft('')
+      return false
+    }
+    const exists = values.some(item =>
+      caseInsensitive ? item.toLowerCase() === trimmed.toLowerCase() : item === trimmed,
+    )
+    setDraft('')
+    if (exists) return false
+    onChange([...values, trimmed])
+    return true
+  }
+
+  return (
+    <div className="tco-row">
+      <label className="tco-lbl" htmlFor={id}>{label}</label>
+      <div className="tco-chips">
+        {values.map(item => (
+          <span key={item} className="tco-chip">
+            <span>{item}</span>
+            <button
+              type="button"
+              className="tco-chip-x"
+              aria-label={`Remove ${item}`}
+              onClick={() => onChange(values.filter(v => v !== item))}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        <input
+          id={id}
+          type="text"
+          className="tco-chipinput"
+          value={draft}
+          placeholder={placeholder}
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === 'Tab') {
+              if (draft.trim()) {
+                e.preventDefault()
+                addDraft()
+              }
+            } else if (e.key === 'Backspace' && draft === '' && values.length > 0) {
+              onChange(values.slice(0, -1))
+            }
+          }}
+        />
+      </div>
+    </div>
+  )
+}
