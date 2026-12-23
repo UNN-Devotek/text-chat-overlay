@@ -25,7 +25,8 @@ function Status() {
   return <>
     <button ref={button} type="button" className="header-button" aria-label="Connection status"
       aria-expanded={at !== null} onPointerEnter={open} onPointerLeave={close} onFocus={open} onBlur={close}
-      onClick={open}>{session.phase === 'connected' ? '● Live' : '● Offline'}</button>
+      onClick={open}>
+      ●<span className="status-text"> {session.phase === 'connected' ? 'Live' : 'Offline'}</span></button>
     {pinned && live && <span className="server-count" title={observed}>{count} Server</span>}
     {at && (
       <Popup at={at} layer="popup" role="tooltip" label="Connection status" className="status-popup"
