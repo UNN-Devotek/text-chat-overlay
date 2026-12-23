@@ -114,7 +114,7 @@ Automatic eligibility must follow this order. No backend role or command may ove
 ## Sampling budget
 
 - Start one worker immediately. Stop each pass at first hit. On Linux finish the pass, because launchers match before the game and input grab evidence needs all processes. Report the game before launchers. Space passes by at least 2500 ms. Skip busy ticks without catch-up.
-- Limit passes to 32768 entries and 250 ms checked between calls. Blocking calls can overrun these target budgets. Costs are unmeasured.
+- Limit passes to 32768 entries, 8 MiB of command lines and 250 ms checked between calls. Blocking calls can overrun these target budgets. Costs are unmeasured.
 - Return errors for exhaustion or unavailable process lists. Apply LIFE-013.
 
 | Host | Presence implementation | Focus implementation |
