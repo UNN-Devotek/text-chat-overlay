@@ -155,6 +155,15 @@ L, T, R, B = rect(overlay_window()); drag((R - 2, B - 2), (R + 60, B + 40)); sta
 note = subprocess.Popen(["notepad.exe"]); time.sleep(4); state("another app in front"); shot("other-app"); game_log("another app")
 key(0x2D); state("Insert in another app"); subprocess.run(["taskkill", "/F", "/IM", "notepad.exe"], capture_output=True)
 time.sleep(1); click(*out); time.sleep(1); state("back in the game")
+key(0x2D, 1.5); L, T, R, B = rect(overlay_window()); click(L + 330, T + 12, 0.1); click(L + 330, T + 12, 2); state("maximized"); shot("maximized")
+key(0x24, 1.5); state("settings on the maximized window"); key(0x1B, 1.5); state("settings closed on the maximized window")
+drag((330, 12), (430, 112)); state("dragged from maximized"); key(0x1B); state("Escape after maximized")
+for turn in (1, 2):
+    before = tail_log().read_text(errors="replace").count("page ready"); start = time.time()
+    subprocess.run(["powershell", "-c", "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -like '*--type=renderer*' -and $_.CommandLine -like '*text-chat-overlay*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"])
+    while time.time() - start < 30 and tail_log().read_text(errors="replace").count("page ready") == before: time.sleep(0.1)
+    say(f"page crash {turn}: page ready {before} -> {tail_log().read_text(errors='replace').count('page ready')} after {time.time() - start:.1f}s")
+shot("after-crash")
 subprocess.run([str(exe)]); time.sleep(2); state("second launch"); shot("second-launch")
 click(*out); state("game again")
 data = json.loads(token_file.read_text()); mine = data["tokens"][str(number)]

@@ -41,7 +41,7 @@ def shot(label):
         Image.frombuffer("RGBA", (int(meta["width"]), int(meta["height"])), b"".join(chunks), "raw", "BGRA", int(meta["stride"]), 1).convert("RGB").save(path)
     except Exception as e: say("no screenshot:", type(e).__name__, str(e)[:200])
 sys.path.insert(0, "/tmp/proto")
-CODES = {"slash": 53, "Escape": 1, "Return": 28, "space": 57, "Home": 102, "Insert": 110, "Delete": 111,
+CODES = {"slash": 53, **{c: 2 + i for i, c in enumerate("1234567890")}, "Escape": 1, "Return": 28, "space": 57, "Home": 102, "Insert": 110, "Delete": 111,
          **{c: 16 + i for i, c in enumerate("qwertyuiop")}, **{c: 30 + i for i, c in enumerate("asdfghjkl")}, **{c: 44 + i for i, c in enumerate("zxcvbnm")}}
 class Input:
     """Input at the compositor, like a real keyboard and mouse."""
@@ -89,7 +89,7 @@ def wait_log(text, limit=40):
         time.sleep(0.3)
     say("NOT IN LOG:", text)
 say("session", {k: os.environ.get(k) for k in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE")}, run("kwin_wayland", "--version"))
-env = dict(os.environ, TCO_MOCK_ACCESS_CODE="trial-access-code", TCO_MOCK_TOKEN_KEY=KEY, TCO_MOCK_BOT_INTERVAL_S="0" if os.environ.get("TRIAL_PART") == "collapse" else "4", TCO_MOCK_SIMULATE_PEERS="true",
+env = dict(os.environ, TCO_MOCK_ACCESS_CODE="trial-access-code", TCO_MOCK_TOKEN_KEY=KEY, TCO_MOCK_BOT_INTERVAL_S="0", TCO_MOCK_SIMULATE_PEERS="true",
            TCO_MOCK_TLS_CERT=str(ROOT / "tests/relay/tls/localhost.pem"), TCO_MOCK_TLS_KEY=str(ROOT / "tests/relay/tls/localhost.key"))
 relay_exe = next(p for p in (ROOT / "tests/relay/target/debug").glob("*relay*") if p.is_file() and os.access(p, os.X_OK) and p.suffix == "")
 relay = subprocess.Popen([relay_exe], env=env, stdout=open(OUT / "relay.log", "w"), stderr=subprocess.STDOUT); time.sleep(1)
@@ -159,6 +159,15 @@ L, T, R, B = corner(); drag((L + 1, (T + B) // 2), (L - 49, (T + B) // 2)); move
 key("Escape"); expect("Escape after resize", GAMEWIN, True)
 other = subprocess.Popen([sys.executable, "-c", "import tkinter as t; r=t.Tk(className='other'); r.title('Other'); r.geometry('500x400+600+300'); r.mainloop()"]); time.sleep(3)
 run("xdotool", "search", "--name", "^Other$", "windowactivate"); time.sleep(3); expect("another app in front", "Other", False); other.kill(); time.sleep(0.6)
+say("## page crash")
+def ready(count, limit):
+    end = time.time() + limit
+    while time.time() < end and LOG.read_text().count("page ready") < count: time.sleep(0.1)
+    return LOG.read_text().count("page ready")
+def crash(label, limit):
+    global bad; before = ready(0, 0); start = time.time(); pid = run("pgrep", "-P", str(overlay.pid), "-f", "WebKitWebProces[s]"); subprocess.run(["kill", "-9", *pid.split()]); got = ready(before + 1, limit); ok = got == before + 1; bad += not ok
+    say("  ok  " if ok else "  WRONG", label, "pid", pid, "page ready", before, "->", got, f"after {time.time() - start:.1f}s")
+crash("the page returns after a crash", 15); crash("the page returns after a second crash", 20); shot("after-crash")
 say("## back in the game"); key("Insert", 1.0); expect("Insert right after the return", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
 subprocess.run([exe], timeout=20); time.sleep(2); expect("second launch", OVERLAY, True); say("WRONG count:", bad)
 data = json.loads(token_file.read_text()); mine = data["tokens"][str(number)]
