@@ -307,6 +307,7 @@ Accept only log targets starting with the application crate name. Use one `diagn
 
 Drive pure reducers with monotonic time, wall-clock skew, jitter and scripted samples. Check effect order and stale completions. Exercise concurrent replacements in disposable roots. Pass parsed snapshots to the bridge cursor.
 
+- `src/ipc/backend.ts` is the only frontend module that calls Tauri. `npm run dev` serves `/dev/` with an in-browser replacement of the Rust process. It is not part of a build.
 - Dev-only `loopback-relay` embeds `wss://localhost:18443`, loopback sign-in and test CA. Use `compile_error!` with Prod. Reject releases containing the CA. No runtime override.
 - Test framing, Pong, playback, ambiguous writes, sign-in and renewal with synthetic accounts.
 

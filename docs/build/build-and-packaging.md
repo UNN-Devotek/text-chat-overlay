@@ -46,13 +46,25 @@ Use `build.beforeBuildCommand` for the locked frontend build and `build.frontend
 | Channel | Rust host selection | Identity and distribution |
 | --- | --- | --- |
 | Prod | `wss://relay.fo76.chat`, compiled in per the [API contract](../api/backend-api-spec.md). | Identifier `text-chat-overlay` without a domain, name `Text Chat Overlay`, package `text-chat-overlay`. Public stable versions only. |
-| Dev | Not set. | Append `.dev`, ` Dev` and `-dev`. Use a separate [token file](../auth/auth-and-token-storage.md#locate-the-file). Use `X.Y.Z-dev.YYYYMMDDhhmmss` UTC. Internal use only. Never published. |
+| Dev | [Build variable](#build-variables) `TCO_DEV_RELAY_URL`. | Append `.dev`, ` Dev` and `-dev`. Use a separate [token file](../auth/auth-and-token-storage.md#locate-the-file). Use `X.Y.Z-dev.YYYYMMDDhhmmss` UTC. Internal use only. Never published. |
 
 The first public release is 1.0.0 for the overlay and for the bridge mod.
 
 Dev and Prod must be installable side by side. A Dev build without a relay URL must build and run without connecting and must show "Dev backend not configured". It must never fall back to Prod. Rust owns routing. The UI must display the same version as Rust. Use one stamp per coordinated build. Keep the full prerelease string in application metadata and filenames even where native version fields require numeric components.
 
 Separate settings, logs, webview storage, credentials, single-instance locks, shortcuts, autostart and package registration by identity. Installers must never migrate Electron data. Portable builds must also distinguish edition and canonical folder. Follow [authentication storage](../auth/auth-and-token-storage.md) for credential ownership. Never copy tokens into release assets.
+
+### Build variables
+
+| Variable | Rule | Used by |
+| --- | --- | --- |
+| `TCO_DEV_RELAY_URL` | `wss://` host with an optional port and no path. Empty means not configured. | Dev only |
+| `TCO_DEV_SIGN_IN_URL` | `https://` page without credentials, query or fragment. Empty hides **Sign in**. | Dev only |
+| `TCO_STAMP` | UTC time of a coordinated build as `YYYYMMDDhhmmss`. Default: the current time. | Dev packages |
+
+- The Rust build compiles the addresses in and fails on an invalid value or on the Prod host. The error names the variable, never its value. The running overlay reads no address from its environment.
+- Prod ignores both addresses. `loopback-relay` replaces them with the local mock relay.
+- `npm run package` also reads the variables from an uncommitted `.env` file. `.env.example` lists the names. CI reads the addresses from repository secrets.
 
 ### Icon
 
@@ -110,8 +122,8 @@ On Steam Deck use the native AppImage in Desktop Mode. It has no [test system](.
 
 ## CI and release gates
 
-1. **Check** locked dependencies, strict TypeScript, lint, Rust formatting, Clippy with warnings denied, unit tests and archive contract tests. Cache package downloads and Cargo dependencies by OS, target, toolchain and lockfiles. Never cache signing material or reuse signed outputs across versions.
-2. **Build** on native Windows x64 and Ubuntu 22.04 x64 in parallel. Run Linux launch checks under a virtual display. Keep CI artifacts for 90 days as in the source workflows. Anyone signed in to GitHub can download them, so they must contain no credentials. Restrict signing and publication to authorized production jobs. Verify channel, version and target before promotion. Reject any Prod artifact that contains the `loopback-relay` test certificate or the `probe` command.
+1. **Check** every pull request and `main`: locked dependencies, strict TypeScript, lint, Rust formatting, Clippy with warnings denied, unit tests and archive contract tests. Cache package downloads and Cargo dependencies by OS, target, toolchain and lockfiles. Never cache signing material or reuse signed outputs across versions.
+2. **Build** Dev packages after each merge to `main` and either channel on request, on native Windows x64 and Ubuntu 22.04 x64 in parallel. Run Linux launch checks under a virtual display. Keep CI artifacts for 90 days as in the source workflows. Anyone signed in to GitHub can download them, so they must contain no credentials. Restrict signing and publication to authorized production jobs. Verify channel, version and target before promotion. Reject any Prod artifact that contains the `loopback-relay` test certificate or the `probe` command.
 3. **Sign and verify** using the existing Azure Trusted Signing account with a separate CI identity limited to this repository. Sign through `bundle.windows.signCommand`. Pass `%1` to a wrapper invoking Microsoft's signing client with SHA-256 and a trusted timestamp. Use the same wrapper for portable. Verify installed binary, uninstaller, setup and portable with `Get-AuthenticodeSignature`, status `Valid` and expected publisher. No subsequent binary edits.
 4. **Smoke test** the packaged outputs in disposable profiles. Install, launch, upgrade and uninstall setup with Electron present. Launch portable independently. Check fresh Rust startup and UI-ready evidence after 15 seconds, process health, absence of fatal errors and correct profile paths. Exercise both Linux formats and the no-FUSE path. Fail on missing evidence. Remove only test-owned state.
 5. **Scan** final production setup and portable EXEs separately. Require completed VirusTotal results with zero malicious and at most three suspicious verdicts. Poll every 15 seconds for up to 720 seconds. Fail closed on errors, missing results or timeout. Bind scan and launch receipts to SHA-256.

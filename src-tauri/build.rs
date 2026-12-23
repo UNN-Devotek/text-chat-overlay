@@ -1,6 +1,36 @@
 fn main() {
+    check_dev_url("TCO_DEV_RELAY_URL", "wss://", false);
+    check_dev_url("TCO_DEV_SIGN_IN_URL", "https://", true);
     #[cfg(feature = "desktop")]
     desktop();
+}
+
+fn check_dev_url(name: &str, scheme: &str, path_allowed: bool) {
+    println!("cargo:rerun-if-env-changed={name}");
+    let url = std::env::var(name).unwrap_or_default();
+    if url.is_empty() {
+        return;
+    }
+    // The value stays out of the message because CI logs are public.
+    let rest = url
+        .strip_prefix(scheme)
+        .unwrap_or_else(|| panic!("{name} must start with {scheme}"));
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = authority.split(':').next().unwrap_or_default();
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    assert!(!host.is_empty(), "{name} must name a host");
+    assert!(
+        host != "relay.fo76.chat",
+        "{name} must not name the Prod relay"
+    );
+    assert!(
+        path_allowed || path.is_empty(),
+        "{name} must not have a path"
+    );
+    assert!(
+        !url.contains(|c: char| c.is_whitespace() || "@?#\\".contains(c)),
+        "{name} must have no credentials, query or fragment"
+    );
 }
 
 #[cfg(feature = "desktop")]

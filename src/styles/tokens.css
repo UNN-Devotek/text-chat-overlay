@@ -1,0 +1,10 @@
+:root {
+  --tco-accent: #c8a840;
+  --tco-accent-dim: #8a7430;
+  --tco-text: #e8e0c8;
+  --tco-bg: 12 14 10;
+  --tco-chrome-alpha: 0.9;
+  --tco-text-alpha: 1;
+  --tco-font: system-ui, sans-serif;
+  --tco-scanline: 0.08;
+}

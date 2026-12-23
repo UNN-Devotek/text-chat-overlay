@@ -44,7 +44,7 @@ The [current protocol](../api/backend-api-spec.md) registers players only throug
 | Channel | Sign-in page |
 | --- | --- |
 | Prod | Not set |
-| Dev | Not set |
+| Dev | Build variable `TCO_DEV_SIGN_IN_URL` |
 
 The address is fixed at compile time. A build without an address has no **Sign in** button and offers only accounts of the mod.
 
