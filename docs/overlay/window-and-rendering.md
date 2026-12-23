@@ -291,7 +291,7 @@ A failure limited to Linux NVIDIA uses the opaque theme on that stack.
 ## Acceptance tests
 
 - WIN-039 must schedule no timer or animation frame for decoration while the overlay is idle, shown or hidden.
-- WIN-040 must preserve rich input selection and undo history across all six commands. Use an editor-owned menu if filtering fails. WebKitGTK binds no keys to the history, so on Linux the page must handle Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y in text fields.
+- WIN-040 must preserve rich input selection and undo history across all six commands. Use an editor-owned menu if filtering fails. WebKitGTK binds no keys to the history, so on Linux the page must handle Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y in text fields. Undo and Redo must change only the focused field, and must never restore a sent message or the text of another conversation.
 
 ## References
 

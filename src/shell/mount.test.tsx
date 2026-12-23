@@ -22,34 +22,32 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const composer = (channel = 'Global') => screen.getByRole('textbox', { name: `Message to ${channel}` })
 const calls = (command: string) =>
   vi.mocked(fake.backend.call).mock.calls.filter(([name]) => name === command).map(([, input]) => input)
 
 test('Enter sends once, clears the composer and leaves the focus to Rust', async () => {
   const user = userEvent.setup()
-  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
-  await user.type(composer, 'hello{Enter}')
-  await waitFor(() => expect(composer).toHaveProperty('value', ''))
+  await user.type(composer(), 'hello{Enter}')
+  await waitFor(() => expect(composer()).toHaveProperty('value', ''))
   expect(calls('submit')).toMatchObject([{ text: 'hello', view: { kind: 'channel', id: 1 } }])
   expect(calls('surface')).toEqual([])
 })
 
 test('only the body of a channel command counts towards the limit', async () => {
   const user = userEvent.setup()
-  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
   const text = `/g ${'a'.repeat(300)}`
-  await act(async () => { fireEvent.input(composer, { target: { value: text } }) })
+  await act(async () => { fireEvent.input(composer(), { target: { value: text } }) })
   expect(screen.getByText('300/300')).toBeTruthy()
-  await user.type(composer, '{Enter}')
+  await user.type(composer(), '{Enter}')
   expect(calls('submit')).toMatchObject([{ text }])
-  await waitFor(() => expect(composer).toHaveProperty('value', ''))
+  await waitFor(() => expect(composer()).toHaveProperty('value', ''))
 })
 
 test('Enter completes a suggestion instead of sending', async () => {
   const user = userEvent.setup()
-  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
-  await user.type(composer, '/hid{Enter}')
-  expect(composer).toHaveProperty('value', '/hide ')
+  await user.type(composer(), '/hid{Enter}')
+  expect(composer()).toHaveProperty('value', '/hide ')
   expect(calls('submit')).toEqual([])
 })
 
@@ -57,10 +55,9 @@ test('a rejected message stays in the composer and shows the reason', async () =
   const user = userEvent.setup()
   await act(async () => fake.set('session', { phase: 'backoff', problem: 'transport' }))
   await act(async () => fake.set('chat', { view: { kind: 'channel', id: 5 } }))
-  const composer = screen.getByRole('textbox', { name: 'Message to Clan' })
-  await user.type(composer, 'hello{Enter}')
+  await user.type(composer('Clan'), 'hello{Enter}')
   await waitFor(() => expect(calls('submit')).toHaveLength(1))
-  expect(composer).toHaveProperty('value', 'hello')
+  expect(composer('Clan')).toHaveProperty('value', 'hello')
   expect(screen.getByRole('status').textContent).not.toBe('')
 })
 
@@ -89,7 +86,7 @@ test('a panel gives the focus to the composer when its opener is gone', async ()
   await user.click(screen.getByRole('button', { name: 'Account' }))
   await act(async () => fake.set('account', { status: 'ready', selected: { source: 'mod', id: '42' } }))
   await user.keyboard('{Escape}')
-  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message to Global' }))
+  expect(document.activeElement).toBe(composer())
 })
 
 test('relay text never becomes markup', async () => {
@@ -125,11 +122,28 @@ test('the keys of the edit history work only in text fields', async () => {
   Object.assign(document, { execCommand: command })
   fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
   expect(command).not.toHaveBeenCalled()
-  screen.getByRole('textbox', { name: 'Message to Global' }).focus()
+  composer().focus()
   fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true })
   fireEvent.keyDown(document.activeElement!, { key: 'Z', ctrlKey: true, shiftKey: true })
   expect(command.mock.calls).toEqual([['undo'], ['redo']])
   Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('a field never brings back the text of another conversation or changes another field', async () => {
+  const user = userEvent.setup()
+  await user.type(composer(), 'draft')
+  const global = composer()
+  await act(async () => fake.set('chat', { view: { kind: 'channel', id: 3 } }))
+  expect(global.isConnected).toBe(false)
+  expect(document.activeElement).toBe(composer('Trade'))
+  await act(async () => fake.set('chat', { view: { kind: 'channel', id: 1 } }))
+  expect(composer()).toHaveProperty('value', 'draft')
+
+  const undo = () => fireEvent(composer(), new InputEvent('beforeinput', { inputType: 'historyUndo', bubbles: true, cancelable: true }))
+  expect(undo()).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Emoji' }))
+  expect(document.activeElement).not.toBe(composer())
+  expect(undo()).toBe(false)
 })
 
 test('Escape closes the open menu before it leaves the composer', async () => {
@@ -138,7 +152,7 @@ test('Escape closes the open menu before it leaves the composer', async () => {
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('menu')).toBeNull()
   expect(calls('surface')).toEqual([])
-  await user.click(screen.getByRole('textbox', { name: 'Message to Global' }))
+  await user.click(composer())
   await user.keyboard('{Escape}')
   expect(calls('surface')).toEqual([{ kind: 'returnFocus' }])
 })

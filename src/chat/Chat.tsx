@@ -85,7 +85,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
           <JumpToMention navigate={navigate} />
           {notice}
           {(view.kind === 'channel' || view.kind === 'whisper') && (
-            <Composer ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />
+            <Composer key={generation} ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />
           )}
           {readOnly && <p className="read-only">Combined feed. Choose a channel to send.</p>}
         </div>

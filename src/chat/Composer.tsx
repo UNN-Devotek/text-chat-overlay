@@ -1,5 +1,5 @@
 import {
-  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref,
+  useCallback, useEffect, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent, type Ref,
 } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import type { Submission, View } from '../ipc/types'
@@ -8,7 +8,7 @@ import type { Anchor } from '../shell/Popup'
 import { useShell } from '../shell/surface'
 import { NAMES, blockedReason, channelColor, layoutOf, limitOf } from './channels'
 import { readable, usePalette } from './contrast'
-import { useDraft, useDrafts } from './drafts'
+import { keyOf, useDraft, useDrafts } from './drafts'
 import { emojisIn } from './emoji'
 import { EmojiPicker } from './EmojiPicker'
 import { tint } from './FeedRow'
@@ -73,22 +73,29 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel
   const blocked = blockedReason(attempted, { build, window: running, bridge, session })
 
-  // Undo must never bring back the text of another conversation.
-  useLayoutEffect(() => {
-    input.current!.value = '\n'
-    input.current!.value = ''
-    setSuggestion(null)
-  }, [view])
-
-  // Runs before the browser paints, and writes only text that did not come from this input.
+  // The browser can bring back every text that an element has had. So each conversation, and each text
+  // that the player did not type, gets a new element.
+  const [writes, rewrite] = useReducer((count: number) => count + 1, 0)
+  const filled = useRef<HTMLTextAreaElement>(null)
+  const focused = useRef(false)
+  const attach = useCallback((element: HTMLTextAreaElement) => {
+    input.current = element
+    return () => { focused.current = document.activeElement === element }
+  }, [])
   useLayoutEffect(() => {
     const element = input.current!
-    if (element.value !== text) {
+    if (element !== filled.current) {
+      filled.current = element
       element.value = text
       element.setSelectionRange(text.length, text.length)
+      if (focused.current) element.focus({ preventScroll: true })
+      setSuggestion(null)
+    } else if (element.value !== text) {
+      rewrite()
+      return
     }
     fitHeight(element)
-  }, [text, view])
+  }, [text, view, writes])
 
   // A hidden window has no width, and each width wraps the text differently.
   useEffect(() => {
@@ -169,7 +176,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
       {blocked && <div className="blocked">{blocked}</div>}
       <div className="composer-line">
         <span className="prompt" aria-hidden="true">&gt;</span>
-        <textarea ref={input} data-composer="" className={redirected ? 'tint' : undefined} style={tint(color)} rows={1}
+        <textarea key={`${keyOf(view)} ${writes}`} ref={attach} data-composer="" className={redirected ? 'tint' : undefined} style={tint(color)} rows={1}
           aria-label={`Message to ${view.kind === 'whisper' ? visibleName(view.peer) : NAMES[home]}`} disabled={!signedIn}
           placeholder={signedIn ? 'Type a message...' : canSignIn ? 'Sign in to chat.' : 'No account selected.'} defaultValue=""
           onInput={event => {
