@@ -89,6 +89,7 @@ class TextChatServerBridge extends MovieClip {
         var owner = manager;
         var callback:Dynamic = function(event:Dynamic):Void {
             if (disposed || manager != owner) return;
+            // GetDataFromClient can return an older cache here and re-enter native dispatch.
             var provider = field(event, "fromClient");
             if (provider == null) provider = field(event, "target");
             if (provider == null || field(provider, "dataReady") == null) return;
@@ -133,6 +134,7 @@ class TextChatServerBridge extends MovieClip {
             provider = owner.GetDataFromClient(key);
             if (disposed || manager != owner) return;
             for (entry in pushes) if (entry.key == key && provider != entry.provider) {
+                // The getter's older cache is not fresh evidence, even after the push expires.
                 if (observedAt - entry.at >= 30000) { state.readProblem(key); return; }
                 provider = entry.provider;
                 observedAt = entry.at;
@@ -198,12 +200,13 @@ class TextChatServerBridge extends MovieClip {
         try {
             if (now >= nextWorld) {
                 nextWorld = now + 2000;
-                if (competingMod()) { api = null; shutdown(); return; }
+                if (!textChatServerBridgeMarker && competingMod()) return;
                 textChatServerBridgeMarker = true;
                 world(now);
                 if (disposed) return;
                 sampled = true;
             }
+            if (!textChatServerBridgeMarker) return;
             if (api == null && now >= nextProvider) {
                 nextProvider = now + 5000;
                 var discovered = TextChatBridgeStorage.discover(this, ENVIRONMENT);

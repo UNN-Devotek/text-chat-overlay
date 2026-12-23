@@ -19,9 +19,9 @@ class BridgePackageTests(unittest.TestCase):
                     self.assertIsNone(archive.testzip())
                     self.assertEqual(archive.namelist(), [package.ARCHIVE, "INSTALL.txt"])
                     self.assertIn(b"\nTextChatServerBridge\n", archive.read("INSTALL.txt"))
-                if channel == "dev":
-                    with self.assertRaisesRegex(ValueError, "channel"):
-                        package.validate_zip(path, "prod")
+                other = "prod" if channel == "dev" else "dev"
+                with self.assertRaisesRegex(ValueError, "channel"):
+                    package.validate_zip(path, other)
 
     def test_background_child(self):
         source = (package.ROOT / "TextChatServerBridge.hx").read_text()

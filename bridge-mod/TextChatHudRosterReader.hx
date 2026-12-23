@@ -11,6 +11,7 @@ class TextChatHudRosterReader {
     }
     public static function cleanName(name:String):String {
         name = name.split("~").join(" ").split("\r").join(" ").split("\n").join(" ");
+        // A NUL literal must not enter the SWF string pool.
         name = name.split("\\u0000").join("").split("u0000").join("");
         var clean = "";
         for (i in 0...name.length) if (name.charCodeAt(i) >= 32 && name.charCodeAt(i) != 127) clean += name.charAt(i);

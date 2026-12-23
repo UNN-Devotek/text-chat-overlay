@@ -2,6 +2,8 @@ private typedef TextChatList = {names:Array<String>, at:Float};
 
 class TextChatBridgeExport {
     public static inline var VERSION:String = "1.0.0";
+    // Leaves time to write, read and relay the document before its 30-second deadline.
+    static inline var SIDE_LIST_LIMIT:Float = 24000;
     public var sequence(default, null):Int = 0;
     public var observationSequence(default, null):Int = 0;
     public var lastSuccess(default, null):Bool = false;
@@ -11,6 +13,7 @@ class TextChatBridgeExport {
     var lastSaved:Float = -5000;
     var lastKey:String = "";
     var lastSavedObservationSequence:Int = 0;
+    var activeSaves:Int = 0;
     var lastObservation:String = "";
     var world:String = "";
     var ownName:String = "";
@@ -47,8 +50,8 @@ class TextChatBridgeExport {
     }
 
     function recordObservation(now:Float, provider:String):Void {
-        if (nearby != null && now - nearby.at >= 30000) nearby = null;
-        if (party != null && now - party.at >= 30000) party = null;
+        if (expired(nearby, now)) nearby = null;
+        if (expired(party, now)) party = null;
         if (nearby != null && tooLarge(now, provider)) nearby = null;
         if (party != null && nearby == null && tooLarge(now, provider)) party = null;
         var observation = haxe.Json.stringify([world, ownName, server, party, nearby]);
@@ -57,6 +60,8 @@ class TextChatBridgeExport {
             lastObservation = observation;
         }
     }
+
+    static function expired(list:TextChatList, now:Float):Bool return list != null && now - list.at >= SIDE_LIST_LIMIT;
 
     function tooLarge(now:Float, provider:String):Bool {
         var changed = haxe.Json.stringify([world, ownName, server, party, nearby]) != lastObservation;
@@ -84,20 +89,21 @@ class TextChatBridgeExport {
     }
 
     function writeKey(mode:String, fresh:Bool):String {
-        return fresh ? haxe.Json.stringify([mode, world, ownName, server.names, party == null ? null : party.names])
+        return fresh ? haxe.Json.stringify([mode, world, ownName, server.names, party == null ? null : party.names, nearby == null])
             : "inactive:" + world;
     }
 
     public function heartbeat(now:Float, provider:String, save:String->Bool):Bool {
         if (world == "" || now - lastAttempt < 1000) return false;
-        if (!holding && server != null && now - server.at < 30000 && now - oldest() >= 30000)
-            recordObservation(now, provider);
-        var fresh = server != null && now - oldest() < 30000;
+        var fresh = server != null && now - server.at < 30000;
+        if (fresh && (expired(party, now) || expired(nearby, now))) recordObservation(now, provider);
         // The cursor can hold only an observation previously published as active.
         var pinned = fresh && holding && observationSequence > lastSavedObservationSequence;
         var mode = !fresh ? "inactive" : holding && !pinned ? "holding" : "active";
         var key = writeKey(mode, fresh);
-        if (key == lastKey && now - lastSaved < 5000 && !pinned) return false;
+        // The reader accepts a movie only after its second active write.
+        var confirming = mode == "active" && activeSaves == 1;
+        if (key == lastKey && now - lastSaved < 5000 && !pinned && !confirming) return false;
         var document = encode(now, provider, mode, observationSequence);
         if (haxe.io.Bytes.ofString(document).length > 8192) {
             if (mode == "holding") return false;
@@ -113,6 +119,7 @@ class TextChatBridgeExport {
         if (lastSuccess) {
             lastSaved = lastAttempt; lastKey = key;
             if (fresh) lastSavedObservationSequence = observationSequence;
+            if (mode == "active") activeSaves++;
         }
         return true;
     }

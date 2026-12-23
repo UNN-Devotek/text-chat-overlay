@@ -6,20 +6,24 @@ your computer. The overlay sends names and world context to the chat service
 to choose who receives messages.
 
 Install
-Close Fallout 76. Install HUDModLoader 72 or later and exactly one script
-extender. Use xScal 0.2.17 or later or ZFE with zfe-storage-v1.
+Close Fallout 76. Install HUDModLoader 72 or later from
+https://www.nexusmods.com/fallout76/mods/3144
+Older versions crash when a world loads. Install exactly one script extender,
+xScal 0.2.17 or later or the latest ZFE. With both, the mod writes nothing.
 
 1. Extract the ZIP for your overlay channel. Copy Data/TextChatServerBridge.ba2
    into the game's Data folder.
 2. Add this line once to Data/hudmodloader.ini
 TextChatServerBridge
-3. In Fallout76Custom.ini, find sResourceArchive2List under [Archive].
-   Append TextChatServerBridge.ba2 with a comma. Keep HUDModLoader.ba2
-   and all other entries.
+3. Open Fallout76Custom.ini in Documents/My Games/Fallout 76. On Linux it is
+   in the same folder of the game's Proton prefix. Find sResourceArchive2List
+   under [Archive]. Append TextChatServerBridge.ba2 with a comma. Keep
+   HUDModLoader.ba2 and all other entries.
 4. Start the overlay and enter a world.
 
 Update
 Close the game and replace the BA2. Check that both entries still appear once.
+Check again after an update of HUDModLoader, which can replace hudmodloader.ini.
 
 Remove
 Close the game. Delete TextChatServerBridge.ba2 and remove only its entries

@@ -39,7 +39,7 @@ class TestTextChatBridgeExport {
                     && documents[index].observationSequence >= documents[index - 1].observationSequence,
                     "every quiet-world export stays active with a true age well inside the window");
                 if (documents[index].observationSequence > documents[index - 1].observationSequence) observations++;
-                if (provider == "xscal") check(times[index] - times[index - 1] >= 5000,
+                if (provider == "xscal" && index > 2) check(times[index] - times[index - 1] >= 5000,
                     "continuation does not raise the xScal write rate");
             }
             check(observations >= 8 && observations <= 10, "a quiet world publishes a new observation about every 12 seconds");
@@ -102,24 +102,30 @@ class TestTextChatBridgeExport {
         check(fields.join(",") == "build,environment,nearby,observationAgeMs,observationSequence,ownName,party,provider,schemaVersion,sequence,server,sessionId,state,worldGeneration"
             && doc.schemaVersion == 2 && doc.build == "1.0.0" && doc.observationSequence == 1, "schema");
         put(state, "VoiceChatAreaData", ["Player_C"], 2000);
-        check(!update(2000) && !writer.heartbeat(5999, provider, save), "nearby coalesces");
-        check(writer.heartbeat(6000, provider, save) && doc.nearby[0] == "Player_C"
-            && doc.observationAgeMs == 5900, "nearby never renews party");
-        state.readProblem("PartyMenuList");
-        check(!update(6500) && update(7000) && doc.party == null && doc.observationAgeMs == 6000,
-            "failed party drops within write budget");
-        put(state, "PlayerListData", ["Player_B"], 8000);
-        check(!update(8000), "unchanged roster coalesces");
+        check(update(2000) && doc.nearby[0] == "Player_C" && doc.observationAgeMs == 1900,
+            "nearby becomes available at once without renewing party");
+        put(state, "VoiceChatAreaData", ["Player_D"], 3000);
+        check(!update(3000) && !writer.heartbeat(6999, provider, save), "a nearby change coalesces");
+        check(writer.heartbeat(7000, provider, save) && doc.nearby[0] == "Player_D", "a coalesced nearby change follows");
+        for (key in ["PlayerListData", "PartyMenuList", "VoiceChatAreaData"]) state.readProblem(key);
+        check(!update(8000) && writer.heartbeat(12000, provider, save) && doc.state == "active" && doc.server.length == 1
+            && doc.party != null && doc.nearby != null, "failed reads keep the evidence until its deadline");
+        put(state, "PlayerListData", ["Player_B"], 13000);
+        check(!update(13000), "unchanged roster coalesces");
         state.menu(TextChatHudRosterReader.menu({dataReady:true,data:{menuStackA:[{menuName:"LoadingMenu"}]}}));
         ok = false;
-        check(update(9000) && doc.state == "active" && !writer.lastSuccess, "failed pinned save");
+        check(update(14000) && doc.state == "active" && !writer.lastSuccess, "failed pinned save");
         ok = true;
-        check(update(10000) && doc.state == "active" && doc.observationAgeMs == 8000, "retry pinned observation");
+        check(update(15000) && doc.state == "active" && doc.observationAgeMs == 14900, "retry pinned observation");
         var pinned = doc.observationSequence;
-        check(writer.heartbeat(11000, provider, save) && doc.state == "holding"
-            && doc.observationSequence == pinned && doc.observationAgeMs == 9000, "hold only after publication");
+        check(writer.heartbeat(16000, provider, save) && doc.state == "holding"
+            && doc.observationSequence == pinned && doc.observationAgeMs == 15900, "hold only after publication");
+        check(writer.heartbeat(24100, provider, save) && doc.state == "active" && doc.party == null
+            && doc.nearby != null && doc.observationSequence == pinned + 1, "an old party leaves the pinned observation");
+        check(writer.heartbeat(25100, provider, save) && doc.state == "holding" && doc.server.length == 1,
+            "an old party does not end holding");
         state.menu(TextChatHudRosterReader.menu({dataReady:true,data:{menuStackA:[{menuName:"MainMenu"}]}}));
-        check(update(12000) && doc.state == "inactive" && doc.server == null && doc.nearby == null, "menu");
+        check(update(26100) && doc.state == "inactive" && doc.server == null && doc.nearby == null, "menu");
     }
 
     static function expiry():Void {
@@ -136,9 +142,25 @@ class TestTextChatBridgeExport {
         put(state, "PartyMenuList", ["Player_D"], 11000);
         check(!writer.update(11999, state, "Player_A", "xscal", save), "budget starts at completion");
         check(writer.heartbeat(12000, "xscal", save) && doc.party[0] == "Player_D", "party change is urgent");
-        check(writer.heartbeat(35000, "xscal", save) && doc.nearby == null && doc.party.length == 1
-            && doc.server.length == 0 && doc.observationAgeMs == 25000, "expiry between samples");
-        check(writer.heartbeat(40000, "xscal", save) && doc.state == "inactive", "party cannot renew server");
+        check(writer.heartbeat(29000, "xscal", save) && doc.nearby == null && doc.party.length == 1
+            && doc.server.length == 0 && doc.observationAgeMs == 19000, "side lists leave before the document expires");
+        check(writer.heartbeat(35000, "xscal", save) && doc.party == null && doc.state == "active"
+            && doc.observationAgeMs == 25000, "a side list never expires the server list");
+        check(writer.heartbeat(40000, "xscal", save) && doc.state == "inactive", "server expires at its own deadline");
+    }
+
+    static function confirmation():Void {
+        var state = inWorld("rebuilt");
+        put(state, "PlayerListData", ["Player_B"], 1000);
+        state.settle(1000);
+        var writer = new TextChatBridgeExport("movie", "dev");
+        var ok = false;
+        var save = function(_:String):Bool return ok;
+        check(writer.update(1000, state, "Player_A", "xscal", save), "first write fails");
+        ok = true;
+        check(writer.heartbeat(2000, "xscal", save) && !writer.heartbeat(2500, "xscal", save)
+            && writer.heartbeat(3000, "xscal", save), "a rebuilt HUD confirms itself inside the handoff");
+        check(!writer.heartbeat(7999, "xscal", save) && writer.heartbeat(8000, "xscal", save), "later writes coalesce");
     }
 
     static function size():Void {
@@ -187,6 +209,7 @@ class TestTextChatBridgeExport {
         quietWorld();
         for (provider in ["xscal", "zfe"]) lists(provider);
         expiry();
+        confirmation();
         size();
         Sys.println("PASS TextChatBridgeExport: " + count + " checks");
     }

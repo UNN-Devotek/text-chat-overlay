@@ -13,6 +13,10 @@ class TestTextChatBridgeState {
         if (state.rosterGate() != "") state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, at, state.rosterGate()));
         else state.observe(reader.provider(key, provider, local, at, pushed));
     }
+    static function evidenceAt(state:TextChatBridgeState, now:Float):Float {
+        var list = state.list(state.rosterSource(now), now, "Self");
+        return list == null ? -60000 : list.at;
+    }
     static function main():Void {
         var aliases = new TextChatBridgeState(function() return "alias-world");
         menu(aliases, ready({menuStackA:[]}));
@@ -131,6 +135,7 @@ class TestTextChatBridgeState {
         check(isolated.fresh(30201), "fresh validated push can renew unchanged membership");
         continuation();
         independentLists();
+        sideListsAcrossWorlds();
         Sys.println("PASS TextChatBridgeState: " + checks + " checks");
     }
 
@@ -157,7 +162,7 @@ class TestTextChatBridgeState {
         sample(quiet, map, 38000, 158000);
         check(quiet.fresh(158000) && !quiet.holding(158000) && quiet.names(158000).join("|") == "QuietPeer"
             && quiet.session.requestId == world, "a published list continues through two quiet minutes in one world");
-        var held = quiet.evidenceAt(158000);
+        var held = evidenceAt(quiet, 158000);
         check(158000 - held < 14000 && quiet.rosterSource(158000) == "MapMenuData",
             "continued evidence stays close to the latest settled sample");
         menu(quiet, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
@@ -165,7 +170,7 @@ class TestTextChatBridgeState {
         check(quiet.holding(160000) && quiet.session.requestId == world, "a short load still holds the pre-load roster");
         menu(quiet, ready({menuStackA:[]}));
         sample(quiet, map, 162000, held + 28000);
-        check(quiet.fresh(held + 28000) && quiet.evidenceAt(held + 28000) == held,
+        check(quiet.fresh(held + 28000) && evidenceAt(quiet, held + 28000) == held,
             "a loading screen stops continuation and leaves only the remaining window");
         sample(quiet, map, held + 30000, held + 34000);
         check(!quiet.fresh(held + 34000) && quiet.session.requestId != world,
@@ -173,10 +178,10 @@ class TestTextChatBridgeState {
         observe(quiet, "MapMenuData", map, "Self", held + 36000, true);
         quiet.settle(held + 36000);
         sample(quiet, map, held + 38000, held + 98000);
-        var beforeGap = quiet.evidenceAt(held + 98000);
+        var beforeGap = evidenceAt(quiet, held + 98000);
         check(quiet.fresh(held + 98000) && held + 98000 - beforeGap < 14000, "a publication after the load continues again");
         sample(quiet, map, held + 110000, beforeGap + 28000);
-        check(quiet.fresh(beforeGap + 28000) && quiet.evidenceAt(beforeGap + 28000) == beforeGap,
+        check(quiet.fresh(beforeGap + 28000) && evidenceAt(quiet, beforeGap + 28000) == beforeGap,
             "a gap in settled samples stops continuation because it may hide a loading screen");
         sample(quiet, map, beforeGap + 30000, beforeGap + 32000);
         check(!quiet.fresh(beforeGap + 32000), "evidence left by a sample gap expires at its original deadline");
@@ -189,7 +194,7 @@ class TestTextChatBridgeState {
         var populated = emptied.session.requestId;
         observe(emptied, "MapMenuData", none, "Self", 21000, true);
         sample(emptied, none, 22000, 50000);
-        check(emptied.holding(50000) && emptied.session.requestId == populated && emptied.evidenceAt(50000) == 21000,
+        check(emptied.holding(50000) && emptied.session.requestId == populated && evidenceAt(emptied, 50000) == 21000,
             "an emptied roster is held for its grace period, not continued");
         sample(emptied, none, 52000, 56000);
         check(!emptied.fresh(56000) && emptied.session.requestId != populated,
@@ -203,7 +208,7 @@ class TestTextChatBridgeState {
         emptied.restart();
         for (entry in readers) if (entry.state == emptied) entry.reader.clear();
         sample(emptied, none, 182000, 210000);
-        check(emptied.fresh(210000) && emptied.evidenceAt(210000) == 182000,
+        check(emptied.fresh(210000) && evidenceAt(emptied, 210000) == 182000,
             "after the reader restarts a cached list is a first sighting again and is not continued");
 
         var inWorldMenu = ready({menuStackA:[]});
@@ -213,13 +218,13 @@ class TestTextChatBridgeState {
         observe(unread, "MapMenuData", map, "Self", 0); unread.settle(0);
         observe(unread, "MapMenuData", map, "Self", 2000, true);
         sample(unread, map, 2000, 40000);
-        var confirmed = unread.evidenceAt(40000);
+        var confirmed = evidenceAt(unread, 40000);
         check(unread.fresh(40000) && 40000 - confirmed < 14000, "clean samples continue a published list");
         var at = 42000.0;
         while (at <= confirmed + 28000) {
             menu(unread, inWorldMenu); observe(unread, "MapMenuData", notReady, "Self", at); unread.settle(at); at += 2000;
         }
-        check(unread.fresh(confirmed + 28000) && unread.evidenceAt(confirmed + 28000) == confirmed,
+        check(unread.fresh(confirmed + 28000) && evidenceAt(unread, confirmed + 28000) == confirmed,
             "a list whose provider is not ready is not continued");
         while (at <= confirmed + 34000) {
             menu(unread, inWorldMenu); observe(unread, "MapMenuData", notReady, "Self", at); unread.settle(at); at += 2000;
@@ -236,7 +241,7 @@ class TestTextChatBridgeState {
             menuless.readProblem("MenuStackData");
             observe(menuless, "MapMenuData", map, "Self", at); menuless.settle(at); at += 2000;
         }
-        check(menuless.fresh(30000) && menuless.evidenceAt(30000) == 2000,
+        check(menuless.fresh(30000) && evidenceAt(menuless, 30000) == 2000,
             "a list is not continued while the menu cannot be read, even if the list still reads cleanly");
         menuless.readProblem("MenuStackData");
         observe(menuless, "MapMenuData", map, "Self", 34000); menuless.settle(34000);
@@ -248,20 +253,20 @@ class TestTextChatBridgeState {
         observe(skipped, "MapMenuData", map, "Self", 2000, true);
         sample(skipped, map, 2000, 12000);
         menu(skipped, inWorldMenu); skipped.settle(14000);
-        check(skipped.evidenceAt(14000) == 2000, "a sample that did not read the list does not continue it");
+        check(evidenceAt(skipped, 14000) == 2000, "a sample that did not read the list does not continue it");
         observe(skipped, "MapMenuData", map, "Self", 16000); skipped.settle(16000);
-        check(skipped.evidenceAt(16000) == 2000, "a sample that did not read the menu does not continue the list");
+        check(evidenceAt(skipped, 16000) == 2000, "a sample that did not read the menu does not continue the list");
         menu(skipped, inWorldMenu); observe(skipped, "MapMenuData", map, "Self", 18000);
         skipped.readProblem("MapMenuData"); skipped.settle(18000);
-        check(skipped.evidenceAt(18000) == 2000, "a failed read after a clean one is not a sample");
+        check(evidenceAt(skipped, 18000) == 2000, "a failed read after a clean one is not a sample");
         menu(skipped, inWorldMenu); observe(skipped, "MapMenuData", map, "Self", 20000);
         observe(skipped, "MapMenuData", notReady, "Self", 20000); skipped.settle(20000);
-        check(skipped.evidenceAt(20000) == 2000, "a provider that stops being ready after a clean read is not a sample");
+        check(evidenceAt(skipped, 20000) == 2000, "a provider that stops being ready after a clean read is not a sample");
         menu(skipped, inWorldMenu); observe(skipped, "MapMenuData", map, "Self", 22000);
         skipped.readProblem("MenuStackData"); skipped.settle(22000);
-        check(skipped.evidenceAt(22000) == 2000, "a failed menu read after a clean one is not a sample");
+        check(evidenceAt(skipped, 22000) == 2000, "a failed menu read after a clean one is not a sample");
         sample(skipped, map, 24000, 60000);
-        check(skipped.fresh(60000) && 60000 - skipped.evidenceAt(60000) < 14000,
+        check(skipped.fresh(60000) && 60000 - evidenceAt(skipped, 60000) < 14000,
             "failed reads skip those samples and continuation resumes with the next clean one");
 
         var near = ready({Markers:[{name:"NearbyPeer"}]});
@@ -322,7 +327,7 @@ class TestTextChatBridgeState {
             }
             for (key in keys) {
                 var list = state.list(key, 42000, "Player_A");
-                check(key == unconfirmed ? list == null : list != null && list.at == 38000,
+                check(key == unconfirmed && key != "PartyMenuList" ? list == null : list != null && list.at >= 36000,
                     "independent quiet list " + key);
             }
             menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
@@ -334,7 +339,46 @@ class TestTextChatBridgeState {
                 }
                 state.settle(step * 2000);
             }
-            for (key in keys) check(state.list(key, 70000, "Player_A") == null, "loading ends continuation");
+            for (key in keys) check((state.list(key, 70000, "Player_A") == null) == (key != "PartyMenuList"),
+                "loading ends continuation of every list but the party");
         }
+    }
+
+    static function sideListsAcrossWorlds():Void {
+        var party = ready([{name:"Player_B"}]);
+        var near = ready({participants:[{name:"Player_C"}]});
+        var map = function(name:String) return ready({MarkerData:[{markerType:"PlayerRemote", text:name}]});
+        var worlds = 0;
+        var state = new TextChatBridgeState(function() return "side-" + ++worlds);
+        var names = function(key:String, now:Float):String {
+            var list = state.list(key, now, "Player_A");
+            return list == null ? "none" : list.names.join("|");
+        };
+        var step = function(at:Float, player:String, nearPushed:Bool = false) {
+            menu(state, ready({menuStackA:[]}));
+            observe(state, "MapMenuData", map(player), "Player_A", at);
+            observe(state, "PartyMenuList", party, "Player_A", at);
+            observe(state, "VoiceChatAreaData", near, "Player_A", at, nearPushed);
+            state.settle(at);
+        };
+        step(0, "Player_D");
+        step(2000, "Player_E", true);
+        check(worlds == 2 && names("PartyMenuList", 2000) == "Player_B" && names("VoiceChatAreaData", 2000) == "Player_C",
+            "a replaced roster without a loading screen keeps both side lists");
+        menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
+        state.settle(4000);
+        step(6000, "Player_F");
+        check(worlds == 3 && names("PartyMenuList", 6000) == "Player_B" && names("VoiceChatAreaData", 6000) == "none",
+            "a world hop keeps the party and drops the old nearby list");
+        step(8000, "Player_F", true);
+        check(names("VoiceChatAreaData", 8000) == "Player_C", "a new publication restores the nearby list");
+        menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
+        for (tick in 5...25) state.settle(tick * 2000);
+        step(50000, "Player_F");
+        step(52000, "Player_F");
+        check(names("PartyMenuList", 52000) == "Player_B", "an unchanged party returns after a long loading screen");
+        menu(state, ready({menuStackA:[{menuName:"MainMenu"}]}));
+        step(54000, "Player_G");
+        check(names("PartyMenuList", 54000) == "none", "the main menu blocks the cached party");
     }
 }

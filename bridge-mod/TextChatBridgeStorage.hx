@@ -33,6 +33,7 @@ class TextChatBridgeStorage {
         if (!callable(root, "call")) return null;
         try {
             var response:Dynamic = root.call("getRuntimeInfo", "{}");
+            // The generic JSON parser raises native error E1014 in GFx.
             var info:Dynamic = TextChatJson.parse(Std.string(response));
             if (info == null) { return null; }
             if (field(info, "success") != true) return null;
@@ -47,6 +48,7 @@ class TextChatBridgeStorage {
     static function probe(root:Dynamic, key:String, environment:String):TextChatBridgeStorage {
         if (!callable(root, "call")) return null;
         var api:TextChatBridgeStorage = null;
+        // Catches GFx method-entry verification errors that zfe() cannot catch itself.
         try { api = zfe(root, environment); }
         catch (error:Dynamic) { }
         return api;
@@ -58,14 +60,17 @@ class TextChatBridgeStorage {
             if (current == null) break;
             scopes.push(current); current = field(current, "parent");
         }
+        // A loaded movie's root may be outside its parent chain.
         var movieRoot = field(scope, "root");
         if (movieRoot != null && scopes.indexOf(movieRoot) < 0) scopes.push(movieRoot);
         #if flash
         var stage:Dynamic = field(scope, "stage");
         if (stage != null) {
             scopes.push(stage);
+            // Never create __SFCodeObj: a placeholder changes other mods' callback and hotkey setup.
             for (i in 0...Std.int(Math.min(32, stage.numChildren))) scopes.push(stage.getChildAt(i));
         }
+        // Reading an absent AVM2 global throws.
         try { scopes.push({__SFCodeObj:untyped __global__["__SFCodeObj"]}); } catch (_:Dynamic) {}
         try { scopes.push({__ZFE:untyped __global__["__ZFE"]}); } catch (_:Dynamic) {}
         try { scopes.push({ZFECodeObj:untyped __global__["ZFECodeObj"]}); } catch (_:Dynamic) {}
@@ -83,6 +88,7 @@ class TextChatBridgeStorage {
         for (item in scopes) for (key in ["__ZFE", "ZFECodeObj", "__SFCodeObj"]) {
             if (zfeApi == null) {
                 var candidate = field(item, key);
+                // Never send ZFE calls to an xScal object.
                 if (candidate == xscalRoot) continue;
                 var api = probe(candidate, key, environment);
                 if (api != null) { zfeApi = api; }
@@ -94,9 +100,8 @@ class TextChatBridgeStorage {
                 if (api != null) { zfeApi = api; }
             }
         }
-        if (xscalRoot != null && zfeApi != null) {
-            return null;
-        }
+        // Two extenders compete for DXGI and input, so select neither.
+        if (xscalRoot != null && zfeApi != null) return null;
         if (xscalRoot != null) {
             var xapi = xscal(xscalRoot, environment);
             if (xapi != null) { return xapi; }

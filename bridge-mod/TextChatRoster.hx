@@ -93,6 +93,7 @@ class TextChatRoster {
     }
 
     function primarySource(previous:String):String {
+        // The map can stay empty after fast travel while public teams are populated.
         var emptyPrimary = "";
         for (key in ["MapMenuData", "PlayerListData", "PublicTeamsData"]) for (entry in entries) if (entry.key == key) {
             if (entry.names.length > 0 && (emptyPrimary.length == 0
