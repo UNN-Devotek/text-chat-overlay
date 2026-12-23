@@ -182,3 +182,104 @@ fn obsolete_failure_does_not_poison_the_replacement() {
         ]
     );
 }
+
+#[test]
+fn failed_commit_after_focus_loss_restores_old_key() {
+    let mut m = manager();
+    let op = operation(&m.handle(
+        now(0),
+        Event::Binding(BindingOp::Commit {
+            binding: binding("F9"),
+        }),
+    ));
+    m.handle(now(1), Event::Availability(scope(Foreground::Other)));
+    assert_eq!(
+        m.handle(now(2), Event::Completed(op.generation, Err(Code::Conflict))),
+        [
+            Effect::Failed(FOCUS, Code::Conflict),
+            Effect::Finished(Err(Code::Conflict.into())),
+            Effect::Idle
+        ]
+    );
+    assert_eq!(m.keys()[0].keybind, "Insert");
+}
+
+#[test]
+fn capture_interrupted_during_release_restores_grabs_and_finishes_once() {
+    for explicit in [false, true] {
+        let mut m = manager();
+        let grab = operation(&m.handle(now(0), Event::Availability(scope(Foreground::Overlay))));
+        m.handle(now(1), Event::Completed(grab.generation, Ok(())));
+        let release =
+            operation(&m.handle(now(2), Event::Binding(BindingOp::Begin { action: FOCUS })));
+        let interrupt = if explicit {
+            Event::Binding(BindingOp::Cancel)
+        } else {
+            Event::Availability(scope(Foreground::Game))
+        };
+        assert_eq!(
+            m.handle(now(3), interrupt),
+            [Effect::Finished(Err(Code::Cancelled.into()))]
+        );
+        let restored = operation(&m.handle(now(4), Event::Completed(release.generation, Ok(()))));
+        assert!(restored.register);
+        let mut expected = vec![Effect::Idle];
+        if explicit {
+            expected.insert(0, Effect::Finished(Ok(())));
+        }
+        assert_eq!(
+            m.handle(now(5), Event::Completed(restored.generation, Ok(()))),
+            expected
+        );
+    }
+}
+
+#[test]
+fn shutdown_finishes_command_before_late_result() {
+    let mut m = manager();
+    let op = operation(&m.handle(
+        now(0),
+        Event::Binding(BindingOp::Commit {
+            binding: binding("F9"),
+        }),
+    ));
+    assert_eq!(
+        m.handle(now(1), Event::Shutdown),
+        [Effect::Finished(Err(Code::Closing.into()))]
+    );
+    assert_eq!(
+        m.handle(now(2), Event::Completed(op.generation, Err(Code::Native))),
+        [Effect::Idle]
+    );
+}
+
+#[test]
+fn deferred_reload_keeps_commit_and_applies_other_keys_without_reply() {
+    let mut m = manager();
+    let op = operation(&m.handle(
+        now(0),
+        Event::Binding(BindingOp::Commit {
+            binding: binding("F9"),
+        }),
+    ));
+    let mut reload = m.settings.clone();
+    reload.keybinds.insert(Action::Focus, "F8".into());
+    reload.keybinds.insert(Action::Settings, "F7".into());
+    assert!(m.handle(now(1), Event::Reload(Box::new(reload))).is_empty());
+    let effects = m.handle(now(2), Event::Completed(op.generation, Ok(())));
+    let next = operation(&effects);
+    assert_eq!(next.key, "F7");
+    assert_eq!(
+        effects,
+        [
+            Effect::Save(binding("F9")),
+            Effect::Finished(Ok(())),
+            Effect::Apply(next.clone())
+        ]
+    );
+    assert_eq!(m.keys()[0].keybind, "F9");
+    assert_eq!(
+        m.handle(now(3), Event::Completed(next.generation, Ok(()))),
+        [Effect::Idle]
+    );
+}

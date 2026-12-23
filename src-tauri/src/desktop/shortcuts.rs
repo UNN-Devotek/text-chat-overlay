@@ -72,6 +72,7 @@ pub struct Manager {
     capture: Option<BindingTarget>,
     edit: Option<(Binding, Shortcuts)>,
     reply: Option<Result<(), Fault>>,
+    reload: Option<Box<Shortcuts>>,
     serial: u64,
     flight: Option<Operation>,
     closing: bool,
@@ -89,6 +90,7 @@ impl Manager {
             capture: None,
             edit: None,
             reply: None,
+            reload: None,
             serial: 0,
             flight: None,
             closing: false,
@@ -185,9 +187,17 @@ impl Manager {
                 self.closing = true;
                 self.failed.clear();
                 self.edit = None;
-                self.reply = None;
+                self.reload = None;
+                if self.reply.take().is_some() {
+                    effects.push(Effect::Finished(Err(Code::Closing.into())));
+                }
             }
             Event::Availability(next) => {
+                if self.availability.foreground == Foreground::Overlay
+                    && next.foreground != Foreground::Overlay
+                {
+                    self.cancel_capture(&mut effects);
+                }
                 if self.availability != next {
                     self.failed.clear();
                 }
@@ -195,14 +205,15 @@ impl Manager {
             }
             Event::Reload(settings) => {
                 if self.reply.is_some() {
-                    return vec![Effect::Finished(Err(Code::Busy.into()))];
+                    self.reload = Some(settings);
+                    return effects;
                 }
-                self.settings = *settings;
-                self.capture = None;
-                self.pending.clear();
-                self.failed.clear();
+                self.reload_settings(*settings);
             }
             Event::Binding(op) => {
+                if matches!(op, BindingOp::Cancel) {
+                    self.cancel_capture(&mut effects);
+                }
                 if let Err(error) = self.begin(op) {
                     return vec![Effect::Finished(Err(error))];
                 }
@@ -240,6 +251,19 @@ impl Manager {
         effects
     }
 
+    fn cancel_capture(&mut self, effects: &mut Vec<Effect>) {
+        if self.capture.take().is_some() && self.reply.take().is_some() {
+            effects.push(Effect::Finished(Err(Code::Cancelled.into())));
+        }
+    }
+
+    fn reload_settings(&mut self, settings: Shortcuts) {
+        self.settings = settings;
+        self.capture = None;
+        self.pending.clear();
+        self.failed.clear();
+    }
+
     fn begin(&mut self, op: BindingOp) -> Result<(), Fault> {
         if self.reply.is_some() {
             return Err(Code::Busy.into());
@@ -268,7 +292,11 @@ impl Manager {
     fn complete(&mut self, op: Operation, result: Result<(), Code>, effects: &mut Vec<Effect>) {
         let action = op.action;
         if let Err(code) = result {
-            if op.register && self.desired().get(&action) != Some(&op.key) {
+            let committing = self
+                .edit
+                .as_ref()
+                .is_some_and(|(b, _)| b.action == action && b.keybind == op.key);
+            if op.register && !committing && self.desired().get(&action) != Some(&op.key) {
                 return;
             }
             effects.push(Effect::Failed(action, code));
@@ -331,7 +359,14 @@ impl Manager {
             effects.push(Effect::Apply(op));
             return;
         }
+        let reloading = self.reload.is_some();
+        if let Some(settings) = self.reload.take() {
+            self.reload_settings(*settings);
+        }
         if let Some((binding, _)) = self.edit.take() {
+            if reloading && let Some(key) = bindings::key_mut(&mut self.settings, binding.action) {
+                key.clone_from(&binding.keybind);
+            }
             if !binding.keybind.is_empty() && !self.active.contains_key(&binding.action) {
                 self.pending.insert(binding.action);
             } else {
@@ -342,6 +377,10 @@ impl Manager {
         if let Some(result) = self.reply.take() {
             effects.push(Effect::Finished(result));
         }
-        effects.push(Effect::Idle);
+        if reloading {
+            self.advance(effects);
+        } else {
+            effects.push(Effect::Idle);
+        }
     }
 }
