@@ -164,11 +164,11 @@ Keep the current live snapshot. Clear it on game exit or account change. Keep th
 1. Keep one context per authenticated connection. Compare `name` with the registered name of the account, trimmed and ignoring case. The in-game name wins.
    - If the names differ, register `name` for the account and tell the player in an Alert. The account keeps it without the bridge, and the player can no longer enter another name.
    - If another account holds `name` as an entered name, that account loses it and must enter a new one.
-   - If another account received `name` from the game, change neither account. Ignore the context and send an Alert that the name is taken.
+   - If another account received `name` from the game, change neither account. Ignore the context and send one Alert per connection and name that the name is taken.
 2. Compare listed names in the same way. Two players match on a list only if each names the other in that list. A one-sided entry never creates a match.
 3. Server and Party reach every player connected through matches on `server` or `party`. Local reaches only the direct matches of the sender on `nearby`.
 4. Expire a context 30 seconds after its observation, subtracting `ageMs` at receipt. Clear it on null or disconnect and replace it on a new world. A name missing from a new `server` or `party` list may keep an existing match for up to 10 seconds, but not beyond the expiry.
-5. Check the matches again before each delivery. Return the message to its sender even if no other player matches.
+5. Check the matches again before each delivery. Return the message to its sender even if no other player matches. Without a context that lists the channel, drop the message and send an Alert that it was not sent.
 6. Apply the same rules to players of the in-game Text Chat mod, so that both groups share one conversation (OQ-BRG-05).
 
 ## Acceptance cases

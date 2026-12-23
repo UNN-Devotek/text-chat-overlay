@@ -10,7 +10,8 @@ impl Account {
             self.discovery = Some(tag);
             out.push(Effect::Discover {
                 tag,
-                known: self.chosen.clone().or_else(|| self.last.clone()),
+                chosen: self.chosen.clone(),
+                last: self.last.clone(),
             });
         }
     }
@@ -33,7 +34,8 @@ impl Account {
                 .or_else(|| at(self.last.as_ref()?)),
         }
         .cloned();
-        let is_bound = self.selects(Source::Mod) && self.held.is_some();
+        let is_accepted = |held| self.rejected_status(held).is_none();
+        let is_bound = self.selects(Source::Mod) && self.held.as_ref().is_some_and(is_accepted);
         let pinned = self
             .installations
             .iter()

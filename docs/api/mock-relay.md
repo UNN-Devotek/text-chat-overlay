@@ -81,8 +81,9 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
   mutual matches. Local requires direct mutual proximity. Missing list entries
   retain Server and Party matches for at most ten seconds. Null lists, world
   changes and observation expiry clear matches immediately. Chat needs a live context whose list for
-  the channel is not null. The sender always receives it back. Simulated peers echo
-  the tester's message back on the matching channel.
+  the channel is not null. The sender always receives it back. Without that context
+  an Alert reports the unsent message. Simulated peers echo the tester's message
+  back on the matching channel.
 
 ## Differences from a real relay
 

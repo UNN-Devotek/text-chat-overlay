@@ -323,6 +323,22 @@ fn a_failed_exchange_returns_to_the_previous_account_once() {
 }
 
 #[test]
+fn a_proxy_without_a_running_relay_is_retried() {
+    let mut s = start();
+    let rejected = |status| {
+        Wire::Closed(Failure::Http {
+            status,
+            retry_after: None,
+        })
+    };
+    s.handle(now(1), socket(1, rejected(404)));
+    assert_eq!(s.projection().phase, Phase::Backoff);
+    s.handle(now(2000), tick());
+    s.handle(now(2001), socket(2, rejected(403)));
+    assert_eq!(s.projection().phase, Phase::Stopped);
+}
+
+#[test]
 fn rate_limit_survives_manual_retry_and_permanent_failure_stops() {
     let mut s = start();
     let failure = Failure::Http {

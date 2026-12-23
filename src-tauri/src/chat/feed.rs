@@ -152,7 +152,10 @@ impl Chat {
                 self.reveal(msg.channel);
             }
             if !playback {
-                let own = echo || self.is_own(&entry.row.sender);
+                let own = echo
+                    || self
+                        .own_names
+                        .sent(&entry.row.sender, entry.target.as_deref());
                 self.attention(time, own, &mut entry, effects);
             }
             stored += entry.raw.len();

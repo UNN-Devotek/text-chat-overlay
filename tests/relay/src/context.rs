@@ -232,7 +232,14 @@ impl Hub {
             && owner != account
         {
             if self.auth.accounts[&owner].game {
-                self.alert(id, "Game name is taken");
+                if let Some(client) = self.clients.get_mut(&id)
+                    && client.refused != name
+                {
+                    client.refused = name.to_owned();
+                    client.alert(&format!(
+                        "Game name {name} is taken by another account. Sign in as {name}."
+                    ));
+                }
                 return false;
             }
             self.displace(owner);

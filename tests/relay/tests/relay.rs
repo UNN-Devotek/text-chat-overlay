@@ -285,19 +285,19 @@ async fn world_change_clear_null_lists_and_expiry() {
     let mut b = player(&r, "B").await;
     context(&mut a, "A", "one", json!([null, ["B"], []]), 0).await;
     context(&mut b, "B", "two", json!([null, ["A"], []]), 0).await;
-    reaches(&mut a, &mut b, &[4, 7], &[4]).await;
+    reaches(&mut a, &mut b, &[2, 4, 7], &[4]).await;
     context(&mut a, "A", "new", json!([["B"], null, ["B"]]), 0).await;
-    reaches(&mut a, &mut b, &[0, 7], &[]).await;
+    reaches(&mut a, &mut b, &[0, 2, 7], &[]).await;
     context(&mut b, "B", "two", json!([["A"], null, ["A"]]), 0).await;
-    reaches(&mut a, &mut b, &[0, 7], &[0, 7]).await;
+    reaches(&mut a, &mut b, &[0, 2, 7], &[0, 7]).await;
     send(&mut a, json!({"type":"gameContext","context":null})).await;
-    reaches(&mut a, &mut b, &[], &[]).await;
+    reaches(&mut a, &mut b, &[2, 2, 2], &[]).await;
     context(&mut a, "A", "fresh", json!([null, null, ["B"]]), 29000).await;
-    reaches(&mut a, &mut b, &[7], &[7]).await;
+    reaches(&mut a, &mut b, &[2, 2, 7], &[7]).await;
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(1)).await;
     tokio::time::resume();
-    reaches(&mut a, &mut b, &[], &[]).await
+    reaches(&mut a, &mut b, &[2, 2, 2], &[]).await
 }
 #[tokio::test]
 async fn game_name_wins_and_conflicts() {
@@ -311,7 +311,7 @@ async fn game_name_wins_and_conflicts() {
     assert_eq!(recv(&mut old).await["code"], "invalid");
     context(&mut b, "taken", "two", json!([null, null, ["Taken"]]), 0).await;
     assert_eq!(recv(&mut b).await["channel"], 2);
-    reaches(&mut b, &mut a, &[], &[]).await;
+    reaches(&mut b, &mut a, &[2, 2, 2], &[]).await;
     context(&mut b, "B", "two", json!([null, null, ["Taken"]]), 0).await;
     barrier(&mut b).await;
     chat(&mut a, 7, "ok").await;
@@ -581,7 +581,12 @@ async fn bridge_rename_sign_in_and_restart() {
     assert_eq!(recv(&mut restored).await["type"], "connected");
     let mut challenger = player(&relay, "Other").await;
     context(&mut challenger, "Game", "other", json!([null, null, []]), 0).await;
-    assert_eq!(recv(&mut challenger).await["message"], "Game name is taken");
+    context(&mut challenger, "Game", "other", json!([null, null, []]), 0).await;
+    chat(&mut challenger, 7, "lost").await;
+    let taken = "Game name Game is taken by another account. Sign in as Game.";
+    assert_eq!(recv(&mut challenger).await["message"], taken);
+    let unsent = "Message not sent: the relay has no game context for this channel.";
+    assert_eq!(recv(&mut challenger).await["message"], unsent);
 }
 
 #[tokio::test]

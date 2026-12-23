@@ -41,11 +41,15 @@ impl App {
         match effect {
             Effect::Discover(id) => {
                 let game = self.game.clone();
-                let known = self.settings.settings().setup.game_directory.clone();
+                let chosen = self.settings.settings().setup.game_directory.clone();
                 let app = self.handle.clone();
                 self.poster.work(move || {
                     let steam = installations::steam_roots();
-                    let roots = Roots { known, steam };
+                    let roots = Roots {
+                        chosen,
+                        steam,
+                        last: None,
+                    };
                     let installs = installations::discover(Some(&game), &roots);
                     let paths = app.path();
                     let (documents, local) =

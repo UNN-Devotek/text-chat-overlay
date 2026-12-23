@@ -153,8 +153,8 @@ pub enum Event {
 pub enum Effect {
     Discover {
         tag: Id,
-        /// A folder to check besides the Steam libraries.
-        known: Option<PathBuf>,
+        chosen: Option<PathBuf>,
+        last: Option<PathBuf>,
     },
     PickFolder,
     Read {

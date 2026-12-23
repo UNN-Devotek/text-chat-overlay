@@ -84,6 +84,18 @@ fn a_whisper_without_an_own_side_belongs_to_its_sender() {
 }
 
 #[test]
+fn a_whisper_from_another_own_account_is_received() {
+    let mut c = account();
+    c.handle(now(0), Event::Game(true));
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(1), game_name("Sibling"));
+    c.handle(now(2), game_name("Me"));
+    c.handle(now(3), live(whisper("Sibling", "Me", "hey")));
+    assert_eq!(peers(&c), ["Sibling"]);
+    assert_eq!(c.section().unread.len(), 1);
+}
+
+#[test]
 fn a_name_in_the_game_does_not_replace_the_name_on_the_relay() {
     let mut c = account();
     c.handle(now(0), Event::Game(true));
