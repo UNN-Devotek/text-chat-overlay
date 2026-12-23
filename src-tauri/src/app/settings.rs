@@ -70,6 +70,13 @@ impl App {
         result
     }
 
+    /// Only the first setup needs every step. Later a usable account is enough.
+    pub(super) fn leave_setup(&mut self) {
+        if self.account.has_credential() && !self.needs_setup() {
+            self.lifecycle(lifecycle::Event::Setup(false));
+        }
+    }
+
     pub(super) fn needs_setup(&self) -> bool {
         let setup = &self.settings.settings().setup;
         !setup.onboarded || setup.signed_out

@@ -236,6 +236,7 @@ impl App {
                     matches!(event, crate::account::Event::Read { .. });
                 self.account(event);
                 self.start_presentation();
+                self.leave_setup();
             }
             Event::Settings(event) => {
                 if let Err(fault) = self.settings(event) {

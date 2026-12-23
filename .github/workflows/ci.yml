@@ -115,13 +115,32 @@ jobs:
         shell: bash
         run: |
           binary=src-tauri/target/release/text-chat-overlay${{ env.CHANNEL == 'dev' && '-dev' || '' }}
-          timeout 30 xvfb-run -a bash -ec '
+          timeout 60 xvfb-run -a bash -ec '
             "$1" &
             pid=$!
             sleep 10
             kill -TERM "$pid"
             wait "$pid" || test "$?" = 143
           ' bash "$binary"
+          log=$(echo ~/.local/share/text-chat-overlay*/logs/main.log)
+          cat "$log"
+          grep -q 'page ready' "$log"
+      - name: Check Windows startup
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/startup"
+          cd "$RUNNER_TEMP/startup"
+          cp "$GITHUB_WORKSPACE"/artifacts/*Portable*.exe overlay.exe
+          ./overlay.exe &
+          log=TCOData/$CHANNEL/logs/main.log
+          for _ in $(seq 60); do
+            if grep -qs 'page ready' "$log"; then break; fi
+            sleep 1
+          done
+          taskkill //F //IM overlay.exe
+          cat "$log"
+          grep -q 'page ready' "$log"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ env.CHANNEL }}-${{ runner.os }}-x64
