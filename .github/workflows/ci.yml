@@ -54,7 +54,8 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test -- src --silent
-      - run: node --test packaging/
+      - if: runner.os == 'Linux'
+        run: npm run test:packaging
         timeout-minutes: 5
       - name: Check Rust
         working-directory: src-tauri

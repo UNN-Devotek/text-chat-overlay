@@ -5,12 +5,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
-import { test } from 'vitest'
+import { test } from 'node:test'
 import { promisify } from 'node:util'
 
-test.runIf(process.platform === 'linux')('managed AppImage plan, verification, upgrade and removal', async t => {
+test('managed AppImage plan, verification, upgrade and removal', async t => {
   const home = mkdtempSync(tmpdir() + '/tco cli-')
-  t.onTestFinished(() => rmSync(home, { recursive: true, force: true }))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
   let downloads = 0
   let version = '1.0.0'
   let corrupt = false
@@ -33,7 +33,7 @@ touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/icons/
     }
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  t.onTestFinished(() => server.close())
+  t.after(() => server.close())
   const base = 'http://127.0.0.1:' + server.address().port
   const script = readFileSync(import.meta.dirname + '/install.sh', 'utf8')
   writeFileSync(home + '/install.sh', script.replace('https://github.com/UNN-Devotek/text-chat-overlay/releases', base)
