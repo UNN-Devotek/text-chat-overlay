@@ -130,9 +130,8 @@ async fn a_certificate_for_another_name_is_refused() {
 }
 
 #[tokio::test]
-async fn a_connection_that_stops_answering_ends_soon_after_a_message() {
+async fn a_silent_connection_ends() {
     let (relay, _) = relay([127, 0, 0, 1]).await;
-    let mut observed = relay.observe();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = Some(format!("wss://{}", listener.local_addr().unwrap()));
     let (freeze, frozen) = oneshot::channel::<()>();
@@ -145,20 +144,16 @@ async fn a_connection_that_stops_answering_ends_soon_after_a_message() {
             _ = frozen => std::future::pending().await,
         }
     });
-    let (handle, mut events) = authenticated(&relay, url).await;
-    while !matches!(observed.recv().await.unwrap().1, MockMessage::Ping(_)) {}
-    sleep(Duration::from_millis(200)).await;
+    let (_handle, mut events) = authenticated(&relay, url).await;
     freeze.send(()).unwrap();
-    handle.write(ClientFrame::GameContext(None)).unwrap();
+    sleep(Duration::from_millis(200)).await;
+    tokio::time::pause();
+    let start = Instant::now();
     assert!(matches!(
-        next(&mut events).await,
-        Event::Write(WriteResult::Written)
-    ));
-    let ended = timeout(PING_TIMEOUT + Duration::from_secs(2), events.recv()).await;
-    assert!(matches!(
-        ended.unwrap().unwrap().event,
+        events.recv().await.unwrap().event,
         Event::Closed(Failure::Io)
     ));
+    assert!(start.elapsed() > SILENCE - Duration::from_secs(1));
 }
 
 #[tokio::test]

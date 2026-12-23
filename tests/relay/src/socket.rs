@@ -40,7 +40,7 @@ async fn authenticate(
             Message::Text(text) => {
                 break serde_json::from_str(&text).map_err(|_| AuthFailure::Rejected("invalid"))?;
             }
-            Message::Ping(_) | Message::Pong(_) => continue,
+            Message::Pong(_) => continue,
             Message::Close(_) => {
                 let _flush = timeout(Duration::from_secs(2), ws.flush()).await;
                 return Err(AuthFailure::Closed);
@@ -154,6 +154,7 @@ pub async fn run(mut ws: WebSocket, server: Shared, id: u64, pending: OwnedSemap
                             server.hub.lock().await.handle(id, frame, cfg);
                         }
                     }
+                    Message::Ping(_) => break,
                     _ => {}
                 }
             }

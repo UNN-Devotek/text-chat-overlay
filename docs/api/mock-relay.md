@@ -90,7 +90,7 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
 The mock is more forgiving than the production relay may be. A passing test does not settle these points.
 
 - A replaced token stays valid until it expires.
-- A missing Pong has no consequence.
+- A missing Pong has no consequence. A Ping from the client ends the connection, as on the Dev relay.
 - An overlong message is dropped, not shortened or rejected with an error.
 
 ## Commands

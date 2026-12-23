@@ -67,7 +67,7 @@ The relay decides whether a credential is valid. The client must not close a ses
 - Use separate 15 s deadlines for connection establishment and for receipt of valid `connected` after upgrade. Unrelated frames must not extend either deadline.
 - Keep full jitter. For consecutive failure index `n` starting at zero, wait `U × min(16000, 1000 × 2^n)` ms with independent uniform `0 ≤ U < 1`. Saturate the exponent at 4. Reset `n` only when a connection stayed up for 60 s, so that a relay that accepts and then closes is not contacted twice per second.
 - Start a connection attempt to the next resolved address every 250 ms and use the first that succeeds. Treat a failed name lookup as retryable.
-- Send a WebSocket Ping after each application message and every 30 s. When the relay has answered a Ping on this connection before, treat 8 s without any frame after a Ping as an I/O failure.
+- Never send a WebSocket Ping. The Dev relay takes it for a message and closes the connection. Treat 120 s without any frame as an I/O failure. Cloudflare ends a WebSocket after 100 s without a frame, so a live relay sends one earlier.
 - After system sleep, replace the connection at once and keep the cursor.
 - Keep one retry timer. Retry quietly while requested. Never automatically resend a write whose delivery is uncertain.
 

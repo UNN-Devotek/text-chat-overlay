@@ -8,21 +8,20 @@ use std::{io::ErrorKind, time::Duration};
 use tokio::{
     net::{TcpStream, lookup_host},
     sync::{mpsc, oneshot},
-    time::{Instant, MissedTickBehavior, interval_at, sleep, timeout},
+    time::{Instant, sleep, sleep_until, timeout},
 };
 use tokio_tungstenite::{
     Connector, MaybeTlsStream, WebSocketStream, client_async_tls_with_config,
     tungstenite::{
-        Bytes, Error, Message, client::IntoClientRequest, error::ProtocolError,
+        Error, Message, client::IntoClientRequest, error::ProtocolError,
         handshake::client::Request, http::HeaderValue, protocol::WebSocketConfig,
     },
 };
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
-const PING_INTERVAL: Duration = Duration::from_secs(30);
-/// Shorter than the time chat waits for the echo of a message.
-const PING_TIMEOUT: Duration = Duration::from_secs(8);
+/// Cloudflare ends a WebSocket after 100 seconds without a frame, so a live relay sends one earlier.
+const SILENCE: Duration = Duration::from_secs(120);
 const NEXT_ADDRESS: Duration = Duration::from_millis(250);
 const MAX_INBOUND: usize = 4 * 1024 * 1024;
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(3600);
@@ -271,7 +270,7 @@ enum Ready {
     Close,
     Incoming(Option<Result<Message, Error>>),
     Send(ClientFrame),
-    Ping,
+    Silent,
 }
 
 async fn run(
@@ -287,11 +286,8 @@ async fn run(
     if !output.finish(Event::Opened).await {
         return Failure::Local;
     }
-    let mut ping = interval_at(Instant::now() + PING_INTERVAL, PING_INTERVAL);
-    ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    // Only a relay that answered a Ping before is expected to answer the next one.
-    let mut answers = false;
-    let mut silent = false;
+    // The relay takes a Ping of a client for a message, so only its own frames prove the connection.
+    let mut heard = Instant::now();
     loop {
         let ready = tokio::select! {
             biased;
@@ -300,7 +296,7 @@ async fn run(
                 tokio::select! {
                     incoming = socket.next() => Ready::Incoming(incoming),
                     frame = queue.recv() => frame.map_or(Ready::Close, Ready::Send),
-                    _ = ping.tick() => Ready::Ping,
+                    _ = sleep_until(heard + SILENCE) => Ready::Silent,
                 }
             } => ready,
         };
@@ -310,36 +306,15 @@ async fn run(
                 return Failure::Local;
             }
             Ready::Incoming(incoming) => {
-                if std::mem::take(&mut silent) {
-                    ping.reset();
-                }
-                answers |= matches!(incoming, Some(Ok(Message::Pong(_))));
+                heard = Instant::now();
                 match receive(&mut socket, incoming).await {
                     Ok(Some(frame)) => Event::Frame(frame),
                     Ok(None) => continue,
                     Err(e) => return e,
                 }
             }
-            Ready::Ping if silent => return Failure::Io,
-            Ready::Ping => {
-                if !matches!(
-                    timeout(WRITE_TIMEOUT, socket.send(Message::Ping(Bytes::new()))).await,
-                    Ok(Ok(()))
-                ) {
-                    return Failure::Io;
-                }
-                silent = answers;
-                if answers {
-                    ping.reset_after(PING_TIMEOUT);
-                }
-                continue;
-            }
-            Ready::Send(frame) => {
-                if !silent {
-                    ping.reset_immediately();
-                }
-                Event::Write(send(&mut socket, &frame).await)
-            }
+            Ready::Silent => return Failure::Io,
+            Ready::Send(frame) => Event::Write(send(&mut socket, &frame).await),
         };
         let uncertain = matches!(event, Event::Write(WriteResult::Uncertain));
         if let Err(full) = output.tx.try_send(Output {
