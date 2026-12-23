@@ -89,7 +89,7 @@ fn hyprland_class(output: &[u8]) -> Result<String, WindowError> {
     Ok(window["class"].as_str().unwrap_or_default().to_owned())
 }
 
-fn owner(class: &str) -> Owner {
+pub fn owner(class: &str) -> Owner {
     if class.is_empty() || class.eq_ignore_ascii_case("(null)") {
         Owner::Unidentified
     } else if class.eq_ignore_ascii_case(WM_CLASS) {

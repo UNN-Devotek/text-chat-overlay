@@ -183,8 +183,8 @@ KWin 6.5+ supports `workspace.constrain(below, above)`. Preserve taskbar entry a
 1. After each map of the overlay write the bundled script to a private file, preceded by the process ID, the window class and a unique script name. Call `org.kde.kwin.Scripting.loadScript` at `/Scripting`, call `run` on `/Scripting/Script<id>`, then delete the file.
 2. Match by process ID and class. Keep fullscreen windows on its output below it only while the overlay is keep-above and neither window is hidden or minimized. Remove the constraint when any condition ends.
 3. Unload the script on unmap and on Quit. Finish unloading before the next load. Self-unload when the overlay window closes, when it finds no overlay within 3000 ms and when `workspace.constrain` is missing.
-4. After `run`, call `isScriptLoaded`. If the script is gone while the overlay is still mapped, use the window rule until the next launch.
-5. Send all calls to the bus owner found at the start, so that a restarted KWin never receives an old ID. Limit each call to 3000 ms and never start KWin through D-Bus. Refuse a script ID whose object existed before the load, because KWin can reuse IDs.
+4. After `run`, call `isScriptLoaded`. On the first load poll it for 500 ms, because KWin removes the script asynchronously. If the script is gone while the overlay is still in the same map, use the window rule until the next launch. After an unmap wait for the next map instead.
+5. Send all calls to the bus owner found at the start, so that a restarted KWin never receives an old ID. Limit each load or unload to 3000 ms in total and never start KWin through D-Bus. Refuse a script ID whose object existed before the load, because KWin can reuse IDs.
 
 #### KWin window rule
 
@@ -192,7 +192,7 @@ Desired rule equals game running AND confirmed same output, independent of overl
 
 Set wmclass=text-chat-overlay, wmclassmatch=2, wmclasscomplete=false, above=true, aboverule=3, layer=overlay and layerrule=2. Test unintended matches, live reconfiguration and layer priority. Leave game rules untouched.
 
-Bound apply and removal to 8 s each and quit cleanup to 5 s. Serialize mutations, coalesce to latest desired state and verify readback. Retry after 2.5, 5, 10, 30 and 60 s. Cancel on target change. After the last failure retain ordinary stacking and offer manual import. Retry on the next game launch or output change.
+Bound apply and removal to 8 s each and quit cleanup to 5 s. The cleanup shares one deadline and removes the rule before it unloads the script, because the script also ends with the window. Serialize mutations, coalesce to latest desired state and verify readback. Retry after 2.5, 5, 10, 30 and 60 s. Cancel on target change. After the last failure retain ordinary stacking and offer manual import. Retry on the next game launch or output change.
 
 #### Plasma panels
 
