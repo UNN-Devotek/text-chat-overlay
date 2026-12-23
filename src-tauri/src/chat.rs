@@ -275,7 +275,7 @@ impl Chat {
                 own_name,
                 names,
                 sendable,
-            } if self.active && self.game && socket == self.socket => {
+            } if self.active && self.game && (socket.is_none() || socket == self.socket) => {
                 self.clear_bridge();
                 if let Some(own) = own_name.filter(|n| !n.trim().is_empty()) {
                     for name in std::iter::once(&own).chain(names.iter()) {

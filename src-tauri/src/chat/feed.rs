@@ -12,6 +12,14 @@ pub(super) fn keyword(words: &[String], text: &str) -> bool {
     })
 }
 
+impl Entry {
+    fn projected(&self) -> Row {
+        let mut row = self.row.clone();
+        row.sender = format::display_text(row.sender);
+        row
+    }
+}
+
 impl Chat {
     fn ignored(&self, row: &Row) -> bool {
         row.channel != Alert && self.layout.ignored_senders.contains(row.sender.trim())
@@ -20,24 +28,30 @@ impl Chat {
         self.rows
             .iter()
             .filter(|e| !self.ignored(&e.row))
-            .map(|e| e.row.clone())
+            .map(Entry::projected)
             .collect()
     }
+    fn retained(&self, key: Id) -> Option<&Row> {
+        let index = self.rows.binary_search_by_key(&key, |e| e.row.key).ok()?;
+        let row = &self.rows[index].row;
+        (!self.ignored(row)).then_some(row)
+    }
+    pub fn sender(&self, key: Id) -> Option<&str> {
+        Some(&self.retained(key)?.sender)
+    }
     pub fn link(&self, key: Id, span: u32) -> Option<&str> {
-        let row = &self.rows.iter().find(|e| e.row.key == key)?.row;
-        if self.ignored(row) {
-            return None;
-        }
+        let row = self.retained(key)?;
         let ChatSpan::Link { url, .. } = row.spans.get(span as usize)? else {
             return None;
         };
-        format::link_label(url)?;
+        format::web_url(url)?;
         Some(url)
     }
     pub fn in_view(&self, row: &Row) -> bool {
-        if self.ignored(row) || !self.visible(row.channel) {
-            return false;
-        }
+        self.retained(row.key)
+            .is_some_and(|stored| self.visible(stored.channel) && self.covers(stored))
+    }
+    fn covers(&self, row: &Row) -> bool {
         match &self.view {
             View::Combined | View::Channel { id: Global } => {
                 row.channel != Dm
@@ -128,7 +142,9 @@ impl Chat {
                 mention: false,
                 jumpable: false,
             };
-            self.reveal(msg.channel);
+            if !self.ignored(&entry.row) {
+                self.reveal(msg.channel);
+            }
             if !playback {
                 self.echo(msg.channel, &text);
                 self.attention(time, &mut entry, effects);
@@ -148,7 +164,7 @@ impl Chat {
             .rev()
             .take_while(|e| e.row.key.0 > prior)
             .filter(|e| !self.ignored(&e.row))
-            .map(|e| e.row.clone())
+            .map(Entry::projected)
             .collect();
         append.reverse();
         if !remove.is_empty() || !append.is_empty() {
@@ -160,7 +176,7 @@ impl Chat {
         if self.ignored(row) || !self.visible(row.channel) {
             return;
         }
-        let covered = self.in_view(row);
+        let covered = self.covers(row);
         if covered {
             effects.push(action(UiAction::Activity));
         }
