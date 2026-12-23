@@ -115,10 +115,14 @@ jobs:
         shell: bash
         run: |
           binary=src-tauri/target/release/text-chat-overlay${{ env.CHANNEL == 'dev' && '-dev' || '' }}
-          timeout 60 xvfb-run -a bash -ec '
+          # Without a desktop, GTK waits 25 s for the portal service before it starts.
+          timeout 90 xvfb-run -a bash -ec '
             "$1" &
             pid=$!
-            sleep 10
+            for _ in $(seq 60); do
+              if grep -qs "page ready" ~/.local/share/text-chat-overlay*/logs/main.log; then break; fi
+              sleep 1
+            done
             kill -TERM "$pid"
             wait "$pid" || test "$?" = 143
           ' bash "$binary"
