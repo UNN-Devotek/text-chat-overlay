@@ -42,6 +42,7 @@
   min-width: 0;
   max-height: 90px;
   padding: 0;
+  overflow: hidden auto;
   border: 0;
   outline: none;
   background: none;
@@ -191,6 +192,9 @@
 }
 .layout-row > :first-child {
   flex: 1;
+}
+.layout-dialog select {
+  color-scheme: dark;
 }
 .layout-dialog select, .color-input {
   padding: 2px 4px;

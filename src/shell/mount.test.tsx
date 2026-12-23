@@ -110,9 +110,26 @@ test('the wheel leaves the newest rows in small steps, and only a return follows
   await wheel(-62, 1580)
   await act(async () => fake.arrive(1))
   expect(feed.scrollTop).toBe(1580)
+  await wheel(-62, 900)
   await wheel(62, 1590)
   await act(async () => fake.arrive(1))
   expect(feed.scrollTop).toBe(2000)
+  await wheel(-62, 1580)
+  await act(async () => { fireEvent.wheel(feed, { deltaY: 62 }) })
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(2000)
+})
+
+test('the keys of the edit history work only in text fields', async () => {
+  const command = vi.fn(() => true)
+  Object.assign(document, { execCommand: command })
+  fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+  expect(command).not.toHaveBeenCalled()
+  screen.getByRole('textbox', { name: 'Message to Global' }).focus()
+  fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true })
+  fireEvent.keyDown(document.activeElement!, { key: 'Z', ctrlKey: true, shiftKey: true })
+  expect(command.mock.calls).toEqual([['undo'], ['redo']])
+  Reflect.deleteProperty(document, 'execCommand')
 })
 
 test('Escape closes the open menu before it leaves the composer', async () => {

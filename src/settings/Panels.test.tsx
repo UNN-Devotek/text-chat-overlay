@@ -121,6 +121,19 @@ describe('Panels', () => {
       binding: { action: 'focus', keybind: 'Tab', accepted: true },
     })
 
+    // A press elsewhere ends the capture, and the next key is ordinary typing
+    calls.length = 0
+    await act(async () => {
+      focusBtn.click()
+    })
+    await act(async () => {
+      host.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true, cancelable: true }))
+    })
+    expect(calls.map(c => (c.input as { kind: string }).kind)).toEqual(['begin', 'cancel'])
+
     // Conflict path -> shows owner label
     failConflict = true
     await act(async () => {

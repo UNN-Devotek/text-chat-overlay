@@ -166,6 +166,10 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
 }
+/* The outer 6 px resize the window, so a scrollbar there could not be dragged. */
+.feed, .threads {
+  margin-right: 6px;
+}
 .feed {
   position: relative;
   flex: 1;
@@ -225,10 +229,12 @@ button.chip:hover {
 .mention, .link {
   color: var(--accent);
   font-weight: bold;
+  unicode-bidi: isolate;
 }
 .link {
   cursor: pointer;
-  text-decoration: underline;
+  /* WebKitGTK draws a translucent underline in the wrong place. */
+  text-decoration: underline var(--tco-accent);
 }
 .empty {
   margin: 0;
