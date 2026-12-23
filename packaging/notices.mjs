@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, normalize } from 'node:path'
 import lock from '../package-lock.json' with { type: 'json' }
 
 const components = new Map()
@@ -25,7 +25,7 @@ for (const target of ['x86_64-pc-windows-msvc', 'x86_64-unknown-linux-gnu']) {
 }
 
 for (const [dir, pkg] of Object.entries(lock.packages)) {
-  if (dir && !pkg.dev) components.set(dir, { ...pkg, name: dir.split('node_modules/').at(-1), dir })
+  if (dir && !pkg.dev) components.set(dir, { ...pkg, name: dir.split('node_modules/').at(-1), dir: normalize(dir) })
 }
 
 const groups = new Map()
