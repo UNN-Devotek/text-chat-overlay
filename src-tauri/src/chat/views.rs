@@ -72,6 +72,17 @@ impl Chat {
         if changed || layout.ignored_senders != self.layout.ignored_senders {
             effects.push(Effect::Snapshot);
         }
+        if layout.ignored_senders != self.layout.ignored_senders {
+            self.revealed.extend(
+                self.rows
+                    .iter()
+                    .filter(|e| {
+                        e.row.channel.needs_game_context()
+                            && !layout.ignored_senders.contains(e.row.sender.trim())
+                    })
+                    .map(|e| e.row.channel),
+            );
+        }
         self.layout = layout;
         self.dots = dots;
         self.sound = notifications.notify_sound_enabled;
@@ -87,7 +98,7 @@ impl Chat {
             .as_ref()
             .is_some_and(|p| self.layout.ignored_senders.contains(p.trim()))
         {
-            self.last_peer = None;
+            self.set_peer(None, effects);
         }
         for entry in &mut self.rows {
             if changed {
@@ -112,6 +123,12 @@ impl Chat {
         self.mark_read();
     }
     pub(super) fn select(&mut self, view: View) {
+        for entry in &mut self.rows {
+            entry.jumpable = false;
+        }
+        self.activate(view);
+    }
+    fn activate(&mut self, view: View) {
         self.startup = false;
         if matches!(
             view,
@@ -140,7 +157,6 @@ impl Chat {
                 && row.peer.as_ref() == Some(peer)
             {
                 entry.unread = false;
-                entry.jumpable = false;
             }
         }
     }
@@ -184,7 +200,7 @@ impl Chat {
                         e.jumpable =
                             (e.mention || e.jumpable) && e.row.channel == id && e.row.key != key;
                     }
-                    self.select(View::Channel { id });
+                    self.activate(View::Channel { id });
                     effects.push(action(UiAction::Center { key }));
                 } else {
                     effects.push(Effect::InvalidNavigation);

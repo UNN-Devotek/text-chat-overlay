@@ -5,6 +5,12 @@ struct Queued {
     draft: Draft,
     message: OutgoingMessage,
 }
+impl Queued {
+    fn expiry(&self) -> Duration {
+        // A message exactly five minutes old is still eligible.
+        self.at + Duration::from_secs(300) + Duration::from_nanos(1)
+    }
+}
 struct Pending {
     operation: Id,
     draft: Draft,
@@ -39,6 +45,19 @@ impl Outbox {
 }
 
 impl Chat {
+    pub fn next_deadline(&self) -> Option<Duration> {
+        let outbox = &self.outbox;
+        let expiry = outbox
+            .queue
+            .get(usize::from(outbox.flushing()))
+            .map(Queued::expiry);
+        let flush = (self.socket.is_some()
+            && outbox.pending.is_none()
+            && !outbox.stopped
+            && !outbox.queue.is_empty())
+        .then_some(outbox.next);
+        expiry.into_iter().chain(flush).min()
+    }
     pub(super) fn store(&mut self, view: &View, text: &str) {
         if text.is_empty() {
             self.drafts.remove(view);
@@ -78,6 +97,9 @@ impl Chat {
     ) -> Result<(), Code> {
         if !self.active {
             return Err(Code::Denied);
+        }
+        if matches!(input.view, View::Combined | View::Inbox) {
+            return Err(Code::ReadOnly);
         }
         if input.view != self.view || !self.valid(&input.view) {
             return Err(Code::WrongTarget);
@@ -183,9 +205,9 @@ impl Chat {
             self.outbox.echo = None;
         }
         let mut pending = self.outbox.flushing();
-        self.outbox.queue.retain(|q| {
-            std::mem::take(&mut pending) || time.saturating_sub(q.at) <= Duration::from_secs(300)
-        });
+        self.outbox
+            .queue
+            .retain(|q| std::mem::take(&mut pending) || time < q.expiry());
     }
     pub(super) fn flush(&mut self, time: Duration, effects: &mut Vec<Effect>) {
         if self.outbox.pending.is_some() || self.outbox.stopped || time < self.outbox.next {
@@ -276,26 +298,28 @@ impl Chat {
         }
     }
     pub(super) fn disconnect(&mut self, effects: &mut Vec<Effect>) {
-        if self
-            .outbox
-            .pending
-            .as_ref()
-            .is_some_and(|p| p.message.is_some())
-        {
-            if self.outbox.flushing() {
-                self.outbox.queue.pop_front();
+        let queued = self.outbox.flushing();
+        if queued {
+            self.outbox.queue.pop_front();
+        }
+        let pending = self.outbox.pending.take_if(|p| p.message.is_some());
+        let mut uncertain = None;
+        if let Some(pending) = pending {
+            if queued {
+                uncertain = Some(pending.draft);
             } else {
                 effects.push(Effect::Submitted(Err(Code::Uncertain)));
             }
-            self.outbox.pending = None;
         }
         self.outbox.stopped = false;
-        if let Some(echo) = self.outbox.echo.take() {
+        let echo = self.outbox.echo.take().map(|echo| echo.draft);
+        if uncertain.is_some() || echo.is_some() {
             effects.push(notice(Code::DeliveryUnconfirmed));
-            let view = echo.draft.view;
-            if !self.drafts.contains_key(&view) {
-                self.store(&view, &echo.draft.text);
-                effects.push(reroute(self.draft(&view)));
+        }
+        for draft in uncertain.into_iter().chain(echo) {
+            if !self.drafts.contains_key(&draft.view) {
+                self.store(&draft.view, &draft.text);
+                effects.push(reroute(self.draft(&draft.view)));
             }
         }
     }

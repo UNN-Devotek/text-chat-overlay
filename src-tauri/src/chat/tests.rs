@@ -1,5 +1,7 @@
+mod review;
 use super::*;
 use Channel::{Clan, Dm, Global, Server, Trade};
+use review::has_notice;
 
 fn now(seconds: u64) -> Now {
     Now {
@@ -140,6 +142,9 @@ fn attention_is_live_only_and_combined_preserves_dots() {
         matches!(more.last(),Some(Effect::Update(body)) if matches!(**body,UpdateBody::Action{value:UiAction::Center { key: Id(3) }}))
     );
     c.handle(now(6), Event::Global);
+    c.handle(now(6), select(View::Channel { id: Trade }));
+    assert!(c.handle(now(6), Event::JumpNext).is_empty());
+    c.handle(now(6), Event::Global);
     assert!(c.section().mentions.is_empty());
     assert_eq!(c.section().dots, [Clan]);
     let mut layout = Layout::default();
@@ -212,8 +217,15 @@ fn queue_is_bounded_paced_and_only_unwritten_retries() {
     let (op, message) = written(&effects);
     assert_eq!(message.message, "1");
     c.handle(now(1), done(op));
-    assert!(c.handle(now(1), Event::Tick).is_empty());
-    let effects = c.handle(now(2), Event::Tick);
+    let next = c.next_deadline().unwrap();
+    assert_eq!(next, now(2).mono);
+    let effects = c.handle(
+        Now {
+            mono: next,
+            ..now(2)
+        },
+        Event::Tick,
+    );
     let (operation, _) = written(&effects);
     c.handle(
         now(2),
@@ -222,15 +234,24 @@ fn queue_is_bounded_paced_and_only_unwritten_retries() {
             result: Err(Code::Unwritten),
         },
     );
-    assert!(c.handle(now(3), Event::Tick).is_empty());
+    assert!(c.next_deadline().unwrap() > now(300).mono);
     c.handle(now(3), lost());
     let effects = c.handle(now(4), connect(2, vec![]));
     assert_eq!(written(&effects).1.message, "2");
-    c.handle(now(4), Event::Lost { socket: Id(2) });
+    let lost = c.handle(now(4), Event::Lost { socket: Id(2) });
+    assert!(has_notice(&lost, Code::DeliveryUnconfirmed));
+    assert_eq!(c.draft(&c.view).text, "/t shortcut");
     assert_eq!(c.section().queued, 48);
-    c.handle(now(300), Event::Tick);
-    assert_eq!(c.section().queued, 48);
-    c.handle(now(301), Event::Tick);
+    let expiry = c.next_deadline().unwrap();
+    assert!(expiry > now(300).mono);
+    c.handle(
+        Now {
+            mono: expiry,
+            ..now(300)
+        },
+        Event::Tick,
+    );
+    assert_eq!(c.next_deadline(), None);
     assert_eq!(c.section().queued, 0);
 }
 
@@ -289,6 +310,17 @@ fn server_default_reveals_without_granting_access() {
     );
     assert_eq!(c.observed(), ["Self", "Peer"]);
     assert_eq!(c.game_error(Server), None);
+    c.handle(
+        now(2),
+        Event::Bridge {
+            socket: None,
+            own_name: None,
+            names: vec![],
+            sendable: vec![],
+        },
+    );
+    assert!(c.observed().is_empty());
+    assert_eq!(c.game_error(Server), Some(Code::NoBridge));
     c.handle(now(3), Event::Game(false));
     assert!(c.rows.is_empty());
     assert_eq!(c.game_error(Server), Some(Code::GameNotRunning));
@@ -307,13 +339,17 @@ fn validate_final_body_and_fence_completion_across_accounts() {
     let effects = c.handle(now(2), submit(&c, &line));
     let (op, out) = written(&effects);
     assert_eq!(out.channel, Trade);
-    c.handle(
+    let reset = c.handle(
         now(3),
         Event::Account {
             generation: Id(2),
             active: true,
         },
     );
+    assert!(matches!(
+        reset.as_slice(),
+        [Effect::Snapshot, Effect::Submitted(Err(Code::Stale))]
+    ));
     assert!(c.handle(now(4), done(op)).is_empty());
     assert!(c.drafts().is_empty());
     assert!(c.handle(now(4), live(msg(Global, "late"))).is_empty());
