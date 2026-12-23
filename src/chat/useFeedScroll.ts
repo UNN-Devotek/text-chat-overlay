@@ -101,6 +101,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     let width = feed.clientWidth
     let height = feed.clientHeight
     let contentHeight = feed.scrollHeight
+    let top = feed.scrollTop
 
     const reading = () => {
       if (latest.current.first !== null || feed.scrollTop <= 0) return
@@ -116,9 +117,11 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       const resized = height !== feed.clientHeight || contentHeight !== feed.scrollHeight
       height = feed.clientHeight
       contentHeight = feed.scrollHeight
+      const returning = feed.scrollTop > top
+      top = feed.scrollTop
       const { rows, range, first } = latest.current
       if (dragging || Date.now() < gestureUntil) {
-        if (nearBottom(feed) && range[1] === rows.length) {
+        if (returning && nearBottom(feed) && range[1] === rows.length) {
           if (first !== null) setFirst(latest.current.first = null)
           return
         }

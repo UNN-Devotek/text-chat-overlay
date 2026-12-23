@@ -98,6 +98,23 @@ test('relay text never becomes markup', async () => {
   expect(screen.getByRole('log').textContent).toContain('<img src=x>')
 })
 
+test('the wheel leaves the newest rows in small steps, and only a return follows them again', async () => {
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
+  const wheel = (deltaY: number, scrollTop: number) => act(async () => {
+    fireEvent.wheel(feed, { deltaY })
+    feed.scrollTop = scrollTop
+    fireEvent.scroll(feed)
+  })
+  await wheel(100, 1600)
+  await wheel(-62, 1580)
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(1580)
+  await wheel(62, 1590)
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(2000)
+})
+
 test('Escape closes the open menu before it leaves the composer', async () => {
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Overlay actions' }))

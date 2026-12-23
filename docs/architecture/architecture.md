@@ -191,7 +191,7 @@ Serialize edits by view and coalesce pending input. Preserve newer DOM text. Rus
 
 - First CSS pixel layout signals readiness. On Linux it has width and height 0, because a window without a first map has no size. The page measures again after the map. Request remeasurement on stale layouts. Shrink only on matching settlement.
 - Only composer focus sets `editor`. Header double-click requests `toggleMaximize`.
-- Send move, end and cancel only during capture. Rust ends gestures on `WM_EXITSIZEMOVE` or first X11 sample without pressed buttons.
+- Send move, end and cancel only during capture. Rust ends gestures on `WM_EXITSIZEMOVE` or first X11 sample without pressed buttons. On Windows it starts no move if the button is already released.
 
 ### Stream events
 
