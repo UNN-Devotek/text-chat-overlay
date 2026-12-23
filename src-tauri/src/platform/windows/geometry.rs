@@ -1,8 +1,9 @@
 use tauri::WebviewWindow;
 use windows::Win32::{
-    Foundation::{HWND, RECT},
+    Foundation::{HWND, POINT, RECT},
+    Graphics::Gdi::ClientToScreen,
     UI::WindowsAndMessaging::{
-        GetWindowPlacement, GetWindowRect, IsIconic, IsZoomed, WINDOWPLACEMENT,
+        GetClientRect, GetWindowPlacement, GetWindowRect, IsIconic, IsZoomed, WINDOWPLACEMENT,
     },
 };
 
@@ -42,13 +43,15 @@ pub(super) fn placement(hwnd: HWND) -> Result<Placement, WindowError> {
         GetWindowRect(hwnd, &mut rect).map_err(native)?;
         GetWindowPlacement(hwnd, &mut placement).map_err(native)?;
     }
-    let bounds = physical(rect);
+    let mut bounds = physical(rect);
     let restored = physical(placement.rcNormalPosition);
     // SAFETY: Both calls accept any window handle.
     let (minimized, maximized) = unsafe { (IsIconic(hwnd).as_bool(), IsZoomed(hwnd).as_bool()) };
     let state = if minimized {
         ShowState::Minimized
     } else if maximized {
+        // The outer rectangle includes borders beyond the screen.
+        bounds = client_area(hwnd)?;
         ShowState::Maximized
     // Windows keeps the restored size while a window is snapped. The restored position uses
     // work area coordinates and is not comparable.
@@ -58,6 +61,20 @@ pub(super) fn placement(hwnd: HWND) -> Result<Placement, WindowError> {
         ShowState::Normal
     };
     Ok(Placement { bounds, state })
+}
+
+fn client_area(hwnd: HWND) -> Result<PhysicalRect, WindowError> {
+    let (mut rect, mut origin) = (RECT::default(), POINT::default());
+    // SAFETY: Both structures are writable and the calls accept any window handle.
+    unsafe {
+        GetClientRect(hwnd, &mut rect).map_err(native)?;
+        ClientToScreen(hwnd, &mut origin).ok().map_err(native)?;
+    }
+    Ok(PhysicalRect {
+        x: origin.x,
+        y: origin.y,
+        ..physical(rect)
+    })
 }
 
 pub(super) fn displays(window: &WebviewWindow) -> Result<Vec<Display>, WindowError> {

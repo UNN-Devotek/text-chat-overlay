@@ -30,13 +30,14 @@ use crate::platform::WindowError;
 
 const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
-struct MainThread<T>(T);
+struct MainThread(Weak<State>);
 
-// SAFETY: `attach` runs on the main thread, where Tauri then runs or drops the closure in place.
-unsafe impl<T> Send for MainThread<T> {}
+// SAFETY: `WindowsOverlay::attach` checks that it runs on the thread of the window, where Tauri
+// then runs or drops the closure in place.
+unsafe impl Send for MainThread {}
 
-impl<T> MainThread<T> {
-    fn into_inner(self) -> T {
+impl MainThread {
+    fn into_inner(self) -> Weak<State> {
         self.0
     }
 }
@@ -61,7 +62,7 @@ fn configure(platform: &PlatformWebview, state: &Weak<State>) -> Result<()> {
         environment.BrowserVersionString(&mut version)?;
         take_pwstr(version)
     };
-    log::info!("webview2 runtime={version}");
+    log::info!(runtime = version.as_str(); "webview2");
     // SAFETY: The controller is valid on its own thread.
     let webview = unsafe { platform.controller().CoreWebView2() }?;
     recover(&webview, state)?;
@@ -78,7 +79,7 @@ fn recover(webview: &ICoreWebView2, state: &Weak<State>) -> Result<()> {
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         // SAFETY: `kind` is writable for the call.
         unsafe { args.ProcessFailedKind(&mut kind) }?;
-        log::error!("webview2 process failed kind={}", kind.0);
+        log::error!(kind = kind.0; "webview2 process failed");
         process_failed(&state, &webview, kind);
         Ok(())
     }));

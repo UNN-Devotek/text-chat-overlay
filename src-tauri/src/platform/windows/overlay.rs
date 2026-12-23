@@ -8,10 +8,11 @@ use tauri::{UserAttentionType, Webview, WebviewWindow};
 use windows::Win32::{
     Foundation::HWND,
     Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute},
+    System::Threading::GetCurrentThreadId,
     UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongW, HWND_TOPMOST, IsIconic, IsWindowVisible, KillTimer,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetTimer, SetWindowPos,
-        WS_EX_TRANSPARENT,
+        GWL_EXSTYLE, GetWindowLongW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic,
+        IsWindowVisible, KillTimer, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow,
+        SetTimer, SetWindowPos, WS_EX_TRANSPARENT,
     },
 };
 
@@ -76,6 +77,11 @@ impl WindowsOverlay {
         on_event: impl Fn(OverlayEvent) + 'static,
     ) -> Result<Self, WindowError> {
         let hwnd = window.hwnd().map_err(gone)?;
+        // SAFETY: Both calls take no pointers and accept any window handle.
+        let is_own_thread = unsafe { GetWindowThreadProcessId(hwnd, None) == GetCurrentThreadId() };
+        if !is_own_thread {
+            return Err(WindowError::Denied);
+        }
         let state = Rc::new(State {
             window,
             hwnd,
@@ -99,6 +105,11 @@ impl WindowsOverlay {
 
     pub fn placement(&self) -> Result<Placement, WindowError> {
         geometry::placement(self.0.hwnd)
+    }
+
+    /// Tao reports a focused webview as a blurred window.
+    pub fn is_focused(&self) -> bool {
+        foreground::is_foreground(self.0.hwnd)
     }
 
     pub fn displays(&self) -> Result<Vec<Display>, WindowError> {
@@ -230,7 +241,7 @@ impl State {
     pub(super) fn on_raise_timer(&self) {
         self.cancel_raise();
         if let Err(error) = self.raise() {
-            log::warn!("window raise failed: {error:?}");
+            log::warn!(error:?; "window raise failed");
         }
     }
 
@@ -267,10 +278,10 @@ impl State {
         if presented {
             match ForegroundHook::install(self.hwnd) {
                 Ok(hook) => *self.foreground_hook.borrow_mut() = Some(hook),
-                Err(error) => log::warn!("foreground hook failed: {error:?}"),
+                Err(error) => log::warn!(error:?; "foreground hook failed"),
             }
             if let Err(error) = self.start_hover() {
-                log::warn!("pointer sampling failed: {error:?}");
+                log::warn!(error:?; "pointer sampling failed");
             }
             self.schedule_raise();
         } else {
@@ -326,7 +337,7 @@ impl State {
             return;
         }
         if let Err(error) = self.set_ignored(!inside) {
-            log::warn!("input routing failed: {error:?}");
+            log::warn!(error:?; "input routing failed");
         } else if inside {
             self.emit(OverlayEvent::RegionEntered);
         }
