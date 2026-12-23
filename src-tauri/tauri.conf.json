@@ -29,6 +29,7 @@
   },
   "bundle": {
     "active": true,
+    "category": "Game",
     "publisher": "Devotek",
     "targets": ["nsis", "appimage", "deb"],
     "createUpdaterArtifacts": false,

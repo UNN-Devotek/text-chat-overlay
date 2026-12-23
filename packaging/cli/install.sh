@@ -144,6 +144,7 @@ Type=Application
 Name=Text Chat Overlay
 Exec="$app"$extra
 Icon=text-chat-overlay
+Categories=Game;
 Terminal=false
 DESKTOP
 mv "$stage/text-chat-overlay.desktop" "$dir/"

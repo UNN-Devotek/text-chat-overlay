@@ -4,6 +4,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 $prod = Get-Content -Raw src-tauri/tauri.prod.conf.json | ConvertFrom-Json
 $config = if ($Channel -eq 'prod') { $prod } else { Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json }
 $version = $prod.version
+$logged = [regex]::Escape($version) + '(-dev\.\d+)?'
 $product = $config.productName
 $setup = (Resolve-Path "artifacts/$product Setup $version*.exe").Path
 $portable = (Resolve-Path "artifacts/$product Portable $version*.exe").Path
@@ -40,7 +41,7 @@ function Test-Launch($Path, $Root) {
         Start-Sleep 15
         $lines = Get-Content -Raw -LiteralPath $log
         if ($app.HasExited -or !$app.Responding -or $lines -match ' ERROR |panic|fatal' -or
-            !$lines.Contains(" started $version windows") -or !$lines.Contains(" page ready $version windows")) {
+            $lines -notmatch " started $logged windows" -or $lines -notmatch " page ready $logged windows") {
             throw "Startup failed: $Path"
         }
         Write-Output "Verified started and page ready in $log"
