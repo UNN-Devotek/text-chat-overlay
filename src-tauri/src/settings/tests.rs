@@ -72,6 +72,22 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
 }
 
 #[test]
+fn a_change_during_a_write_is_available_before_the_write_ends() {
+    let dir = TestDir::new();
+    let mut store = load(&dir.0, 0);
+    save(store.handle(now(0), edit(Change::ShowHints(false))));
+    assert!(
+        store
+            .handle(now(1), edit(Change::ShowTimestamps(true)))
+            .is_empty()
+    );
+    store.unsaved().unwrap().save(&dir.0).unwrap();
+    let reloaded = load(&dir.0, 0);
+    assert_eq!(reloaded.settings(), store.settings());
+    assert!(reloaded.unsaved().is_none());
+}
+
+#[test]
 fn quarantine_precedes_replacement_and_newer_schema_blocks_all_saves() {
     let dir = TestDir::new();
     let path = dir.write("settings.json", "{");

@@ -279,6 +279,34 @@ describe('Panels', () => {
     expect(kinds()).toEqual(['cancel'])
   })
 
+  test('a second shortcut button waits for the first capture to start and end', async () => {
+    let began: () => void = () => {}
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+    }, () => calls.length === 1
+      ? new Promise<never>(resolve => { began = () => resolve(null as never) })
+      : null as never)
+    const button = (label: string) =>
+      host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!
+    const kinds = () => calls.map(c => (c.input as { kind: string }).kind)
+    clickButton(host, 'Keybinds')
+
+    await act(async () => {
+      button('Open chat input').click()
+    })
+    await act(async () => {
+      button('Open settings').click()
+    })
+    expect(kinds()).toEqual(['begin'])
+
+    await act(async () => {
+      began()
+    })
+    expect(kinds()).toEqual(['begin', 'cancel', 'begin'])
+    expect(button('Open settings').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Open chat input').getAttribute('aria-pressed')).toBe('false')
+  })
+
   test('a rejected edit restores the accepted appearance and keeps the panel open', async () => {
     let reject: () => void = () => {}
     const { host, calls } = renderPanels(s => {
