@@ -1,1 +1,364 @@
+use crate::{
+    ids::{Id, Now},
+    ipc::types::{self, Edge, Gesture, GestureMode, Measurement, Panel, PointerMode, WindowMode},
+    platform::{InputSurface, Owner, PhysicalRect, Target, WindowError},
+    settings::model::Bounds,
+};
+use std::time::Duration;
 
+mod activation;
+mod geometry;
+mod input;
+mod placement;
+#[cfg(test)]
+mod tests;
+mod transition;
+pub use geometry::Monitor;
+
+mod events;
+pub use events::{Effect, Event, Host, Show, Status};
+
+struct Motion {
+    start: Duration,
+    from: u32,
+    to: u32,
+    next: Duration,
+}
+struct PendingSize {
+    id: Id,
+    at: Option<Duration>,
+    target: Bounds,
+    modal: bool,
+}
+struct Activation {
+    id: Id,
+    target: Target,
+    composer: bool,
+    until: Duration,
+}
+struct Drag {
+    mode: GestureMode,
+    start: Bounds,
+    dx: f64,
+    dy: f64,
+}
+
+pub struct Window {
+    host: Host,
+    monitors: Vec<Monitor>,
+    monitor: Monitor,
+    bounds: Bounds,
+    observed: Option<PhysicalRect>,
+    saved: Bounds,
+    modal_restore: Option<Bounds>,
+    temporary: bool,
+    status: Status,
+    running: bool,
+    game_front: bool,
+    mode: WindowMode,
+    panel: Panel,
+    pointer: PointerMode,
+    generation: Id,
+    collapse: Id,
+    serial: u64,
+    probe: Id,
+    shared: Option<bool>,
+    guard: Option<Duration>,
+    activation: Option<Activation>,
+    blur: Option<Duration>,
+    ready: bool,
+    context: types::InputContext,
+    regions: Option<Vec<PhysicalRect>>,
+    applied: Option<InputSurface>,
+    pending: Option<(Id, InputSurface)>,
+    focusable: bool,
+    drag: Option<Drag>,
+    size: Option<PendingSize>,
+    save: Option<Duration>,
+    strip: u32,
+    motion: Option<Motion>,
+    repair: Option<Duration>,
+    transition_at: Duration,
+    shutdown: bool,
+}
+impl Window {
+    /// Supply the primary monitor first, with work areas in physical desktop coordinates.
+    pub fn new(host: Host, monitors: Vec<Monitor>, bounds: Bounds) -> Option<Self> {
+        if monitors.is_empty() || !monitors.iter().all(Monitor::valid) {
+            return None;
+        }
+        let monitor = match (bounds.x, bounds.y) {
+            (Some(x), Some(y)) => geometry::nearest(&monitors, x, y, false),
+            _ => monitors[0],
+        };
+        let bounds = monitor.fit(bounds, 280);
+        Some(Self {
+            host,
+            monitors,
+            monitor,
+            bounds,
+            observed: None,
+            saved: bounds,
+            modal_restore: None,
+            temporary: false,
+            status: Status::default(),
+            running: false,
+            game_front: false,
+            mode: WindowMode::Expanded,
+            panel: Panel::None,
+            pointer: PointerMode::Normal,
+            generation: Id(0),
+            collapse: Id(0),
+            serial: 0,
+            probe: Id(0),
+            shared: None,
+            guard: None,
+            activation: None,
+            blur: None,
+            ready: false,
+            context: types::InputContext::Normal,
+            regions: None,
+            applied: None,
+            pending: None,
+            focusable: true,
+            drag: None,
+            size: None,
+            save: None,
+            strip: 1,
+            motion: None,
+            repair: None,
+            transition_at: Duration::ZERO,
+            shutdown: false,
+        })
+    }
+    fn id(&mut self) -> Id {
+        self.serial += 1;
+        Id(self.serial)
+    }
+    pub fn placement(&self) -> PhysicalRect {
+        self.monitor.physical_bounds(self.bounds)
+    }
+    fn client(&self) -> PhysicalRect {
+        self.observed.unwrap_or_else(|| self.placement())
+    }
+    pub fn expanded_bounds(&self) -> Bounds {
+        self.saved
+    }
+    pub fn projection(&self, tray: bool) -> types::Window {
+        types::Window {
+            running: self.running,
+            visible: self.status.visible,
+            focused: self.status.focused,
+            mode: self.mode,
+            pointer: self.pointer,
+            panel: self.panel,
+            generation: self.generation,
+            collapse_generation: self.collapse,
+            tray,
+            bounds: self.bounds,
+        }
+    }
+    pub fn initial_effects(&self) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        self.limits(&mut effects);
+        effects.push(Effect::Place(self.placement()));
+        effects
+    }
+    pub fn next_deadline(&self) -> Option<Duration> {
+        if self.shutdown {
+            return None;
+        }
+        [
+            self.guard,
+            self.blur,
+            self.activation.as_ref().map(|a| a.until),
+            self.motion.as_ref().map(|m| m.next),
+            self.repair,
+            self.save,
+            self.size.as_ref().and_then(|s| s.at),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+    }
+    pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
+        use Event::*;
+        if self.shutdown {
+            return vec![];
+        }
+        let now = now.mono;
+        let mut out = vec![];
+        let e = &mut out;
+        match event {
+            Running(on) => {
+                self.running = on;
+                if on {
+                    self.expand(now, true, e)
+                } else {
+                    self.cancel();
+                    self.game_front = false
+                }
+                self.refresh_output(e)
+            }
+            GameForeground(on) => self.game_front = on,
+            Show(kind) => {
+                self.show(now, kind, e);
+                return out;
+            }
+            Hide { explicit } => {
+                if explicit {
+                    self.return_game(now, e)
+                } else {
+                    self.cancel()
+                }
+                e.push(Effect::Hide);
+            }
+            Minimize => {
+                self.cancel();
+                e.push(Effect::Minimize)
+            }
+            ToggleMaximize => {
+                self.expand(now, true, e);
+                e.push(Effect::ToggleMaximize)
+            }
+            ReturnFocus => self.return_game(now, e),
+            Confirm(status) => self.confirm(now, status, e),
+            Activation { generation, result } => self.verify(now, generation, result, e),
+            Panel(panel) => self.panel(now, panel, e),
+            Pointer(mode) => self.pointer(now, mode, e),
+            ToggleManual => self.pointer(
+                now,
+                if self.pointer == PointerMode::Manual {
+                    PointerMode::Normal
+                } else {
+                    PointerMode::Manual
+                },
+                e,
+            ),
+            Layout(layout) => self.layout(layout, e),
+            Applied {
+                generation,
+                success,
+            } => {
+                if self
+                    .pending
+                    .as_ref()
+                    .is_some_and(|(id, _)| *id == generation)
+                {
+                    self.applied = self
+                        .pending
+                        .take()
+                        .filter(|_| success)
+                        .map(|(_, surface)| surface);
+                }
+                return out;
+            }
+            Gesture(g) => self.gesture(now, g, e),
+            Preset(b) => self.preset(now, b, e),
+            Size {
+                width,
+                height,
+                modal,
+            } => self.size(now, width, height, modal, e),
+            Observed {
+                rect,
+                maximized_or_snapped,
+            } => self.observe(now, rect, maximized_or_snapped, e),
+            Readback { generation, rect } => self.readback(generation, rect, e),
+            Monitors(ms) if !ms.is_empty() && ms.iter().all(Monitor::valid) => {
+                let current = self.monitor.physical_bounds(self.saved);
+                self.monitors = ms;
+                let dest = geometry::nearest(&self.monitors, current.x, current.y, true);
+                let pos = dest.bounds(current);
+                self.saved.x = pos.x;
+                self.saved.y = pos.y;
+                self.restore_on(now, self.saved, dest, e);
+                if self.panel != types::Panel::None {
+                    self.grow(e)
+                }
+            }
+            Monitors(_) => {}
+            Probe => self.refresh_output(e),
+            Output {
+                generation,
+                game_origin,
+            } if self.running && self.probe == generation && generation != Id(0) => {
+                self.probe = Id(0);
+                let shared =
+                    game_origin.and_then(|p| geometry::shared(&self.monitors, p, self.client()));
+                self.set_shared(shared, e)
+            }
+            Output { .. } => {}
+            Collapse(height) => self.collapse(now, height, e),
+            Settled(id) => self.settle(now, id, e),
+            Expand => self.expand(now, false, e),
+            Wake => {
+                if self.mode == WindowMode::Expanded {
+                    e.push(Effect::Wake)
+                } else {
+                    self.expand(now, true, e)
+                }
+            }
+            Reload => {
+                self.cancel();
+                self.ready = false;
+                self.context(types::InputContext::Normal, e);
+                self.drag = None;
+                self.cancel_size(e);
+                self.expand(now, true, e);
+                self.limits(e);
+                self.applied = None;
+                self.pending = None;
+                self.invalidate(e);
+            }
+            Deadline => self.deadline(now, e),
+            Shutdown => {
+                self.shutdown = true;
+                self.cancel();
+                self.cancel_size(e);
+                return out;
+            }
+        }
+        self.input(self.status.visible && !self.status.minimized, e);
+        out
+    }
+    fn deadline(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        if self.guard.is_some_and(|t| t <= now) {
+            self.guard = None
+        }
+        if self.blur.is_some_and(|t| t <= now) {
+            self.blur = None;
+            e.push(Effect::Blur)
+        }
+        if let Some(a) = &self.activation
+            && now >= a.until
+        {
+            self.verify(now, a.id, Err(WindowError::TimedOut), e)
+        }
+        if let Some(s) = &mut self.size
+            && s.at.is_some_and(|t| t <= now)
+        {
+            s.at = None;
+            e.push(Effect::Readback(s.id))
+        }
+        if self.save.is_some_and(|t| t <= now) {
+            self.save = None;
+            e.push(Effect::Persist(self.saved))
+        }
+        self.animate(now, e)
+    }
+    fn set_shared(&mut self, value: Option<bool>, e: &mut Vec<Effect>) {
+        if self.shared != value {
+            self.shared = value;
+            e.push(Effect::SharedOutput(value));
+            e.push(Effect::Reconcile(value == Some(true)))
+        }
+    }
+    fn refresh_output(&mut self, e: &mut Vec<Effect>) {
+        self.set_shared(None, e);
+        if self.running {
+            self.probe = self.id();
+            e.push(Effect::Probe(self.probe))
+        }
+    }
+}
