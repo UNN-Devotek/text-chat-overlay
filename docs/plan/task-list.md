@@ -38,9 +38,7 @@ Review with a different model in a fresh session. Supply specification, task and
 | T0-03 | Window slice for Linux and the builds and steps for trials 1, 2, 4 and 5 | `spikes/linux/` | T0-01 | Opus | Astra medium |
 | T0-04 | Window slice for Windows and the builds and steps for trials 3 to 5 | `spikes/windows/` | T0-01 | Opus | Astra medium |
 | T0-05 | Run the window trials and record the results | Trial records | T0-03, T0-04 | Person | Opus |
-| T0-07 | Bridge slice: probe build that writes every HUD list with its source to a local file, and the steps for two players | `spikes/bridge-mod/` | T0-01 | Astra medium | Opus |
-| T0-08 | Run the probe with two accounts on both test systems: one world, one party, near and apart, voice chat on and off. Record the lists | Trial records | T0-07 | Person | Opus |
-| T0-06 | Freeze the interfaces: IPC types with one JSON fixture per variant, `Event`, `Effect` and `dispatch`, platform traits, relay types with the proposed frames, bridge Schema 2 with fixtures, `Row`, `ChatSpan`, `View`, `Route`, `Settings`, `Installation` and `commands.json`. Delete `spikes/` | Contract files in `src-tauri/src/`, `src/ipc/`, `src/shared/`, `tests/fixtures/` | T0-02, T0-05, T0-08 | Opus | Astra medium and Gemini |
+| T0-06 | Freeze the interfaces: IPC types with one JSON fixture per variant, `Event`, `Effect` and `dispatch`, platform traits, relay types with the proposed frames, bridge Schema 2 with fixtures, `Row`, `ChatSpan`, `View`, `Route`, `Settings`, `Installation` and `commands.json`. Delete `spikes/` | Contract files in `src-tauri/src/`, `src/ipc/`, `src/shared/`, `tests/fixtures/` | T0-02, T0-05 | Opus | Astra medium and Gemini |
 
 ## Phase 1 — Global chat over the game
 
@@ -118,7 +116,7 @@ Run two parallel sequences against frozen types. Serialize T4-01 to T4-05 in `ch
 | Task | Work | Files | Feature IDs | Depends on | Author | Reviewer |
 | --- | --- | --- | --- | --- | --- | --- |
 | T5-01 | Export discovery, bounded reader, Schema 2 validation, cursor and observed count | `bridge/`, `tests/bridge/` | BRG-002, BRG-003, BRG-004, BRG-005, BRG-006, BRG-007, BRG-008, BRG-009, BRG-010, BRG-019 | T4-11 | Astra medium | Opus |
-| T5-05 | Bridge mod: provider discovery, the three lists, world tracking, export timing, build script for both channels and Haxe tests | `bridge-mod/` | BRG-001 | T0-06 | Astra medium | Opus |
+| T5-05 | Bridge mod: copy the reference mod, export the three lists in Schema 2, rename it, remove the unused parts. Build script for both channels and the copied Haxe tests | `bridge-mod/` | BRG-001 | — | Astra medium | Opus |
 | T5-06 | Send `gameContext`, apply `gameContextState` and add the [matching rules](../bridge/server-bridge.md#relay-requirements) to the mock relay | `bridge/`, `relay/`, `tests/relay/` | BRG-011 | T5-01 | Astra medium | Opus |
 | T5-02 | Tabs 0, 4 and 7, observed players, the send rule and its messages | `chat/`, `src/chat/`, `src/shell/`, `src/settings/` | BRG-012, BRG-013, BRG-014, BRG-015, BRG-016, BRG-017, BRG-018, BRG-023, CHAT-014, CHAT-015, CHAT-016, CHAT-017, CHAT-022, CHAT-023, CHAT-130, SET-030 | T4-11, T5-06 | Astra medium | Gemini |
 | T5-03 | Integration | `app/`, `ipc/`, `src/ipc/` | — | T5-02, T5-05 | Opus | Astra medium |
@@ -198,7 +196,7 @@ Copy the matching text into the task.
 
 ### T5-05 — bridge mod
 
-- Port only listed parts. Read only HUD data. No UI, input listener, network or credentials.
+- Change only the [listed parts](../bridge/server-bridge.md#bridge-mod) of the copy. Keep the order and split of its reading methods, because the game's script runtime rejects some equivalent code. Read only HUD data. No UI, input listener, network or credentials.
 - Export missing or stale lists as null, never empty. Require human verification before claiming in-game success.
 
 ### T1-04, T2-02 and T2-03 — token renewal and account change

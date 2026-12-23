@@ -24,21 +24,19 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 ## Phase 0 — Foundation and feasibility
 
-**Goal.** Create the project. Test the three riskiest assumptions separately. Keep the scaffold and mock relay. Discard spike code.
+**Goal.** Create the project. Test the two riskiest assumptions separately. Keep the scaffold and mock relay. Discard spike code.
 
 - **Window slice.** One packaged transparent window with a text input and 2,000 static rows delivered in one channel snapshot, with isolation, capabilities and CSP enabled. It has no account, settings, tabs or relay.
 - **Relay slice.** A Rust client tests the handshake, `auth`, `connected`, Ping and reconnect against the mock relay.
-- **Bridge slice.** A probe build of the [bridge mod](../bridge/server-bridge.md#hud-data) that writes every HUD list to a local file.
 
 **Exit.**
 
 - [Window trials](../overlay/window-and-rendering.md#ranked-feasibility-spikes) 1 to 5 each have a recorded pass, failure or degraded result. Trials 1 to 3 pass.
 - The snapshot of 2,000 rows arrives with isolation enabled in both webviews.
 - The relay slice passes against the mock relay.
-- Record which HUD lists show server, party and nearby players with both players in one world and party, first near each other and then apart.
 - The shared interfaces compile in Rust and TypeScript, and the JSON fixtures match in both.
 
-**Risk.** A failure of trial 1, 2 or 3 stops feature work on that platform until it passes. The [release rule](../overlay/window-and-rendering.md#release-rule) allows no degraded focus there. If the game gives its HUD no reliable party or nearby list, that channel stays receive-only.
+**Risk.** A failure of trial 1, 2 or 3 stops feature work on that platform until it passes. The [release rule](../overlay/window-and-rendering.md#release-rule) allows no degraded focus there.
 
 ## Phase 1 — Global chat over the game
 
@@ -116,10 +114,11 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 - All [bridge acceptance cases](../bridge/server-bridge.md#acceptance-cases) pass with fixtures for both providers and the mock relay.
 - The mod runs in the game with ZFE and with xScal, adds no visible element and causes no noticeable stall.
+- With both players in one world and party, first near each other and then apart, each list shows the right players. The lists stay present during a quiet five-minute wait.
 - Against a relay that has adopted the frames, two accounts on the test systems exchange messages on each channel that has a reliable HUD list. A player who is not on the list receives nothing.
 - Without the mod, sign-in and all other channels work.
 
-**Risk.** Party and nearby lists depend on HUD data that a game update can change. Names are supplied by the players' computers, so never describe these channels as private.
+**Risk.** Party and nearby lists depend on HUD data that a game update can change. If the game gives its HUD no reliable party or nearby list, that channel stays receive-only. Names are supplied by the players' computers, so never describe these channels as private.
 
 ## Phase 6 — Packages
 
@@ -173,9 +172,9 @@ Sign-in, the game context and the whisper recording must arrive before the first
 
 | Phase | Needed from the project owner |
 | --- | --- |
-| 0 | Both test systems and two game accounts |
+| 0 | Both test systems |
 | 1 | One Prod connection test |
-| 5 | A request to the author of HUDModLoader to add `TextChatServerBridge` to its default list |
+| 5 | Two game accounts. A request to the author of HUDModLoader to add `TextChatServerBridge` to its default list |
 | 6 | A new Nexus Mods page with one file per group, the [publishing credentials](../build/publishing.md#credentials) and a CI signing identity limited to the repository |
 | 7 | Release approval |
 

@@ -25,7 +25,8 @@ behavior, appearance, settings, and builds.
 | Installers and release packaging | `Packaging/` |
 | Overlay documentation | `docs/overlay/` |
 
-Port behavior, not structure. Do not copy the Electron module layout or its oversized files.
+Port behavior, not structure. Do not copy the Electron module layout or its oversized files. Only the
+bridge mod starts as a copy of its [reference source](docs/bridge/server-bridge.md#bridge-mod).
 
 ## Documentation
 

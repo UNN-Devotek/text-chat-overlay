@@ -36,7 +36,11 @@ Paths in this table refer to the [reference repository](#references) unless pref
 
 ## Bridge mod
 
-The mod is named `TextChatServerBridge`. Its Haxe source is in `bridge-mod/`. Port provider discovery, roster parsing, world tracking and export timing from `game-mods/FCMBridge/hudmodloader-bridge/`. Leave out nameplates, native chat and the native prototype.
+The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a copy of the reference mod 0.2.21 in `game-mods/FCMBridge/hudmodloader-bridge/` and the shared files it uses. Keep its reading, world tracking and storage code. Change only these parts.
+
+- Export the three lists below in [Schema 2](#schema-2) instead of one merged list.
+- Rename the mod, its classes, its marker and its files. The game can load both mods, and equal class names could then collide.
+- Remove nameplates, native chat, the native prototype and the diagnostic builds.
 
 - HUDModLoader 72 or later loads `Interface/TextChatServerBridge.swf` from `Data/TextChatServerBridge.ba2`. The player installs HUDModLoader and exactly one script extender, ZFE with `zfe-storage-v1` or xScal 0.2.17 or later.
 - HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The install guide must tell the player to add the line `TextChatServerBridge` to `Data/hudmodloader.ini` until HUDModLoader lists it.
@@ -52,11 +56,12 @@ The mod is named `TextChatServerBridge`. Its Haxe source is in `bridge-mod/`. Po
 | `party` | `PartyMenuList`, otherwise the team in `PublicTeamsData` that contains the player | The reference mod parses both. Their meaning as the party is **Unverified** |
 | `nearby` | `VoiceChatAreaData` | The reference mod parses it. Its range and its dependence on voice chat settings are **Unverified** |
 
-A trial in [Phase 0](../plan/implementation-plan.md#phase-0--foundation-and-feasibility) settles the unverified sources. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
+The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
 
 ### Export timing
 
 - Observe the sources every two seconds and on HUD events. Export a list only while its own data is younger than 30 seconds, otherwise null.
+- The game publishes a list only when it changes. Apply the reference rule for quiet worlds (`continueEvidence`) to each exported list, so that an unchanged list does not expire while the player stays in the world.
 - Write at most once per second. Write a change of world, state, own name, `server` or `party` at once. Write a change of only `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
 - Keep the lists in state `holding` during loading screens. Write state `inactive` in the main menu.
 
