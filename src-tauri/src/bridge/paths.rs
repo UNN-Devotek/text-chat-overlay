@@ -31,7 +31,7 @@ pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<Candid
                 base.join(format!("Storage/TextChatServerBridge/{CHANNEL}-state.json"))
             }
         };
-        let path = path.canonicalize().unwrap_or(path);
+        let path = resolve(&path);
         if paths.len() < 64 && !paths.iter().any(|p: &Candidate| p.path == path) {
             paths.push(Candidate { path, provider });
         }
@@ -73,6 +73,21 @@ pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<Candid
         }
     }
     paths
+}
+
+// The mod may create the file and some of its parents after discovery.
+fn resolve(path: &Path) -> PathBuf {
+    for ancestor in path.ancestors() {
+        if let Ok(mut resolved) = ancestor.canonicalize()
+            && let Ok(suffix) = path.strip_prefix(ancestor)
+        {
+            if !suffix.as_os_str().is_empty() {
+                resolved.push(suffix);
+            }
+            return resolved;
+        }
+    }
+    path.to_owned()
 }
 
 fn folders(root: &Path, name: &str) -> Vec<PathBuf> {
