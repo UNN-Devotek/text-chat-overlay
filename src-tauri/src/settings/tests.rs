@@ -203,3 +203,28 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
     assert!(l.ignored_senders.contains("peer"));
     assert_eq!(l.recent_emoji.len(), 1);
 }
+
+#[test]
+fn unrelated_writes_leave_start_at_login_unset() {
+    use crate::desktop::autostart::Package;
+    let dir = TestDir::new();
+    let mut store = load(&dir.0, 0);
+    assert_eq!(
+        Package::StandaloneImage.desired(store.settings().desktop.auto_launch),
+        Some(false)
+    );
+    let (_, write) = save(store.handle(now(0), edit(Change::ShowHints(false))));
+    write.save(&dir.0).unwrap();
+    let mut store = load(&dir.0, 1);
+    assert_eq!(store.settings().desktop.auto_launch, None);
+    for choice in [true, false] {
+        let desktop = Desktop {
+            auto_launch: Some(choice),
+            ..store.settings().desktop
+        };
+        let (_, write) = save(store.handle(now(2), Event::Desktop(desktop)));
+        write.save(&dir.0).unwrap();
+        store = load(&dir.0, 3);
+        assert_eq!(store.settings().desktop.auto_launch, Some(choice));
+    }
+}

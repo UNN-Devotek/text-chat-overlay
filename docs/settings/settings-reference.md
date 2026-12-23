@@ -104,7 +104,7 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
-| SET-061 | Start with Windows · autoLaunch | Windows default on for installed, off for portable. Linux installer. | Use Start at login on both platforms per [LIFE-001, LIFE-002 and LIFE-034](../overlay/game-lifecycle.md). | Adapted | O/main.js isAutoLaunchEnabled |
+| SET-061 | Start with Windows · autoLaunch | Windows default on for installed, off for portable. Linux installer. | Keep autoLaunch null until the user chooses Start at login. Apply package defaults per [LIFE-001, LIFE-002 and LIFE-034](../overlay/game-lifecycle.md). | Adapted | O/main.js isAutoLaunchEnabled |
 | SET-062 | Click-through (always) · clickThrough | M bool false. Disables auto mode. | Keep session-only. | Parity | O/main.js rebuildTrayMenu |
 | SET-063 | Auto click-through (interactive on hover) · autoClickThrough | M bool false. Disable restores interactive mode. | Keep session-only. | Parity | O/main.js rebuildTrayMenu |
 | SET-064 | Start overlay (no game) · forceVisible | Privileged bypass. | Remove FCM role gate and override. | Dropped | O/main.js rebuildTrayMenu |
@@ -251,7 +251,7 @@ struct Notifications { notify_keywords: Vec<String>, notify_sound_enabled: bool,
 struct Shortcuts { keybinds: BTreeMap<Action, Accelerator>, presets: [Preset; 8] }
 struct Preset { keybind: Accelerator, bounds: Option<Bounds> }
 struct Desktop {
-    auto_launch: bool, debug_logging: bool, kde_panel_hide_in_game: bool,
+    auto_launch: Option<bool>, debug_logging: bool, kde_panel_hide_in_game: bool,
     cursor_lock_prompted: bool,
 }
 struct Layout {

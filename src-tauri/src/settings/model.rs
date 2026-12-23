@@ -295,24 +295,13 @@ impl<'de> Deserialize<'de> for BindingTarget {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Desktop {
-    pub auto_launch: bool,
+    pub auto_launch: Option<bool>,
     pub debug_logging: bool,
     pub kde_panel_hide_in_game: bool,
     pub cursor_lock_prompted: bool,
-}
-
-impl Default for Desktop {
-    fn default() -> Self {
-        Self {
-            auto_launch: true,
-            debug_logging: false,
-            kde_panel_hide_in_game: false,
-            cursor_lock_prompted: false,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

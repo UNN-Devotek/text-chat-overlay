@@ -241,7 +241,7 @@ impl Reader {
         s.shortcuts = self.shortcuts(shortcuts);
         let v = self.section(root, "desktop");
         let d = &mut s.desktop;
-        d.auto_launch = self.field(v, "autoLaunch", !crate::config::PORTABLE);
+        d.auto_launch = self.field(v, "autoLaunch", None);
         d.debug_logging = self.field(v, "debugLogging", false);
         d.kde_panel_hide_in_game = self.field(v, "kdePanelHideInGame", false);
         d.cursor_lock_prompted = self.field(v, "cursorLockPrompted", false);

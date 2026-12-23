@@ -47,9 +47,7 @@ pub struct Store {
 
 impl Default for Store {
     fn default() -> Self {
-        let mut defaults = Settings::default();
-        defaults.desktop.auto_launch = !crate::config::PORTABLE;
-        Self::new(defaults, Value::Null, None, false)
+        Self::new(Settings::default(), Value::Null, None, false)
     }
 }
 
