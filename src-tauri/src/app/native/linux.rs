@@ -16,7 +16,7 @@ use crate::{
             panels::spawn_panels,
             reconciler::Reconciler,
             stacking::{StackingReport, StackingTarget, spawn_stacking},
-            webview::{self, RendererExit},
+            webview,
             window::X11Window,
         },
     },
@@ -84,13 +84,19 @@ impl Surface {
         let poster = poster.clone();
         window
             .with_webview(move |webview| {
-                webview::configure(&webview.inner(), composited, session.wayland, move |exit| {
-                    let reloading = exit == RendererExit::Reloading;
-                    poster.post(super::Event::RendererExited { reloading }.into());
+                webview::configure(&webview.inner(), composited, session.wayland, move || {
+                    poster.post(super::Event::RendererExited.into());
                 });
             })
             .map_err(gone)?;
         Ok(Self { window, overlay })
+    }
+
+    pub(in crate::app) fn arrange(
+        &self,
+        change: impl FnOnce(&WebviewWindow) -> tauri::Result<()>,
+    ) -> Result<(), WindowError> {
+        change(&self.window).map_err(|_| WindowError::NotFound)
     }
 
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {

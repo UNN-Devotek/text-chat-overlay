@@ -1,7 +1,6 @@
 use std::{
     rc::{Rc, Weak},
     sync::mpsc,
-    time::{Duration, Instant},
 };
 
 use tauri::webview::PlatformWebview;
@@ -27,8 +26,6 @@ use super::{
     overlay::{OverlayEvent, State, gone},
 };
 use crate::platform::WindowError;
-
-const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
 struct MainThread(Weak<State>);
 
@@ -72,15 +69,15 @@ fn configure(platform: &PlatformWebview, state: &Weak<State>) -> Result<()> {
 fn recover(webview: &ICoreWebView2, state: &Weak<State>) -> Result<()> {
     let mut token = 0;
     let weak = Weak::clone(state);
-    let failed = ProcessFailedEventHandler::create(Box::new(move |webview, args| {
-        let (Some(state), Some(webview), Some(args)) = (weak.upgrade(), webview, args) else {
+    let failed = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+        let (Some(state), Some(args)) = (weak.upgrade(), args) else {
             return Ok(());
         };
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
         // SAFETY: `kind` is writable for the call.
         unsafe { args.ProcessFailedKind(&mut kind) }?;
         log::error!(kind = kind.0; "webview2 process failed");
-        process_failed(&state, &webview, kind);
+        process_failed(&state, kind);
         Ok(())
     }));
     let weak = Weak::clone(state);
@@ -97,7 +94,7 @@ fn recover(webview: &ICoreWebView2, state: &Weak<State>) -> Result<()> {
     }
 }
 
-fn process_failed(state: &State, webview: &ICoreWebView2, kind: COREWEBVIEW2_PROCESS_FAILED_KIND) {
+fn process_failed(state: &State, kind: COREWEBVIEW2_PROCESS_FAILED_KIND) {
     match kind {
         COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED => state.schedule_raise(),
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => {
@@ -106,21 +103,10 @@ fn process_failed(state: &State, webview: &ICoreWebView2, kind: COREWEBVIEW2_PRO
         // Without its frame process the isolation frame drops every command.
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
         | COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED => {
-            let now = Instant::now();
-            // SAFETY: The webview is valid while it calls this handler.
-            let reloading =
-                may_reload(state.last_reload.get(), now) && unsafe { webview.Reload() }.is_ok();
-            if reloading {
-                state.last_reload.set(Some(now));
-            }
-            state.emit(OverlayEvent::RendererExited { reloading });
+            state.emit(OverlayEvent::RendererExited);
         }
         _ => {}
     }
-}
-
-fn may_reload(last: Option<Instant>, now: Instant) -> bool {
-    last.is_none_or(|last| now.duration_since(last) >= RELOAD_PAUSE)
 }
 
 fn limit_menus(webview: &ICoreWebView2, environment: ICoreWebView2Environment9) -> Result<()> {
@@ -196,21 +182,5 @@ fn command_group(name: &str) -> Option<u8> {
         "cut" | "copy" | "paste" => Some(1),
         "selectAll" => Some(2),
         _ => None,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_second_crash_within_five_seconds_does_not_reload() {
-        let first = Instant::now();
-        assert!(may_reload(None, first));
-        assert!(!may_reload(
-            Some(first),
-            first + Duration::from_millis(4999)
-        ));
-        assert!(may_reload(Some(first), first + RELOAD_PAUSE));
     }
 }

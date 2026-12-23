@@ -79,6 +79,11 @@ impl Store {
         &self.current
     }
 
+    /// The file cannot be read or replaced. Changes are refused for this run.
+    pub fn is_blocked(&self) -> bool {
+        self.blocked
+    }
+
     pub fn deadline(&self) -> Option<Duration> {
         if self.writing.is_some() {
             None

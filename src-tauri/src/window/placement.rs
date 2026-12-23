@@ -41,6 +41,9 @@ impl Window {
         }
     }
     pub(super) fn grow(&mut self, e: &mut Vec<Effect>) {
+        if self.temporary && self.bounds.width >= 560 && self.bounds.height >= 720 {
+            return;
+        }
         let base = if self.temporary {
             self.saved
         } else {
@@ -100,26 +103,51 @@ impl Window {
         let (Some(x), Some(y)) = (b.x, b.y) else {
             return;
         };
-        self.restore_on(now, b, geometry::nearest(&self.monitors, x, y, false), e)
+        self.restore_on(now, b, geometry::nearest(&self.monitors, x, y, false), e);
+        e.push(Effect::Persist(self.saved));
     }
-    pub(super) fn restore_on(
-        &mut self,
-        now: Duration,
-        b: Bounds,
-        monitor: Monitor,
-        e: &mut Vec<Effect>,
-    ) {
+    pub(super) fn displays(&mut self, now: Duration, monitors: Vec<Monitor>, e: &mut Vec<Effect>) {
+        let client = self.client();
+        self.monitors = monitors;
+        if self
+            .drag
+            .as_ref()
+            .is_some_and(|d| d.mode == GestureMode::Native)
+        {
+            // The system moves the window. The end of the gesture places it for the new scale.
+            self.monitor = geometry::nearest(&self.monitors, client.x, client.y, true);
+            self.bounds = self.monitor.bounds(client);
+            return;
+        }
+        self.end_gesture(now, e);
+        let (ordinary, monitor) = self.home.unwrap_or((self.saved, self.monitor));
+        let origin = monitor.physical_bounds(ordinary);
+        let destination = geometry::nearest(&self.monitors, origin.x, origin.y, true);
+        let position = destination.bounds(origin);
+        let wanted = Bounds {
+            x: position.x,
+            y: position.y,
+            ..ordinary
+        };
+        self.restore_on(now, wanted, destination, e);
+        self.home = (self.saved != wanted).then_some((ordinary, monitor));
+        e.push(Effect::Persist(self.expanded_bounds()));
+        if self.panel != Panel::None {
+            self.grow(e)
+        }
+    }
+    fn restore_on(&mut self, now: Duration, b: Bounds, monitor: Monitor, e: &mut Vec<Effect>) {
         self.cancel_size(e);
         self.end_gesture(now, e);
         self.expand(now, true, e);
         self.modal_restore = None;
+        self.home = None;
         self.monitor = monitor;
         self.saved = self.monitor.fit(b, 280);
         self.limits(e);
         self.place(self.saved, e);
         self.invalidate(e);
         self.save = None;
-        e.push(Effect::Persist(self.saved));
         self.refresh_output(e)
     }
     pub(super) fn cancel_size(&mut self, e: &mut Vec<Effect>) {
@@ -193,6 +221,7 @@ impl Window {
             self.position()
         } else {
             self.saved = b;
+            self.home = None;
             self.modal_restore = None;
             self.save = None;
             e.push(Effect::Persist(b));
@@ -257,7 +286,7 @@ impl Window {
                 self.bounds.x = b.x;
                 self.bounds.y = b.y;
                 self.position();
-                self.save = Some(now + Duration::from_millis(400));
+                self.save_soon(now);
                 self.refresh_output(e);
             }
             if (previous.width, previous.height) != (rect.width, rect.height) {
@@ -295,7 +324,7 @@ impl Window {
         {
             self.saved = fit
         }
-        self.save = Some(now + Duration::from_millis(400));
+        self.save_soon(now);
         if changed {
             self.limits(e)
         }
@@ -324,10 +353,20 @@ impl Window {
                 };
                 self.probe = Id(0);
                 self.stacking(false, e);
+                // A drag of a maximized or snapped window restores its ordinary size.
+                let size = if self.temporary {
+                    self.saved
+                } else {
+                    self.bounds
+                };
                 self.drag = Some(Drag {
                     edge,
                     mode,
-                    start: self.bounds,
+                    start: Bounds {
+                        width: size.width,
+                        height: size.height,
+                        ..self.bounds
+                    },
                     dx: 0.,
                     dy: 0.,
                 });
@@ -375,7 +414,11 @@ impl Window {
         if self.status.visible && !self.status.minimized {
             e.push(Effect::Topmost(true))
         }
-        self.save = Some(now + Duration::from_millis(400));
+        self.save_soon(now);
         self.refresh_output(e)
+    }
+    fn save_soon(&mut self, now: Duration) {
+        self.home = None;
+        self.save = Some(now + Duration::from_millis(400));
     }
 }

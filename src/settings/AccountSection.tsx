@@ -251,24 +251,14 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
           </button>
         )}
         {account.status === 'unreadable' && (
-          <>
-            <button
-              type="button"
-              className="tco-btn"
-              disabled={busy}
-              onClick={() => void run({ kind: 'retry' })}
-            >
-              Retry
-            </button>
-            <button
-              type="button"
-              className="tco-btn"
-              disabled={busy}
-              onClick={() => void run({ kind: 'pickFolder' })}
-            >
-              Choose game folder
-            </button>
-          </>
+          <button
+            type="button"
+            className="tco-btn"
+            disabled={busy}
+            onClick={() => void run({ kind: 'retry' })}
+          >
+            Retry
+          </button>
         )}
         {canSignOut && (
           <button

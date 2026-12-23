@@ -86,10 +86,14 @@ impl App {
     }
 
     fn preferences(&mut self, op: PreferenceOp, reply: Reply<()>) {
-        if matches!(op, PreferenceOp::SavePreset { .. }) {
-            self.save_expanded_bounds();
+        let preset = matches!(op, PreferenceOp::SavePreset { .. });
+        if preset {
+            self.store_bounds(self.window.current_bounds());
         }
         self.change(settings::Event::Preference(op), Saved::new(reply));
+        if preset {
+            self.save_expanded_bounds();
+        }
     }
 
     fn surface_command(&mut self, op: SurfaceOp, reply: Reply<Option<Bounds>>) {

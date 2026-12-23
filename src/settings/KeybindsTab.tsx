@@ -148,6 +148,7 @@ export function KeybindsTab() {
         label="Notify keywords"
         placeholder="Add a word to watch for…"
         values={notifications.notifyKeywords}
+        minLength={2}
         caseInsensitive
         onChange={value => void editNotifications({ kind: 'notifyKeywords', value })}
       />

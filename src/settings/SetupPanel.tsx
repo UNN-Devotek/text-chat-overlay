@@ -93,10 +93,10 @@ export function SetupPanel() {
       <div className="tco-body">
         {step === 1 && (
           <>
-            <AccountSection showFolder={false} />
+            <AccountSection showFolder={!hasUsableAccount} />
             {!hasUsableAccount && (
               <p className="tco-note">
-                Sign in or choose a usable account to continue.
+                Sign in, or choose the game folder if you already signed in with the Text Chat mod.
               </p>
             )}
           </>

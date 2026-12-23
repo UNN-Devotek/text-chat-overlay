@@ -12,8 +12,9 @@ describe('shortcuts', () => {
     expect(accelFromEvent({ key: 'Insert' })).toBe('Insert')
   })
 
-  test('ignores modifier-only, blocked and dead keys', () => {
-    for (const key of ['Escape', 'Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Pause', 'Unidentified', 'Dead', 'DeadAcute', 'Power']) {
+  test('ignores keys that cannot be registered', () => {
+    for (const key of ['Escape', 'Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Pause', 'Unidentified', 'Dead', 'DeadAcute', 'Power',
+      'AudioVolumeUp', 'F25', 'é', 'ß', 'ж']) {
       expect(accelFromEvent({ key })).toBeNull()
     }
   })

@@ -279,7 +279,7 @@
 | LIFE-047 | Done | `src-tauri/src/diagnostics.rs` | `maximum_verbosity_never_formats_payloads` |
 | LIFE-048 | Done | `src-tauri/src/diagnostics.rs` | Reading |
 | LIFE-049 | Done | `src-tauri/src/diagnostics.rs` | `maximum_verbosity_never_formats_payloads` |
-| LIFE-050 | Done | `src-tauri/src/diagnostics.rs` | `reloads_once_within_the_pause` |
+| LIFE-050 | Done | `src-tauri/src/window.rs` | `a_page_that_keeps_crashing_loads_again_after_the_pause` |
 | LIFE-051 | Done | `src-tauri/src/diagnostics/performance.rs` | `only_numbered_fixture_rows` |
 | LIFE-052 | Absent | — | — |
 | LIFE-053 | Absent | — | — |

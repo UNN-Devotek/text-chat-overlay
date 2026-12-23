@@ -62,7 +62,7 @@ Sources refer to Fallout Chat Mod 1.4.5. In the Source column `O/` is `cross-pla
 | LIFE-052 | Capture harness | Scripted screenshots. | No runtime script injection or capture switches. | Dropped | O/main.js OVERLAY_SHOT |
 | LIFE-053 | Chromium switches | Chromium startup and debugging flags. | No Electron flags or arbitrary renderer URL. | Dropped | O/main.js app.commandLine, O/overlay-core.js configureDevelopmentDevtools |
 | LIFE-054 | Legacy service selection | Service and persona overrides. | Remove old service, persona and prototype controls. | Dropped | O/main.js BUILD_CHANNEL, BridgeRelayClass, O/overlay-core.js resolveRelayUrls, resolveAppClientKey |
-| LIFE-055 | Input grab warning | Linux warns once per detected run for gamescope --force-grab-cursor or fullscreen -f. | Warn once per run and link to [desktop support](window-and-rendering.md#linux-desktops). Record the warning category only. Reset on game exit. | Adapted | O/overlay-core.js classifyInputGrab, O/main.js scanForGame |
+| LIFE-055 | Input grab warning | Linux warns once per detected run for gamescope --force-grab-cursor or fullscreen -f. | Warn once per run and name borderless windowed mode as the fix, per [desktop support](window-and-rendering.md#linux-desktops). Record the warning category only. Reset on game exit. | Adapted | O/overlay-core.js classifyInputGrab, O/main.js scanForGame |
 | LIFE-056 | Desktop crash recovery | Restores panels and desktop rules. | Restore panel modes from panel-recovery.json beside settings.json before detection. Delete it only after successful restoration. Reconcile owned desktop rules. | Adapted | O/main.js readSavedPanelHiding, restorePanelHiding, writeLinuxHelperFiles |
 
 ## Rust state machine
@@ -105,7 +105,7 @@ Automatic eligibility must follow this order. No backend role or command may ove
 3. Ready without a game never qualifies.
 
 - Start in Setup if local action is required or no credential is stored, otherwise Ready. Enter Ready before notifying. Transport loss never restarts onboarding.
-- Reset or sign-out clears userHidden and returns to Setup.
+- Sign-out clears userHidden and returns to Setup.
 - Apply LIFE-017 before reevaluation. Start the [bridge](../bridge/server-bridge.md).
 - On exit apply LIFE-018, stop game work, clear stale focus and reevaluate. Publish local game state on both edges.
 - On Linux, count the overlay itself, either game basename with optional .exe, steam_app_1151340 and a successful empty or (null) class as focused while running. Compare case-insensitively. Failed probes must not count as successful empty classes. Without detection, use presence for stacking and shortcut fallback. [Window management](window-and-rendering.md) owns input, geometry and stacking.
