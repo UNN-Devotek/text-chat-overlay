@@ -111,7 +111,7 @@ impl Staged {
         if let Some(folder) = self.target.parent()
             && let Err(error) = fs::File::open(folder).and_then(|folder| folder.sync_all())
         {
-            log::warn!("folder not synced: {:?}", error.kind());
+            log::warn!(error:? = error.kind(); "folder not synced");
         }
         Ok(())
     }
@@ -123,7 +123,7 @@ impl Drop for Staged {
     }
 }
 
-/// Removes copies that a crash left beside `path`.
+/// Removes copies that a crash left beside `path`. Copies of this process stay.
 pub fn remove_stale(path: &Path) -> Result<(), FileError> {
     let target = resolve(path)?;
     let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
@@ -138,7 +138,7 @@ pub fn remove_stale(path: &Path) -> Result<(), FileError> {
             .and_then(|name| name.strip_prefix(&prefix)?.strip_suffix(".tmp"))
             .and_then(|middle| middle.split_once('.'))
             .is_some_and(|(pid, nonce)| {
-                pid.parse::<u32>().is_ok()
+                pid.parse().is_ok_and(|pid: u32| pid != std::process::id())
                     && nonce.len() == 16
                     && nonce.bytes().all(|byte| byte.is_ascii_hexdigit())
             });

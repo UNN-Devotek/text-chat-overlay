@@ -72,7 +72,7 @@ pub fn save(renewal: &Renewal, ticket: &Ticket, pause: Pause, stage: Stage) -> S
         Ok(outcome) => outcome,
         Err(StoreError::File(FileError::Superseded)) => SaveOutcome::Superseded,
         Err(error) => {
-            log::warn!("token file not saved: {error:?}");
+            log::warn!(error:?; "token file not saved");
             SaveOutcome::Failed { baseline }
         }
     }

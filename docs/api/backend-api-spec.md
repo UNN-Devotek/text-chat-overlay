@@ -28,7 +28,7 @@ Each build targets one relay, fixed at compile time.
 | `x-textchat-mod-version` | Version string | Overlay release version |
 | `user-agent` | Consistent overlay identifier | `Fallout 76 Overlay v<version>` with the release version substituted |
 
-**Client.** Rust must open one secure WebSocket at a time. Use `wss`, port 443 and the root path. Validate the certificate chain and hostname. Stop on verification failure or an unexpected redirect. Never downgrade to plaintext.
+**Client.** Rust must open one secure WebSocket at a time. Use `wss`, port 443 and the root path. A Dev address may name another port. Validate the certificate chain and hostname. Stop on verification failure or an unexpected redirect. Never downgrade to plaintext.
 
 Use the standard HTTP/1.1 WebSocket handshake with Host, Upgrade, Connection, Sec-WebSocket-Key and Sec-WebSocket-Version. Verify the switching-protocols response and accept key before sending credentials.
 

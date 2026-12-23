@@ -139,7 +139,7 @@ fn request(url: &str) -> Result<Request, Failure> {
     if uri.scheme_str() != Some("wss")
         || uri.path() != "/"
         || uri.query().is_some()
-        || (!cfg!(feature = "loopback-relay") && uri.port_u16().is_some_and(|p| p != 443))
+        || (cfg!(feature = "prod") && uri.port_u16().is_some_and(|p| p != 443))
     {
         return Err(Failure::Configuration);
     }

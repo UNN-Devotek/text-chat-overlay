@@ -499,6 +499,8 @@ fn sign_out_deletes_only_the_service_credential() {
         Effect::DeleteService { tag } => Some(*tag),
         _ => None,
     });
+    assert_eq!(switched(&effects), Some(false));
+    assert_eq!(offered(&effects), Some(None));
     assert!(matches!(
         effects[0],
         Effect::SaveSetup {
@@ -572,7 +574,7 @@ fn another_game_folder_needs_a_choice_and_ends_the_mod_session() {
 
     let chosen = harness.op(AccountOp::ChooseRoot { index: 1 });
     assert_eq!(switched(&chosen), Some(false));
-    assert_eq!(offered(&chosen), None);
+    assert_eq!(offered(&chosen), Some(None));
     let read = harness.finish_read(&chosen, None, Some(vec![entry(42, "token-new")]));
     assert_eq!(offered(&read), Some(Some("token-new")));
     let projection = harness.account.projection(true);

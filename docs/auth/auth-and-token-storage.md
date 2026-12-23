@@ -44,7 +44,7 @@ The [current protocol](../api/backend-api-spec.md) registers players only throug
 | Channel | Sign-in page |
 | --- | --- |
 | Prod | Not set |
-| Dev | Build variable `TCO_DEV_SIGN_IN_URL` |
+| Dev | Build variable `TCO_DEV_SIGN_IN_URL`. Not set without `TCO_DEV_RELAY_URL`. |
 
 The address is fixed at compile time. A build without an address has no **Sign in** button and offers only accounts of the mod.
 
@@ -146,7 +146,7 @@ For a service account adopt a valid renewal in Rust immediately, then replace `c
    - For the token file also compare its bytes with those of step 2 before each attempt. If they differ, restart from step 2, at most twice. A write between this check and the rename can still be lost, because the game takes no lock.
    - An account switch, sign-out or Quit must wait for the save worker to post its result before it changes the account generation. The main thread must not block on it.
    - After rename, record the saved pair as the new baseline. On Linux sync the containing directory. If that fails, log a warning without the path and keep the save.
-6. Remove the temporary file on cancellation or failure. At startup remove stale siblings matching only the overlay's temporary naming pattern. On failure show **Refresh unsaved**, retain the renewal in Rust and retry from step 2 on request. Unchanged disk data must not roll back an unsaved renewal.
+6. Remove the temporary file on cancellation or failure. At startup, and in the game folder after each discovery, remove stale siblings of other processes that match the overlay's temporary naming pattern. On failure show **Refresh unsaved**, retain the renewal in Rust and retry from step 2 on request. Unchanged disk data must not roll back an unsaved renewal.
 
 Rust 1.100.1 uses `rename` on Linux. Replacement is atomic and keeps the temporary file's permissions (owner read/write subject to the creation mask). On Windows Rust uses `MoveFileExW(MOVEFILE_REPLACE_EXISTING)` with a `SetFileInformationByHandle` fallback on access denial that can bypass the read-only attribute. The sibling retains its creation ACL, normally inherited from the directory. Neither platform copies the replaced file's custom permissions. Replacing the resolved target keeps a symbolic link intact. Refuse a link without a target.
 

@@ -17,7 +17,8 @@ pub const RELAY_URL: Option<&str> = if cfg!(feature = "prod") {
     nonempty(option_env!("TCO_DEV_RELAY_URL"))
 };
 
-pub const SIGN_IN_URL: Option<&str> = if cfg!(feature = "prod") {
+/// Sign-in ends on the relay, so it needs one.
+pub const SIGN_IN_URL: Option<&str> = if cfg!(feature = "prod") || RELAY_URL.is_none() {
     None
 } else if cfg!(feature = "loopback-relay") {
     Some("https://localhost:18443/signin")

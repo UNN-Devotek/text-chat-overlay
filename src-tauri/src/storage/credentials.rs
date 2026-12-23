@@ -36,8 +36,7 @@ impl From<FileError> for StoreError {
 pub fn read(service: Option<&Path>, game: Option<&Path>) -> Reading {
     Reading {
         service: service.and_then(|path| report("service", service::read(path))),
-        accounts: game
-            .and_then(|root| report("token file", token_file::read(root, &mut thread::sleep))),
+        accounts: game.and_then(|root| report("mod", token_file::read(root, &mut thread::sleep))),
     }
 }
 
@@ -48,7 +47,7 @@ pub fn save(service: &Path, job: &SaveJob) -> SaveOutcome {
             Ok(()) => SaveOutcome::Saved,
             Err(StoreError::File(FileError::Superseded)) => SaveOutcome::Superseded,
             Err(error) => {
-                log::warn!("service credential not saved: {error:?}");
+                log::warn!(error:?; "service credential not saved");
                 SaveOutcome::Failed { baseline: None }
             }
         },
@@ -76,21 +75,24 @@ pub fn save(service: &Path, job: &SaveJob) -> SaveOutcome {
 pub fn delete_service(service: &Path) -> bool {
     match std::fs::remove_file(service) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            log::warn!("service credential not deleted: {:?}", error.kind());
+            log::warn!(error:? = error.kind(); "service credential not deleted");
             false
         }
         _ => true,
     }
 }
 
-/// Removes unfinished copies of an earlier run. Call it before the first save.
-pub fn clean_up(service: &Path, game: Option<&Path>) {
-    let token_file = game.and_then(|root| super::installations::token_file(root).ok());
-    for path in [Some(service.to_owned()), token_file].iter().flatten() {
-        match remove_stale(path) {
-            Ok(()) | Err(FileError::Missing) => {}
-            Err(error) => log::warn!("unfinished copies not removed: {error:?}"),
-        }
+pub fn clean_up_mod(root: &Path) {
+    if let Ok(token_file) = super::installations::token_file(root) {
+        clean_up(&token_file);
+    }
+}
+
+/// Removes unfinished copies of an earlier run beside `path`.
+pub fn clean_up(path: &Path) {
+    match remove_stale(path) {
+        Ok(()) | Err(FileError::Missing) => {}
+        Err(error) => log::warn!(error:?; "unfinished copies not removed"),
     }
 }
 
@@ -101,7 +103,7 @@ fn report<T>(source: &str, result: Result<T, StoreError>) -> Option<T> {
             None
         }
         Err(error) => {
-            log::warn!("{source} not readable: {error:?}");
+            log::warn!(source, error:?; "credential not readable");
             None
         }
     }

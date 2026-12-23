@@ -42,10 +42,11 @@ impl App {
                         chosen,
                         steam: installations::steam_roots(),
                     };
-                    Event::Account(account::Event::Discovered {
-                        tag,
-                        installations: installations::discover(Some(&game), &roots),
-                    })
+                    let installations = installations::discover(Some(&game), &roots);
+                    for installation in &installations {
+                        credentials::clean_up_mod(&installation.root);
+                    }
+                    Event::Account(account::Event::Discovered { tag, installations })
                 });
             }
             Effect::PickFolder => {
@@ -95,11 +96,8 @@ impl App {
             } => {
                 self.account_generation = generation;
                 self.sign_in.keep_socket = keep_socket;
-                let active = self.account.projection(false).selected.is_some();
-                self.chat(chat::Event::Account { generation, active });
+                self.identify_chat();
                 self.bridge(bridge::Event::AccountChanged);
-                self.chat_settings = None;
-                self.share_chat_settings();
             }
             Effect::Credential {
                 generation,
@@ -142,10 +140,21 @@ impl App {
         }
     }
 
-    /// Removes what a crash left behind. Runs before the first save.
-    pub(super) fn clean_up_credentials(&self) {
-        let root = &self.settings.settings().setup.game_directory;
-        credentials::clean_up(&self.profile.credential(), root.as_deref());
+    pub(super) fn identify_chat(&mut self) {
+        self.chat(chat::Event::Account {
+            generation: self.account_generation,
+            active: self.account.is_selected(),
+        });
+        self.chat_settings = None;
+        self.share_chat_settings();
+    }
+
+    pub(super) fn start_account(&self) {
+        let credential = self.profile.credential();
+        self.poster.work(move || {
+            credentials::clean_up(&credential);
+            Event::Account(account::Event::Started)
+        });
     }
 }
 

@@ -84,7 +84,8 @@ pub struct Account {
     held: Option<Credential>,
     rejection: Option<(Credential, AccountStatus)>,
     signed_out: bool,
-    offered: Option<Credential>,
+    /// `None` until this generation offered one.
+    offered: Option<Option<Credential>>,
     credential_needed: bool,
 
     transition: Option<Transition>,
@@ -111,7 +112,7 @@ impl Account {
             held: None,
             rejection: None,
             signed_out: setup.signed_out,
-            offered: None,
+            offered: Some(None),
             credential_needed: false,
             transition: None,
             sign_in: None,
@@ -123,6 +124,20 @@ impl Account {
 
     pub fn generation(&self) -> Id {
         self.generation
+    }
+
+    /// Also while its credential is not read yet.
+    pub fn is_selected(&self) -> bool {
+        self.selected.is_some()
+    }
+
+    pub fn has_credential(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// No discovery and no disk operation is due.
+    pub fn is_idle(&self) -> bool {
+        self.discovery.is_none() && self.disk.is_idle()
     }
 
     /// Send `Event::Tick` at this monotonic time.
@@ -310,7 +325,7 @@ impl Account {
         }
         self.start_disk(out);
         self.offer_credential(out);
-        if self.disk.is_idle() && self.discovery.is_none() {
+        if self.is_idle() {
             self.reply_waiting(Wait::Idle, Ok(()), out);
         }
         if self.disk.is_idle() {
@@ -447,8 +462,8 @@ impl Account {
         }
         let usable = self.usable().cloned();
         let is_unchanged = match (&usable, &self.offered) {
-            (Some(new), Some(old)) => new.same_pair(old),
-            (None, None) => true,
+            (Some(new), Some(Some(old))) => new.same_pair(old),
+            (None, Some(None)) => true,
             _ => false,
         };
         let is_awaited =
@@ -457,7 +472,7 @@ impl Account {
             return;
         }
         self.credential_needed &= !is_awaited;
-        self.offered = usable.clone();
+        self.offered = Some(usable.clone());
         out.push(Effect::Credential {
             generation: self.generation,
             credential: usable,
