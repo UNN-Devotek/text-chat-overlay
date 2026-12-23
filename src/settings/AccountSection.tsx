@@ -3,7 +3,7 @@ import type { AccountOp, Choice, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
 import { accountText } from '../shell/messages'
-import { codeMessage, formatFault, isFault } from './faults'
+import { codeMessage, formatFault, isFault, type OnError } from './faults'
 
 function compareNumericId(a: string, b: string): number {
   try {
@@ -61,20 +61,19 @@ function bridgeStatusLabel(bridge: State['bridge']): string {
   }
 }
 
-export function FolderControls() {
+export function FolderControls({ onError }: { onError: OnError }) {
   const store = useStore()
   const account = useProjection(({ state }) => state.account)
   const bridge = useProjection(({ state }) => state.bridge)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   async function run(op: AccountOp) {
     setBusy(true)
-    setError(null)
+    onError(null)
     try {
       await store.call('account', op)
     } catch (err) {
-      setError(op.kind === 'pickFolder' && isFault(err) && err.code === 'invalid'
+      onError(op.kind === 'pickFolder' && isFault(err) && err.code === 'invalid'
         ? 'Choose the folder that contains Fallout76.exe or Project76_GamePass.exe.'
         : formatFault(err))
     } finally {
@@ -135,26 +134,24 @@ export function FolderControls() {
       <div className="tco-note" role="status">
         Bridge status: {bridgeStatusLabel(bridge)}
       </div>
-      {error && <div className="tco-inline-err" role="alert">{error}</div>}
     </div>
   )
 }
 
-export function AccountSection({ showFolder = true }: { showFolder?: boolean }) {
+export function AccountSection({ showFolder, onError }: { showFolder: boolean, onError: OnError }) {
   const store = useStore()
   const account = useProjection(({ state }) => state.account)
   const session = useProjection(({ state }) => state.session)
   const isDev = useProjection(({ state }) => state.build.channel === 'dev')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   async function run(op: AccountOp) {
     setBusy(true)
-    setError(null)
+    onError(null)
     try {
       await store.call('account', op)
     } catch (err) {
-      setError(formatFault(err))
+      onError(formatFault(err))
     } finally {
       setBusy(false)
     }
@@ -310,8 +307,7 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
         </>
       )}
 
-      {error && <div className="tco-inline-err" role="alert">{error}</div>}
-      {showFolder && <FolderControls />}
+      {showFolder && <FolderControls onError={onError} />}
     </div>
   )
 }

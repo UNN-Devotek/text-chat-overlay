@@ -26,7 +26,10 @@ export function SettingsPanel() {
   const [error, setError] = useState<string | null>(null)
   const edits = useEdits(setError)
 
-  const selectTab = (id: TabId) => setTab(lastTab = id)
+  const selectTab = (id: TabId) => {
+    setError(null)
+    setTab(lastTab = id)
+  }
 
   async function close() {
     setError(null)
@@ -105,12 +108,12 @@ export function SettingsPanel() {
           </div>
         )}
 
-        {tab === 'identity' && <AccountSection showFolder />}
-        {tab === 'keybinds' && <KeybindsTab />}
-        {tab === 'appearance' && <AppearanceTab edits={edits} />}
-
-        {error && <div className="tco-inline-err" role="alert">{error}</div>}
+        {tab === 'identity' && <AccountSection showFolder onError={setError} />}
+        {tab === 'keybinds' && <KeybindsTab onError={setError} />}
+        {tab === 'appearance' && <AppearanceTab edits={edits} onError={setError} />}
       </div>
+
+      {error && <div className="tco-inline-err" role="alert">{error}</div>}
 
       {confirmReset && (
         <div className="tco-inline-warn" role="alert">

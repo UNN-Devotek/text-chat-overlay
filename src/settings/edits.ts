@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import type { Appearance, Change, Idle } from '../ipc/types'
 import { applyAppearance } from '../styles/useAppearance'
-import { formatFault } from './faults'
+import { formatFault, type OnError } from './faults'
 
 const DEBOUNCE_MS = 400
 
@@ -11,7 +11,7 @@ type SliderValues = Pick<Appearance, 'windowOpacity' | 'textOpacity' | 'scanline
 export type SliderKind = keyof SliderValues
 
 /** Sends appearance edits. A slider shows its value at once and returns to the accepted one after a rejection. */
-export function useEdits(onError: (message: string | null) => void) {
+export function useEdits(onError: OnError) {
   const store = useStore()
   const accepted = useProjection(({ state }) => state.preferences.appearance)
   const [drafts, setDrafts] = useState<Partial<SliderValues>>({})

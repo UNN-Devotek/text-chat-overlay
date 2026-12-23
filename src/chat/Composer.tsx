@@ -87,7 +87,8 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   }, [])
   useLayoutEffect(() => {
     const element = input.current!
-    if (element !== filled.current) {
+    const isNew = element !== filled.current
+    if (isNew) {
       filled.current = element
       element.value = text
       element.setSelectionRange(text.length, text.length)
@@ -98,6 +99,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
       return
     }
     fitHeight(element)
+    if (isNew) element.scrollTop = element.scrollHeight
   }, [text, view, writes])
 
   // A hidden window has no width, and each width wraps the text differently.

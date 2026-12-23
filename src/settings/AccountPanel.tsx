@@ -20,9 +20,10 @@ export function AccountPanel() {
   return (
     <Dialog title="Account" closeLabel="Close account panel" onClose={() => void close()}>
       <div className="tco-body">
-        <AccountSection showFolder />
-        {error && <div className="tco-inline-err" role="alert">{error}</div>}
+        <AccountSection showFolder onError={setError} />
       </div>
+
+      {error && <div className="tco-inline-err" role="alert">{error}</div>}
 
       <div className="tco-footer">
         <span className="tco-spacer" />

@@ -4,6 +4,8 @@ import type { Id, Row } from '../ipc/types'
 import { MOUNTED, compareKeys, createHeights, mountedRange, shiftedStart } from './feedWindow'
 
 const NEAR_BOTTOM = 80
+/** With a scaled display the browser stops up to a physical pixel before the end. */
+const AT_END = 2
 const GESTURE_MS = 800
 const RETRY_MS = [16, 120, 350]
 const UP_KEYS = ['ArrowUp', 'PageUp', 'Home']
@@ -140,10 +142,16 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       // The browser rounds a written position, and recording the rounded value would move the rows a little each time.
       const own = written.current !== null && Math.abs(top - written.current) < 1
       written.current = null
+      // The player cannot scroll a feed behind a panel. WebKit can bring back a position from before the last layout.
+      if (!own && feed.closest('[inert]')) {
+        const place = latest.current.first === null ? feed.scrollHeight : anchor.current?.scroll
+        if (place !== undefined) scrollTo(feed, place)
+        return
+      }
       const input = dragging || Date.now() < gestureUntil
       if (input || !(own || resized)) {
-        if (returning && follow(input ? NEAR_BOTTOM : 1)) return
-        if (!resized) reading()
+        if (returning && follow(input ? NEAR_BOTTOM : AT_END)) return
+        if (!resized && belowView(feed) > AT_END) reading()
       }
       if (latest.current.first === null) return
       if (!own) record(feed)
@@ -201,7 +209,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       removeEventListener('pointerup', release)
       removeEventListener('pointercancel', release)
     }
-  }, [ref, store, heights, read, record, cover, hold, settle, measure])
+  }, [ref, store, heights, read, record, cover, scrollTo, hold, settle, measure])
 
   return { range, heights }
 }

@@ -360,4 +360,20 @@ describe('Panels', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Could not save changes.')
     expect(calls.map(c => c.command)).toEqual(['preferences'])
   })
+
+  test('a panel shows only its latest failure, outside the part that scrolls', async () => {
+    let code: Fault['code'] = 'storage'
+    const { host } = renderPanels(s => { s.window.panel = 'settings' }, () => Promise.reject({ code, owner: null } satisfies Fault))
+    const alerts = () => [...host.querySelectorAll('.tco-inline-err')]
+    clickButton(host, 'Appearance')
+    await act(async () => { clickButton(host, 'Reset layout') })
+    expect(alerts().map(alert => alert.textContent)).toEqual(['Could not save changes. Check permissions and retry.'])
+    expect(alerts()[0].closest('.tco-body')).toBeNull()
+
+    clickButton(host, 'Keybinds')
+    expect(alerts()).toEqual([])
+    code = 'unavailable'
+    await act(async () => { host.querySelector<HTMLElement>('[aria-label="Save position to Preset 1"]')!.click() })
+    expect(alerts().map(alert => alert.textContent)).toEqual(['This action is currently unavailable.'])
+  })
 })
