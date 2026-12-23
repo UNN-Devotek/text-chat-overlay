@@ -24,7 +24,7 @@ const MESSAGES: Record<Code, string | null> = {
   noGameRoute: 'Not sent. No other chat player found.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
   notQueueable: 'Not sent. Only plain Global, Trade and Event messages wait for a connection.',
-  unconfigured: 'This build has no relay address.',
+  unconfigured: 'Dev backend not configured.',
   slowSignIn: 'Sign-in is taking longer than usual.',
   rateLimited: 'The relay is limiting connections. Trying again later.',
   transport: 'Could not reach the relay. Trying again.',
@@ -58,7 +58,7 @@ const PHASES: Record<State['session']['phase'], string> = {
   connected: 'Connected.',
   backoff: 'Reconnecting…',
   reauthenticationRequired: 'Sign in again.',
-  unconfigured: 'This build has no relay address.',
+  unconfigured: 'Dev backend not configured.',
 }
 
 export function sessionText({ session, account }: Pick<State, 'session' | 'account'>): string {

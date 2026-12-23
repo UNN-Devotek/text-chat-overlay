@@ -46,7 +46,7 @@ const CODE_MESSAGES: Record<Code, string> = {
   noGameRoute: 'Game channel is not currently available.',
   gameNotRunning: 'Fallout 76 is not running.',
   notQueueable: 'Cannot queue this message while offline.',
-  unconfigured: 'This build has no configured relay or sign-in service.',
+  unconfigured: 'Dev backend not configured.',
   slowSignIn: 'Sign-in is taking longer than expected. You can retry.',
   rateLimited: 'Too many attempts. Wait a moment and try again.',
   transport: 'Connection failed. Check your network and try again.',

@@ -99,3 +99,20 @@ test('Escape closes the open menu before it leaves the composer', async () => {
   await user.keyboard('{Escape}')
   expect(calls('surface')).toEqual([{ kind: 'returnFocus' }])
 })
+
+test('the expiry warning covers only the last five minutes', async () => {
+  vi.useFakeTimers()
+  try {
+    const account = { source: 'service', id: '42' } as const
+    const expiry = Date.now() + 10 * 60_000
+    await act(async () => fake.set('account', { selected: account, choices: [{ account, expiryMs: String(expiry), available: true }] }))
+    const warning = () => screen.queryByText(/^Your sign-in expires at/)
+    expect(warning()).toBeNull()
+    await act(async () => { vi.advanceTimersByTime(6 * 60_000) })
+    expect(warning()).toBeTruthy()
+    await act(async () => { vi.advanceTimersByTime(4 * 60_000) })
+    expect(warning()).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})

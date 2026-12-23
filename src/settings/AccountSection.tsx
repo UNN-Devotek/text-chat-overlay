@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import type { AccountOp, Choice, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
+import { useExpiryWarning } from '../shell/expiry'
 import { codeMessage, formatFault } from './faults'
-
-const EXPIRY_WARNING_MS = 5 * 60 * 1000
 
 function compareNumericId(a: string, b: string): number {
   try {
@@ -54,28 +53,12 @@ export function statusMessage(account: State['account'], session: State['session
         case 'reauthenticationRequired':
           return 'Sign-in required.'
         case 'unconfigured':
-          return 'Relay is not configured in this build.'
+          return 'Dev backend not configured.'
         case 'stopped':
           return 'Disconnected.'
       }
     }
   }
-}
-
-function expiringNotice(account: State['account'], session: State['session']): string | null {
-  if (session.phase !== 'connected' || !account.selected) return null
-  const choice = account.choices.find(
-    c => c.account.source === account.selected?.source && c.account.id === account.selected?.id,
-  )
-  if (!choice?.expiryMs) return null
-  const expiry = Number(choice.expiryMs)
-  if (!Number.isFinite(expiry)) return null
-  const remaining = expiry - Date.now()
-  if (remaining > 0 && remaining <= EXPIRY_WARNING_MS) {
-    const time = new Date(expiry).toLocaleTimeString()
-    return `Your sign-in expires at ${time}. Keep chat connected for automatic renewal.`
-  }
-  return null
 }
 
 function bridgeStatusLabel(bridge: State['bridge']): string {
@@ -188,7 +171,7 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
   }
 
   const orderedChoices = sortChoices(account.choices)
-  const expiryWarning = expiringNotice(account, session)
+  const expiryWarning = useExpiryWarning()
   const canSignOut = account.selected !== null
     || (account.status !== 'none' && account.status !== 'signedOut')
 

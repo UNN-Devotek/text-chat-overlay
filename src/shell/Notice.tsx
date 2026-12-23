@@ -3,11 +3,11 @@ import { isGlobal } from '../chat/channels'
 import { oneLine } from '../chat/text'
 import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
+import { useExpiryWarning } from './expiry'
 import { accountText, messageOf } from './messages'
 import { useShell } from './surface'
 
 const TOAST_MS = 3500
-const EXPIRY_WARNING_MS = 5 * 60_000
 
 export type Toast = { text: string }
 
@@ -50,29 +50,11 @@ export function useAlertNotices(notify: (text: string) => void) {
   }, [store, notify])
 }
 
-function useExpiry(): string | null {
-  const account = useProjection(({ state }) => state.account)
-  const connected = useProjection(({ state }) => state.session.phase === 'connected')
-  const { selected, choices } = account
-  const expiry = Number(choices.find(({ account: { source, id } }) =>
-    source === selected?.source && id === selected.id)?.expiryMs ?? 0)
-  const [due, setDue] = useState(0)
-  useEffect(() => {
-    const wait = expiry - EXPIRY_WARNING_MS - Date.now()
-    if (!connected || !expiry || wait > 0x7fffffff) return
-    const timer = setTimeout(() => setDue(expiry), Math.max(0, wait))
-    return () => clearTimeout(timer)
-  }, [connected, expiry])
-  if (!connected || !expiry || due !== expiry) return null
-  const time = new Date(expiry).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  return `Your sign-in expires at ${time}. Keep chat connected for automatic renewal.`
-}
-
 function usePersistent(): { text: string, action?: string, run?: () => Promise<null> } | null {
   const store = useStore()
   const { status, refreshUnsaved } = useProjection(({ state }) => state.account)
   const unconfigured = useProjection(({ state }) => state.session.phase === 'unconfigured')
-  const expiry = useExpiry()
+  const expiry = useExpiryWarning()
   const account = (kind: 'retry' | 'retrySave' | 'cancelSignIn') => () => store.call('account', { kind } satisfies AccountOp)
   if (unconfigured) return { text: messageOf('unconfigured')! }
   const text = accountText(status)
