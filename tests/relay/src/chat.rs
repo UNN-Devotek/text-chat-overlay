@@ -21,7 +21,6 @@ pub struct Client {
     pub name: String,
     pub tx: Option<mpsc::Sender<Output>>,
     pub silent: Instant,
-    pub pending_context: Option<Value>,
     pub expiry: u64,
 }
 impl Client {
@@ -38,18 +37,6 @@ impl Client {
     }
     pub fn send(&mut self, frame: Value) {
         self.queue(Output::Frame(Message::Text(frame.to_string().into())));
-    }
-    pub fn context_state(&mut self, world: &str, channels: &[u8]) {
-        self.pending_context =
-            Some(json!({"type":"gameContextState","world":world,"channels":channels}));
-        self.flush_context();
-    }
-    fn flush_context(&mut self) {
-        if self.silent <= Instant::now()
-            && let Some(reply) = self.pending_context.take()
-        {
-            self.send(reply);
-        }
     }
     pub fn close(&mut self, code: u16) {
         self.queue(Output::Frame(Message::Close(Some(CloseFrame {
@@ -104,9 +91,9 @@ fn personalize(mut frame: Value, name: &str) -> Value {
     }));
     frame
 }
-fn whisper(sender: &str, peer: &str, text: &str) -> Value {
+fn whisper(sender: &str, target: &str, text: &str) -> Value {
     let mut frame = row(8, sender, text);
-    frame["whisper_target"] = json!(peer);
+    frame["whisper_target"] = json!(target);
     frame
 }
 impl Hub {
@@ -148,9 +135,6 @@ impl Hub {
     }
     pub fn tick(&mut self, config: &Config) {
         self.refresh(config.simulate_peers);
-        for client in self.clients.values_mut() {
-            client.flush_context()
-        }
         if config.bot_interval_s == 0
             || self.last_bot.get_or_insert_with(Instant::now).elapsed()
                 < Duration::from_secs(config.bot_interval_s)
@@ -219,16 +203,14 @@ impl Hub {
         {
             return;
         }
-        let Some(sender) = self.clients.get(&id).map(|client| client.name.clone()) else {
+        let Some((account, sender)) = self
+            .clients
+            .get(&id)
+            .map(|client| (client.account, client.name.clone()))
+        else {
             return;
         };
-        if CHANNELS.contains(&channel)
-            && !self.matches.peers.contains_key(&(id, channel))
-            && !self
-                .clients
-                .keys()
-                .any(|&connection| self.matches.reaches(id, channel, connection))
-        {
+        if CHANNELS.contains(&channel) && !self.matches.lists(id, channel) {
             return;
         }
         if text.starts_with('/') {
@@ -236,22 +218,18 @@ impl Hub {
             return;
         }
         if let Some(peer) = target.as_str() {
-            let echo = whisper(&sender, peer, text);
-            self.send(id, personalize(echo, &sender));
-            for (&connection, client) in &mut self.clients {
-                if connection != id && normalize_name(&client.name) == normalize_name(peer) {
-                    client.send(personalize(whisper(&sender, &sender, text), &client.name))
+            for client in self.clients.values_mut() {
+                if client.account == account || normalize_name(&client.name) == normalize_name(peer)
+                {
+                    client.send(personalize(whisper(&sender, peer, text), &client.name))
                 }
             }
             if config.bot_interval_s > 0 && normalize_name(peer) == "relaybot" {
-                self.send(
-                    id,
-                    personalize(whisper("RelayBot", "RelayBot", text), &sender),
-                )
+                self.send(id, personalize(whisper("RelayBot", &sender, text), &sender))
             }
         } else if CHANNELS.contains(&channel) {
             for (&connection, client) in &mut self.clients {
-                if connection == id || self.matches.reaches(id, channel, connection) {
+                if client.account == account || self.matches.reaches(id, channel, connection) {
                     client.send(personalize(row(channel, &sender, text), &client.name))
                 }
             }
@@ -309,7 +287,7 @@ impl Hub {
             }
             "alert" => client.alert(arg),
             "whisper" => client.send(personalize(
-                whisper("RelayBot", "RelayBot", arg),
+                whisper("RelayBot", &client.name, arg),
                 &client.name,
             )),
             "silent" => {
