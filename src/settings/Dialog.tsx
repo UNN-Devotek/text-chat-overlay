@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { focusComposer } from '../shell/useComposerFocus'
 
 const FOCUSABLE = 'button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex]'
 
-/** Holds the focus while it is open and gives it back to the element that had it before. */
+/** Holds the focus while it is open and gives it back to the element that had it before, else to the composer. */
 export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = true, children }: {
   title: string
   detail?: string
@@ -21,7 +22,8 @@ export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = t
   useEffect(() => {
     panel.current!.focus()
     return () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+      if (!previous?.isConnected) focusComposer()
+      else if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
     }
   }, [previous])
 

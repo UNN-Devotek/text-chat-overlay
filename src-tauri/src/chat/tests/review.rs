@@ -201,6 +201,7 @@ fn an_opened_channel_does_not_move_a_typing_player() {
     assert_eq!(c.view, global);
     c.store(&global, "");
     c.handle(now(2), live(msg(Channel::Local, "hey")));
+    c.handle(now(2), settings(layout.clone()));
     assert_eq!(c.view, global);
 
     let mut c = account();

@@ -21,10 +21,15 @@ impl OwnNames {
             .replace(sender.to_owned())
             .is_some_and(|last| same_name(&last, sender))
     }
-    /// Without an own name the whisper counts as received.
+    /// One of two own names belongs to another account of the player, so a whisper between them
+    /// counts as received.
+    pub fn sent(&self, sender: &str, target: Option<&str>) -> bool {
+        self.contain(sender)
+            && target.is_none_or(|target| same_name(sender, target) || !self.contain(target))
+    }
     fn peer<'a>(&self, sender: &'a str, target: Option<&'a str>) -> &'a str {
         target
-            .filter(|target| self.contain(sender) && !target.trim().is_empty())
+            .filter(|target| self.sent(sender, Some(target)) && !target.trim().is_empty())
             .unwrap_or(sender)
     }
 }

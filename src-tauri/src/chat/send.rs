@@ -71,6 +71,8 @@ impl Chat {
         if text.is_empty() {
             self.drafts.remove(view);
         } else {
+            // From here on the view belongs to the player.
+            self.startup = false;
             self.drafts.insert(view.clone(), text.to_owned());
         }
     }

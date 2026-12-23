@@ -54,6 +54,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const bridge = useProjection(({ state }) => state.bridge)
   const session = useProjection(({ state }) => state.session)
   const signedIn = useProjection(({ state }) => state.account.selected !== null)
+  const canSignIn = useProjection(({ state }) => state.account.canSignIn)
   const palette = usePalette()
   const input = useRef<HTMLTextAreaElement>(null)
   const emoji = useRef<HTMLButtonElement>(null)
@@ -170,7 +171,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
         <span className="prompt" aria-hidden="true">&gt;</span>
         <textarea ref={input} data-composer="" className={redirected ? 'tint' : undefined} style={tint(color)} rows={1}
           aria-label={`Message to ${view.kind === 'whisper' ? visibleName(view.peer) : NAMES[home]}`} disabled={!signedIn}
-          placeholder={signedIn ? 'Type a message...' : 'Sign in to chat.'} defaultValue=""
+          placeholder={signedIn ? 'Type a message...' : canSignIn ? 'Sign in to chat.' : 'No account selected.'} defaultValue=""
           onInput={event => {
             drafts.edit(view, event.currentTarget.value)
             refreshSuggestion(event.currentTarget)

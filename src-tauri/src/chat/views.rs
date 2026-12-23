@@ -58,7 +58,7 @@ impl Chat {
         let server_opened = id == Server && !std::mem::replace(&mut self.server, true);
         let reapply =
             server_opened && self.layout.default_key == Some(Server) && self.visible(Server);
-        if (moved || reapply) && !self.drafts.contains_key(&self.view) {
+        if moved || (reapply && !self.drafts.contains_key(&self.view)) {
             self.public = self.initial();
             self.view = self.public.clone();
             self.mark_read();
@@ -98,8 +98,7 @@ impl Chat {
         if self.startup || !self.valid(&self.public) {
             self.public = self.initial();
         }
-        let at_startup = self.startup && !self.drafts.contains_key(&self.view);
-        if at_startup || !self.valid(&self.view) {
+        if self.startup || !self.valid(&self.view) {
             self.view = self.public.clone();
         }
         if self
