@@ -8,10 +8,13 @@ use windows::Win32::{
     Foundation::HWND,
     Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute},
     System::Threading::GetCurrentThreadId,
-    UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic,
-        IsWindowVisible, KillTimer, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow,
-        SetTimer, SetWindowPos, WS_EX_TRANSPARENT,
+    UI::{
+        Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
+        WindowsAndMessaging::{
+            GWL_EXSTYLE, GetWindowLongW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic,
+            IsWindowVisible, KillTimer, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            SetForegroundWindow, SetTimer, SetWindowPos, WS_EX_TRANSPARENT,
+        },
     },
 };
 
@@ -105,6 +108,14 @@ impl WindowsOverlay {
     /// Tao reports a focused webview as a blurred window.
     pub fn is_focused(&self) -> bool {
         foreground::is_foreground(self.0.hwnd)
+    }
+
+    /// Checks both buttons, because the player can swap them.
+    pub fn has_pressed_button(&self) -> bool {
+        [VK_LBUTTON, VK_RBUTTON]
+            .iter()
+            // SAFETY: The call takes no pointers.
+            .any(|key| unsafe { GetAsyncKeyState(key.0.into()) } < 0)
     }
 
     pub fn displays(&self) -> Result<Vec<Display>, WindowError> {

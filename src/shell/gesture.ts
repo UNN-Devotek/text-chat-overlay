@@ -59,8 +59,6 @@ export async function startGesture(store: Store, event: PointerEvent, edge: Edge
     void send({ kind: ended })
   } else {
     finish('cancel')
-    // Windows starts no move after a tap that is already over, and then reports no end.
-    if (ended === 'end') void send({ kind: 'end' })
     if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId)
   }
 }

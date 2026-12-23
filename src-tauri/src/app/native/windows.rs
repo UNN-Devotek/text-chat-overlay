@@ -135,9 +135,8 @@ impl Surface {
         None
     }
 
-    /// `GestureEnded` reports the end.
     pub(in crate::app) fn has_released_gesture(&self) -> bool {
-        false
+        !self.overlay.has_pressed_button()
     }
 }
 
