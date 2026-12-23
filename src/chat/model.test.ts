@@ -26,6 +26,7 @@ test('hiding the default channel chooses the next one and removes its rows from 
   expect(layout).toMatchObject({ hidden: [1], defaultKey: 3 })
   const all = [row(1), row(2, { channel: 3 }), row(3, { channel: 7 }), row(4, { channel: 5 })]
   expect(rowsOf(all, { kind: 'combined' }, layout, []).map(({ key }) => key)).toEqual(['2', '4'])
+  expect(rowsOf(all, { kind: 'channel', id: 1 }, hideTab(layout, [], 5), []).map(({ key }) => key)).toEqual(['1', '2'])
 })
 
 test('a bridge channel names the first thing that stops sending', () => {
