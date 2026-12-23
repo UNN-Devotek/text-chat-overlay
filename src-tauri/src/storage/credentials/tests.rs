@@ -14,6 +14,7 @@ use crate::{
 fn pair(id: i64, token: &str, expires_ms: i64) -> Credential {
     Credential {
         id: PlayerId(id),
+        name: None,
         token: token.into(),
         expires_ms,
     }
@@ -115,6 +116,11 @@ fn a_renewal_keeps_the_warning_line_of_the_mod() {
     let saved = fs::read_to_string(&game.file).unwrap();
     let document: Value = serde_json::from_str(saved.strip_prefix(WARNING).unwrap()).unwrap();
     assert_eq!(document["tokens"]["42"]["token"], "new");
+    let accounts = token_file::read(&game.dir.0, &mut |_| {}).unwrap();
+    let names = accounts
+        .iter()
+        .map(|account| account.credential.as_ref()?.name.as_deref());
+    assert!(names.eq([None, Some("kept")]));
 }
 
 #[test]

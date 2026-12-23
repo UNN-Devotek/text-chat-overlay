@@ -41,6 +41,7 @@ async fn authenticated(
         .write(ClientFrame::Auth {
             credential: Credential {
                 id: PlayerId(t.id.try_into().unwrap()),
+                name: None,
                 token: t.token.into(),
                 expires_ms: 0,
             },

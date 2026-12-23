@@ -49,7 +49,7 @@ async fn login(r: &MockRelay, t: &Token, last: Value) -> Ws {
     let mut w = socket(r).await;
     send(
         &mut w,
-        json!({"type":"auth","id":t.id,"token":t.token,"lastMsgGot":last}),
+        json!({"type":"auth","id":t.id.to_string(),"token":t.token,"lastMsgGot":last}),
     )
     .await;
     w
@@ -91,7 +91,11 @@ async fn auth_restart_and_renew() {
     let r = start().await;
     for token in [t.token, v["token"].as_str().unwrap().to_owned()] {
         let mut w = socket(&r).await;
-        send(&mut w, json!({"type":"auth","id":t.id,"token":token})).await;
+        send(
+            &mut w,
+            json!({"type":"auth","id":t.id.to_string(),"token":token}),
+        )
+        .await;
         assert_eq!(recv(&mut w).await["type"], "connected")
     }
 }
@@ -577,7 +581,7 @@ async fn bridge_rename_sign_in_and_restart() {
     let mut restored = socket(&relay).await;
     send(
         &mut restored,
-        json!({"type":"auth","id":signed["id"],"token":signed["token"]}),
+        json!({"type":"auth","id":signed["id"].to_string(),"token":signed["token"]}),
     )
     .await;
     assert_eq!(recv(&mut restored).await["type"], "connected");

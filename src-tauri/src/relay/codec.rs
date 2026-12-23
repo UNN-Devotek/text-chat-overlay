@@ -14,9 +14,12 @@ pub(super) fn encode(frame: &ClientFrame) -> String {
         } => {
             let mut auth = json!({
                 "type": "auth",
-                "id": credential.id.0,
+                "id": credential.id.to_string(),
                 "token": credential.token.expose_secret()
             });
+            if let Some(name) = &credential.name {
+                auth["name"] = json!(name);
+            }
             if let Some(cursor) = last_msg_got {
                 auth["lastMsgGot"] = json!(cursor);
             }
@@ -67,29 +70,41 @@ fn channel(v: &Value) -> Option<Channel> {
 fn optional(v: &Value) -> Option<Option<String>> {
     match v {
         Value::Null => Some(None),
+        Value::String(s) if s.is_empty() => Some(None),
         Value::String(s) => Some(Some(s.clone())),
         _ => None,
     }
+}
+
+// The live relay spells these fields differently from the protocol description.
+const TAG_COLOR: [&str; 2] = ["tag_color", "tagColor"];
+const WHISPER_TARGET: [&str; 2] = ["whisper_target", "whipserTarget"];
+const HAS_MENTION: [&str; 2] = ["has_mention", "hasMention"];
+
+fn either<'a>(row: &'a Value, [described, live]: [&str; 2]) -> &'a Value {
+    row.get(described).unwrap_or(&row[live])
 }
 
 /// Bytes of all texts of a row, far above every channel limit. Parsing time grows with the square.
 const MAX_ROW: usize = 65_536;
 
 fn row(v: &Value) -> Option<IncomingMessage> {
-    if v["type"] != "message" {
+    // Playback rows of the live relay have no type.
+    if v.get("type").is_some_and(|kind| kind != "message") {
         return None;
     }
+    let [tag_color, whisper_target] = [TAG_COLOR, WHISPER_TARGET].map(|keys| either(v, keys));
     let texts = [
-        "sender",
-        "message",
-        "tag",
-        "tag_color",
-        "color",
-        "whisper_target",
+        &v["sender"],
+        &v["message"],
+        &v["tag"],
+        tag_color,
+        &v["color"],
+        whisper_target,
     ];
     if texts
         .iter()
-        .filter_map(|key| v[key].as_str())
+        .filter_map(|text| text.as_str())
         .map(str::len)
         .sum::<usize>()
         > MAX_ROW
@@ -103,16 +118,16 @@ fn row(v: &Value) -> Option<IncomingMessage> {
         sender: v["sender"].as_str()?.into(),
         message: v["message"].as_str()?.into(),
         tag: optional(&v["tag"])?,
-        tag_color: optional(&v["tag_color"])?,
+        tag_color: optional(tag_color)?,
         color: optional(&v["color"])?,
         whisper_target: if channel == Channel::Dm {
-            optional(&v["whisper_target"])?
+            optional(whisper_target)?
         } else {
             None
         },
-        has_mention: match v.get("has_mention") {
-            None => false,
-            Some(b) => b.as_bool()?,
+        has_mention: match either(v, HAS_MENTION) {
+            Value::Null => false,
+            flag => flag.as_bool()?,
         },
     })
 }
@@ -143,6 +158,7 @@ pub(super) fn decode(text: &str) -> Option<ServerFrame> {
             if kind == "signedIn" {
                 ServerFrame::SignedIn(Credential {
                     id: PlayerId(integer(&v["id"])?),
+                    name: None,
                     token: token.into(),
                     expires_ms,
                 })
@@ -169,7 +185,8 @@ mod tests {
             ("channel", json!(9)),
             ("timestamp", json!("2")),
             ("timestamp", json!(1.5)),
-            ("has_mention", Value::Null),
+            ("has_mention", json!("true")),
+            ("type", json!("future")),
             ("sender", json!(false)),
         ] {
             let mut bad = valid.clone();
@@ -194,6 +211,22 @@ mod tests {
         }
     }
     #[test]
+    fn rows_of_the_live_relay_are_accepted() {
+        let row = json!({
+            "timestamp": 1.0, "tag": "", "tagColor": "", "color": "#ffffff", "sender": "PlayerB",
+            "channel": 8, "message": "Hi", "old": false, "whipserTarget": "PlayerA", "hasMention": true
+        });
+        let Some(ServerFrame::Connected { playback }) =
+            decode(&json!({"type": "connected", "oldMsgs": [row]}).to_string())
+        else {
+            panic!()
+        };
+        let row = &playback[0];
+        assert_eq!((&row.tag, &row.tag_color), (&None, &None));
+        assert_eq!(row.whisper_target.as_deref(), Some("PlayerA"));
+        assert!(row.has_mention);
+    }
+    #[test]
     fn secrets_stay_out_of_debug_and_expiry_stays_off_wire() {
         let Some(ServerFrame::SignedIn(credential)) =
             decode(r#"{"type":"signedIn","token":"synthetic","expires_at":0,"id":-42}"#)
@@ -201,13 +234,16 @@ mod tests {
             panic!()
         };
         let auth = ClientFrame::Auth {
-            credential,
+            credential: Credential {
+                name: Some("PlayerA".into()),
+                ..credential
+            },
             last_msg_got: None,
         };
         assert!(!format!("{auth:?}").contains("synthetic"));
         let v: Value = serde_json::from_str(&encode(&auth)).unwrap();
-        assert_eq!(v["id"], -42);
-        assert_eq!(v.as_object().unwrap().len(), 3);
+        assert_eq!((&v["id"], &v["name"]), (&json!("-42"), &json!("PlayerA")));
+        assert_eq!(v.as_object().unwrap().len(), 4);
         assert!(
             decode(r#"{"type":"newAuthToken","token":"x","expires_at":9223372036854775808}"#)
                 .is_none()

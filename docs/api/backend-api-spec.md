@@ -102,7 +102,8 @@ Treat playback as history without live notifications. Preserve array order and a
 | Field | JSON type | Required | Nullable | Constraints | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `tokens` | object | Yes | No | Keyed by player ID | Preserve other accounts |
-| `tokens.<id>` | object | Yes per entry | No | String key | Maps to numeric `auth.id` |
+| `tokens.<id>` | object | Yes per entry | No | String key | Maps to `auth.id` |
+| `name` | string | No | No | In-game name | Maps to `auth.name`. The mod does not write it yet (OQ-API-29) |
 | `token` | string | Yes | No | Opaque | Use the selected entry |
 | `expiresAt` | number | Yes | No | Epoch ms | Example uses a decimal point |
 
@@ -121,13 +122,14 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 **Protocol.** Client → relay. Authenticate the selected player and optionally limit replay.
 
 ```json
-{"type":"auth","id":42,"token":"example-only","lastMsgGot":1800000000000}
+{"type":"auth","id":"42","name":"PlayerA","token":"example-only","lastMsgGot":1800000000000}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `type` | string | Yes | No | `auth` | Discriminator |
-| `id` | integer | Yes | No | Player ID | From file key |
+| `id` | string | Yes | No | Player ID | Exact file key |
+| `name` | string | Yes | No | In-game name of the registration | The relay compares it. Client omits it if unknown (OQ-API-29) |
 | `token` | string | Yes | No | Same account | Preserve exact value |
 | `lastMsgGot` | integer | No | Yes | Epoch ms | Resume hint |
 
@@ -247,7 +249,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `whisper_target` | string | No | Yes | DM only | Recipient, both on the sender’s echo and on the recipient’s copy. Client treats omission as null |
 | `has_mention` | boolean | No | No | Mentions receiving user | Independent of markup. Client treats omission as false |
 
-**Client.** Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
+**Client.** Accept `tagColor`, `whipserTarget` and `hasMention` for `tag_color`, `whisper_target` and `has_mention` (OQ-API-27). Treat empty optional text as null. Accept playback rows without `type`. Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
 
 ## Channels and limits
 

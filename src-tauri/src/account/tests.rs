@@ -124,6 +124,7 @@ fn attempt_of(effects: &[Effect]) -> Id {
 fn pair(id: i64, token: &str) -> Credential {
     Credential {
         id: PlayerId(id),
+        name: None,
         token: token.into(),
         expires_ms: 100,
     }

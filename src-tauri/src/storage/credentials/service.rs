@@ -44,6 +44,7 @@ pub fn read(path: &Path) -> Result<Credential, StoreError> {
     }
     Ok(Credential {
         id: PlayerId(stored.id),
+        name: None,
         token: stored.token.into_owned().into(),
         expires_ms: stored.expires_at,
     })

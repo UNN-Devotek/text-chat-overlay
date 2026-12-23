@@ -193,6 +193,7 @@ fn credential(id: PlayerId, entry: &Value) -> Option<Credential> {
     }
     Some(Credential {
         id,
+        name: entry.get("name").and_then(Value::as_str).map(Into::into),
         token: token.into(),
         expires_ms,
     })
