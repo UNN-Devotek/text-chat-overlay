@@ -2,7 +2,7 @@ use super::model::*;
 use crate::ipc::types::{Binding, Code, Fault};
 use std::collections::{BTreeMap, BTreeSet};
 
-const NAMED: &[&str] = &[
+pub(crate) const NAMED: &[&str] = &[
     "Space",
     "Return",
     "Tab",

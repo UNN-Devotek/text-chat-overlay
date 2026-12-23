@@ -55,7 +55,6 @@ fn start() -> Result<(), Box<dyn Error>> {
     }
     tauri::Builder::default()
         .plugin(tray::single_instance(integration::dispatch()))
-        .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(

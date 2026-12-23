@@ -77,6 +77,7 @@ jobs:
           cargo clippy --locked --no-default-features --features loopback-relay --all-targets -- -D warnings
           cargo test --locked --no-default-features --features loopback-relay --lib
           cargo test --locked --no-default-features --features prod --lib
+          xvfb-run -a cargo test --locked --lib shortcuts::linux -- --ignored
           rejects() {
             if cargo check --locked --no-default-features --lib "${@:2}" 2>guard.log; then exit 1; fi
             grep -F "$1" guard.log
