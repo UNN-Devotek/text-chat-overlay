@@ -130,6 +130,16 @@ fn install(
     let shortcuts = saved.shortcuts.clone();
     let (timer, deadline) = watch::channel(None);
     async_runtime::spawn(run_timer(clock, deadline, poster.clone()));
+    #[cfg(target_os = "linux")]
+    {
+        let poster = poster.clone();
+        async_runtime::spawn(async move {
+            match native::terminated().await {
+                Ok(()) => poster.post(Event::Lifecycle(lifecycle::Event::Quit)),
+                Err(_) => log::warn!("termination signals not watched"),
+            }
+        });
+    }
 
     let state = App {
         handle: app.clone(),

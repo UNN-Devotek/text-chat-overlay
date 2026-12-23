@@ -47,7 +47,7 @@ Sources refer to Fallout Chat Mod 1.4.5. In the Source column `O/` is `cross-pla
 | LIFE-037 | Debug logging (verbose) | Checkbox persists debugLogging, recalculates effective level and refreshes menu. | Preserve live changes and external overrides. | Parity | O/main.js refreshLogLevel, rebuildTrayMenu |
 | LIFE-038 | Open log folder | Opens main log parent in file manager. | Rust opens only resolved log directory. | Parity | O/main.js rebuildTrayMenu |
 | LIFE-039 | Quit | Tray Quit saves bounds and exits. | Allow in-app Quit without a tray. | Adapted | O/main.js quitApp |
-| LIFE-040 | Shutdown | Saves bounds and restores desktop. | Await bounded cleanup. Cancel focus return and stop profiling, pollers and owned hooks. | Adapted | O/main.js before-quit, will-quit |
+| LIFE-040 | Shutdown | Saves bounds and restores desktop. | Await bounded cleanup. Cancel focus return and stop profiling, pollers and owned hooks. On Linux, SIGTERM, SIGINT and SIGHUP quit the same way. | Adapted | O/main.js before-quit, will-quit |
 | LIFE-041 | Connection demand | Visibility or gameplay keeps chat connected. | Rust owns one socket and grace deadline. | Adapted | O/main.js emitVisibility, C/ChatOverlay.tsx wsGameActive |
 | LIFE-042 | In-game status | Reports gameplay to relay. | No matching message. Keep state local. | Dropped | C/ChatOverlay.tsx onGameState |
 | LIFE-043 | Update alert | Existing socket receives app:update-available with string payload.latestVersion. Strictly newer triggers once per process. “Update!  v…” notice opens Nexus Mods item 4082. No update request. | Requires backend-authorized overlay release metadata on existing socket and a target listing. | Follow-up | O/main.js updateNotifiedThisSession, showUpdateNotification |

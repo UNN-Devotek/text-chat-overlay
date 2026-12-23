@@ -127,7 +127,7 @@ jobs:
               sleep 1
             done
             kill -TERM "$pid"
-            wait "$pid" || test "$?" = 143
+            wait "$pid"
           ' bash "$binary"
           log=$(echo ~/.local/share/text-chat-overlay*/logs/main.log)
           cat "$log"
