@@ -15,7 +15,7 @@ Paths in this table refer to the [reference repository](#references) unless pref
 | BRG-003 | Proton discovery | Process metadata, Steam manifests and matching prefixes | Preserve discovery bounds and precedence | Parity | cross-platform-overlay/local-bridge-paths.js steamLibraries |
 | BRG-004 | ZFE support | Scoped storage and fallback locations | Read the same locations under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx save |
 | BRG-005 | xScal support | Named or registered mod storage | Use named storage with xScal 0.2.17 or later | Adapted | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx xscal |
-| BRG-006 | Startup and recovery | Waits for advancing files | Require liveness. Retry empty discovery | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
+| BRG-006 | Startup and recovery | Waits for advancing files | Require liveness. Retry discovery without live data | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
 | BRG-007 | Multiple providers | Selection clears | Report conflict. Select neither | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
 | BRG-008 | Loading and HUD rebuild | Briefly retain prior evidence | Keep live evidence during holding and the bounded HUD handoff | Parity | cross-platform-overlay/local-bridge-files.js ExportCursor |
 | BRG-009 | Expiry and damaged files | Evidence expires | Retain valid samples until expiry | Adapted | cross-platform-overlay/local-bridge-files.js readBoundedFile |
@@ -56,7 +56,7 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 | `party` | `PartyMenuList` | Its meaning as the party is **Unverified** |
 | `nearby` | `VoiceChatAreaData` | The reference mod parses it. Its range and its dependence on voice chat settings are **Unverified** |
 
-The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` and `VoiceChatAreaData` again after fast travel, a HUD rebuild and the main menu, and whether an unchanged party list stays readable for five minutes. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
+The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` and `VoiceChatAreaData` again after fast travel, a HUD rebuild and the main menu, whether an unchanged party list stays readable for five minutes, and whether other players see the account name in these lists. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
 
 ### Export timing
 
@@ -82,7 +82,7 @@ Rust owns discovery, the bounded reader and the cursor, and runs them off the UI
 2. On Windows the fallback folders are `My Games/Fallout 76` under the system Documents folder, and LOCALAPPDATA.
 3. On Linux start at `steamapps/compatdata/1151340/pfx/drive_c/users/steamuser` in the library that holds the running game, or in every valid library if none is known. The fallback folders below it are `Documents/My Games/Fallout 76`, `My Documents/My Games/Fallout 76` and `AppData/Local`.
 4. On Linux resolve `Data/modsdata` and `Data/ZFE` with the case rule in step 5 of the shared discovery. Deduplicate resolved paths and keep at most 64 candidates. Do not search recursively.
-5. Discover immediately and retry an empty result every 10 seconds. Keep a nonempty list until the game exits. Run one read pass at a time, with 1,000 ms after completion. Check expiry every 1,000 ms and on each use. Discard outstanding results on account change, game exit or shutdown.
+5. Discover immediately and again every 10 seconds without live data. Keep the cursors of known files until the game exits. Run one read pass at a time, with 1,000 ms after completion. Check expiry every 1,000 ms and on each use. Discard outstanding results on account change, game exit or shutdown.
 
 Open files read-only and nonblocking. Require a regular file. Reject more than 8,192 bytes, invalid UTF-8 or a document that fails [Schema 2](#schema-2). A partial write fails validation and is read again on the next pass. Never log paths, document contents, credentials, names or identifiers.
 
@@ -102,7 +102,7 @@ The mod passes one JSON document to provider storage. Writer and reader cap it a
 | observationSequence | same integer range | Starts at 1. Advances on a newer observation or a changed world, own name or list while fresh and outside holding |
 | observationAgeMs | finite number 0–60000 | Age of the oldest list in the document |
 | state | active, holding or inactive | Settled fresh sample, pinned transition or loss of evidence |
-| ownName | string 0–64 | Name of the local player in the roster, otherwise the account name of the HUD. Nonblank while active |
+| ownName | string 0–64 | Account name of the HUD, otherwise the name of the local player in the roster. Nonblank while active |
 | server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. A clean empty read gives `[]`. Null means missing, blocked, expired or omitted for size. `server` is never null while active |
 
 ### Cursor rules

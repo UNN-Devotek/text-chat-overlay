@@ -71,6 +71,8 @@ pub struct Bridge {
     generation: Id,
     busy: bool,
     next: Duration,
+    /// The game folder can become known, or change, while no mod answers.
+    discover: Duration,
     paths: Vec<Candidate>,
     cursors: Vec<Cursor>,
     selected: Option<(usize, Live)>,
@@ -91,6 +93,7 @@ impl Bridge {
                 self.running &= switching;
                 self.busy = false;
                 self.next = now;
+                self.discover = now;
                 if !switching {
                     self.paths.clear()
                 } else {
@@ -101,15 +104,21 @@ impl Bridge {
                 self.conflict = false;
                 self.expired = false;
             }
-            Event::Discovered(id, mut paths)
-                if self.busy && id == self.generation && self.paths.is_empty() =>
-            {
+            Event::Discovered(id, mut paths) if self.busy && id == self.generation => {
                 self.busy = false;
                 paths.truncate(64);
+                let mut known: Vec<_> = self.paths.iter().zip(self.cursors.drain(..)).collect();
+                self.cursors = paths
+                    .iter()
+                    .map(|new| {
+                        let index = known.iter().position(|(old, _)| old.path == new.path);
+                        index.map_or_else(Cursor::default, |index| known.swap_remove(index).1)
+                    })
+                    .collect();
                 self.paths = paths;
-                self.cursors = (0..self.paths.len()).map(|_| Cursor::default()).collect();
+                self.discover = now + Duration::from_secs(10);
                 self.next = if self.paths.is_empty() {
-                    now + Duration::from_secs(10)
+                    self.discover
                 } else {
                     now
                 };
@@ -150,7 +159,8 @@ impl Bridge {
         if self.running && !self.busy && now >= self.next {
             self.busy = true;
             self.generation.0 += 1;
-            effects.push(if self.paths.is_empty() {
+            let unanswered = self.selected.is_none() && now >= self.discover;
+            effects.push(if self.paths.is_empty() || unanswered {
                 Effect::Discover(self.generation)
             } else {
                 Effect::Read(self.generation, self.paths.clone())
