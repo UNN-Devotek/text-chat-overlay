@@ -43,10 +43,9 @@ same address. Add `--purge` to delete the settings and the sign-in too.
 
 ## First start
 
-Prod currently signs in only through the token file of the in-game Text Chat mod.
-Sign in once with that mod. Remove it before you install the bridge mod.
-Browser sign-in and sending on Local, Party and Server in Prod await backend support.
-In Dev, select **Sign in** to open the configured Dev page in your browser.
+Register once with the in-game Text Chat mod. The overlay then uses that account and renews
+its sign-in by itself. Remove the in-game mod before you install the bridge mod.
+Sending on Local, Party and Server awaits support in the chat service.
 Review the server bridge step, choose your chat keys and select **Finish**.
 
 Only sending messages on Local, Party and Server requires the optional bridge mod.
@@ -73,8 +72,8 @@ npm run package
 
 Dev packages go to `artifacts/`. Configure the [Dev addresses](docs/build/build-and-packaging.md#build-variables)
 before packaging. A packaged Dev build requires a relay certificate trusted by the system.
-For local tests with the [mock relay](docs/api/mock-relay.md), use `--features loopback-relay`. Dev builds hide browser sign-in
-when the sign-in URL is empty. See the [build guide](docs/build/build-and-packaging.md)
+For local tests with the [mock relay](docs/api/mock-relay.md), use `--features loopback-relay`. Only builds for the
+mock relay have a browser sign-in. See the [build guide](docs/build/build-and-packaging.md)
 for production packaging and the [documentation index](docs/README.md) for other topics.
 
 ## Privacy

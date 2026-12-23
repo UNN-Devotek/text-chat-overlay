@@ -21,7 +21,7 @@ const MESSAGES: Record<Code, string | null> = {
   usage: 'Not sent. Check the command. /help lists them.',
   noReplyPeer: 'Not sent. No one has whispered to you yet.',
   noBridge: 'Not sent. No live data from the server bridge mod.',
-  noGameRoute: 'Not sent. No other chat player found.',
+  noGameRoute: 'Not sent. No other player found.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
   notQueueable: 'Not sent. Only plain Global, Trade and Event messages wait for a connection.',
   unconfigured: 'Dev backend not configured.',

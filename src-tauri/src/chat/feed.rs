@@ -101,6 +101,7 @@ impl Chat {
         let prior = self.sequence;
         let mut remove = Vec::new();
         let mut stored: usize = self.rows.iter().map(|e| e.raw.len()).sum();
+        let mut corrected = false;
         for msg in batch {
             if playback
                 && self.rows.iter().any(|e| {
@@ -115,11 +116,11 @@ impl Chat {
             self.sequence += 1;
             let spans = format::spans(&msg.message);
             let text = format::plain(&spans);
-            let peer = (msg.channel == Dm).then(|| {
-                msg.whisper_target
-                    .filter(|n| !n.trim().is_empty())
-                    .unwrap_or_else(|| msg.sender.clone())
-            });
+            let target = msg.whisper_target;
+            if !playback && self.is_echo(msg.channel, &text, target.as_deref()) {
+                corrected |= self.learn_name(&msg.sender, effects);
+            }
+            let peer = (msg.channel == Dm).then(|| self.peer(&msg.sender, target.as_deref()));
             let tag = format::tag(msg.tag);
             let row = Row {
                 key: Id(self.sequence),
@@ -140,6 +141,7 @@ impl Chat {
             let mut entry = Entry {
                 row,
                 raw: msg.message,
+                target,
                 dot: false,
                 unread: false,
                 mention: false,
@@ -149,7 +151,6 @@ impl Chat {
                 self.reveal(msg.channel);
             }
             if !playback {
-                self.echo(msg.channel, &text);
                 self.attention(time, &mut entry, effects);
             }
             stored += entry.raw.len();
@@ -172,7 +173,9 @@ impl Chat {
             .map(Entry::projected)
             .collect();
         append.reverse();
-        if !remove.is_empty() || !append.is_empty() {
+        if corrected {
+            effects.insert(0, Effect::Snapshot);
+        } else if !remove.is_empty() || !append.is_empty() {
             effects.insert(0, update(UpdateBody::Feed { remove, append }));
         }
     }
@@ -197,10 +200,10 @@ impl Chat {
             }
             entry.unread = peer == &row.sender
                 && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
-                && self.own_name.as_ref() != Some(&row.sender);
+                && !self.is_own(&row.sender);
             return;
         }
-        if self.own_name.as_ref() == Some(&row.sender) {
+        if self.is_own(&row.sender) {
             return;
         }
         entry.dot = self.dots && self.view != (View::Channel { id: row.channel });

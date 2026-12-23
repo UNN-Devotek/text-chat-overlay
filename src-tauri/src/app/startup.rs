@@ -184,6 +184,7 @@ fn build(app: &AppHandle) -> Build {
         platform: std::env::consts::OS.into(),
         portable: config::PORTABLE,
         profiling: cfg!(feature = "perf-probes"),
+        game_channels: config::RELAY_KNOWS_GAME_CONTEXT,
     }
 }
 

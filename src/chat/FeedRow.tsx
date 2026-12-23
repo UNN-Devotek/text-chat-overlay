@@ -4,7 +4,7 @@ import { NAMES } from './channels'
 import { readable, type Palette } from './contrast'
 import { splitMentions } from './text'
 import { timeText } from './time'
-import { isOwnWhisper } from './whispers'
+import { isOwnWhisper, speaker, visibleName } from './whispers'
 
 /** Stays the same object while the feed is mounted, so that rows never render again without a change. */
 export type RowActions = {
@@ -38,8 +38,8 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
   const { key, channel, sender, tag, tagColor, color, spans } = row
   const time = timestamps && timeText(row.timestamp, timestamps)
   const { mention } = actions
-  const name = isOwnWhisper(row) ? 'You' : sender
-  const insert = () => mention?.(sender)
+  const name = speaker(row)
+  const insert = () => mention?.(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
   const openMenu = (event: MouseEvent) => {
     event.preventDefault()
     actions.menu(row, event.clientX, event.clientY)

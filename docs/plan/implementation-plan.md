@@ -59,12 +59,12 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 ## Phase 2 — Account and connection recovery
 
-**Goal.** Replace the fixed startup with browser sign-in, installation discovery, account selection, saved settings and one connection that recovers by itself.
+**Goal.** Replace the fixed startup with installation discovery, account selection, saved settings and one connection that recovers by itself.
 
 **Exit.**
 
 - All [API conformance cases](../api/backend-api-spec.md#client-conformance-checklist) that apply to the session and storage pass.
-- A player signs in through the browser without the game or a mod, and stays signed in after a restart. Cancel, timeout, a wrong `state` and a rejected code leave the previous account unchanged.
+- Against the mock relay a player signs in through the browser and stays signed in after a restart. Cancel, timeout, a wrong `state` and a rejected code leave the previous account unchanged.
 - Missing, ambiguous, malformed, replaced and inaccessible token files show the correct [account state](../auth/auth-and-token-storage.md#account-and-session-states). Both game executable names work.
 - Renewal preserves unknown keys and other accounts. It works before `connected`, never reconnects, and writes nothing after an account switch.
 - No token appears in logs at the most verbose level, including during a renewal.
@@ -117,7 +117,7 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 - All [bridge acceptance cases](../bridge/server-bridge.md#acceptance-cases) pass with fixtures for both providers and the mock relay.
 - The mod runs in the game with ZFE and with xScal, adds no visible element and causes no noticeable stall.
 - With both players in one world and party, first near each other and then apart, each list shows the right players. The lists stay present during a quiet five-minute wait.
-- Against a relay that has adopted the frames, two accounts on the test systems exchange messages on each channel that has a reliable HUD list. A player who is not on the list receives nothing.
+- Against a relay that accepts the lists, two accounts on the test systems exchange messages on each channel that has a reliable HUD list. A player who is not on the list receives nothing.
 - Without the mod, sign-in and all other channels work.
 
 **Risk.** Party and nearby lists depend on HUD data that a game update can change. If the game gives its HUD no reliable party or nearby list, that channel stays receive-only. Names are supplied by the players' computers, so never describe these channels as private.
@@ -146,7 +146,7 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 - All [performance workloads](../performance/performance-comparison.md) have raw results for game alone, Electron and Tauri on both test systems, and the [targets](../performance/performance-comparison.md#targets) are met.
 - Every Parity and Adapted ID has [evidence](../features/feature-parity.md). Dropped and Follow-up behavior is absent.
-- One recorded whisper and its echo confirm the sender and target rule (OQ-CHAT-01).
+- One recorded whisper and its echo on the Dev relay confirm the [whisper rule](../chat/chat-functionality.md#whispers).
 - A changed package repeats the affected tests before release.
 
 **Risk.** Lost trace data and background load invalidate a comparison. Repeat the affected block.
@@ -163,14 +163,12 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 ## External dependencies
 
-Sign-in, the game context and the whisper recording must arrive before the first release. [Open questions](open-questions.md) lists the defaults until then. [Follow-up features](../features/feature-parity.md#follow-up-features-by-change) lists what Phase 8 needs.
+The game context must arrive before the first release. [Open questions](open-questions.md) lists the defaults until then. [Follow-up features](../features/feature-parity.md#follow-up-features-by-change) lists what Phase 8 needs.
 
 | Phase | Needed from the backend author | Until supplied |
 | --- | --- | --- |
-| 2 | The Dev relay URL, a separate token store and test accounts | Use the hosted mock relay. Repeat the Phase 2 and 4 relay cases on Dev when it exists. |
-| 2 | [Sign-in in the browser](../auth/auth-and-token-storage.md#sign-in-with-the-service) for AUTH-001, with the page addresses | **Blocks the first release.** Build and test against the mock relay. Use accounts of the in-game mod. |
-| 5 | The [game context](../bridge/server-bridge.md#proposed-relay-frames) for BRG-011 to 014, CHAT-015 to 017 and CHAT-130 | **Blocks the first release.** Build and test against the mock relay. Receive only. |
-| 7 | A redacted whisper and echo recording for CHAT-133 | **Blocks the release, not the work.** Record it with our own accounts if Dev exists first. |
+| 2 | Copies of our Prod tokens in the token store of the Dev relay | Use the hosted mock relay. Repeat the Phase 2 and 4 relay cases on the Dev relay afterwards. |
+| 5 | The [game context](../bridge/server-bridge.md#proposed-relay-frame) for BRG-011 to 014, CHAT-015 to 017 and CHAT-130 | **Blocks the first release.** Build and test against the mock relay. Receive only. |
 
 | Phase | Needed from the project owner |
 | --- | --- |

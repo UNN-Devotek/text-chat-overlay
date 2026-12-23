@@ -14,7 +14,7 @@
 
 | ID | Result | Code | Check |
 | --- | --- | --- | --- |
-| AUTH-001 | Done | `src-tauri/src/account/sign_in.rs` | `sign_in_switches_on_its_own_connection` |
+| AUTH-001 | Done | `src-tauri/src/account.rs` | `selects_the_service_account_first_and_a_sole_mod_account_second` |
 | AUTH-002 | Absent | — | — |
 | AUTH-003 | Absent | — | — |
 | AUTH-004 | Absent | — | — |
@@ -56,7 +56,7 @@
 | CHAT-019 | Done | `src-tauri/src/format.rs` | `only_valid_visible_urls` |
 | CHAT-020 | Done | `src/shell/HeaderControls.tsx` | `a panel closes open popups, holds the focus and gives it back` |
 | CHAT-021 | Absent | — | — |
-| CHAT-022 | Done | `src/shell/HeaderControls.tsx` | `context_requires_confirmation_and_expires_on_use` |
+| CHAT-022 | Done | `src/shell/HeaderControls.tsx` | `context_enables_listed_channels_and_expires_on_use` |
 | CHAT-023 | Done | `src/shell/HeaderControls.tsx` | `server_default_reveals_without_granting_access` |
 | CHAT-024 | Absent | — | — |
 | CHAT-025 | Absent | — | — |
@@ -78,7 +78,7 @@
 | CHAT-041 | Done | `src/chat/drafts.ts` | `text typed during a submission stays, and a failure keeps everything` |
 | CHAT-042 | Done | `src-tauri/src/chat/send.rs` | `whisper_route_is_fenced_by_preview_and_private_audience` |
 | CHAT-043 | Done | `src/chat/suggestions.ts` | `Enter completes a suggestion instead of sending` |
-| CHAT-044 | Done | `src-tauri/src/chat/routes.rs` | `commands_stay_verbatim_and_notice_contains_only_verb` |
+| CHAT-044 | Done | `src-tauri/src/chat/routes.rs` | `commands_keep_inner_text_and_notice_contains_only_verb` |
 | CHAT-045 | Done | `src-tauri/src/chat/send.rs` | `queue_is_bounded_paced_and_only_unwritten_retries` |
 | CHAT-046 | Done | `src-tauri/src/chat/send.rs` | `delivery_keeps_newer_draft_and_matches_decoded_echo` |
 | CHAT-047 | Done | `src-tauri/src/session/protocol.rs` | Reading |
@@ -160,11 +160,11 @@
 | CHAT-126 | Absent | — | — |
 | CHAT-127 | Done | `src/chat/LocalHelp.tsx` | Trial |
 | CHAT-128 | Done | `src-tauri/src/chat/routes.rs` | `validate_final_body_and_fence_completion_across_accounts` |
-| CHAT-129 | Done | `src-tauri/src/chat/send.rs` | `commands_stay_verbatim_and_notice_contains_only_verb` |
+| CHAT-129 | Done | `src-tauri/src/chat/send.rs` | `commands_keep_inner_text_and_notice_contains_only_verb` |
 | CHAT-130 | Done | `src-tauri/src/chat/send.rs` | `server_default_reveals_without_granting_access` |
 | CHAT-131 | Absent | — | — |
 | CHAT-132 | Done | `src-tauri/src/chat/send.rs` | `delivery_keeps_newer_draft_and_matches_decoded_echo` |
-| CHAT-133 | Done | `src-tauri/src/chat/feed.rs` | `whispers form one thread per name, and a search reads every message` |
+| CHAT-133 | Done | `src-tauri/src/chat/whispers.rs` | `whispers form one thread per name, and a search reads every message` |
 | CHAT-134 | Done | `src-tauri/src/format.rs` | `inert_and_decoded_once` |
 | CHAT-135 | Done | `src/shell/HeaderControls.tsx` | `queue_is_bounded_paced_and_only_unwritten_retries` |
 
@@ -213,7 +213,7 @@
 | WIN-039 | Done | `src/styles/base.css` | Reading |
 | WIN-040 | Done | `src-tauri/src/platform/linux/webview.rs` | Trial |
 | WIN-041 | Done | `src/shell/messages.ts` | Trial |
-| WIN-042 | Done | `src-tauri/src/platform/linux/backend.rs` | `keeps_the_choices_of_the_user` |
+| WIN-042 | Done | `src-tauri/src/platform/linux/backend.rs` | `keeps_the_renderer_that_the_user_chose` |
 | WIN-043 | Done | `src-tauri/src/app/native/linux.rs` | `loads_one_script_per_map_and_unloads_it` |
 | WIN-044 | Done | `packaging/linux/text-chat-overlay-keepabove.kwinrule` | `the_shipped_rule_file_equals_the_managed_rule` |
 | WIN-045 | Done | `src-tauri/src/platform/linux/panels.rs` | `records_the_original_modes_and_restores_them_after_a_crash` |
@@ -237,7 +237,7 @@
 | LIFE-005 | Absent | — | — |
 | LIFE-006 | Done | `src-tauri/src/settings/load.rs` | `migrate_fields_independently_without_restoring_cleared_bindings` |
 | LIFE-007 | Done | `src-tauri/src/desktop/tray.rs` | `setup_handoff_throttles_denials_but_allows_direct_recovery` |
-| LIFE-008 | Done | `src-tauri/src/platform/linux/backend.rs` | `keeps_the_choices_of_the_user` |
+| LIFE-008 | Done | `src-tauri/src/platform/linux/backend.rs` | `keeps_the_renderer_that_the_user_chose` |
 | LIFE-009 | Done | `src-tauri/src/platform/windows/process.rs` | `matches_complete_game_names_only` |
 | LIFE-010 | Done | `src-tauri/src/platform/windows/process.rs` | `presence_errors_break_streak_and_hidden_game_maintains_demand` |
 | LIFE-011 | Done | `src-tauri/src/platform/linux/detector.rs` | `matches_a_complete_argument_by_basename` |

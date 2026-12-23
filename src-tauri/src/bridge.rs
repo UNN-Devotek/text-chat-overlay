@@ -12,6 +12,20 @@ pub struct Snapshot {
     pub observed_at: Duration,
 }
 
+impl Snapshot {
+    /// The game channels with at least one other player.
+    fn shared_channels(&self) -> Vec<Channel> {
+        [
+            (Channel::Local, self.nearby.as_ref()),
+            (Channel::Party, self.party.as_ref()),
+            (Channel::Server, Some(&self.server)),
+        ]
+        .into_iter()
+        .filter_map(|(channel, names)| names.is_some_and(|n| !n.is_empty()).then_some(channel))
+        .collect()
+    }
+}
+
 mod cursor;
 mod export;
 mod paths;
@@ -38,16 +52,8 @@ pub enum Event {
     Tick,
     Discovered(Id, Vec<Candidate>),
     Read(Id, Vec<Reading>),
-    Connected {
-        socket: Id,
-        adopted: bool,
-    },
+    Connected { socket: Id, adopted: bool },
     Disconnected(Id),
-    Reply {
-        socket: Id,
-        world: String,
-        channels: Vec<Channel>,
-    },
 }
 
 pub enum Effect {
@@ -141,17 +147,6 @@ impl Bridge {
             Event::Disconnected(id) if self.sender.socket == Some(id) => {
                 self.sender = Sender::default()
             }
-            Event::Reply {
-                socket,
-                world,
-                channels,
-            } if self
-                .selected
-                .as_ref()
-                .is_some_and(|(_, s)| s.snapshot.world == world) =>
-            {
-                self.sender.reply(socket, &world, channels);
-            }
             _ => {}
         }
         self.sender
@@ -195,14 +190,13 @@ impl Bridge {
             self.clear(effects);
             return;
         };
-        if let Some((path, old)) = &self.selected {
-            if *path == index && old.session == s.session && old.sequence == s.sequence {
-                self.selected = Some((index, s.clone()));
-                return;
-            }
-            if old.snapshot.world != s.snapshot.world {
-                self.sender.channels.clear();
-            }
+        if let Some((path, old)) = &self.selected
+            && *path == index
+            && old.session == s.session
+            && old.sequence == s.sequence
+        {
+            self.selected = Some((index, s.clone()));
+            return;
         }
         effects.push(Effect::Updated {
             snapshot: s.snapshot.clone(),
@@ -252,7 +246,9 @@ impl Bridge {
                 .map(|s| s.trim().to_owned())
                 .collect();
             view.count = view.names.len() as u32;
-            view.sendable = self.sender.channels.clone();
+            if self.sender.socket.is_some() {
+                view.sendable = live.snapshot.shared_channels();
+            }
         }
         view
     }

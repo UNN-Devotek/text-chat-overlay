@@ -1,4 +1,4 @@
-use super::*;
+use super::{whispers::same_name, *};
 
 const MAX_AGE: Duration = Duration::from_secs(300);
 
@@ -28,8 +28,7 @@ struct Pending {
 struct Echo {
     at: Duration,
     draft: Draft,
-    channel: Channel,
-    text: String,
+    message: OutgoingMessage,
 }
 #[derive(Default)]
 pub(super) struct Outbox {
@@ -86,7 +85,7 @@ impl Chat {
             None
         } else if !self.game {
             Some(Code::GameNotRunning)
-        } else if self.own_name.is_none() {
+        } else if !self.bridge {
             Some(Code::NoBridge)
         } else if self.socket.is_none() {
             Some(Code::Offline)
@@ -297,20 +296,19 @@ impl Chat {
             self.outbox.echo = Some(Echo {
                 at: time,
                 draft: pending.draft,
-                channel: message.channel,
-                text: message.message,
+                message,
             });
         }
     }
-    pub(super) fn echo(&mut self, channel: Channel, text: &str) {
-        if self
-            .outbox
-            .echo
-            .as_ref()
-            .is_some_and(|e| e.channel == channel && e.text == text)
-        {
-            self.outbox.echo = None;
-        }
+    /// True once for the relay's copy of the last sent message.
+    pub(super) fn is_echo(&mut self, channel: Channel, text: &str, target: Option<&str>) -> bool {
+        let echo = self.outbox.echo.take_if(|Echo { message, .. }| {
+            let sent = message.whisper_target.as_deref();
+            message.channel == channel
+                && message.message == text
+                && sent.is_none_or(|sent| target.is_some_and(|name| same_name(sent, name)))
+        });
+        echo.is_some()
     }
     pub(super) fn disconnect(&mut self, effects: &mut Vec<Effect>) {
         let queued = self.outbox.flushing();

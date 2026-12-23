@@ -128,7 +128,7 @@ fn discovery_repeats_until_a_mod_answers_and_keeps_known_files() {
 }
 
 #[test]
-fn context_requires_confirmation_and_expires_on_use() {
+fn context_enables_listed_channels_and_expires_on_use() {
     let mut b = Bridge::default();
     b.handle(now(0), Event::Start);
     let path = Candidate {
@@ -158,17 +158,7 @@ fn context_requires_confirmation_and_expires_on_use() {
             }
         ]
     ));
-    for (world, count) in [("old", 0), ("world-quiet", 1)] {
-        b.handle(
-            now(1200),
-            Event::Reply {
-                socket: Id(5),
-                world: world.into(),
-                channels: vec![Channel::Server],
-            },
-        );
-        assert_eq!(b.projection(now(1200)).sendable.len(), count);
-    }
+    assert_eq!(b.projection(now(1200)).sendable, [Channel::Server]);
     assert_eq!(b.projection(now(29900)).count, 0);
     let effects = pass(&mut b, 2200, vec![sample(2), sample(2)]);
     assert!(matches!(

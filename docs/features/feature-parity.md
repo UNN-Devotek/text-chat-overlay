@@ -30,7 +30,7 @@ Items marked **pending** wait for a [backend contract](#contracts-required-for-t
 
 | Feature | IDs |
 | --- | --- |
-| Sign-in in the browser (**pending**) | AUTH-001 |
+| Sign-in through the in-game mod | AUTH-001 |
 | Account selection and game folder | SET-011, SET-012, SET-091, SET-092 |
 | First-run shortcuts and completion | SET-093, SET-094, SET-076, LIFE-027, LIFE-028 |
 | Returning player | AUTH-013 |
@@ -276,8 +276,8 @@ Items marked **pending** wait for a [backend contract](#contracts-required-for-t
 
 | Area | Change | Rules |
 | --- | --- | --- |
-| Identity | Players sign in to the Text Chat service instead of FCM. An account of the in-game mod also works | [Authentication](../auth/auth-and-token-storage.md) |
-| Game channels | Local, Party and Server always show what the relay delivers. Sending there needs the bridge mod and the relay's confirmation | [Bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) |
+| Identity | Players register once through the in-game Text Chat mod instead of FCM. The overlay uses that account | [Authentication](../auth/auth-and-token-storage.md) |
+| Game channels | Local, Party and Server always show what the relay delivers. Sending there needs the bridge mod and a relay that accepts its lists | [Bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) |
 | Players | Names and count come from the player's own game. No online totals | [Bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) |
 | Commands | Shortcuts, help and lookups run in the overlay. Every other slash command goes to the relay unchanged | [Chat](../chat/chat-functionality.md#command-routing) |
 | Sending | Only Global, Trade and Event queue while offline. Silence never confirms delivery | [Chat](../chat/chat-functionality.md#send-lifecycle) |
@@ -291,8 +291,7 @@ The [current API](../api/backend-api-spec.md) remains binding until the backend 
 
 | Contract | Pending IDs | Request |
 | --- | --- | --- |
-| [Sign-in in the browser](../auth/auth-and-token-storage.md#sign-in-with-the-service) | AUTH-001 | OQ-AUTH-05 |
-| [Game context](../bridge/server-bridge.md#proposed-relay-frames) | BRG-011, BRG-012, BRG-013, BRG-014, CHAT-015, CHAT-016, CHAT-017, CHAT-130 | OQ-BRG-03 |
+| [Game context](../bridge/server-bridge.md#proposed-relay-frame) | BRG-011, BRG-012, BRG-013, BRG-014, CHAT-015, CHAT-016, CHAT-017, CHAT-130 | OQ-BRG-03 |
 
 ## Follow-up features by change
 

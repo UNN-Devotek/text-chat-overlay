@@ -73,10 +73,6 @@ pub enum Effect {
     },
     Playback(Vec<IncomingMessage>),
     Live(IncomingMessage),
-    Context {
-        world: String,
-        channels: Vec<Channel>,
-    },
     Notice(Code),
 }
 

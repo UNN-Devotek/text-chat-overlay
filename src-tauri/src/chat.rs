@@ -4,6 +4,7 @@ mod send;
 #[cfg(test)]
 mod tests;
 mod views;
+mod whispers;
 
 use crate::{
     format,
@@ -95,6 +96,7 @@ pub enum Effect {
 struct Entry {
     row: Row,
     raw: String,
+    target: Option<String>,
     dot: bool,
     unread: bool,
     mention: bool,
@@ -110,7 +112,9 @@ pub struct Chat {
     slept: bool,
     game: bool,
     server: bool,
-    own_name: Option<String>,
+    /// The name of this player, as far as known.
+    name: Option<String>,
+    bridge: bool,
     observed: Vec<String>,
     sendable: BTreeSet<Channel>,
     revealed: BTreeSet<Channel>,
@@ -144,7 +148,8 @@ impl Default for Chat {
             slept: false,
             game: false,
             server: false,
-            own_name: None,
+            name: None,
+            bridge: false,
             observed: Vec::new(),
             sendable: BTreeSet::new(),
             revealed: BTreeSet::new(),
@@ -294,7 +299,10 @@ impl Chat {
                             self.observed.push(name.clone());
                         }
                     }
-                    self.own_name = Some(own);
+                    self.bridge = true;
+                    if self.learn_name(&own, &mut effects) {
+                        effects.insert(0, Effect::Snapshot);
+                    }
                     if socket.is_some() {
                         for id in sendable.into_iter().filter(|c| c.needs_game_context()) {
                             self.sendable.insert(id);
@@ -329,7 +337,7 @@ impl Chat {
         effects
     }
     fn clear_bridge(&mut self) {
-        self.own_name = None;
+        self.bridge = false;
         self.observed.clear();
         self.sendable.clear();
     }

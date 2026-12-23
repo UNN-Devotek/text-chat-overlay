@@ -837,7 +837,8 @@
      "channel": "dev",
      "platform": "linux",
      "portable": false,
-     "profiling": false
+     "profiling": false,
+     "gameChannels": true
     },
     "account": {
      "roots": [
@@ -1138,7 +1139,8 @@
      "channel": "dev",
      "platform": "linux",
      "portable": false,
-     "profiling": false
+     "profiling": false,
+     "gameChannels": true
     }
    },
    "accountGeneration": "5"

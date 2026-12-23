@@ -134,15 +134,6 @@ impl App {
                     self.chat(chat::Event::Live { socket, message });
                 }
             }
-            Effect::Context { world, channels } => {
-                if let Some(socket) = self.session.can_send() {
-                    self.bridge(bridge::Event::Reply {
-                        socket,
-                        world,
-                        channels,
-                    });
-                }
-            }
             Effect::Notice(code) => self.notice(code),
         }
     }
