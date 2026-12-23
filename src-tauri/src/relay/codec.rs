@@ -7,18 +7,48 @@ use secrecy::ExposeSecret;
 use serde_json::{Value, json};
 
 pub(super) fn encode(frame: &ClientFrame) -> String {
-    match frame {
-        ClientFrame::Auth{credential,last_msg_got}=>{
-            let mut auth=json!({"type":"auth","id":credential.id.0,"token":credential.token.expose_secret()});
-            if let Some(cursor)=last_msg_got {auth["lastMsgGot"]=json!(cursor);}
+    let value = match frame {
+        ClientFrame::Auth {
+            credential,
+            last_msg_got,
+        } => {
+            let mut auth = json!({
+                "type": "auth",
+                "id": credential.id.0,
+                "token": credential.token.expose_secret()
+            });
+            if let Some(cursor) = last_msg_got {
+                auth["lastMsgGot"] = json!(cursor);
+            }
             auth
         }
-        ClientFrame::SignIn{code,code_verifier}=>json!({"type":"signIn","code":code.expose_secret(),"code_verifier":code_verifier.expose_secret()}),
-        ClientFrame::Message(m)=>json!({"type":"message","channel":m.channel,"message":m.message,"whisper_target":m.whisper_target}),
-        ClientFrame::GameContext(c)=>json!({"type":"gameContext","context":c.as_ref().map(|c|json!({
-            "world":c.world,"ageMs":c.age_ms,"name":c.name,"server":c.server,"party":c.party,"nearby":c.nearby
-        }))}),
-    }.to_string()
+        ClientFrame::SignIn {
+            code,
+            code_verifier,
+        } => json!({
+            "type": "signIn",
+            "code": code.expose_secret(),
+            "code_verifier": code_verifier.expose_secret()
+        }),
+        ClientFrame::Message(m) => json!({
+            "type": "message",
+            "channel": m.channel,
+            "message": m.message,
+            "whisper_target": m.whisper_target
+        }),
+        ClientFrame::GameContext(context) => json!({
+            "type": "gameContext",
+            "context": context.as_ref().map(|c| json!({
+                "world": c.world,
+                "ageMs": c.age_ms,
+                "name": c.name,
+                "server": c.server,
+                "party": c.party,
+                "nearby": c.nearby
+            }))
+        }),
+    };
+    value.to_string()
 }
 
 fn integer(v: &Value) -> Option<i64> {

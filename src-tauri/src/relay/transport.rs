@@ -41,6 +41,7 @@ pub enum Failure {
 pub enum WriteResult {
     Written,
     Unwritten,
+    TooLarge,
     Uncertain,
 }
 
@@ -64,6 +65,7 @@ pub struct Connection {
 }
 
 impl Connection {
+    /// Spawn the returned future once on the existing runtime and drain outputs in order.
     pub fn open(
         generation: Id,
     ) -> (
@@ -235,6 +237,12 @@ fn classify(error: Error) -> Failure {
     }
 }
 
+enum Ready {
+    Close,
+    Incoming(Option<Result<Message, Error>>),
+    Send(ClientFrame),
+}
+
 async fn run(
     url: Option<String>,
     queue: &mut mpsc::Receiver<ClientFrame>,
@@ -242,42 +250,55 @@ async fn run(
     output: &Emitter,
 ) -> Failure {
     let mut socket = tokio::select! {
-        _=&mut *stop=>return Failure::Local,
-        result=upgrade(url)=>match result{Ok(s)=>s,Err(e)=>return e},
+        _ = &mut *stop => return Failure::Local,
+        result = upgrade(url) => match result { Ok(s) => s, Err(e) => return e },
     };
     if let Err(e) = output.emit(Event::Opened) {
         return e;
     }
     loop {
-        tokio::select! {
-            _=&mut *stop=>{
-                let _=timeout(WRITE_TIMEOUT,socket.close(None)).await;
+        let ready = tokio::select! {
+            biased;
+            _ = &mut *stop => Ready::Close,
+            ready = async {
+                tokio::select! {
+                    incoming = socket.next() => Ready::Incoming(incoming),
+                    frame = queue.recv() => frame.map_or(Ready::Close, Ready::Send),
+                }
+            } => ready,
+        };
+        match ready {
+            Ready::Close => {
+                let _ = timeout(WRITE_TIMEOUT, socket.close(None)).await;
                 return Failure::Local;
             }
-            incoming=socket.next()=>{
-                if let Err(e)=receive(&mut socket,incoming,output).await{return e;}
+            Ready::Incoming(incoming) => {
+                if let Err(e) = receive(&mut socket, incoming, output).await {
+                    return e;
+                }
             }
-            frame=queue.recv()=>{
-                let Some(frame)=frame else{
-                    let _=timeout(WRITE_TIMEOUT,socket.close(None)).await;
-                    return Failure::Local;
-                };
-                let text=codec::encode(&frame);
-                let result=if text.len()>16*1024 {
-                    WriteResult::Unwritten
-                }else{
-                    match timeout(WRITE_TIMEOUT,socket.send(Message::text(text))).await{
-                        Ok(Ok(()))=>WriteResult::Written,
-                        _=>WriteResult::Uncertain,
+            Ready::Send(frame) => {
+                let text = codec::encode(&frame);
+                let result = if text.len() > 16 * 1024 {
+                    WriteResult::TooLarge
+                } else {
+                    match timeout(WRITE_TIMEOUT, socket.send(Message::text(text))).await {
+                        Ok(Ok(())) => WriteResult::Written,
+                        _ => WriteResult::Uncertain,
                     }
                 };
-                let event=Event::Write(result);
-                if let Err(e)=output.tx.try_send(Output{generation:output.generation,event}){
+                let event = Event::Write(result);
+                if let Err(e) = output.tx.try_send(Output {
+                    generation: output.generation,
+                    event,
+                }) {
                     drop(socket);
                     output.finish(e.into_inner().event).await;
                     return Failure::Overload;
                 }
-                if result==WriteResult::Uncertain{return Failure::Io;}
+                if result == WriteResult::Uncertain {
+                    return Failure::Io;
+                }
             }
         }
     }

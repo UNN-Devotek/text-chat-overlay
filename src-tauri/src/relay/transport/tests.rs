@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     account::Credential,
     ids::{Channel, PlayerId},
-    relay::wire::OutgoingMessage,
+    relay::wire::{AuthErrorCode, GameContext, OutgoingMessage},
 };
 use mock_relay::{Config, Message as MockMessage, MockRelay};
 use tokio_tungstenite::tungstenite::http::StatusCode;
@@ -20,6 +20,7 @@ async fn next(rx: &mut mpsc::Receiver<Output>) -> Event {
 async fn tls_rejection_auth_ping_echo_and_close() {
     let mut config = Config::new("a".repeat(16), "b".repeat(32));
     config.bind.set_port(0);
+    config.simulate_peers = true;
     config.tls = Some((
         "../tests/relay/tls/localhost.pem".into(),
         "../tests/relay/tls/localhost.key".into(),
@@ -88,10 +89,50 @@ async fn tls_rejection_auth_ping_echo_and_close() {
     assert!(
         matches!(next(&mut events).await,Event::Frame(ServerFrame::Message(m)) if m.message=="hello")
     );
+    handle
+        .write(ClientFrame::GameContext(Some(GameContext {
+            world: "42-7".into(),
+            age_ms: 10,
+            name: "Alpha".into(),
+            server: vec!["Beta".into()],
+            party: None,
+            nearby: None,
+        })))
+        .unwrap();
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Write(WriteResult::Written)
+    ));
+    assert!(
+        matches!(next(&mut events).await,Event::Frame(ServerFrame::GameContextState{world,channels}) if world=="42-7" && channels==[Channel::Server])
+    );
     handle.close();
     assert!(matches!(
         next(&mut events).await,
         Event::Closed(Failure::Local)
+    ));
+    job.await.unwrap();
+    let (handle, mut events, task) =
+        Connection::start(Id(7), Some(format!("wss://{}", relay.addr)));
+    let job = tokio::spawn(task);
+    assert!(matches!(next(&mut events).await, Event::Opened));
+    handle
+        .write(ClientFrame::SignIn {
+            code: "unissued".into(),
+            code_verifier: "v".repeat(43).into(),
+        })
+        .unwrap();
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Write(WriteResult::Written)
+    ));
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Frame(ServerFrame::AuthError(AuthErrorCode::Invalid))
+    ));
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Closed(Failure::Remote(_))
     ));
     job.await.unwrap();
     relay.shutdown().await.unwrap();
