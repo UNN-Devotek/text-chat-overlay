@@ -159,8 +159,8 @@ if os.environ.get("TRIAL_PART") == "remap":
         for _ in range(times): inp.key("Delete", True); time.sleep(0.012); inp.key("Delete", False); time.sleep(gap)
         time.sleep(1.2)
     for turn in range(3):
-        for gap in (0.004, 0.02, 0.05, 0.12, 0.25):
-            burst(2, gap); expect(f"hide and show, gap {gap}", GAMEWIN, True); key("Insert"); expect("Insert", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
+        for gap in (0.004, 0.02, 0.05, 0.1, 0.3):
+            burst(2, gap); expect(f"two presses, gap {gap}, the overlay ignores a repeat within 250 ms", GAMEWIN, gap > 0.25); key("Insert"); expect("Insert", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
             burst(3, gap); expect(f"hide, show, hide, gap {gap}", GAMEWIN, False); key("Insert"); expect("Insert shows and focuses", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
     for gap in (0.004, 0.05, 0.2):
         inp.key("Delete", True); time.sleep(0.012); inp.key("Delete", False); time.sleep(gap); key("Insert", 1.5); expect(f"Insert {gap} after hiding", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
