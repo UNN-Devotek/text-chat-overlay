@@ -42,10 +42,10 @@ precedence over the reference overlay.
 | Channel | Relay URL | Use |
 | --- | --- | --- |
 | Prod | `wss://relay.fo76.chat` | Public releases |
-| Dev | Not set | Development and testing |
+| Dev | `TCO_DEV_RELAY_URL` | Development and testing |
 
-Fix the channel at compile time. Dev must never connect to Prod. Do not guess
-a Dev URL. Test against a local mock relay until one is assigned.
+Fix the channel at compile time. Dev must never connect to Prod. The [build variables](docs/build/build-and-packaging.md#build-variables)
+set the Dev addresses. Dev uses the mock relay until the backend author supplies a Dev relay. Never commit a Dev address.
 
 ## Code rules
 

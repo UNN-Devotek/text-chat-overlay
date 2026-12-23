@@ -1,0 +1,1518 @@
+{
+ "inputs": {
+  "account": [
+   {
+    "kind": "discover"
+   },
+   {
+    "kind": "pickFolder"
+   },
+   {
+    "kind": "retry"
+   },
+   {
+    "kind": "retrySave"
+   },
+   {
+    "kind": "signIn"
+   },
+   {
+    "kind": "cancelSignIn"
+   },
+   {
+    "kind": "signOut"
+   },
+   {
+    "kind": "chooseRoot",
+    "index": 0
+   },
+   {
+    "kind": "chooseAccount",
+    "account": {
+     "source": "mod",
+     "id": "42"
+    }
+   }
+  ],
+  "panel": [
+   {
+    "kind": "openSettings"
+   },
+   {
+    "kind": "openAccount"
+   },
+   {
+    "kind": "close"
+   },
+   {
+    "kind": "finish",
+    "bindings": [
+     {
+      "action": "focus",
+      "keybind": "Insert",
+      "accepted": true
+     }
+    ]
+   }
+  ],
+  "preferences": [
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "themeId",
+     "value": "vault-tec-green"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "fontId",
+     "value": "mono"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "fontSize",
+     "value": 16
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "windowOpacity",
+     "value": 0.9
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "textOpacity",
+     "value": 0.5
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "scanlineIntensity",
+     "value": 0.08
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "showHints",
+     "value": false
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "showUnreadDots",
+     "value": true
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "showTimestamps",
+     "value": true
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "timestampFormat",
+     "value": "24h"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "notifyKeywords",
+     "value": [
+      "trade"
+     ]
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "notifySoundEnabled",
+     "value": true
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "notifySoundVolume",
+     "value": 0.25
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "fadeWhenIdle",
+     "value": true
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "autoHideMode",
+     "value": "full"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "idleCollapseSeconds",
+     "value": 30
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "alwaysShowServerStats",
+     "value": false
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "layout",
+     "value": {
+      "orders": {
+       "game": [
+        3,
+        1,
+        6
+       ]
+      },
+      "hidden": [
+       6
+      ],
+      "defaultKey": 1,
+      "colors": {
+       "1": "#C8A840"
+      }
+     }
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "layout",
+     "value": {
+      "orders": {},
+      "hidden": [],
+      "defaultKey": null,
+      "colors": {}
+     }
+    }
+   },
+   {
+    "kind": "resetDefaults"
+   },
+   {
+    "kind": "resetLayout"
+   },
+   {
+    "kind": "retrySave"
+   },
+   {
+    "kind": "savePreset",
+    "slot": 1
+   },
+   {
+    "kind": "recallPreset",
+    "slot": 8
+   }
+  ],
+  "binding": [
+   {
+    "kind": "begin",
+    "action": "preset8"
+   },
+   {
+    "kind": "cancel"
+   },
+   {
+    "kind": "commit",
+    "binding": {
+     "action": "clickThrough",
+     "keybind": "",
+     "accepted": false
+    }
+   }
+  ],
+  "navigate": [
+   {
+    "kind": "select",
+    "view": {
+     "kind": "combined"
+    }
+   },
+   {
+    "kind": "select",
+    "view": {
+     "kind": "inbox"
+    }
+   },
+   {
+    "kind": "select",
+    "view": {
+     "kind": "channel",
+     "id": 1
+    }
+   },
+   {
+    "kind": "select",
+    "view": {
+     "kind": "whisper",
+     "peer": "Player B"
+    }
+   },
+   {
+    "kind": "jump",
+    "key": "18446744073709551615"
+   },
+   {
+    "kind": "dismiss",
+    "key": "7"
+   },
+   {
+    "kind": "ignore",
+    "sender": "Player B"
+   },
+   {
+    "kind": "unignore",
+    "sender": "Player B"
+   },
+   {
+    "kind": "recent",
+    "emoji": "👍"
+   }
+  ],
+  "draft": [
+   {
+    "view": {
+     "kind": "channel",
+     "id": 3
+    },
+    "text": "WTS"
+   }
+  ],
+  "submit": [
+   {
+    "view": {
+     "kind": "channel",
+     "id": 1
+    },
+    "text": "Hello",
+    "route": {
+     "kind": "message",
+     "channel": 1,
+     "peer": null
+    }
+   },
+   {
+    "view": {
+     "kind": "channel",
+     "id": 5
+    },
+    "text": "/kick x",
+    "route": {
+     "kind": "command",
+     "channel": 5,
+     "peer": null
+    }
+   },
+   {
+    "view": {
+     "kind": "combined"
+    },
+    "text": "/help",
+    "route": {
+     "kind": "help"
+    }
+   },
+   {
+    "view": {
+     "kind": "combined"
+    },
+    "text": "/keybinds",
+    "route": {
+     "kind": "keybinds"
+    }
+   },
+   {
+    "view": {
+     "kind": "combined"
+    },
+    "text": "/hide",
+    "route": {
+     "kind": "hide"
+    }
+   },
+   {
+    "view": {
+     "kind": "combined"
+    },
+    "text": "/wiki",
+    "route": {
+     "kind": "lookup",
+     "target": {
+      "kind": "wiki",
+      "term": null
+     }
+    }
+   },
+   {
+    "view": {
+     "kind": "combined"
+    },
+    "text": "/s hi",
+    "route": {
+     "kind": "unavailable",
+     "reason": "noBridge"
+    }
+   }
+  ],
+  "surface": [
+   {
+    "kind": "hide"
+   },
+   {
+    "kind": "minimize"
+   },
+   {
+    "kind": "toggleMaximize"
+   },
+   {
+    "kind": "returnFocus"
+   },
+   {
+    "kind": "expand"
+   },
+   {
+    "kind": "quit"
+   },
+   {
+    "kind": "collapse",
+    "height": 62.5
+   },
+   {
+    "kind": "settled",
+    "generation": "3"
+   },
+   {
+    "kind": "size",
+    "width": 520,
+    "height": 500
+   },
+   {
+    "kind": "modalSize",
+    "width": 640,
+    "height": 560
+   }
+  ],
+  "layout": [
+   {
+    "generation": "2",
+    "width": 520.5,
+    "height": 500.5,
+    "regions": [
+     {
+      "x": 0.5,
+      "y": 0.5,
+      "width": 519.5,
+      "height": 62.25
+     }
+    ],
+    "context": "normal"
+   },
+   {
+    "generation": "2",
+    "width": 520.5,
+    "height": 500.5,
+    "regions": [
+     {
+      "x": 0.5,
+      "y": 0.5,
+      "width": 519.5,
+      "height": 62.25
+     }
+    ],
+    "context": "editor"
+   },
+   {
+    "generation": "2",
+    "width": 520.5,
+    "height": 500.5,
+    "regions": [
+     {
+      "x": 0.5,
+      "y": 0.5,
+      "width": 519.5,
+      "height": 62.25
+     }
+    ],
+    "context": "menu"
+   },
+   {
+    "generation": "2",
+    "width": 520.5,
+    "height": 500.5,
+    "regions": [
+     {
+      "x": 0.5,
+      "y": 0.5,
+      "width": 519.5,
+      "height": 62.25
+     }
+    ],
+    "context": "picker"
+   },
+   {
+    "generation": "2",
+    "width": 520.5,
+    "height": 500.5,
+    "regions": [
+     {
+      "x": 0.5,
+      "y": 0.5,
+      "width": 519.5,
+      "height": 62.25
+     }
+    ],
+    "context": "capture"
+   }
+  ],
+  "gesture": [
+   {
+    "kind": "begin",
+    "edge": "drag"
+   },
+   {
+    "kind": "begin",
+    "edge": "n"
+   },
+   {
+    "kind": "begin",
+    "edge": "ne"
+   },
+   {
+    "kind": "begin",
+    "edge": "e"
+   },
+   {
+    "kind": "begin",
+    "edge": "se"
+   },
+   {
+    "kind": "begin",
+    "edge": "s"
+   },
+   {
+    "kind": "begin",
+    "edge": "sw"
+   },
+   {
+    "kind": "begin",
+    "edge": "w"
+   },
+   {
+    "kind": "begin",
+    "edge": "nw"
+   },
+   {
+    "kind": "move",
+    "dx": -1.5,
+    "dy": 2.5
+   },
+   {
+    "kind": "end"
+   },
+   {
+    "kind": "cancel"
+   }
+  ],
+  "open_link": [
+   {
+    "kind": "chat",
+    "key": "7",
+    "span": 1
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "wiki",
+     "term": "Mothman"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "camp"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "minerva"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "nukecodes"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "serverstatus"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "updates"
+    }
+   }
+  ],
+  "probe": [
+   {
+    "mark": "shellCommit",
+    "time": 12.5,
+    "first": "1",
+    "last": null,
+    "count": 100
+   },
+   {
+    "mark": "inputReady",
+    "time": 12.5,
+    "first": "1",
+    "last": null,
+    "count": 100
+   },
+   {
+    "mark": "rangeCommit",
+    "time": 12.5,
+    "first": "1",
+    "last": null,
+    "count": 100
+   },
+   {
+    "mark": "composerFocus",
+    "time": 12.5,
+    "first": "1",
+    "last": null,
+    "count": 100
+   },
+   {
+    "mark": "sync",
+    "time": 12.5,
+    "first": "1",
+    "last": null,
+    "count": 100
+   }
+  ]
+ },
+ "results": {
+  "draft": [
+   {
+    "view": {
+     "kind": "channel",
+     "id": 1
+    },
+    "text": "Hello",
+    "route": {
+     "kind": "message",
+     "channel": 1,
+     "peer": null
+    },
+    "used": 5,
+    "limit": 300
+   },
+   {
+    "view": {
+     "kind": "inbox"
+    },
+    "text": "",
+    "route": {
+     "kind": "unavailable",
+     "reason": "usage"
+    },
+    "used": 0,
+    "limit": null
+   }
+  ],
+  "submit": [
+   "written",
+   "queued",
+   "help",
+   "keybinds",
+   "opened",
+   "hidden"
+  ],
+  "gesture": [
+   "native",
+   "captured"
+  ],
+  "fault": [
+   {
+    "code": "denied",
+    "owner": null
+   },
+   {
+    "code": "invalid",
+    "owner": null
+   },
+   {
+    "code": "stale",
+    "owner": null
+   },
+   {
+    "code": "busy",
+    "owner": null
+   },
+   {
+    "code": "closing",
+    "owner": null
+   },
+   {
+    "code": "disconnected",
+    "owner": null
+   },
+   {
+    "code": "unavailable",
+    "owner": null
+   },
+   {
+    "code": "storage",
+    "owner": null
+   },
+   {
+    "code": "cancelled",
+    "owner": null
+   },
+   {
+    "code": "conflict",
+    "owner": null
+   },
+   {
+    "code": "warning",
+    "owner": null
+   },
+   {
+    "code": "native",
+    "owner": null
+   },
+   {
+    "code": "offline",
+    "owner": null
+   },
+   {
+    "code": "tooLong",
+    "owner": null
+   },
+   {
+    "code": "wrongTarget",
+    "owner": null
+   },
+   {
+    "code": "unwritten",
+    "owner": null
+   },
+   {
+    "code": "uncertain",
+    "owner": null
+   },
+   {
+    "code": "usage",
+    "owner": null
+   },
+   {
+    "code": "noReplyPeer",
+    "owner": null
+   },
+   {
+    "code": "noBridge",
+    "owner": null
+   },
+   {
+    "code": "noGameRoute",
+    "owner": null
+   },
+   {
+    "code": "gameNotRunning",
+    "owner": null
+   },
+   {
+    "code": "notQueueable",
+    "owner": null
+   },
+   {
+    "code": "unconfigured",
+    "owner": null
+   },
+   {
+    "code": "slowSignIn",
+    "owner": null
+   },
+   {
+    "code": "rateLimited",
+    "owner": null
+   },
+   {
+    "code": "transport",
+    "owner": null
+   },
+   {
+    "code": "certificate",
+    "owner": null
+   },
+   {
+    "code": "protocol",
+    "owner": null
+   },
+   {
+    "code": "unsupportedMessage",
+    "owner": null
+   },
+   {
+    "code": "readOnly",
+    "owner": null
+   },
+   {
+    "code": "corrupt",
+    "owner": null
+   },
+   {
+    "code": "incompatible",
+    "owner": null
+   },
+   {
+    "code": "focusDenied",
+    "owner": null
+   },
+   {
+    "code": "inputGrab",
+    "owner": null
+   },
+   {
+    "code": "renewed",
+    "owner": null
+   },
+   {
+    "code": "sentCommand",
+    "owner": null
+   },
+   {
+    "code": "deliveryUnconfirmed",
+    "owner": null
+   },
+   {
+    "code": "missedMessages",
+    "owner": null
+   },
+   {
+    "code": "signInFailed",
+    "owner": null
+   },
+   {
+    "code": "conflict",
+    "owner": "preset1"
+   }
+  ]
+ },
+ "updates": [
+  {
+   "kind": "snapshot",
+   "state": {
+    "build": {
+     "version": "1.0.0-dev.0",
+     "channel": "dev",
+     "platform": "linux",
+     "portable": false,
+     "profiling": false
+    },
+    "account": {
+     "roots": [
+      "Fallout 76 (Steam)"
+     ],
+     "selectedRoot": "Fallout 76 (Steam)",
+     "choices": [
+      {
+       "account": {
+        "source": "service",
+        "id": "42"
+       },
+       "expiryMs": "1900000000000",
+       "available": true
+      },
+      {
+       "account": {
+        "source": "mod",
+        "id": "43"
+       },
+       "expiryMs": null,
+       "available": false
+      }
+     ],
+     "selected": {
+      "source": "service",
+      "id": "42"
+     },
+     "status": "ready",
+     "canSignIn": true,
+     "refreshUnsaved": false,
+     "onboarded": true
+    },
+    "session": {
+     "phase": "connected",
+     "problem": null
+    },
+    "window": {
+     "running": true,
+     "visible": true,
+     "focused": true,
+     "mode": "expanded",
+     "pointer": "normal",
+     "panel": "none",
+     "generation": "1",
+     "collapseGeneration": "0",
+     "tray": true,
+     "bounds": {
+      "x": -1200,
+      "y": 60,
+      "width": 520,
+      "height": 500
+     }
+    },
+    "preferences": {
+     "fadeWhenIdle": false,
+     "autoHideMode": "subtabs",
+     "idleCollapseSeconds": 25,
+     "appearance": {
+      "themeId": "fo76-wasteland",
+      "fontId": "theme",
+      "fontSize": 14,
+      "windowOpacity": 0.9,
+      "textOpacity": 0.95,
+      "scanlineIntensity": 0.08,
+      "showHints": true,
+      "showUnreadDots": true,
+      "showTimestamps": false,
+      "timestampFormat": "12h"
+     },
+     "notifications": {
+      "notifyKeywords": [],
+      "notifySoundEnabled": false,
+      "notifySoundVolume": 0.5
+     },
+     "layout": {
+      "orders": {},
+      "hidden": [],
+      "defaultKey": null,
+      "colors": {},
+      "ignoredSenders": [],
+      "alwaysShowServerStats": true,
+      "recentEmoji": []
+     },
+     "presets": [
+      {
+       "keybind": "Shift+F1",
+       "bounds": {
+        "x": -1200,
+        "y": 60,
+        "width": 520,
+        "height": 500
+       }
+      },
+      {
+       "keybind": "Shift+F2",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F3",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F4",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F5",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F6",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F7",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F8",
+       "bounds": null
+      }
+     ],
+     "keys": [
+      {
+       "action": "focus",
+       "keybind": "Insert",
+       "status": "active"
+      },
+      {
+       "action": "toggle",
+       "keybind": "Delete",
+       "status": "active"
+      },
+      {
+       "action": "settings",
+       "keybind": "Home",
+       "status": "suspended"
+      },
+      {
+       "action": "nextChannel",
+       "keybind": "PageDown",
+       "status": "conflicting"
+      },
+      {
+       "action": "prevChannel",
+       "keybind": "PageUp",
+       "status": "unavailable"
+      },
+      {
+       "action": "clanChat",
+       "keybind": "",
+       "status": "pending"
+      },
+      {
+       "action": "goGlobal",
+       "keybind": "",
+       "status": "pending"
+      },
+      {
+       "action": "clickThrough",
+       "keybind": "End",
+       "status": "active"
+      }
+     ],
+     "dirty": false,
+     "problem": null
+    },
+    "chat": {
+     "view": {
+      "kind": "channel",
+      "id": 1
+     },
+     "dots": [
+      3
+     ],
+     "mentions": [
+      "2"
+     ],
+     "unread": [
+      "3"
+     ],
+     "queued": 0,
+     "revealed": [
+      7
+     ]
+    },
+    "bridge": {
+     "status": "live",
+     "names": [
+      "Player A",
+      "Player B"
+     ],
+     "count": 2,
+     "sendable": [
+      4,
+      7
+     ]
+    }
+   },
+   "rows": [
+    {
+     "key": "1",
+     "timestamp": "1800000000000",
+     "channel": 1,
+     "sender": "Player B",
+     "tag": "Overseer",
+     "tagColor": "#4A9FE0",
+     "color": "#C8A840",
+     "peer": null,
+     "mention": false,
+     "keyword": false,
+     "playback": true,
+     "spans": [
+      {
+       "kind": "text",
+       "value": "See "
+      },
+      {
+       "kind": "link",
+       "label": "example.com/…",
+       "url": "https://example.com/page"
+      },
+      {
+       "kind": "break"
+      },
+      {
+       "kind": "text",
+       "value": "second line"
+      }
+     ]
+    },
+    {
+     "key": "2",
+     "timestamp": "1800000001000",
+     "channel": 6,
+     "sender": "Player C",
+     "tag": null,
+     "tagColor": null,
+     "color": null,
+     "peer": null,
+     "mention": true,
+     "keyword": true,
+     "playback": false,
+     "spans": [
+      {
+       "kind": "text",
+       "value": "@Player_A join us"
+      }
+     ]
+    },
+    {
+     "key": "3",
+     "timestamp": "1800000002000",
+     "channel": 8,
+     "sender": "Player B",
+     "tag": null,
+     "tagColor": null,
+     "color": null,
+     "peer": "Player B",
+     "mention": false,
+     "keyword": false,
+     "playback": false,
+     "spans": [
+      {
+       "kind": "text",
+       "value": "Ready?"
+      }
+     ]
+    }
+   ],
+   "drafts": [
+    {
+     "view": {
+      "kind": "channel",
+      "id": 1
+     },
+     "text": "Hello",
+     "route": {
+      "kind": "message",
+      "channel": 1,
+      "peer": null
+     },
+     "used": 5,
+     "limit": 300
+    }
+   ],
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "state",
+   "change": {
+    "kind": "build",
+    "value": {
+     "version": "1.0.0-dev.0",
+     "channel": "dev",
+     "platform": "linux",
+     "portable": false,
+     "profiling": false
+    }
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "state",
+   "change": {
+    "kind": "account",
+    "value": {
+     "roots": [
+      "Fallout 76 (Steam)"
+     ],
+     "selectedRoot": "Fallout 76 (Steam)",
+     "choices": [
+      {
+       "account": {
+        "source": "service",
+        "id": "42"
+       },
+       "expiryMs": "1900000000000",
+       "available": true
+      },
+      {
+       "account": {
+        "source": "mod",
+        "id": "43"
+       },
+       "expiryMs": null,
+       "available": false
+      }
+     ],
+     "selected": {
+      "source": "service",
+      "id": "42"
+     },
+     "status": "ready",
+     "canSignIn": true,
+     "refreshUnsaved": false,
+     "onboarded": true
+    }
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "state",
+   "change": {
+    "kind": "session",
+    "value": {
+     "phase": "connected",
+     "problem": null
+    }
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "state",
+   "change": {
+    "kind": "window",
+    "value": {
+     "running": true,
+     "visible": true,
+     "focused": true,
+     "mode": "expanded",
+     "pointer": "normal",
+     "panel": "none",
+     "generation": "1",
+     "collapseGeneration": "0",
+     "tray": true,
+     "bounds": {
+      "x": -1200,
+      "y": 60,
+      "width": 520,
+      "height": 500
+     }
+    }
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "state",
+   "change": {
+    "kind": "preferences",
+    "value": {
+     "fadeWhenIdle": false,
+     "autoHideMode": "subtabs",
+     "idleCollapseSeconds": 25,
+     "appearance": {
+      "themeId": "fo76-wasteland",
+      "fontId": "theme",
+      "fontSize": 14,
+      "windowOpacity": 0.9,
+      "textOpacity": 0.95,
+      "scanlineIntensity": 0.08,
+      "showHints": true,
+      "showUnreadDots": true,
+      "showTimestamps": false,
+      "timestampFormat": "12h"
+     },
+     "notifications": {
+      "notifyKeywords": [],
+      "notifySoundEnabled": false,
+      "notifySoundVolume": 0.5
+     },
+     "layout": {
+      "orders": {},
+      "hidden": [],
+      "defaultKey": null,
+      "colors": {},
+      "ignoredSenders": [],
+      "alwaysShowServerStats": true,
+      "recentEmoji": []
+     },
+     "presets": [
+      {
+       "keybind": "Shift+F1",
+       "bounds": {
+        "x": -1200,
+        "y": 60,
+        "width": 520,
+        "height": 500
+       }
+      },
+      {
+       "keybind": "Shift+F2",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F3",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F4",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F5",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F6",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F7",
+       "bounds": null
+      },
+      {
+       "keybind": "Shift+F8",
+       "bounds": null
+      }
+     ],
+     "keys": [
+      {
+       "action": "focus",
+       "keybind": "Insert",
+       "status": "active"
+      },
+      {
+       "action": "toggle",
+       "keybind": "Delete",
+       "status": "active"
+      },
+      {
+       "action": "settings",
+       "keybind": "Home",
+       "status": "suspended"
+      },
+      {
+       "action": "nextChannel",
+       "keybind": "PageDown",
+       "status": "conflicting"
+      },
+      {
+       "action": "prevChannel",
+       "keybind": "PageUp",
+       "status": "unavailable"
+      },
+      {
+       "action": "clanChat",
+       "keybind": "",
+       "status": "pending"
+      },
+      {
+       "action": "goGlobal",
+       "keybind": "",
+       "status": "pending"
+      },
+      {
+       "action": "clickThrough",
+       "keybind": "End",
+       "status": "active"
+      }
+     ],
+     "dirty": false,
+     "problem": null
+    }
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "state",
+   "change": {
+    "kind": "chat",
+    "value": {
+     "view": {
+      "kind": "channel",
+      "id": 1
+     },
+     "dots": [
+      3
+     ],
+     "mentions": [
+      "2"
+     ],
+     "unread": [
+      "3"
+     ],
+     "queued": 0,
+     "revealed": [
+      7
+     ]
+    }
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "state",
+   "change": {
+    "kind": "bridge",
+    "value": {
+     "status": "live",
+     "names": [
+      "Player A",
+      "Player B"
+     ],
+     "count": 2,
+     "sendable": [
+      4,
+      7
+     ]
+    }
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "feed",
+   "remove": [
+    "1"
+   ],
+   "append": [
+    {
+     "key": "2",
+     "timestamp": "1800000001000",
+     "channel": 6,
+     "sender": "Player C",
+     "tag": null,
+     "tagColor": null,
+     "color": null,
+     "peer": null,
+     "mention": true,
+     "keyword": true,
+     "playback": false,
+     "spans": [
+      {
+       "kind": "text",
+       "value": "@Player_A join us"
+      }
+     ]
+    },
+    {
+     "key": "3",
+     "timestamp": "1800000002000",
+     "channel": 8,
+     "sender": "Player B",
+     "tag": null,
+     "tagColor": null,
+     "color": null,
+     "peer": "Player B",
+     "mention": false,
+     "keyword": false,
+     "playback": false,
+     "spans": [
+      {
+       "kind": "text",
+       "value": "Ready?"
+      }
+     ]
+    }
+   ],
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "draft",
+   "value": {
+    "view": {
+     "kind": "channel",
+     "id": 1
+    },
+    "text": "Hello",
+    "route": {
+     "kind": "message",
+     "channel": 1,
+     "peer": null
+    },
+    "used": 5,
+    "limit": 300
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "focus"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "blur"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "wake"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "remeasure"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "ping"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "activity"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "center",
+    "key": "2"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "notice",
+    "code": "sentCommand",
+    "verb": "/kick"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "notice",
+    "code": "renewed",
+    "verb": null
+   },
+   "accountGeneration": "5"
+  }
+ ]
+}

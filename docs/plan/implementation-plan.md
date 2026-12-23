@@ -9,7 +9,9 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 - Each task owns its files. One integration owner edits `app`, `ipc`, `main.rs`, `lib.rs`, manifests, lockfiles, Tauri configuration, capabilities, shared fixtures and CI.
 - A phase ends when every exit criterion has recorded evidence with version, platform, package and display session. A missing observation is not a pass.
 - A person runs trials requiring the game, a real desktop session or a real account. Agents prepare builds and steps and must not claim a pass.
-- Prod uses `wss://relay.fo76.chat`. Dev has no URL yet. An unconfigured Dev build shows “Dev backend not configured” and opens no socket.
+- Prod uses `wss://relay.fo76.chat`. Dev takes its addresses from [build variables](../build/build-and-packaging.md#build-variables) and uses a hosted mock relay until the backend author supplies one. An unconfigured Dev build shows “Dev backend not configured” and opens no socket.
+- Build Phases 1 to 5 by module in parallel after the interface freeze. Window trials run on the first integrated build, without spike code. The [work streams](task-list.md#work-streams) own the order. A phase still ends only with its own evidence.
+- Combine the trials of Phases 0 and 1, of Phases 2 and 3, and of Phases 4 and 5 into three sessions.
 - Automated tests use the mock relay through the Dev-only [`loopback-relay` feature](../architecture/architecture.md#test-seams) and synthetic accounts. Never send automated traffic to Prod.
 
 ## Test systems
@@ -24,23 +26,23 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 ## Phase 0 — Foundation and feasibility
 
-**Goal.** Create the project. Test the two riskiest assumptions separately. Keep the scaffold and mock relay. Discard spike code.
+**Goal.** Create the project, the mock relay and the shared interfaces.
 
-- **Window slice.** One packaged transparent window with a text input and 2,000 static rows delivered in one channel snapshot, with isolation, capabilities and CSP enabled. It has no account, settings, tabs or relay.
-- **Relay slice.** A Rust client tests the handshake, `auth`, `connected`, Ping and reconnect against the mock relay.
+- **Window test.** The first integrated build shows a transparent window with a text input and 2,000 rows delivered in one channel snapshot, with isolation, capabilities and CSP enabled.
+- **Relay test.** A Rust client tests the handshake, `auth`, `connected`, Ping and reconnect against the mock relay.
 
 **Exit.**
 
 - [Window trials](../overlay/window-and-rendering.md#ranked-feasibility-spikes) 1 to 5 each have a recorded pass, failure or degraded result. Trials 1 to 3 pass.
 - The snapshot of 2,000 rows arrives with isolation enabled in both webviews.
-- The relay slice passes against the mock relay.
+- The relay test passes.
 - The shared interfaces compile in Rust and TypeScript, and the JSON fixtures match in both.
 
-**Risk.** A failure of trial 1, 2 or 3 stops feature work on that platform until it passes. The [release rule](../overlay/window-and-rendering.md#release-rule) allows no degraded focus there.
+**Risk.** A failure of trial 1, 2 or 3 stops window work on that platform until it passes. The [release rule](../overlay/window-and-rendering.md#release-rule) allows no degraded focus there.
 
 ## Phase 1 — Global chat over the game
 
-**Goal.** Join the window and relay slices. Load the token file, connect, display chat, type and return to the game. Use fixed defaults and one in-game mod account. Sign-in follows in Phase 2.
+**Goal.** Load the token file, connect, display chat, type and return to the game. Use fixed defaults and one in-game mod account. Sign-in follows in Phase 2.
 
 **Exit.** On both platforms:
 
@@ -165,7 +167,7 @@ Sign-in, the game context and the whisper recording must arrive before the first
 
 | Phase | Needed from the backend author | Until supplied |
 | --- | --- | --- |
-| 2 | The Dev relay URL, a separate token store and test accounts | Use the mock relay. Repeat the Phase 2 and 4 relay cases on Dev when it exists. |
+| 2 | The Dev relay URL, a separate token store and test accounts | Use the hosted mock relay. Repeat the Phase 2 and 4 relay cases on Dev when it exists. |
 | 2 | [Sign-in in the browser](../auth/auth-and-token-storage.md#sign-in-with-the-service) for AUTH-001, with the page addresses | **Blocks the first release.** Build and test against the mock relay. Use accounts of the in-game mod. |
 | 5 | The [game context](../bridge/server-bridge.md#proposed-relay-frames) for BRG-011 to 014, CHAT-015 to 017 and CHAT-130 | **Blocks the first release.** Build and test against the mock relay. Receive only. |
 | 7 | A redacted whisper and echo recording for CHAT-133 | **Blocks the release, not the work.** Record it with our own accounts if Dev exists first. |

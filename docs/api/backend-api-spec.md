@@ -17,7 +17,7 @@ Each build targets one relay, fixed at compile time.
 | Channel | Relay URL |
 | --- | --- |
 | Prod | `wss://relay.fo76.chat` |
-| Dev | Not set |
+| Dev | Build variable `TCO_DEV_RELAY_URL` |
 
 **Client.** A Dev build without a relay URL must start, must not open a connection, and must show "Dev backend not configured". A Dev build must never use the Prod URL.
 

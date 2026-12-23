@@ -1,4 +1,4 @@
-import { createRoot } from 'react-dom/client'
+import { tauriBackend } from '../ipc/backend'
+import { mount } from './mount'
 
-const root = document.getElementById('root')
-if (root) createRoot(root).render(<main>Text Chat Overlay</main>)
+mount(tauriBackend)
