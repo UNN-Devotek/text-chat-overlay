@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createFake, type Fake } from '../../dev/backend'
@@ -25,13 +25,24 @@ afterEach(() => {
 const calls = (command: string) =>
   vi.mocked(fake.backend.call).mock.calls.filter(([name]) => name === command).map(([, input]) => input)
 
-test('Enter sends once, clears the composer and returns focus to the game', async () => {
+test('Enter sends once, clears the composer and leaves the focus to Rust', async () => {
   const user = userEvent.setup()
   const composer = screen.getByRole('textbox', { name: 'Message to Global' })
   await user.type(composer, 'hello{Enter}')
   await waitFor(() => expect(composer).toHaveProperty('value', ''))
   expect(calls('submit')).toMatchObject([{ text: 'hello', view: { kind: 'channel', id: 1 } }])
-  await waitFor(() => expect(calls('surface')).toContainEqual({ kind: 'returnFocus' }))
+  expect(calls('surface')).toEqual([])
+})
+
+test('only the body of a channel command counts towards the limit', async () => {
+  const user = userEvent.setup()
+  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
+  const text = `/g ${'a'.repeat(300)}`
+  await act(async () => { fireEvent.input(composer, { target: { value: text } }) })
+  expect(screen.getByText('300/300')).toBeTruthy()
+  await user.type(composer, '{Enter}')
+  expect(calls('submit')).toMatchObject([{ text }])
+  await waitFor(() => expect(composer).toHaveProperty('value', ''))
 })
 
 test('Enter completes a suggestion instead of sending', async () => {
