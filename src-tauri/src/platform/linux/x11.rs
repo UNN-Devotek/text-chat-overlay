@@ -10,6 +10,8 @@ use crate::platform::{PhysicalRect, WindowError};
 
 const SOURCE_PAGER: c_long = 2;
 const MAX_ITEMS: c_long = 4_096;
+/// `WM_STATE` of a hidden window. Most window managers delete the property instead.
+const WITHDRAWN: c_ulong = 0;
 
 /// Requests on the display connection of GDK. Use it only on the GTK thread.
 pub struct X11 {
@@ -181,8 +183,23 @@ impl X11 {
         found.then_some(rect).ok_or(WindowError::NotFound)
     }
 
-    /// Empty without the property, for example before the first window becomes active.
+    /// True from the first map that the window manager handled until it handled the unmap.
+    pub fn is_managed(&self, window: xlib::Window) -> Result<bool, WindowError> {
+        let state = self.property(window, "WM_STATE", self.atom("WM_STATE")?)?;
+        Ok(state.first().is_some_and(|state| *state != WITHDRAWN))
+    }
+
     fn window_list(&self, property: &str) -> Result<Vec<xlib::Window>, WindowError> {
+        self.property(self.root, property, xlib::XA_WINDOW)
+    }
+
+    /// Empty without the property, for example before the first window becomes active.
+    fn property(
+        &self,
+        window: xlib::Window,
+        property: &str,
+        wanted: xlib::Atom,
+    ) -> Result<Vec<c_ulong>, WindowError> {
         let property = self.atom(property)?;
         let (mut kind, mut format, mut count, mut rest) = (0, 0, 0, 0);
         let mut data: *mut c_uchar = ptr::null_mut();
@@ -190,12 +207,12 @@ impl X11 {
         self.trap(|| unsafe {
             let status = (self.xlib.XGetWindowProperty)(
                 self.connection,
-                self.root,
+                window,
                 property,
                 0,
                 MAX_ITEMS,
                 xlib::False,
-                xlib::XA_WINDOW,
+                wanted,
                 &mut kind,
                 &mut format,
                 &mut count,
@@ -205,14 +222,14 @@ impl X11 {
             if data.is_null() {
                 return Vec::new();
             }
-            let is_list = status == 0 && kind == xlib::XA_WINDOW && format == 32;
-            let windows = if is_list {
+            let is_list = status == 0 && kind == wanted && format == 32;
+            let items = if is_list {
                 std::slice::from_raw_parts(data.cast::<c_ulong>(), count as usize).to_vec()
             } else {
                 Vec::new()
             };
             (self.xlib.XFree)(data.cast());
-            windows
+            items
         })
     }
 
