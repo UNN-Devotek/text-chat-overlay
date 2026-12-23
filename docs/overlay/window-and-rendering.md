@@ -215,7 +215,7 @@ Report fo76-running, no-protontricks, no-prefix, error or applied. If the second
 
 Persist desktop logical bounds. Use physical monitor rectangles for selection and monitor-relative offsets for conversion. Never scale a global desktop origin by a single factor. Keep fractional accumulated deltas until rounding the final rectangle.
 
-On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. Ignore echoes of owned writes. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. Invalidate old input regions.
+On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. For 500 ms after an owned write or after the window appears, ignore ordinary bounds that differ from the requested ones, then read the bounds once. Do not read the bounds of a hidden window. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. Invalidate old input regions.
 
 Drag only from the shell bar, designated chat drag areas and settings or onboarding headers. Exclude controls, editable content, no-drag regions, resize handles and backdrop surfaces. Expand a collapsed strip before anchoring. During resize hold the opposite edges fixed until clamping. End on release, cancel, lost capture or blur.
 
@@ -245,6 +245,7 @@ trait OverlayWindow {
     fn restore(&self) -> Result<(), WindowError>;
     fn toggle_maximize(&self) -> Result<(), WindowError>;
     fn set_topmost(&self, enabled: bool) -> Result<(), WindowError>;
+    fn set_focusable(&self, enabled: bool) -> Result<(), WindowError>;
     fn activate(&self, target: Target) -> Result<(), WindowError>;
     fn apply(&self, surface: InputSurface) -> Result<(), WindowError>;
 }
@@ -256,7 +257,7 @@ trait OutputStacking {
 }
 ```
 
-InputSurface selects empty, whole or regions. `activate` returns once the request is dispatched. The coordinator keeps the deadline and decides activated, denied, expired or superseded from later foreground samples. `ForegroundSampler` runs on a worker because its Linux helpers can block for 500 ms. KWin and Hyprland return verified stacking state. Propagate OS errors.
+InputSurface selects empty, whole or regions. Manual click-through makes the window not focusable. `activate` returns once the request is dispatched. The coordinator keeps the deadline and decides activated, denied, expired or superseded from later foreground samples. `ForegroundSampler` runs on a worker because its Linux helpers can block for 500 ms. KWin and Hyprland return verified stacking state. Propagate OS errors.
 
 ## Ranked feasibility spikes
 

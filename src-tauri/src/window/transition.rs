@@ -88,6 +88,7 @@ impl Window {
     pub(super) fn animate(&mut self, now: Duration, e: &mut Vec<Effect>) {
         if self.repair.is_some_and(|t| t <= now) {
             self.repair = None;
+            self.transition_at = now;
             self.limits(e);
             self.bounds.height = self.strip;
             e.push(Effect::Place(self.placement()));

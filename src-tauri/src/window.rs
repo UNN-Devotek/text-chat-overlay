@@ -18,6 +18,9 @@ pub use geometry::Monitor;
 mod events;
 pub use events::{Effect, Event, Host, Show, Status};
 
+/// How long the window system may report steps of a placement.
+const SETTLE: Duration = Duration::from_millis(500);
+
 struct Motion {
     start: Duration,
     from: u32,
@@ -50,6 +53,7 @@ pub struct Window {
     monitor: Monitor,
     bounds: Bounds,
     observed: Option<PhysicalRect>,
+    settling: Option<(PhysicalRect, Duration)>,
     saved: Bounds,
     modal_restore: Option<Bounds>,
     temporary: bool,
@@ -100,6 +104,7 @@ impl Window {
             monitor,
             bounds,
             observed: None,
+            settling: None,
             saved: bounds,
             modal_restore: None,
             temporary: false,
@@ -177,6 +182,7 @@ impl Window {
             self.activation.as_ref().map(|a| a.until),
             self.motion.as_ref().map(|m| m.next),
             self.repair,
+            self.settling.map(|(_, until)| until),
             self.save,
             self.size.as_ref().and_then(|s| s.at),
         ]
@@ -185,11 +191,23 @@ impl Window {
         .min()
     }
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
-        use Event::*;
         if self.shutdown {
             return vec![];
         }
-        let now = now.mono;
+        let effects = self.reduce(now.mono, event);
+        let placed = effects.iter().rev().find_map(|effect| match effect {
+            Effect::Place(rect) => Some(*rect),
+            _ => None,
+        });
+        if let Some(rect) = placed
+            && self.size.is_none()
+        {
+            self.settling = Some((rect, now.mono + SETTLE));
+        }
+        effects
+    }
+    fn reduce(&mut self, now: Duration, event: Event) -> Vec<Effect> {
+        use Event::*;
         let mut out = vec![];
         let e = &mut out;
         match event {
@@ -343,6 +361,10 @@ impl Window {
         {
             s.at = None;
             e.push(Effect::Readback(s.id))
+        }
+        if self.settling.is_some_and(|(_, until)| until <= now) {
+            self.settling = None;
+            e.push(Effect::Observe)
         }
         if self.save.is_some_and(|t| t <= now) {
             self.save = None;

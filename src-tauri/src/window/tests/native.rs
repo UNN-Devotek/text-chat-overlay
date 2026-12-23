@@ -55,6 +55,7 @@ fn collapsed_move_keeps_origin_and_native_minimum_does_not_loop() {
     w.handle(at(0), Event::Collapse(1));
     w.handle(at(1), Event::Settled(w.collapse));
     w.handle(at(241), Event::Deadline);
+    assert_eq!(w.handle(at(741), Event::Deadline), [Effect::Observe]);
     let moved = PhysicalRect {
         x: 120,
         ..w.placement()
@@ -78,6 +79,28 @@ fn collapsed_move_keeps_origin_and_native_minimum_does_not_loop() {
         w.handle(at(1200), Event::Deadline),
         [Effect::Persist(saved)]
     );
+}
+#[test]
+fn steps_of_a_placement_never_move_the_window() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(false));
+    let wanted = w.expanded_bounds();
+    let step = PhysicalRect {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+    };
+    assert!(w.handle(at(1), observed(step)).is_empty());
+    assert_eq!(w.next_deadline(), Some(at(500).mono));
+    assert_eq!(w.handle(at(500), Event::Deadline), [Effect::Observe]);
+    assert_eq!(w.expanded_bounds(), wanted);
+    let moved = PhysicalRect {
+        x: 90,
+        ..w.placement()
+    };
+    w.handle(at(501), observed(moved));
+    assert_eq!(w.expanded_bounds().x, Some(90));
 }
 #[test]
 fn temporary_modal_placement_never_replaces_normal_origin() {

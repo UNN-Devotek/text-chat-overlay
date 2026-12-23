@@ -114,6 +114,7 @@ impl Window {
                 e.push(Effect::Topmost(false))
             }
         } else if !old.visible || old.minimized {
+            self.settling = Some((self.client(), now + SETTLE));
             e.push(Effect::Topmost(true));
             if self.regions.is_none() {
                 e.push(Effect::Remeasure)

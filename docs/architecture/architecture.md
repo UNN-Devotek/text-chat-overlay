@@ -20,11 +20,11 @@ The main-thread coordinator owns application state and native handles. `dispatch
 | Sole owner | State and flow |
 | --- | --- |
 | `account` | Installation, sign-in, choices, selected account, credential, rejected secret, refresh baseline and account generation. Fence commits before switching. |
-| `session` | Socket demand, connection phase, socket generation, deadlines, retry and playback cursor. |
-| `chat` | Ordered feed, row keys, view, revealed channels, attention, last peer, drafts, queue, echo hint and 3000 ms sound gap. |
+| `session` | Authentication exchange, connection phase, socket generation, deadlines, retry and playback cursor. |
+| `chat` | Ordered feed, row keys, view, revealed channels, attention, last peer, drafts, queue, echo hint, missed-messages notice and 3000 ms sound gap. |
 | `settings` | Validated preferences, layouts, ignores, recent emoji and dirty state. A completed write clears only its own edits. |
 | `desktop` | Registered shortcuts, registration status, capture suspension and tray availability. |
-| `lifecycle` | Setup and other phases, committed presence and focus, debounce counts, visibility intent, manual hide and grace deadline. Consume window outcomes as events. |
+| `lifecycle` | Setup and other phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand and grace deadline. Consume window outcomes as events. |
 | `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. Compute same-output once for lifecycle and stacking. Derive the setup panel from lifecycle. |
 | `bridge` | Snapshot, relay reply and cursor. Pass [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat for sending only. |
 | React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus and audio. Play every `ping`. |
@@ -265,6 +265,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | Crate | Purpose |
 | --- | --- |
 | [tauri 2.13.1](https://docs.rs/crate/tauri/2.13.1) | Desktop event loop, webview, tray-icon, menus, isolation and IPC |
+| [tauri-runtime 2.13.1](https://docs.rs/crate/tauri-runtime/2.13.1) | Edge names for the native resize gesture. Tauri does not reexport them. |
 | [tauri-build 2.8.1](https://docs.rs/crate/tauri-build/2.8.1) | Build script, isolation assets and command permissions |
 | [tauri-plugin-single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5) | Register first for launch recovery |
 | [tauri-plugin-autostart 2.7.0](https://docs.rs/crate/tauri-plugin-autostart/2.7.0) | Windows and Linux login registration |

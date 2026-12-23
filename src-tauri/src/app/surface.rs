@@ -217,6 +217,7 @@ impl App {
             Effect::Persist(bounds) => {
                 self.event(Event::Settings(settings::Event::ExpandedBounds(bounds)));
             }
+            Effect::Observe => super::post(native::Event::Moved.into()),
             Effect::Readback(generation) => {
                 let rect = self.surface.placement().map(|(rect, _)| rect);
                 super::post(Event::Window(window::Event::Readback { generation, rect }));
@@ -315,6 +316,10 @@ impl App {
     }
 
     fn observe_placement(&mut self) {
+        // An unmapped X11 window has no real bounds.
+        if !self.presentation.status.visible {
+            return;
+        }
         if let Some((rect, maximized_or_snapped)) = self.surface.placement() {
             self.window(window::Event::Observed {
                 rect,

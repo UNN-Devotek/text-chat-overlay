@@ -187,6 +187,9 @@ impl Window {
         {
             return;
         }
+        if !temporary && self.is_settling(now, rect) {
+            return;
+        }
         let previous = self.client();
         let client_changed = previous != rect;
         self.observed = Some(rect);
@@ -238,6 +241,13 @@ impl Window {
         }
         self.commit_geometry(now, b, changed, e);
         self.refresh_output(e)
+    }
+    fn is_settling(&self, now: Duration, rect: PhysicalRect) -> bool {
+        self.drag.is_none()
+            && self.size.is_none()
+            && self
+                .settling
+                .is_some_and(|(wanted, until)| rect != wanted && now < until)
     }
     fn commit_geometry(&mut self, now: Duration, b: Bounds, changed: bool, e: &mut Vec<Effect>) {
         let fit = self.monitor.fit(b, 280);

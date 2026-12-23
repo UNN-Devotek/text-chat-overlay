@@ -295,7 +295,7 @@ export function ShortcutButton({
       <div className="tco-kbrow">
         <span className="tco-kb-lbl">
           {label}
-          {status && status !== 'active' && (
+          {keybind && status && status !== 'active' && (
             <span className={`tco-badge tco-badge-${status}`}>{status}</span>
           )}
         </span>

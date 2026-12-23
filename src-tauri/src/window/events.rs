@@ -102,6 +102,7 @@ pub enum Effect {
     Place(PhysicalRect),
     Begin(Edge, GestureMode),
     Persist(Bounds),
+    Observe,
     Readback(Id),
     SizeResult(Option<Bounds>),
     Probe(Id),

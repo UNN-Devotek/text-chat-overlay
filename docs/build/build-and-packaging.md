@@ -89,7 +89,7 @@ Never terminate processes by image name, run the legacy uninstaller or patch the
 
 Tauri 2 has no portable bundler target. Build a separate release binary with `tauri build --no-bundle` and a compiled portable flag. Embed required resources, sign the finished EXE separately and verify it runs from an otherwise empty directory. Never infer edition from the filename. Do not register startup, shortcuts or an uninstaller.
 
-Resolve the real EXE parent. Reject missing, read-only or redirected roots before webview creation. Use adjacent `TCOData/<channel>/` as the portable root containing `settings.json`, `credential.dat`, `Session/`, `logs/` and `CrashDumps/`. Reject links escaping the root. Never fall back to an installed profile. Keep the directory when replacing binaries. Portable credentials remain subject to the authentication contract.
+Resolve the real EXE parent. Reject missing, read-only or redirected roots before webview creation. Use adjacent `TCOData/<channel>/` as the portable root containing `settings.json`, `credential.dat`, `Session/` and `logs/`. Reject links escaping the root. Never fall back to an installed profile. Keep the directory when replacing binaries. Portable credentials remain subject to the authentication contract.
 
 ### WebView2
 

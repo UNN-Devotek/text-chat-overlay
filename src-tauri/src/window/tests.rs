@@ -119,6 +119,7 @@ fn return_precedes_hide_even_on_denial_and_new_activation_revokes_blur() {
         )
         .is_empty()
     );
+    assert_eq!(w.handle(at(500), Event::Deadline), [Effect::Observe]);
     assert_eq!(
         w.handle(at(550), Event::Deadline),
         [Effect::ActivationFailed(
@@ -224,6 +225,7 @@ fn interrupted_collapse_and_native_minimum_preserve_expanded_height() {
     w.handle(at(244), Event::Deadline);
     assert_eq!(w.bounds.height, 1);
     assert_eq!(w.expanded_bounds().height, 500);
+    assert_eq!(w.handle(at(744), Event::Deadline), [Effect::Observe]);
     w.handle(
         at(800),
         Event::Observed {

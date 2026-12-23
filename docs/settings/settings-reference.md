@@ -185,7 +185,7 @@ Rust must own all registrations through `global-hotkey` 0.8.0, on the threads na
 | Context | Required behavior |
 | --- | --- |
 | Game foreground | Register nonempty actions and saved preset accelerators. Manual hide must leave summon actions usable. |
-| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. Suspend conflicting navigation while a menu, picker or editor owns the key. |
+| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. An editor, menu or picker keeps Home, End, the arrows, Tab, Return, Backspace and Delete with any modifier. A menu or picker also keeps PageUp and PageDown. |
 | Another application foreground | Release all grabs. With no tray, keep only focus and toggle where supported, matching Electron recovery. Warn if these intercept input outside the game. |
 | Capture, rebind, reset, shutdown | Release suspended or obsolete grabs before replacement. On shutdown unregister all owned shortcuts. Recompute after focus, game, tray or configuration changes. Skip unchanged sets. |
 | No working summon route | Keep setup accessible. Restore on a second launch or tray Show. Do not strand the user behind a hidden window. |
