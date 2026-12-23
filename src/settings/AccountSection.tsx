@@ -144,6 +144,7 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
   const store = useStore()
   const account = useProjection(({ state }) => state.account)
   const session = useProjection(({ state }) => state.session)
+  const isDev = useProjection(({ state }) => state.build.channel === 'dev')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -227,6 +228,7 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
           Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
             ? 'Then choose the account here.'
             : 'The overlay then connects by itself.'}
+          {isDev && ' A Dev build reads textchat-dev.json. Copy textchat.json to that name in Data/modsdata.'}
         </p>
       )}
 

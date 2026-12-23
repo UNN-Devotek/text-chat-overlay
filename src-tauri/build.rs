@@ -60,7 +60,7 @@ fn desktop() {
     assert_eq!(
         field("version").and_then(|version| version.split('-').next()),
         Some(env!("CARGO_PKG_VERSION")),
-        "raise the version in Cargo.toml, tauri.conf.json and tauri.prod.conf.json together"
+        "raise the version in Cargo.toml, Cargo.lock, tauri.conf.json and tauri.prod.conf.json together"
     );
     let mut commands = vec![
         "subscribe",

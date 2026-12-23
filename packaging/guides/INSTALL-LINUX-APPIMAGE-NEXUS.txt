@@ -6,7 +6,8 @@ AppImage
 Save the AppImage in a permanent folder. In Properties > Permissions,
 allow execution and double-click it. Without FUSE, run it in a terminal
 with --appimage-extract-and-run after the filename.
-Quit from the tray and replace the file to update or delete it to remove.
+To update, quit from the tray and replace the file. To remove it, turn
+off Start at login in the tray, quit and delete the file.
 For the command-line installation, use uninstall.sh instead.
 
 On KWin before 6.5, if the overlay stays behind the game, open System

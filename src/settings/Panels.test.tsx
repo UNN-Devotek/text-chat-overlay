@@ -207,6 +207,7 @@ describe('Panels', () => {
     expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
     expect(r3.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
     expect(r3.host.textContent).toContain('The overlay then connects by itself.')
+    expect(r3.host.textContent).toContain('Copy textchat.json to that name')
     expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
     // Numeric ordering: ID 20 appears before ID 100, and unavailable choice is disabled
     const text = r3.host.textContent ?? ''

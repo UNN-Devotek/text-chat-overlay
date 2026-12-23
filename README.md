@@ -77,7 +77,8 @@ npm run build
 npm run package
 ```
 
-Dev packages go to `artifacts/`. Configure the [Dev addresses](docs/build/build-and-packaging.md#build-variables)
+Dev packages go to `artifacts/`. A build for the Dev relay reads the account from
+[its own token file](docs/auth/auth-and-token-storage.md#locate-the-file). Configure the [Dev addresses](docs/build/build-and-packaging.md#build-variables)
 before packaging. A packaged Dev build requires a relay certificate trusted by the system.
 See the [build guide](docs/build/build-and-packaging.md) for production packaging and the
 [documentation index](docs/README.md) for other topics.
