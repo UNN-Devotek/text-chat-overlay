@@ -102,29 +102,34 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     let height = feed.clientHeight
     let contentHeight = feed.scrollHeight
     let top = feed.scrollTop
+    let returning = false
 
     const reading = () => {
       if (latest.current.first !== null || feed.scrollTop <= 0) return
       read(latest.current.range[0])
       record(feed)
     }
+    const follow = () => {
+      const { rows, range, first } = latest.current
+      if (!nearBottom(feed) || range[1] !== rows.length) return false
+      if (first !== null) setFirst(latest.current.first = null)
+      return true
+    }
+    // A feed that already is at its end sends no scroll event.
     const gesture = (up: boolean) => {
       gestureUntil = Date.now() + GESTURE_MS
       if (up) reading()
+      else follow()
     }
     const scroll = () => {
       if (!feed.clientHeight) return
       const resized = height !== feed.clientHeight || contentHeight !== feed.scrollHeight
       height = feed.clientHeight
       contentHeight = feed.scrollHeight
-      const returning = feed.scrollTop > top
+      returning = feed.scrollTop > top
       top = feed.scrollTop
-      const { rows, range, first } = latest.current
       if (dragging || Date.now() < gestureUntil) {
-        if (returning && nearBottom(feed) && range[1] === rows.length) {
-          if (first !== null) setFirst(latest.current.first = null)
-          return
-        }
+        if (returning && follow()) return
         if (!resized) reading()
       }
       if (latest.current.first === null) return
@@ -142,8 +147,10 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       dragging = event.pointerType === 'touch' || event.target === feed
     }
     const release = () => {
-      if (dragging) gestureUntil = Date.now() + GESTURE_MS
+      if (!dragging) return
       dragging = false
+      gestureUntil = Date.now() + GESTURE_MS
+      if (returning) follow()
     }
     const resize = new ResizeObserver(() => {
       if (!feed.clientHeight) return
