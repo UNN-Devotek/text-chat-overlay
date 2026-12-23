@@ -330,7 +330,7 @@ All foregrounds, including channel preferences, require relative luminance contr
 | --- | --- |
 | History | Keep at most 2,000 accepted rows combined per active account, including private and playback rows, and at most 16 MiB of their message text. Evict oldest arrival first. Remove dependent indexes, badge targets and empty threads. Do not persist transcripts |
 | Rendering | Start with newest 100 matching rows. Shift by 100 with at most 300 mounted. Use measured spacers and preserve first visible row and pixel offset across reflow and prepends. If evicted, anchor nearest survivor |
-| Scrolling | Within 60 px of top reveal older cached page. Resume follow when the user scrolls down to within 80 px of bottom. An upward scroll in that range keeps the reader's place. Re-pin after layout only while following. Restore the reader's anchor after hide and reveal |
+| Scrolling | Within 60 px of top reveal older cached page. Resume follow when the user scrolls down to within 80 px of bottom. An upward scroll in that range keeps the reader's place. Treat every scroll that neither the overlay nor a layout change caused as the user's, also from middle-click scrolling, text selection and keyboard focus. Re-pin after layout only while following. Restore the reader's anchor after hide and reveal |
 | Formatting | Parse once per accepted row. Reuse spans across views. Composer keystrokes must not rebuild feed rows |
 | Motion | Reduced motion disables smooth jumps |
 

@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createFake, type Fake } from '../../dev/backend'
+import { state } from '../ipc/fixtures'
 import { mount } from './mount'
 
 let fake: Fake
@@ -115,6 +116,49 @@ test('the wheel leaves the newest rows in small steps, and only a return follows
   await act(async () => { fireEvent.wheel(feed, { deltaY: 62 }) })
   await act(async () => fake.arrive(1))
   expect(feed.scrollTop).toBe(2000)
+})
+
+test('any scroll of the player leaves the newest rows, and a return to the end follows them', async () => {
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
+  const scroll = (scrollTop: number) => act(async () => {
+    feed.scrollTop = scrollTop
+    fireEvent.scroll(feed)
+  })
+  await scroll(1600)
+  await scroll(1590)
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(1590)
+  await scroll(1600)
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(2000)
+  await act(async () => { fireEvent.scroll(feed) })
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(2000)
+})
+
+test('a new font size keeps the row that the player reads', async () => {
+  let height = 20
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return Number(this.dataset.key ?? 0) * height
+  })
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 100 }, scrollHeight: { get: () => 20 * height } })
+  const scroll = () => act(async () => { fireEvent.scroll(feed) })
+  await scroll()
+  feed.scrollTop = 200
+  await scroll()
+  height = 30
+  await scroll()
+  expect(feed.scrollTop).toBe(300)
+})
+
+test('the composer fits its text again after a change of the font size', async () => {
+  Object.defineProperty(composer(), 'scrollHeight', { value: 54 })
+  const { appearance } = state.preferences
+  await act(async () => fake.set('preferences', { appearance: { ...appearance, fontSize: 22 } }))
+  expect(composer().style.height).toBe('54px')
 })
 
 test('the keys of the edit history work only in text fields', async () => {

@@ -12,11 +12,11 @@ const DOWN_KEYS = ['ArrowDown', 'PageDown', 'End', ' ']
 type RowAnchor = { key: Id, top: number, scroll: number }
 
 const rowsIn = (feed: HTMLElement) => [...feed.querySelectorAll<HTMLElement>('[data-key]')]
-const nearBottom = (feed: HTMLElement) => feed.scrollHeight - feed.scrollTop - feed.clientHeight <= NEAR_BOTTOM
+const belowView = (feed: HTMLElement) => feed.scrollHeight - feed.scrollTop - feed.clientHeight
 
 /**
  * Follows the newest rows, or keeps the first visible row in place while the player reads.
- * Only input on the feed ends following, because layout changes also produce scroll events.
+ * Layout changes and this hook also produce scroll events, and those never end following.
  */
 export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[], center: Id | null, onCentered: () => void) {
   const store = useStore()
@@ -25,6 +25,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
   const [, refresh] = useReducer((count: number) => count + 1, 0)
   const range = mountedRange(rows, first)
   const anchor = useRef<RowAnchor | null>(null)
+  const written = useRef<number | null>(null)
   const latest = useRef({ rows, range, first })
   latest.current = { rows, range, first }
 
@@ -42,6 +43,11 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     anchor.current = row ? { key: row.dataset.key!, top: row.offsetTop, scroll: feed.scrollTop } : null
   }, [])
 
+  const scrollTo = useCallback((feed: HTMLElement, top: number) => {
+    feed.scrollTop = top
+    written.current = feed.scrollTop
+  }, [])
+
   const cover = useCallback((feed: HTMLElement) => {
     const { rows, range, first } = latest.current
     if (first === null) return
@@ -49,22 +55,24 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     if (start !== null && start !== range[0]) read(start)
   }, [heights, read])
 
-  const settle = useCallback((feed: HTMLElement) => {
-    if (!feed.clientHeight) return
-    if (latest.current.first === null) {
-      feed.scrollTop = feed.scrollHeight
-      return
-    }
+  /** Puts the held row back to its place. */
+  const hold = useCallback((feed: HTMLElement) => {
     const held = anchor.current
     const row = held && rowsIn(feed).find(({ dataset }) => compareKeys(dataset.key!, held.key) >= 0)
-    if (row) {
-      const lost = row.dataset.key === held.key ? 0 : heights.between(held.key, row.dataset.key!)
-      const moved = row.offsetTop - held.top - lost
-      const scroll = held.scroll + moved
-      if (moved) feed.scrollTop = scroll
-      anchor.current = { key: row.dataset.key!, top: row.offsetTop, scroll }
-    }
-  }, [heights])
+    if (!row) return false
+    const lost = row.dataset.key === held.key ? 0 : heights.between(held.key, row.dataset.key!)
+    const moved = row.offsetTop - held.top - lost
+    const scroll = held.scroll + moved
+    if (moved) scrollTo(feed, scroll)
+    anchor.current = { key: row.dataset.key!, top: row.offsetTop, scroll }
+    return moved !== 0
+  }, [heights, scrollTo])
+
+  const settle = useCallback((feed: HTMLElement) => {
+    if (!feed.clientHeight) return
+    if (latest.current.first === null) scrollTo(feed, feed.scrollHeight)
+    else hold(feed)
+  }, [scrollTo, hold])
 
   useLayoutEffect(() => {
     const feed = ref.current!
@@ -109,8 +117,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       read(latest.current.range[0])
       record(feed)
     }
-    const follow = () => {
-      if (!nearBottom(feed)) return false
+    const follow = (reach = NEAR_BOTTOM) => {
+      if (belowView(feed) > reach) return false
       if (latest.current.first !== null) setFirst(latest.current.first = null)
       return true
     }
@@ -122,17 +130,23 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     }
     const scroll = () => {
       if (!feed.clientHeight) return
+      // A new font size also sends a scroll event, before anything else reports the new layout.
+      if (latest.current.first !== null && hold(feed)) return
       const resized = height !== feed.clientHeight || contentHeight !== feed.scrollHeight
       height = feed.clientHeight
       contentHeight = feed.scrollHeight
       returning = feed.scrollTop > top
       top = feed.scrollTop
-      if (dragging || Date.now() < gestureUntil) {
-        if (returning && follow()) return
+      // The browser rounds a written position, and recording the rounded value would move the rows a little each time.
+      const own = written.current !== null && Math.abs(top - written.current) < 1
+      written.current = null
+      const input = dragging || Date.now() < gestureUntil
+      if (input || !(own || resized)) {
+        if (returning && follow(input ? NEAR_BOTTOM : 1)) return
         if (!resized) reading()
       }
       if (latest.current.first === null) return
-      record(feed)
+      if (!own) record(feed)
       cover(feed)
     }
     const wheel = (event: WheelEvent) => { if (event.deltaY) gesture(event.deltaY < 0) }
@@ -187,7 +201,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       removeEventListener('pointerup', release)
       removeEventListener('pointercancel', release)
     }
-  }, [ref, store, heights, read, record, cover, settle, measure])
+  }, [ref, store, heights, read, record, cover, hold, settle, measure])
 
   return { range, heights }
 }

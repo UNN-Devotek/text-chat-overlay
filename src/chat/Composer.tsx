@@ -38,8 +38,11 @@ function replaceSelection(input: HTMLTextAreaElement, text: string) {
 function fitHeight(input: HTMLTextAreaElement) {
   const line = input.parentElement!
   line.style.height = `${line.offsetHeight}px`
+  input.style.overflowY = 'hidden'
   input.style.height = '0'
-  input.style.height = `${Math.min(MAX_HEIGHT, input.scrollHeight)}px`
+  const { scrollHeight } = input
+  input.style.height = `${Math.min(MAX_HEIGHT, scrollHeight)}px`
+  if (scrollHeight > MAX_HEIGHT) input.style.overflowY = 'auto'
   line.style.height = ''
 }
 
@@ -98,11 +101,13 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   }, [text, view, writes])
 
   // A hidden window has no width, and each width wraps the text differently.
+  const appearance = useProjection(({ state }) => state.preferences.appearance)
   useEffect(() => {
     const fit = () => fitHeight(input.current!)
+    fit()
     addEventListener('resize', fit)
     return () => removeEventListener('resize', fit)
-  }, [])
+  }, [appearance])
 
   function refreshSuggestion(element: HTMLTextAreaElement) {
     const caret = element.selectionStart
