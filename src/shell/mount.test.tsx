@@ -24,6 +24,12 @@ afterEach(() => {
 })
 
 const composer = (channel = 'Global') => screen.getByRole('textbox', { name: `Message to ${channel}` })
+function layRows(height: () => number) {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(height)
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return Number(this.dataset.key ?? 0) * height()
+  })
+}
 const calls = (command: string) =>
   vi.mocked(fake.backend.call).mock.calls.filter(([name]) => name === command).map(([, input]) => input)
 
@@ -137,12 +143,43 @@ test('any scroll of the player leaves the newest rows, and a return to the end f
   expect(feed.scrollTop).toBe(2000)
 })
 
+test('the last snap of a scroll to the end keeps following', async () => {
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
+  const scroll = (scrollTop: number) => act(async () => {
+    feed.scrollTop = scrollTop
+    fireEvent.scroll(feed)
+  })
+  await scroll(900)
+  await act(async () => { fireEvent.wheel(feed, { deltaY: 100 }) })
+  await scroll(1600)
+  await scroll(1599.2)
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(2000)
+})
+
+test('nothing moves the feed behind a panel', async () => {
+  layRows(() => 100)
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
+  const scroll = (scrollTop: number) => act(async () => {
+    feed.scrollTop = scrollTop
+    fireEvent.scroll(feed)
+  })
+  await scroll(1600)
+  await act(async () => fake.set('window', { panel: 'settings' }))
+  await scroll(700)
+  expect(feed.scrollTop).toBe(2000)
+  await act(async () => fake.set('window', { panel: 'none' }))
+  await scroll(700)
+  await act(async () => fake.set('window', { panel: 'settings' }))
+  await scroll(300)
+  expect(feed.scrollTop).toBe(700)
+})
+
 test('a new font size keeps the row that the player reads', async () => {
   let height = 20
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
-  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
-    return Number(this.dataset.key ?? 0) * height
-  })
+  layRows(() => height)
   const feed = screen.getByRole('log')
   Object.defineProperties(feed, { clientHeight: { value: 100 }, scrollHeight: { get: () => 20 * height } })
   const scroll = () => act(async () => { fireEvent.scroll(feed) })
