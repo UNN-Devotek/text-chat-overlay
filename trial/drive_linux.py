@@ -27,6 +27,9 @@ def state(label):
 count = 0
 def shot(label):
     global count; count += 1; path = OUT / f"{count:02d}-{label}.png"
+    if os.environ.get("TRIAL_SHOTS") != "kwin":
+        i = overlay_window()
+        return i and run("import", "-window", i, path)
     try:
         import dbus
         r, w = os.pipe(); bus = dbus.SessionBus()
@@ -45,6 +48,8 @@ def drag(a, b):
     move(*a); run("xdotool", "mousedown", "1"); time.sleep(0.2)
     for i in range(1, 11): run("xdotool", "mousemove", a[0] + (b[0] - a[0]) * i // 10, a[1] + (b[1] - a[1]) * i // 10); time.sleep(0.05)
     run("xdotool", "mouseup", "1"); time.sleep(1)
+if len(sys.argv) > 3:
+    os.environ["TRIAL_SHOTS"] = "kwin"; time.sleep(2); shot("probe"); time.sleep(1); shot("probe"); sys.exit()
 seen = 0
 def game_log(label):
     global seen; p = OUT / "game.log"; lines = p.read_text().splitlines() if p.exists() else []
