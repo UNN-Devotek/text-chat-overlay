@@ -48,7 +48,7 @@ class Input:
     def __init__(self):
         from pywayland.client import Display
         from fake_input import OrgKdeKwinFakeInput
-        self.display = Display(); self.display.connect(); registry = self.display.get_registry(); found = []
+        self.display = Display(); self.display.connect(); registry = self.registry = self.display.get_registry(); found = []
         registry.dispatcher["global"] = lambda r, name, interface, version: interface == OrgKdeKwinFakeInput.name and found.append(r.bind(name, OrgKdeKwinFakeInput, min(version, 4)))
         self.display.roundtrip(); self.fake = found[0]; self.fake.authenticate("trial", "trial"); self.display.roundtrip()
     def key(self, name, down): self.fake.keyboard_key(CODES[name], int(down)); self.display.roundtrip()
