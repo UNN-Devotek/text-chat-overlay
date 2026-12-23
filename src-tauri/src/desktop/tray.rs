@@ -15,31 +15,13 @@ pub enum Action {
     SecondLaunch,
 }
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub struct State {
     pub click_through: bool,
     pub automatic: bool,
     pub login: Option<bool>,
     pub panel_hide: bool,
     pub debug: bool,
-}
-
-impl State {
-    pub fn toggle(&mut self, action: Action) {
-        match action {
-            Action::ClickThrough => {
-                self.automatic = false;
-                self.click_through = !self.click_through;
-            }
-            Action::AutoClickThrough => {
-                self.automatic = !self.automatic;
-                self.click_through = false;
-            }
-            Action::PanelHide => self.panel_hide = !self.panel_hide,
-            Action::Debug => self.debug = !self.debug,
-            _ => {}
-        }
-    }
 }
 
 #[cfg(feature = "desktop")]
@@ -54,8 +36,8 @@ mod native {
 
     pub type Dispatch = Arc<dyn Fn(Action) + Send + Sync>;
 
-    pub fn close_requested(event: &tauri::WindowEvent, quitting: bool, dispatch: &Dispatch) {
-        if !quitting && let tauri::WindowEvent::CloseRequested { api, .. } = event {
+    pub fn close_requested(event: &tauri::WindowEvent, dispatch: &Dispatch) {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             dispatch(Action::Hide);
         }
@@ -223,22 +205,3 @@ mod native {
 
 #[cfg(feature = "desktop")]
 pub use native::*;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn automatic_and_always_are_exclusive() {
-        let mut state = State {
-            click_through: true,
-            ..State::default()
-        };
-        state.toggle(Action::AutoClickThrough);
-        assert!(state.automatic && !state.click_through);
-        state.toggle(Action::AutoClickThrough);
-        assert!(!state.automatic && !state.click_through);
-        state.toggle(Action::AutoClickThrough);
-        state.toggle(Action::ClickThrough);
-        assert!(state.click_through && !state.automatic);
-    }
-}

@@ -1,8 +1,12 @@
 #[derive(Clone, Copy)]
 pub enum Notice {
-    Setup { running: bool },
+    Setup {
+        running: bool,
+    },
     Cursor,
     GameRequired,
+    /// The outcome of a repair.
+    CursorRepair(&'static str),
 }
 
 impl Notice {
@@ -14,6 +18,7 @@ impl Notice {
             Self::Setup { running: false } => {
                 "Launch Fallout 76 and the chat overlay will appear automatically."
             }
+            Self::CursorRepair(outcome) => outcome,
             Self::GameRequired => "Launch Fallout 76 to open the overlay.",
             Self::Cursor => {
                 "Select Fix FO76 cursor lock (Wayland) in the tray menu to fix mouse capture."
@@ -27,6 +32,7 @@ impl Notice {
             Self::Setup { .. } => (1, "Setup complete"),
             Self::Cursor => (2, "Fallout 76 cursor lock"),
             Self::GameRequired => (3, "Game required"),
+            Self::CursorRepair(_) => (4, "Fallout 76 cursor lock"),
         }
     }
 

@@ -1,0 +1,146 @@
+use std::{path::PathBuf, time::Duration};
+
+use tauri::WebviewWindow;
+use windows::{
+    Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW},
+    core::{HSTRING, w},
+};
+
+use crate::{
+    app::Poster,
+    config,
+    platform::{
+        ForegroundSampler, GameDetector, OverlayWindow, Owner, PhysicalRect, WindowError,
+        windows::{
+            OverlayEvent, ShowState, WindowsForeground, WindowsGameDetector, WindowsOverlay,
+        },
+    },
+    window::{Host, Monitor},
+};
+
+pub(in crate::app) const HOST: Host = Host::Windows;
+pub(in crate::app) const FOREGROUND_INTERVAL: Duration = Duration::from_millis(100);
+
+pub(in crate::app) const MISSING_WEBVIEW: &str = "Microsoft Edge WebView2 is not installed. \
+    Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2";
+/// For scripts that start the portable edition.
+const NO_DIALOG: &str = "TCO_PORTABLE_NO_DIALOG";
+
+/// Windows needs no facts about the desktop session.
+#[derive(Clone, Copy)]
+pub(in crate::app) struct Session;
+
+pub(in crate::app) fn select_session() -> Result<Session, WindowError> {
+    Ok(Session)
+}
+
+pub(in crate::app) fn show_failure(message: String) {
+    eprintln!("{message}");
+    if config::PORTABLE && std::env::var_os(NO_DIALOG).is_some_and(|value| value == "1") {
+        return;
+    }
+    let title = w!("Text Chat Overlay");
+    // SAFETY: both strings live until the dialog closes, and the dialog has no owner window.
+    unsafe { MessageBoxW(None, &HSTRING::from(message), title, MB_OK | MB_ICONERROR) };
+}
+
+pub(in crate::app) fn detector() -> impl GameDetector {
+    WindowsGameDetector
+}
+
+pub(in crate::app) fn foreground_sampler(_: Session) -> Option<impl ForegroundSampler> {
+    Some(WindowsForeground::default())
+}
+
+pub(in crate::app) struct Surface {
+    pub(in crate::app) window: WebviewWindow,
+    overlay: WindowsOverlay,
+    foreground: WindowsForeground,
+}
+
+impl Surface {
+    pub(in crate::app) fn new(
+        window: WebviewWindow,
+        _: Session,
+        _: &Poster,
+    ) -> Result<Self, WindowError> {
+        let overlay = WindowsOverlay::attach(window.clone(), |event| {
+            use super::Event;
+            crate::app::post(
+                match event {
+                    OverlayEvent::Presented(false) => Event::Dismissed,
+                    OverlayEvent::Presented(true) | OverlayEvent::Activated(_) => Event::Status,
+                    OverlayEvent::GestureStarted => return,
+                    OverlayEvent::GestureEnded => Event::GestureEnded,
+                    OverlayEvent::DisplaysChanged => Event::Displays,
+                    OverlayEvent::RegionEntered => Event::RegionEntered,
+                    OverlayEvent::RendererExited { reloading } => {
+                        Event::RendererExited { reloading }
+                    }
+                    OverlayEvent::BrowserExited => Event::BrowserExited,
+                }
+                .into(),
+            );
+        })?;
+        Ok(Self {
+            window,
+            overlay,
+            foreground: WindowsForeground::default(),
+        })
+    }
+
+    pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {
+        &self.overlay
+    }
+
+    pub(in crate::app) fn foreground(&mut self) -> Result<Owner, WindowError> {
+        self.foreground.sample()
+    }
+
+    /// The rectangle, and whether the window is maximized or snapped.
+    pub(in crate::app) fn placement(&self) -> Option<(PhysicalRect, bool)> {
+        let placement = self.overlay.placement().ok()?;
+        match placement.state {
+            ShowState::Minimized => None,
+            state => Some((placement.bounds, state != ShowState::Normal)),
+        }
+    }
+
+    /// The primary monitor comes first.
+    pub(in crate::app) fn monitors(&self) -> Vec<Monitor> {
+        let mut displays = self.overlay.displays().unwrap_or_default();
+        displays.sort_by_key(|display| !display.primary);
+        displays
+            .iter()
+            .map(|display| Monitor {
+                physical: display.bounds,
+                work: display.work_area,
+                logical_origin: (display.bounds.x, display.bounds.y),
+                scale: display.scale,
+            })
+            .collect()
+    }
+
+    /// Windows stacks the overlay above the game on every monitor.
+    pub(in crate::app) fn game_origin(&self) -> Option<(i32, i32)> {
+        None
+    }
+
+    /// `GestureEnded` reports the end.
+    pub(in crate::app) fn has_released_gesture(&self) -> bool {
+        false
+    }
+}
+
+/// Windows needs no change of the desktop.
+pub(in crate::app) struct Desktop;
+
+impl Desktop {
+    pub(in crate::app) fn new(_: Session, _: &Surface, _: PathBuf) -> Self {
+        Self
+    }
+
+    pub(in crate::app) fn update(&mut self, _: &Surface, _: bool, _: bool) {}
+
+    pub(in crate::app) fn restore(self) {}
+}

@@ -19,6 +19,11 @@ impl Stream {
         self.sent = None;
     }
 
+    /// The page received its snapshot.
+    pub fn is_open(&self) -> bool {
+        self.sent.is_some()
+    }
+
     pub fn snapshot(&mut self, generation: Id, state: State, rows: Vec<Row>, drafts: Vec<Draft>) {
         self.generation = generation;
         self.sent = Some(state.clone());

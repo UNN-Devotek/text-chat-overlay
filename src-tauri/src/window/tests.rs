@@ -144,6 +144,23 @@ fn input_guard_expires_and_modal_overrides_manual() {
     assert_eq!(w.surface(), InputSurface::Empty)
 }
 #[test]
+fn a_page_without_a_size_is_ready_and_measures_again() {
+    let mut w = window(Host::Linux);
+    let layout = |generation, width, height| {
+        Event::Layout(Measurement {
+            generation,
+            width,
+            height,
+            regions: vec![],
+            context: types::InputContext::Normal,
+        })
+    };
+    let effects = w.handle(at(0), layout(w.generation, 0., 0.));
+    assert!(effects.contains(&Effect::Ready) && !effects.contains(&Effect::Remeasure));
+    let effects = w.handle(at(1), layout(w.generation, 260., 0.));
+    assert!(effects.contains(&Effect::Remeasure));
+}
+#[test]
 fn hover_rounds_outward_and_rejects_invalid_layout() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(false));

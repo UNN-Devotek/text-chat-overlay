@@ -4130,6 +4130,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "tauri-runtime",
  "tokio",
  "tokio-tungstenite 0.30.0",
  "url",

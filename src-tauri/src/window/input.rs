@@ -62,16 +62,18 @@ impl Window {
             e.push(Effect::Remeasure);
             return;
         }
+        // On Linux the page has no size before the first map. It measures again after that.
+        let is_mapped = layout.width != 0. || layout.height != 0.;
         let context = layout.context;
         self.regions = regions(layout, self.client());
-        if self.regions.is_none() {
-            e.push(Effect::Remeasure)
-        } else {
-            self.context(context, e);
-            if !self.ready {
-                self.ready = true;
-                e.push(Effect::Ready)
-            }
+        if self.regions.is_none() && is_mapped {
+            e.push(Effect::Remeasure);
+            return;
+        }
+        self.context(context, e);
+        if !self.ready {
+            self.ready = true;
+            e.push(Effect::Ready)
         }
     }
     pub(super) fn surface(&self) -> InputSurface {

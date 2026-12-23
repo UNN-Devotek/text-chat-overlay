@@ -17,18 +17,11 @@ impl Destination {
 }
 
 #[cfg(feature = "desktop")]
-pub fn open_log_folder(
-    app: &tauri::AppHandle,
-    resolved_log_file: &std::path::Path,
-) -> Result<(), Code> {
+pub fn open_folder(app: &tauri::AppHandle, folder: &std::path::Path) -> Result<(), Code> {
     use tauri_plugin_opener::OpenerExt;
-    let directory = resolved_log_file
-        .parent()
-        .filter(|p| p.is_absolute())
-        .and_then(|p| p.to_str())
-        .ok_or(Code::Invalid)?;
+    let folder = folder.to_str().ok_or(Code::Invalid)?;
     app.opener()
-        .open_path(directory, None::<&str>)
+        .open_path(folder, None::<&str>)
         .map_err(|_| Code::Native)
 }
 

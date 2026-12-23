@@ -6,6 +6,8 @@ pub const CHANNEL: &str = if cfg!(feature = "prod") {
     "dev"
 };
 pub const PORTABLE: bool = cfg!(feature = "portable");
+/// The Prod relay has not adopted the game context frames.
+pub const RELAY_KNOWS_GAME_CONTEXT: bool = !cfg!(feature = "prod");
 
 pub const RELAY_URL: Option<&str> = if cfg!(feature = "prod") {
     Some("wss://relay.fo76.chat")

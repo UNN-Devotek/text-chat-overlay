@@ -3,12 +3,16 @@ import type { Store } from '../ipc/store'
 import type { Measurement, Rect } from '../ipc/types'
 import { chatElement, visualRect } from './geometry'
 
+/** A hidden window draws no frames, and Rust shows the window only after the first measurement. */
+const HIDDEN_MS = 100
+
 export type Layer = 'popup' | 'menu' | 'picker'
 
 /** Reports the visible rectangles of the window and knows its open popups. */
 export function createSurface(store: Store) {
   const layers = new Map<HTMLElement, Layer>()
   let frame = 0
+  let fallback: ReturnType<typeof setTimeout>
   let sent = ''
   let stripHeight = Infinity
 
@@ -28,11 +32,17 @@ export function createSurface(store: Store) {
     return document.activeElement?.hasAttribute('data-composer') ? 'editor' : 'normal'
   }
 
-  function send() {
+  function cancel() {
+    cancelAnimationFrame(frame)
+    clearTimeout(fallback)
     frame = 0
+  }
+
+  function send() {
+    cancel()
     const chat = chatElement()
     const projection = store.get()
-    if (!chat || !projection || !innerWidth || !innerHeight) return
+    if (!chat || !projection) return
     const measurement: Measurement = {
       generation: projection.state.window.generation, width: innerWidth, height: innerHeight,
       regions: [chat, ...layers.keys()].map(clip).filter(rect => rect !== null), context: context(),
@@ -43,7 +53,11 @@ export function createSurface(store: Store) {
     store.call('layout', measurement).catch(() => { sent = '' })
   }
 
-  const request = () => { frame ||= requestAnimationFrame(send) }
+  const request = () => {
+    if (frame) return
+    frame = requestAnimationFrame(send)
+    fallback = setTimeout(send, HIDDEN_MS)
+  }
 
   return {
     request,
@@ -82,8 +96,7 @@ export function createSurface(store: Store) {
         removeEventListener('resize', request)
         document.removeEventListener('focusin', request)
         document.removeEventListener('focusout', request)
-        cancelAnimationFrame(frame)
-        frame = 0
+        cancel()
       }
     },
   }
