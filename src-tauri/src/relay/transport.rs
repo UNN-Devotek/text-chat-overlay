@@ -373,10 +373,10 @@ async fn receive(
 ) -> Result<Option<ServerFrame>, Failure> {
     match incoming.ok_or(Failure::Io)?.map_err(classify)? {
         Message::Text(text) => return Ok(codec::decode(&text)),
-        Message::Ping(_) => timeout(WRITE_TIMEOUT, socket.flush())
-            .await
-            .map_err(|_| Failure::Io)?
-            .map_err(classify)?,
+        // Frames behind the Ping can still wait to be read after the relay closed the connection.
+        Message::Ping(_) => {
+            let _ = timeout(WRITE_TIMEOUT, socket.flush()).await;
+        }
         Message::Close(frame) => {
             let _ = timeout(WRITE_TIMEOUT, socket.flush()).await;
             return Err(Failure::Remote(frame.map(|f| f.code.into())));

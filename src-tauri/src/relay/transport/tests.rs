@@ -5,6 +5,7 @@ use crate::{
     relay::wire::{AuthErrorCode, GameContext, OutgoingMessage},
 };
 use mock_relay::{Config, Message as MockMessage, MockRelay};
+use tokio::io::AsyncReadExt;
 use tokio_tungstenite::tungstenite::http::{Response, StatusCode};
 
 async fn next(rx: &mut mpsc::Receiver<Output>) -> Event {
@@ -156,6 +157,44 @@ async fn a_connection_that_stops_answering_ends_soon_after_a_message() {
     let ended = timeout(PING_TIMEOUT + Duration::from_secs(2), events.recv()).await;
     assert!(matches!(
         ended.unwrap().unwrap().event,
+        Event::Closed(Failure::Io)
+    ));
+}
+
+#[tokio::test]
+async fn frames_behind_a_ping_survive_the_end_of_the_connection() {
+    let (relay, _) = relay([127, 0, 0, 1]).await;
+    let mut observed = relay.observe();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = Some(format!("wss://{}", listener.local_addr().unwrap()));
+    let (hold, held) = oneshot::channel::<()>();
+    let upstream = relay.addr;
+    tokio::spawn(async move {
+        let (mut client, _) = listener.accept().await.unwrap();
+        let mut server = TcpStream::connect(upstream).await.unwrap();
+        tokio::select! {
+            _ = tokio::io::copy_bidirectional(&mut client, &mut server) => {}
+            _ = held => {}
+        }
+        let mut bytes = Vec::new();
+        let _ = timeout(Duration::from_millis(500), server.read_to_end(&mut bytes)).await;
+        // Without an await in between, the client finds the frames and the reset together.
+        client.set_zero_linger().unwrap();
+        assert_eq!(client.try_write(&bytes).unwrap(), bytes.len());
+    });
+    let (_handle, mut events) = authenticated(&relay, url).await;
+    let (id, _) = observed.recv().await.unwrap();
+    hold.send(()).unwrap();
+    sleep(Duration::from_millis(100)).await;
+    let renewal = r#"{"type":"newAuthToken","token":"next","expiresAt":1}"#;
+    assert!(relay.push(id, MockMessage::Ping(vec![].into())).await);
+    assert!(relay.push(id, MockMessage::text(renewal)).await);
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Frame(ServerFrame::NewAuthToken { .. })
+    ));
+    assert!(matches!(
+        next(&mut events).await,
         Event::Closed(Failure::Io)
     ));
 }
