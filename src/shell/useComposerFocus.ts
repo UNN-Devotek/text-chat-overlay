@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useStore } from '../ipc/store'
 
 const RETRY_MS = [0, 16, 50, 150, 300, 600]
+const RELOAD_MS = 800
 
 export const composerElement = () => document.querySelector<HTMLTextAreaElement>('textarea[data-composer]')
 
@@ -18,7 +19,10 @@ export function focusComposer(): boolean {
 export function useComposerFocus() {
   const store = useStore()
   useEffect(() => {
-    let timers: ReturnType<typeof setTimeout>[] = []
+    // A window that has the focus while its page starts has lost the focused input to a reload.
+    let timers = [setTimeout(() => {
+      if (document.hasFocus() && document.activeElement === document.body) attempt()
+    }, RELOAD_MS)]
     const cancel = () => {
       timers.forEach(clearTimeout)
       timers = []

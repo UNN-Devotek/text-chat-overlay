@@ -50,6 +50,7 @@ impl App {
                     let paths = app.path();
                     let (documents, local) =
                         (paths.document_dir().ok(), paths.local_data_dir().ok());
+                    let libraries = installations::steam_libraries(&roots.steam);
                     let fallback = if cfg!(windows) {
                         Fallback::Windows {
                             documents: documents.as_deref(),
@@ -57,7 +58,7 @@ impl App {
                         }
                     } else {
                         Fallback::Proton {
-                            libraries: &roots.steam,
+                            libraries: &libraries,
                         }
                     };
                     let found = bridge::discover(&installs, fallback);

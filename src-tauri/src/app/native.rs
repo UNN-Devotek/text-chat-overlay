@@ -23,6 +23,8 @@ pub(super) enum Event {
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     GestureEnded,
     Displays,
+    #[cfg_attr(windows, allow(dead_code))]
+    StackingFailed,
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     RegionEntered,
     RendererExited {

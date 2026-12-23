@@ -27,7 +27,7 @@ const MESSAGES: Record<Code, string | null> = {
   unconfigured: 'Dev backend not configured.',
   slowSignIn: 'Sign-in is taking longer than usual.',
   rateLimited: 'The relay is limiting connections. Trying again later.',
-  transport: 'Could not reach the relay. Trying again.',
+  transport: 'Could not reach the relay.',
   certificate: 'The relay certificate is not valid.',
   protocol: 'The relay sent an unexpected reply.',
   unsupportedMessage: 'The relay sent a message this version cannot show.',
@@ -62,11 +62,12 @@ const PHASES: Record<State['session']['phase'], string> = {
 }
 
 export function sessionText({ session, account }: Pick<State, 'session' | 'account'>): string {
+  const problem = session.problem && messageOf(session.problem)
+  if (problem) return problem
   const id = account.selected?.id
   if (id && session.phase === 'authenticating') return `Signing in as ${id}…`
   if (id && session.phase === 'connected') return `Connected as ${id}.`
-  const problem = session.phase === 'backoff' && session.problem && messageOf(session.problem)
-  return problem || PHASES[session.phase]
+  return PHASES[session.phase]
 }
 
 const ACCOUNT: Record<Exclude<State['account']['status'], 'ready'>, string> = {

@@ -8,9 +8,14 @@ impl Window {
             self.bounds.height.min(280)
         };
         let work = self.monitor.bounds(self.monitor.work);
+        let max_height = if self.mode == WindowMode::Collapsed {
+            self.strip
+        } else {
+            work.height
+        };
         e.push(Effect::Limits {
             min: (320.min(work.width), min_height.min(work.height)),
-            max: collapsed.then_some((self.bounds.width, work.height)),
+            max: collapsed.then_some((self.bounds.width, max_height)),
         })
     }
     pub(super) fn collapse(&mut self, now: Duration, height: u32, e: &mut Vec<Effect>) {

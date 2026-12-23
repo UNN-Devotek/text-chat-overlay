@@ -28,3 +28,6 @@ export function visualRect(element: Element) {
     right: (left + width) * factor, bottom: (top + height) * factor,
   }
 }
+
+export const isEditable = (element: Element | null) =>
+  element instanceof HTMLElement && (element.isContentEditable || element.matches('input, textarea, select'))

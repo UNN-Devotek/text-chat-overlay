@@ -56,7 +56,6 @@ pub enum Event {
     },
     Global,
     LastPublic,
-    JumpNext,
     Edit(DraftEdit),
     Submit(Submit),
     Completed {
@@ -181,6 +180,7 @@ impl Chat {
             view: self.view.clone(),
             dots: dots.into_iter().collect(),
             mentions,
+            jump: self.jump(),
             unread,
             queued: self.outbox.len(),
             revealed: self.revealed.iter().copied().collect(),
@@ -299,7 +299,6 @@ impl Chat {
             Event::Cycle { backward } => self.cycle(backward),
             Event::Global => self.select(self.fallback()),
             Event::LastPublic => self.select(self.public.clone()),
-            Event::JumpNext => self.jump_next(&mut effects),
             Event::Submit(input) => self.submit(time, input, &mut effects),
             Event::Completed { operation, result } => {
                 self.complete(time, operation, result, &mut effects)

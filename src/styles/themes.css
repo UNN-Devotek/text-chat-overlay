@@ -65,8 +65,8 @@ body::before {
 }
 
 :root[data-scanlines="off"] body::before,
-:root[data-collapsed="true"] body::before,
-:root[data-collapsed="true"] body::after {
+:root[data-collapse] body::before,
+:root[data-collapse] body::after {
   display: none;
 }
 

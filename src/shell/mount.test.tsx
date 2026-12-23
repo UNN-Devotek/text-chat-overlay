@@ -116,3 +116,31 @@ test('the expiry warning covers only the last five minutes', async () => {
     vi.useRealTimers()
   }
 })
+
+test('a connection problem stays visible and can be retried', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('session', { phase: 'stopped', problem: 'transport' }))
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(calls('account')).toEqual([{ kind: 'retry' }])
+  await act(async () => fake.set('session', { phase: 'connected', problem: null }))
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+})
+
+test('the menu offers Quit only without a tray', async () => {
+  const user = userEvent.setup()
+  const opener = screen.getByRole('button', { name: 'Overlay actions' })
+  await user.click(opener)
+  expect(screen.queryByRole('menuitem', { name: 'Quit' })).toBeNull()
+  await user.keyboard('{Escape}')
+  await act(async () => fake.set('window', { tray: false }))
+  await user.click(opener)
+  await user.click(screen.getByRole('menuitem', { name: 'Quit' }))
+  expect(calls('surface')).toEqual([{ kind: 'quit' }])
+})
+
+test('a change of manual click-through shows a notice', async () => {
+  await act(async () => fake.set('window', { pointer: 'manual' }))
+  expect(screen.getByText('Click-through on.')).toBeTruthy()
+  await act(async () => fake.set('window', { pointer: 'normal' }))
+  expect(screen.getByText('Click-through off.')).toBeTruthy()
+})

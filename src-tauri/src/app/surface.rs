@@ -1,21 +1,22 @@
 use std::time::Duration;
 
 use tauri::{LogicalSize, PhysicalPosition, PhysicalSize, Webview};
-use tauri_runtime::ResizeDirection;
 
 use super::{App, Event, native};
 use crate::{
     account, bridge, chat,
     desktop::notifications::Notice,
     ids::Id,
-    ipc::types::{Code, Edge, Gesture, GestureMode, UiAction},
+    ipc::types::{Code, Gesture, GestureMode, UiAction},
     lifecycle::{self, Effect as Life},
     platform::{DetectionError, GameSample, InputGrab, OverlayWindow, Owner, Target, WindowError},
     session, settings,
-    window::{self, Effect, Host, Status},
+    window::{self, Effect, Status},
 };
 
 const POLL: Duration = Duration::from_millis(50);
+/// The page reports the end of a captured gesture itself. A release without that report ends it later.
+const RELEASE_LIMIT: Duration = Duration::from_millis(500);
 /// Longer than each limit of the window reducer, which ends an activation first.
 const ACTIVATION_LIMIT: Duration = Duration::from_secs(4);
 
@@ -28,7 +29,8 @@ pub(super) struct Presentation {
     started: bool,
     /// The mode of the gesture that the current command began.
     pub(super) begun: Option<GestureMode>,
-    polls_gesture: bool,
+    /// When a released button ends the captured gesture.
+    gesture_until: Option<Duration>,
     activation: Option<Activation>,
     next_poll: Duration,
     elevated: bool,
@@ -45,7 +47,7 @@ struct Activation {
 
 impl Presentation {
     pub(super) fn deadline(&self) -> Option<Duration> {
-        (self.polls_gesture || self.activation.is_some()).then_some(self.next_poll)
+        (self.gesture_until.is_some() || self.activation.is_some()).then_some(self.next_poll)
     }
 }
 
@@ -238,7 +240,7 @@ impl App {
                     .and_then(|()| window.set_size(PhysicalSize::new(rect.width, rect.height)));
                 report(placed);
             }
-            Effect::Begin(edge, mode) => self.begin_gesture(edge, mode),
+            Effect::Begin(mode) => self.begin_gesture(mode),
             Effect::Persist(bounds) => {
                 self.event(Event::Settings(settings::Event::ExpandedBounds(bounds)));
             }
@@ -292,8 +294,12 @@ impl App {
                 self.presentation.activation = None;
             }
         }
-        if self.presentation.polls_gesture && self.surface.has_released_gesture() {
-            self.end_gesture();
+        if let Some(until) = &mut self.presentation.gesture_until {
+            if !self.surface.has_released_gesture() {
+                *until = now + RELEASE_LIMIT;
+            } else if *until <= now {
+                self.end_gesture();
+            }
         }
     }
 
@@ -319,30 +325,24 @@ impl App {
         }));
     }
 
-    fn begin_gesture(&mut self, edge: Edge, mode: GestureMode) {
+    fn begin_gesture(&mut self, mode: GestureMode) {
         self.presentation.begun = Some(mode);
-        if native::HOST == Host::Linux {
-            self.presentation.polls_gesture = true;
-            self.presentation.next_poll = self.now().mono + POLL;
-        }
         if mode == GestureMode::Captured {
+            let now = self.now().mono;
+            self.presentation.gesture_until = Some(now + RELEASE_LIMIT);
+            self.presentation.next_poll = now + POLL;
             return;
         }
-        let window = &self.surface.window;
-        let started = match direction(edge) {
-            Some(direction) => window.as_ref().window().start_resize_dragging(direction),
-            None => window.start_dragging(),
-        };
+        let started = self.surface.window.start_dragging();
         if started.is_err() {
             self.presentation.begun = None;
-            self.presentation.polls_gesture = false;
             self.window(window::Event::Gesture(Gesture::Cancel));
         }
         report(started);
     }
 
     fn end_gesture(&mut self) {
-        self.presentation.polls_gesture = false;
+        self.presentation.gesture_until = None;
         self.observe_placement();
         self.window(window::Event::Gesture(Gesture::End));
     }
@@ -373,6 +373,7 @@ impl App {
                 let monitors = self.surface.monitors();
                 self.window(window::Event::Monitors(monitors));
             }
+            native::Event::StackingFailed => self.show_notice(Notice::Stacking),
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
             native::Event::RendererExited { reloading } => {
                 log::error!("webview_failure");
@@ -415,20 +416,6 @@ impl App {
             desktop.update(&self.surface, self.presentation.elevated, hides_panels);
         }
     }
-}
-
-fn direction(edge: Edge) -> Option<ResizeDirection> {
-    Some(match edge {
-        Edge::Drag => return None,
-        Edge::N => ResizeDirection::North,
-        Edge::Ne => ResizeDirection::NorthEast,
-        Edge::E => ResizeDirection::East,
-        Edge::Se => ResizeDirection::SouthEast,
-        Edge::S => ResizeDirection::South,
-        Edge::Sw => ResizeDirection::SouthWest,
-        Edge::W => ResizeDirection::West,
-        Edge::Nw => ResizeDirection::NorthWest,
-    })
 }
 
 /// No event reports the end of each such change.

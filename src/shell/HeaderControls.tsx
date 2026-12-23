@@ -46,9 +46,10 @@ export function HeaderControls() {
   const { report } = useShell()
   const connected = useProjection(({ state }) => state.session.phase === 'connected')
   const queued = useProjection(({ state }) => state.chat.queued)
+  const tray = useProjection(({ state }) => state.window.tray)
   const arrow = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
-  const surface = (kind: 'hide' | 'minimize') => () => store.call('surface', { kind } satisfies SurfaceOp).catch(report)
+  const surface = (kind: 'hide' | 'minimize' | 'quit') => () => store.call('surface', { kind } satisfies SurfaceOp).catch(report)
   return (
     <div className="header-controls" data-no-drag="">
       {!connected && queued > 0 && <span className="queued">{queued} queued</span>}
@@ -67,6 +68,7 @@ export function HeaderControls() {
         ...(connected ? [] : [{ label: 'Refresh', run: () => void store.call('account', { kind: 'retry' }).catch(report) }]),
         { label: 'Settings', run: () => void store.call('panel', { kind: 'openSettings' }).catch(report) },
         { label: 'Minimize', run: () => void surface('minimize')() },
+        ...(tray ? [] : [{ label: 'Quit', run: () => void surface('quit')() }]),
       ]} />}
     </div>
   )

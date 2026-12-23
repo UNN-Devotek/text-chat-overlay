@@ -158,7 +158,7 @@ export const state: State = {
     ],
     dirty: false, problem: null,
   },
-  chat: { view: { kind: 'channel', id: 1 }, dots: [3], mentions: ['2'], unread: ['3'], queued: 0, revealed: [7] },
+  chat: { view: { kind: 'channel', id: 1 }, dots: [3], mentions: ['2'], jump: '2', unread: ['3'], queued: 0, revealed: [7] },
   bridge: { status: 'live', names: ['Player A', 'Player B'], count: 2, sendable: [4, 7] },
 }
 

@@ -49,6 +49,9 @@ fn live(message: IncomingMessage) -> Event {
 fn select(view: View) -> Event {
     Event::Navigate(Navigation::Select { view })
 }
+fn jump(key: Id) -> Event {
+    Event::Navigate(Navigation::Jump { key })
+}
 fn submit(c: &Chat, text: &str) -> Event {
     let view = c.view.clone();
     let route = c.resolve(view.clone(), text.into()).0.route;
@@ -122,6 +125,7 @@ fn attention_is_live_only_and_combined_preserves_dots() {
     for (t, ping) in [(1, true), (2, false), (4, true)] {
         let effects = c.handle(now(t), live(row.clone()));
         assert!(effects.iter().any(|e| matches!(e, Effect::AutoAppear)));
+        assert!(effects.iter().any(|e| matches!(e, Effect::Update(body) if matches!(**body,UpdateBody::Action{value:UiAction::Activity}))));
         assert_eq!(
             effects
                 .iter()
@@ -131,19 +135,19 @@ fn attention_is_live_only_and_combined_preserves_dots() {
     }
     c.handle(now(5), live(msg(Clan, "prefix")));
     assert_eq!(c.section().mentions.len(), 3);
-    let effects = c.handle(now(5), Event::JumpNext);
+    assert_eq!(c.section().jump, Some(Id(2)));
+    let effects = c.handle(now(5), jump(Id(2)));
     assert!(matches!(
         effects.last(),
         Some(Effect::Update(body)) if matches!(**body,UpdateBody::Action{value:UiAction::Center { key: Id(2) }})
     ));
     assert!(c.section().mentions.is_empty());
-    let more = c.handle(now(5), Event::JumpNext);
-    assert!(
-        matches!(more.last(),Some(Effect::Update(body)) if matches!(**body,UpdateBody::Action{value:UiAction::Center { key: Id(3) }}))
-    );
+    assert_eq!(c.section().jump, Some(Id(3)));
+    c.handle(now(5), jump(Id(3)));
+    assert_eq!(c.section().jump, Some(Id(4)));
     c.handle(now(6), Event::Global);
     c.handle(now(6), select(View::Channel { id: Trade }));
-    assert!(c.handle(now(6), Event::JumpNext).is_empty());
+    assert_eq!(c.section().jump, None);
     c.handle(now(6), Event::Global);
     assert!(c.section().mentions.is_empty());
     assert_eq!(c.section().dots, [Clan]);
@@ -377,7 +381,6 @@ fn layout_retains_dormant_slots_and_falls_back_to_parent() {
     layout.hidden.extend(c.tabs());
     c.handle(now(2), settings(layout));
     assert_eq!(c.view, View::Combined);
-    assert!(!c.in_view(&c.rows[0].row));
     c.handle(now(3), Event::Cycle { backward: true });
     assert_eq!(c.view, View::Inbox);
 }

@@ -140,7 +140,7 @@ impl Surface {
 pub(in crate::app) struct Desktop;
 
 impl Desktop {
-    pub(in crate::app) fn new(_: Session, _: &Surface, _: PathBuf) -> Self {
+    pub(in crate::app) fn new(_: Session, _: &Surface, _: PathBuf, _: &Poster) -> Self {
         Self
     }
 

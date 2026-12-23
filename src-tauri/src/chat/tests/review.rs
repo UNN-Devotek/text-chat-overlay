@@ -54,10 +54,9 @@ fn ignored_game_row_reveals_on_unignore_and_links_require_visible_row() {
     };
     layout.ignored_senders.insert("Peer".into());
     c.handle(now(0), settings(layout.clone()));
-    c.handle(
-        now(1),
-        connect(1, vec![msg(Server, "https://example.org/path")]),
-    );
+    let mut row = msg(Server, "https://example.org/path");
+    row.sender = "Pe\u{202e}er".into();
+    c.handle(now(1), connect(1, vec![row]));
     assert!(c.section().revealed.is_empty());
     assert_eq!(c.view, View::Channel { id: Global });
     assert_eq!(c.link(Id(1), 0), None);
@@ -94,9 +93,6 @@ fn display_strips_directional_controls_without_merging_identities() {
     assert!(matches!(c.draft(&view).route,Route::Message{peer:Some(peer),..} if peer==dm.sender));
     let mut layout = Layout::default();
     layout.ignored_senders.insert("Peer".into());
-    c.handle(now(2), settings(layout.clone()));
-    assert_eq!(c.sender(row.key), Some(dm.sender.as_str()));
-    layout.ignored_senders.insert(dm.sender);
     let effects = c.handle(now(3), settings(layout));
     assert!(c.rows().is_empty());
     assert!(effects.iter().any(|e|matches!(e,Effect::Update(body) if matches!(&**body,UpdateBody::Draft{value} if value.route==Route::Unavailable{reason:Code::NoReplyPeer}))));

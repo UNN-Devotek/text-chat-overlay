@@ -572,6 +572,7 @@ pub struct Chat {
     pub view: View,
     pub dots: Vec<Channel>,
     pub mentions: Vec<Id>,
+    pub jump: Option<Id>,
     pub unread: Vec<Id>,
     pub queued: u32,
     pub revealed: Vec<Channel>,
