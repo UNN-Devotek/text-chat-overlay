@@ -1,0 +1,164 @@
+use super::*;
+fn at(ms: u64) -> Now {
+    Now {
+        mono: Duration::from_millis(ms),
+        unix_ms: 0,
+    }
+}
+fn start(setup: bool) -> Event {
+    Event::Start {
+        setup,
+        credential: true,
+        tray: true,
+    }
+}
+fn game(on: bool) -> Event {
+    Event::Game(Ok(GameSample {
+        pids: if on { vec![1] } else { vec![] },
+        input_grab: None,
+    }))
+}
+fn visible(on: bool) -> Event {
+    Event::Window(Status {
+        visible: on,
+        ..Default::default()
+    })
+}
+#[test]
+fn presence_errors_break_streak_and_hidden_game_maintains_demand() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [
+        start(false),
+        game(true),
+        Event::Game(Err(DetectionError::Incomplete)),
+        game(true),
+    ] {
+        l.handle(at(0), event);
+        assert!(!l.running())
+    }
+    let effects = l.handle(at(0), game(true));
+    assert!(effects.contains(&Effect::SocketDemand(true)));
+    l.handle(at(1), visible(true));
+    l.handle(at(2), Event::Hide);
+    l.handle(at(2), visible(false));
+    l.handle(at(20002), Event::Deadline);
+    assert!(l.demand());
+    for _ in 0..2 {
+        l.handle(at(21000), game(false));
+        assert!(l.running())
+    }
+    assert!(
+        l.handle(at(22000), game(false))
+            .contains(&Effect::SocketDemand(false))
+    );
+    assert!(l.user_hidden());
+    l.handle(at(23000), game(true));
+    l.handle(at(24000), game(true));
+    assert!(!l.user_hidden());
+}
+#[test]
+fn grace_is_confirmed_and_never_extended() {
+    let mut l = Lifecycle::new(Host::Windows);
+    l.handle(at(0), start(false));
+    l.handle(at(0), Event::Focus);
+    assert!(!l.demand());
+    l.handle(at(0), visible(true));
+    l.handle(at(1), visible(false));
+    l.handle(at(10001), visible(false));
+    assert_eq!(l.next_deadline(), Some(at(20001).mono));
+    l.handle(at(20000), visible(true));
+    assert!(l.handle(at(20001), Event::Deadline).is_empty());
+    assert!(l.demand());
+    l.handle(at(21000), visible(false));
+    assert_eq!(
+        l.handle(at(41000), Event::Deadline),
+        [Effect::SocketDemand(false)]
+    );
+}
+#[test]
+fn linux_gate_requires_two_consecutive_misses_and_preserves_explicit_hide() {
+    let mut l = Lifecycle::new(Host::Linux);
+    let other = || Event::Foreground(Ok(Owner::Other));
+    for event in [
+        start(false),
+        Event::Detection(true),
+        game(true),
+        game(true),
+        visible(true),
+        Event::Foreground(Ok(Owner::Unidentified)),
+        Event::SharedOutput(Some(true)),
+        other(),
+        Event::Foreground(Err(WindowError::TimedOut)),
+        other(),
+    ] {
+        l.handle(at(0), event);
+    }
+    assert_eq!(l.intent(), Intent::Inactive);
+    assert!(
+        l.handle(at(1), other())
+            .contains(&Effect::Window(Window::Hide { explicit: false }))
+    );
+    l.handle(at(2), visible(false));
+    l.handle(at(3), Event::Hide);
+    l.handle(at(4), Event::Mention);
+    assert!(l.user_hidden());
+    l.handle(at(5), Event::Foreground(Ok(Owner::Game)));
+    assert_eq!(l.intent(), Intent::Hidden);
+    assert_eq!(
+        l.handle(at(6), Event::Mention),
+        [Effect::Window(Window::Show(Show::Passive))]
+    );
+    assert!(!l.user_hidden());
+}
+#[test]
+fn setup_handoff_throttles_denials_but_allows_direct_recovery() {
+    let mut l = Lifecycle::new(Host::Windows);
+    l.handle(at(0), Event::SecondLaunch);
+    assert!(
+        l.handle(at(0), start(true))
+            .contains(&Effect::Window(Window::Show(Show::Active)))
+    );
+    l.handle(at(0), visible(true));
+    l.handle(at(0), Event::Setup(false));
+    assert_eq!(l.intent(), Intent::Hidden);
+    assert!(!l.user_hidden());
+    l.handle(at(0), visible(false));
+    assert_eq!(l.handle(at(0), Event::TrayShow), [Effect::GameRequired]);
+    assert!(l.handle(at(7999), Event::TrayShow).is_empty());
+    assert_eq!(
+        l.handle(at(8000), Event::Focus),
+        [Effect::Window(Window::Show(Show::Composer))]
+    );
+    l.handle(at(8001), visible(true));
+    l.handle(at(8002), game(false));
+    assert_eq!(l.intent(), Intent::Active);
+}
+#[test]
+fn stale_windows_foreground_releases_keys_without_hiding() {
+    let mut l = Lifecycle::new(Host::Windows);
+    l.handle(at(0), start(false));
+    l.handle(at(0), Event::Focus);
+    l.handle(at(0), Event::Foreground(Ok(Owner::Game)));
+    l.handle(at(3999), Event::Foreground(Err(WindowError::Denied)));
+    assert_eq!(l.shortcuts(), Shortcuts::Game);
+    l.handle(at(4000), Event::Deadline);
+    assert_eq!(l.shortcuts(), Shortcuts::Off);
+    assert_eq!(l.intent(), Intent::Active);
+    l.handle(at(4001), Event::TrayAvailable(false));
+    assert_eq!(l.shortcuts(), Shortcuts::Summon);
+}
+#[test]
+fn quit_during_grace_is_terminal() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [start(true), visible(true), visible(false)] {
+        l.handle(at(0), event);
+    }
+    let effects = l.handle(at(1), Event::Quit);
+    assert_eq!(effects.first(), Some(&Effect::SaveExpandedAndFlush));
+    assert_eq!(effects.last(), Some(&Effect::DisposeTray));
+    assert!(effects.contains(&Effect::SocketDemand(false)));
+    assert_eq!(l.next_deadline(), None);
+    for event in [game(true), Event::Deadline, Event::Quit] {
+        assert!(l.handle(at(30000), event).is_empty())
+    }
+}
