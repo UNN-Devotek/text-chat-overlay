@@ -1,7 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    time::Instant,
 };
 
 use tauri::{UserAttentionType, Webview, WebviewWindow};
@@ -43,10 +42,8 @@ pub enum OverlayEvent {
     DisplaysChanged,
     /// The pointer entered an input region.
     RegionEntered,
-    /// Reset temporary constraints if the page reloads.
-    RendererExited {
-        reloading: bool,
-    },
+    /// The page is gone until a reload.
+    RendererExited,
     /// The webview cannot recover in this window.
     BrowserExited,
 }
@@ -58,7 +55,6 @@ pub(super) struct State {
     pub(super) window: WebviewWindow,
     pub(super) hwnd: HWND,
     pub(super) passive: Cell<bool>,
-    pub(super) last_reload: Cell<Option<Instant>>,
     moving: Cell<bool>,
     topmost: Cell<bool>,
     focusable: Cell<bool>,
@@ -86,7 +82,6 @@ impl WindowsOverlay {
             window,
             hwnd,
             passive: Cell::new(false),
-            last_reload: Cell::new(None),
             moving: Cell::new(false),
             topmost: Cell::new(false),
             focusable: Cell::new(true),
@@ -114,6 +109,14 @@ impl WindowsOverlay {
 
     pub fn displays(&self) -> Result<Vec<Display>, WindowError> {
         geometry::displays(&self.0.window)
+    }
+
+    /// Changes the window without giving it focus.
+    pub fn change(
+        &self,
+        change: impl FnOnce(&WebviewWindow) -> tauri::Result<()>,
+    ) -> Result<(), WindowError> {
+        self.0.change(change)
     }
 }
 

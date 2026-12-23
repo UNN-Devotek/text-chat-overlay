@@ -79,7 +79,8 @@ impl App {
 
     pub(super) fn needs_setup(&self) -> bool {
         let setup = &self.settings.settings().setup;
-        !setup.onboarded || setup.signed_out
+        // Without a usable settings file no choice of the setup can be stored.
+        !self.settings.is_blocked() && (!setup.onboarded || setup.signed_out)
     }
 
     /// The shortcut manager already uses a binding that it committed.
@@ -113,7 +114,10 @@ impl App {
     }
 
     pub(super) fn save_expanded_bounds(&mut self) {
-        let bounds = self.window.expanded_bounds();
+        self.store_bounds(self.window.expanded_bounds());
+    }
+
+    pub(super) fn store_bounds(&mut self, bounds: settings::model::Bounds) {
         self.event(Event::Settings(settings::Event::ExpandedBounds(bounds)));
     }
 

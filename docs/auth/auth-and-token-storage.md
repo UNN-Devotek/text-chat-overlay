@@ -183,6 +183,7 @@ Grant the single [overlay window](../overlay/window-and-rendering.md) and its we
 | Late renewal after account switch | Account generation checks prevent stale callbacks from writing another account's token. |
 | Interrupted or concurrent save | Staging avoids truncating the live file. A mod edit between the last comparison and the rename can still be lost. |
 | Forged or intercepted browser return | Loopback address only, one accepted request, random `state` and PKCE. A code without the verifier is useless. |
+| Sign-in address in process arguments | Accepted risk. The browser starts with the address, and other users of the same Linux computer can read process arguments. It holds the `state` and the PKCE challenge, but no code, verifier or token. |
 | Credential theft | Accepted risk for programs of the same user, which can read `credential.dat` and the plaintext mod file. File permissions protect against other users. On Windows a copied `credential.dat` is useless for another user or computer. |
 
 ## Open questions

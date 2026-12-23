@@ -76,7 +76,7 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 | Linux | Verify RGBA visual and app-paintable GTK 3 parent before realization, composition and transparent WebKitGTK 4.1 background. | An opaque page masks the background. Without composition use a normal opaque window. |
 | NVIDIA or blank Linux surface | Under XWayland with the NVIDIA driver (`/proc/driver/nvidia/version` exists) default to WEBKIT_DMABUF_RENDERER_FORCE_SHM=1, because WebKitGTK cannot create GBM buffers there. Compare this with separate runs of WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1 and no switch. Also test both disable switches together. | Issue 14924 reports lost transparency or ghosting with DMA-BUF disabled. Limit switches to the overlay before GTK startup. Preserve user overrides. |
 
-Reload once when the render process ends. Do not reload again within 5 s. On XWayland, enable discrete scroll events and disable smooth ones on the webview’s GDK window. The first smooth step can read zero.
+Reload when the render process ends. Wait until 5 s after the previous reload. On XWayland, enable discrete scroll events and disable smooth ones on the webview’s GDK window. The first smooth step can read zero.
 
 Full fade must include portals and pseudo-elements through body opacity. Transparent pixels do not determine input routing.
 
@@ -215,7 +215,7 @@ Report fo76-running, no-protontricks, no-prefix, error or applied. If the second
 
 Persist desktop logical bounds. Use physical monitor rectangles for selection and monitor-relative offsets for conversion. Never scale a global desktop origin by a single factor. Keep fractional accumulated deltas until rounding the final rectangle.
 
-On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. For 500 ms after an owned write or after the window appears, ignore ordinary bounds that differ from the requested ones, then read the bounds once. Do not read the bounds of a hidden window. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. Invalidate old input regions.
+On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. For 500 ms after an owned write or after the window appears, ignore ordinary bounds that differ from the requested ones, then read the bounds once. Do not read the bounds of a hidden window. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. If it cannot hold the ordinary bounds, keep the saved ones until the player moves or resizes the window, and restore them when their display returns. During a native drag, apply a display change at its end. Invalidate old input regions.
 
 Drag only from the shell bar, designated chat drag areas and settings or onboarding headers. Exclude controls, editable content, no-drag regions, resize handles and backdrop surfaces. Expand a collapsed strip before anchoring. During resize hold the opposite edges fixed until clamping. End on release, cancel, lost capture or blur.
 

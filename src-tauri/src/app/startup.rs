@@ -208,9 +208,10 @@ fn is_own_page(url: &tauri::Url) -> bool {
     match (url.scheme(), url.host_str()) {
         ("about", _) => url.path() == "blank" || url.path() == "srcdoc",
         ("tauri", Some("localhost")) => true,
-        ("http" | "https", Some("tauri.localhost")) => cfg!(windows),
-        ("http" | "https", Some(host)) => {
-            cfg!(windows) && is_isolation(host) && host.ends_with(".localhost")
+        ("http", Some(host)) => {
+            let is_own =
+                host == "tauri.localhost" || is_isolation(host) && host.ends_with(".localhost");
+            cfg!(windows) && url.port().is_none() && is_own
         }
         (scheme, Some("localhost")) => is_isolation(scheme),
         _ => false,
@@ -242,6 +243,9 @@ mod tests {
         for address in [
             "https://example.org/",
             "https://isolation-0a1b.localhost.example.org/",
+            "https://tauri.localhost/",
+            "http://tauri.localhost:8080/",
+            "http://isolation-0a1b.localhost:8080/",
             "tauri://example.org/",
             "file:///etc/hosts",
             "javascript:alert(1)",

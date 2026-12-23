@@ -113,6 +113,17 @@ fn history_is_arrival_ordered_and_live_duplicates_survive() {
 }
 
 #[test]
+fn long_messages_leave_the_feed_before_the_row_limit() {
+    let mut c = account();
+    let long = "x".repeat(4 * 1024 * 1024 - 1);
+    let batch = (0..5).map(|i| msg(Global, &format!("{i}{long}")));
+    c.handle(now(0), connect(1, batch.collect()));
+    assert_eq!(c.rows.len(), 4);
+    c.handle(now(1), live(msg(Global, "short")));
+    assert_eq!(c.rows.front().unwrap().row.key, Id(3));
+}
+
+#[test]
 fn attention_is_live_only_and_combined_preserves_dots() {
     let mut c = account();
     c.handle(now(0), settings(Layout::default()));

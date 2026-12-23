@@ -5,7 +5,7 @@ use crate::{
     relay::wire::{AuthErrorCode, GameContext, OutgoingMessage},
 };
 use mock_relay::{Config, Message as MockMessage, MockRelay};
-use tokio_tungstenite::tungstenite::http::StatusCode;
+use tokio_tungstenite::tungstenite::http::{Response, StatusCode};
 
 async fn next(rx: &mut mpsc::Receiver<Output>) -> Event {
     let output = timeout(Duration::from_secs(4), rx.recv())
@@ -157,6 +157,22 @@ async fn a_connection_that_stops_answering_ends_soon_after_a_message() {
         ended.unwrap().unwrap().event,
         Event::Closed(Failure::Io)
     ));
+}
+
+#[test]
+fn a_relay_cannot_stop_retries_for_more_than_an_hour() {
+    let response = Response::builder()
+        .status(StatusCode::TOO_MANY_REQUESTS)
+        .header("retry-after", "999999")
+        .body(None)
+        .unwrap();
+    assert_eq!(
+        classify(Error::Http(Box::new(response))),
+        Failure::Http {
+            status: 429,
+            retry_after: Some(Duration::from_secs(3600))
+        }
+    );
 }
 
 #[test]

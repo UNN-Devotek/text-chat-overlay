@@ -3,9 +3,10 @@ import { oneLine } from './text'
 
 const DIRECTIONAL = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
 
-/** A peer keeps the directional controls that Rust removes from the sender. */
-export const isOwnWhisper = ({ sender, peer }: Row) =>
-  peer !== null && sender !== peer.replace(DIRECTIONAL, '')
+/** A peer keeps the directional controls that Rust removes from the sender. Replies need them. */
+export const visibleName = (peer: string) => peer.replace(DIRECTIONAL, '')
+
+export const isOwnWhisper = ({ sender, peer }: Row) => peer !== null && sender !== visibleName(peer)
 
 export type Thread = { peer: string, last: Row, unread: number, preview: string }
 
@@ -17,7 +18,7 @@ export function threads(rows: Row[], unread: Id[]): Thread[] {
     if (row.channel !== 8 || !row.peer) continue
     const { peer } = row
     const count = (byPeer.get(peer)?.unread ?? 0) + (keys.has(row.key) ? 1 : 0)
-    const preview = `${isOwnWhisper(row) ? 'You' : peer}: ${oneLine(row)}`
+    const preview = `${isOwnWhisper(row) ? 'You' : visibleName(peer)}: ${oneLine(row)}`
     byPeer.delete(peer)
     byPeer.set(peer, { peer, last: row, unread: count, preview })
   }
@@ -31,5 +32,5 @@ export function searchThreads(all: Thread[], rows: Row[], query: string): Thread
   const matches = new Set(rows
     .filter(row => row.channel === 8 && oneLine(row).toLowerCase().includes(wanted)).map(row => row.peer))
   return all.filter(({ peer, preview }) =>
-    matches.has(peer) || peer.toLowerCase().includes(wanted) || preview.toLowerCase().includes(wanted))
+    matches.has(peer) || visibleName(peer).toLowerCase().includes(wanted) || preview.toLowerCase().includes(wanted))
 }

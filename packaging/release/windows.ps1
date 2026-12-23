@@ -38,11 +38,15 @@ function Test-Launch($Path, $Root) {
     if (Test-Path $log) { Remove-Item -LiteralPath $log }
     $app = Start-Process $Path -WorkingDirectory (Split-Path $Path) -PassThru
     try {
-        Start-Sleep 15
-        $lines = Get-Content -Raw -LiteralPath $log
+        $deadline = (Get-Date).AddSeconds(60)
+        do {
+            Start-Sleep 1
+            $lines = if (Test-Path $log) { Get-Content -Raw -LiteralPath $log }
+        } until ($app.HasExited -or $lines -match " page ready $logged windows" -or (Get-Date) -gt $deadline)
+        $app.Refresh()
         if ($app.HasExited -or !$app.Responding -or $lines -match ' ERROR |panic|fatal' -or
             $lines -notmatch " started $logged windows" -or $lines -notmatch " page ready $logged windows") {
-            throw "Startup failed: $Path"
+            throw "Startup failed: $Path (exited: $($app.HasExited), responding: $($app.Responding))`n$lines"
         }
         Write-Output "Verified started and page ready in $log"
     } finally {

@@ -20,6 +20,8 @@ pub use events::{Effect, Event, Host, Show, Status};
 
 /// How long the window system may report steps of a placement.
 const SETTLE: Duration = Duration::from_millis(500);
+/// A page that keeps crashing loads again only after this time.
+const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
 struct Motion {
     start: Duration,
@@ -55,6 +57,8 @@ pub struct Window {
     observed: Option<PhysicalRect>,
     settling: Option<(PhysicalRect, Duration)>,
     saved: Bounds,
+    /// The ordinary bounds and their monitor while the present displays cannot hold them.
+    home: Option<(Bounds, Monitor)>,
     modal_restore: Option<Bounds>,
     temporary: bool,
     status: Status,
@@ -85,6 +89,8 @@ pub struct Window {
     motion: Option<Motion>,
     repair: Option<Duration>,
     transition_at: Duration,
+    reload: Option<Duration>,
+    reloaded: Option<Duration>,
     shutdown: bool,
 }
 impl Window {
@@ -106,6 +112,7 @@ impl Window {
             observed: None,
             settling: None,
             saved: bounds,
+            home: None,
             modal_restore: None,
             temporary: false,
             status: Status::default(),
@@ -136,6 +143,8 @@ impl Window {
             motion: None,
             repair: None,
             transition_at: Duration::ZERO,
+            reload: None,
+            reloaded: None,
             shutdown: false,
         })
     }
@@ -149,8 +158,13 @@ impl Window {
     fn client(&self) -> PhysicalRect {
         self.observed.unwrap_or_else(|| self.placement())
     }
-    pub fn expanded_bounds(&self) -> Bounds {
+    /// The ordinary bounds on the present displays.
+    pub fn current_bounds(&self) -> Bounds {
         self.saved
+    }
+    /// The ordinary bounds to keep, also while their display is absent.
+    pub fn expanded_bounds(&self) -> Bounds {
+        self.home.map_or(self.saved, |(bounds, _)| bounds)
     }
     pub fn projection(&self, tray: bool) -> types::Window {
         types::Window {
@@ -163,7 +177,7 @@ impl Window {
             generation: self.generation,
             collapse_generation: self.collapse,
             tray,
-            bounds: self.bounds,
+            bounds: self.saved,
         }
     }
     pub fn initial_effects(&self) -> Vec<Effect> {
@@ -184,6 +198,7 @@ impl Window {
             self.repair,
             self.settling.map(|(_, until)| until),
             self.save,
+            self.reload,
             self.size.as_ref().and_then(|s| s.at),
         ]
         .into_iter()
@@ -287,16 +302,7 @@ impl Window {
             } => self.observe(now, rect, maximized_or_snapped, e),
             Readback { generation, rect } => self.readback(generation, rect, e),
             Monitors(ms) if !ms.is_empty() && ms.iter().all(Monitor::valid) => {
-                let current = self.monitor.physical_bounds(self.saved);
-                self.monitors = ms;
-                let dest = geometry::nearest(&self.monitors, current.x, current.y, true);
-                let pos = dest.bounds(current);
-                self.saved.x = pos.x;
-                self.saved.y = pos.y;
-                self.restore_on(now, self.saved, dest, e);
-                if self.panel != types::Panel::None {
-                    self.grow(e)
-                }
+                self.displays(now, ms, e)
             }
             Monitors(_) => {}
             Probe => self.refresh_output(e),
@@ -320,7 +326,7 @@ impl Window {
                     self.expand(now, true, e)
                 }
             }
-            Reload => {
+            RendererExited => {
                 self.cancel();
                 self.ready = false;
                 self.context(types::InputContext::Normal, e);
@@ -331,6 +337,9 @@ impl Window {
                 self.applied = None;
                 self.pending = None;
                 self.invalidate(e);
+                let last = self.reloaded.map_or(now, |last| last + RELOAD_PAUSE);
+                self.reload = Some(last.max(now));
+                self.reload(now, e);
             }
             Deadline => self.deadline(now, e),
             Shutdown => {
@@ -370,7 +379,15 @@ impl Window {
             self.save = None;
             e.push(Effect::Persist(self.saved))
         }
+        self.reload(now, e);
         self.animate(now, e)
+    }
+    fn reload(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        if self.reload.is_some_and(|t| t <= now) {
+            self.reload = None;
+            self.reloaded = Some(now);
+            e.push(Effect::Reload)
+        }
     }
     fn set_shared(&mut self, value: Option<bool>, e: &mut Vec<Effect>) {
         if self.shared != value {

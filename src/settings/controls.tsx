@@ -364,22 +364,29 @@ export function ChipInput({
   label,
   placeholder,
   values,
+  minLength,
   caseInsensitive,
   onChange,
 }: {
   label: string
   placeholder: string
   values: string[]
+  minLength: number
   caseInsensitive?: boolean
   onChange: (next: string[]) => void
 }) {
   const [draft, setDraft] = useState('')
+  const [tooShort, setTooShort] = useState(false)
   const id = useId()
 
   function addDraft(): boolean {
     const trimmed = draft.trim()
     if (!trimmed) {
       setDraft('')
+      return false
+    }
+    if ([...trimmed].length < minLength) {
+      setTooShort(true)
       return false
     }
     const exists = values.some(item =>
@@ -414,7 +421,10 @@ export function ChipInput({
           className="tco-chipinput"
           value={draft}
           placeholder={placeholder}
-          onChange={e => setDraft(e.target.value)}
+          onChange={e => {
+            setDraft(e.target.value)
+            setTooShort(false)
+          }}
           onKeyDown={e => {
             if (e.key === 'Enter' || e.key === 'Tab') {
               if (draft.trim()) {
@@ -427,6 +437,7 @@ export function ChipInput({
           }}
         />
       </div>
+      {tooShort && <div className="tco-inline-err" role="alert">Use at least {minLength} characters.</div>}
     </div>
   )
 }

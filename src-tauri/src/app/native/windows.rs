@@ -74,9 +74,7 @@ impl Surface {
                     OverlayEvent::GestureEnded => Event::GestureEnded,
                     OverlayEvent::DisplaysChanged => Event::Displays,
                     OverlayEvent::RegionEntered => Event::RegionEntered,
-                    OverlayEvent::RendererExited { reloading } => {
-                        Event::RendererExited { reloading }
-                    }
+                    OverlayEvent::RendererExited => Event::RendererExited,
                     OverlayEvent::BrowserExited => Event::BrowserExited,
                 }
                 .into(),
@@ -87,6 +85,13 @@ impl Surface {
             overlay,
             foreground: WindowsForeground::default(),
         })
+    }
+
+    pub(in crate::app) fn arrange(
+        &self,
+        change: impl FnOnce(&WebviewWindow) -> tauri::Result<()>,
+    ) -> Result<(), WindowError> {
+        self.overlay.change(change)
     }
 
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {

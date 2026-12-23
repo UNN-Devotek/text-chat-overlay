@@ -18,6 +18,7 @@ import { MessageMenu, type MenuTarget } from './MessageMenu'
 import { playPings } from './sound'
 import { SubTabs } from './SubTabs'
 import { useNavigation, useView, type Navigate } from './useNavigation'
+import { visibleName } from './whispers'
 
 function JumpToMention({ navigate }: { navigate: Navigate }) {
   const target = useProjection(({ state }) => state.chat.jump)
@@ -65,7 +66,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
           {view.kind === 'whisper' && (
             <header className="conversation">
               <button type="button" onClick={() => navigate.select({ kind: 'inbox' })}>&lt; BACK TO INBOX</button>
-              <b>{view.peer}</b>
+              <b>{visibleName(view.peer)}</b>
             </header>
           )}
           <Feed key={`${generation} ${JSON.stringify(view)}`} view={view} actions={actions} center={center} onCentered={() => setCenter(null)} />
