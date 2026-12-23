@@ -2,6 +2,7 @@
 pub enum Notice {
     Setup { running: bool },
     Cursor,
+    GameRequired,
 }
 
 impl Notice {
@@ -13,19 +14,26 @@ impl Notice {
             Self::Setup { running: false } => {
                 "Launch Fallout 76 and the chat overlay will appear automatically."
             }
+            Self::GameRequired => "Launch Fallout 76 to open the overlay.",
             Self::Cursor => {
                 "Select Fix FO76 cursor lock (Wayland) in the tray menu to fix mouse capture."
             }
         }
     }
 
+    #[cfg(any(feature = "desktop", test))]
+    fn identity(self) -> (i32, &'static str) {
+        match self {
+            Self::Setup { .. } => (1, "Setup complete"),
+            Self::Cursor => (2, "Fallout 76 cursor lock"),
+            Self::GameRequired => (3, "Game required"),
+        }
+    }
+
     #[cfg(feature = "desktop")]
     pub fn show(self, app: &tauri::AppHandle) -> Result<(), crate::ipc::types::Code> {
         use tauri_plugin_notification::NotificationExt;
-        let (id, title) = match self {
-            Self::Setup { .. } => (1, "Setup complete"),
-            Self::Cursor => (2, "Fallout 76 cursor lock"),
-        };
+        let (id, title) = self.identity();
         let notice = app.notification().builder();
         #[cfg(target_os = "linux")]
         let notice = match &app.config().main_binary_name {
@@ -41,12 +49,21 @@ impl Notice {
     }
 }
 
+#[cfg(any(feature = "desktop", test))]
+fn click_action(id: i32) -> Option<super::tray::Action> {
+    use super::tray::Action;
+    match id {
+        1 => Some(Action::Focus),
+        2 => Some(Action::CursorFix),
+        _ => None,
+    }
+}
+
 #[cfg(feature = "desktop")]
 pub fn listen(
     app: &tauri::AppHandle,
     dispatch: super::tray::Dispatch,
 ) -> Result<(), crate::ipc::types::Code> {
-    use super::tray::Action;
     use tauri_plugin_notification::NotificationExt;
     let handle = app.clone();
     app.notification()
@@ -54,10 +71,8 @@ pub fn listen(
             if event.action_id() != "tap" {
                 return;
             }
-            let action = match event.notification().map(|n| n.id()) {
-                Some(1) => Action::Focus,
-                Some(2) => Action::CursorFix,
-                _ => return,
+            let Some(action) = event.notification().and_then(|n| click_action(n.id())) else {
+                return;
             };
             let dispatch = dispatch.clone();
             if handle.run_on_main_thread(move || dispatch(action)).is_err() {
@@ -65,4 +80,12 @@ pub fn listen(
             }
         })
         .map_err(|_| crate::ipc::types::Code::Native)
+}
+
+#[cfg(test)]
+#[test]
+fn game_required_has_no_activation() {
+    let notice = Notice::GameRequired;
+    assert_eq!(notice.body(), "Launch Fallout 76 to open the overlay.");
+    assert_eq!(click_action(notice.identity().0), None);
 }
