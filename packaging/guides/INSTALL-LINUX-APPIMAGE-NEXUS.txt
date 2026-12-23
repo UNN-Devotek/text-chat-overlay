@@ -4,7 +4,7 @@ Use Manual Download on Nexus Mods and extract the ZIP.
 
 AppImage
 Save the AppImage in a permanent folder. In Properties > Permissions,
-allow execution and double-click it. Without FUSE 2, run it in a terminal
+allow execution and double-click it. Without FUSE, run it in a terminal
 with --appimage-extract-and-run after the filename.
 Quit from the tray and replace the file to update or delete it to remove.
 For the command-line installation, use uninstall.sh instead.

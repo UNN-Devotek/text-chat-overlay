@@ -30,7 +30,7 @@ case $desktop in
     *) compositor=$desktop ;;
 esac
 fuse=no
-if PATH=$PATH:/sbin:/usr/sbin ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2 '; then fuse=yes; fi
+if [ -c /dev/fuse ] && { command -v fusermount3 || command -v fusermount; } >/dev/null; then fuse=yes; fi
 if [ "$format" = auto ]; then
     format=appimage
     if [ "$deb" = yes ] && [ -t 0 ]; then
@@ -47,7 +47,7 @@ case $format in
     appimage) ;;
     *) die 'Expected auto, deb or appimage.' ;;
 esac
-echo "distribution=${ID:-unknown} manager=$manager compositor=$compositor session=${XDG_SESSION_TYPE:-unknown} fuse2=$fuse format=$format"
+echo "distribution=${ID:-unknown} manager=$manager compositor=$compositor session=${XDG_SESSION_TYPE:-unknown} fuse=$fuse format=$format"
 extra=
 if [ "$format" = appimage ] && [ "$fuse" = no ]; then extra=' --appimage-extract-and-run'; echo "$extra"; fi
 [ "$plan" = no ] || exit 0

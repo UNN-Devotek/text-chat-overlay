@@ -115,8 +115,8 @@ Check the AppImage for bundled libraries and unresolved host dependencies on a c
 
 On Steam Deck use the native AppImage in Desktop Mode. It has no [test system](../plan/implementation-plan.md#test-systems). [Steam Deck game mode and nested Gamescope sessions are unsupported](../overlay/window-and-rendering.md#linux-desktops). Do not require changes to the system image.
 
-- Preserve `--print-plan` without download and `--format auto|appimage|deb`. Detect distribution, package manager, compositor, session and FUSE 2. Default to auto.
-- Prefer AppImage. Without libfuse.so.2, use `--appimage-extract-and-run`. On Debian-family hosts with apt-get and a terminal, auto offers deb first with default yes. Declining or lacking a terminal selects extraction. Explicit deb requires Debian-family apt and visible privilege handling.
+- Preserve `--print-plan` without download and `--format auto|appimage|deb`. Detect distribution, package manager, compositor, session and FUSE. Default to auto.
+- Prefer AppImage. The AppImage runtime includes libfuse and needs `/dev/fuse` and a `fusermount3` or `fusermount` program. Without them, use `--appimage-extract-and-run`. On Debian-family hosts with apt-get and a terminal, auto offers deb first with default yes. Declining or lacking a terminal selects AppImage. Explicit deb requires Debian-family apt and visible privilege handling.
 - For AppImage, install `$XDG_DATA_HOME/TextChatOverlay/Text Chat Overlay.AppImage` and sibling `.tco-version`. Default data home to `~/.local/share`. Maintain `text-chat-overlay.desktop`, `text-chat-overlay.png`, guide and optional KWin rule. Preserve user rules. Remove only owned groups with KWin 5 or 6 tools.
 - Both scripts must resolve the current version from a static HTTPS release index, verify SHA-256 before execution and check Windows signatures. Prompt for reinstall when current and cancel without an answer. Stop only the owned app before replacement. Use a staged download and retain the prior working file on failure. Update the marker after success.
 
