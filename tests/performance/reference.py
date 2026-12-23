@@ -33,10 +33,12 @@ def fetch(path):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--fetch', type=Path)
+    parser.add_argument('--output', type=Path)
     for kind in ('setup', 'portable', 'appimage', 'deb'):
         parser.add_argument('--' + kind, type=Path)
     args = vars(parser.parse_args())
     source = args.pop('fetch')
+    output = args.pop('output')
     if source:
         fetch(source)
     inventory = {}
@@ -44,4 +46,8 @@ if __name__ == '__main__':
         if path:
             with path.open('rb') as stream:
                 inventory[kind] = dict(bytes=path.stat().st_size, sha256=digest(stream))
-    print(json.dumps(inventory, indent=2))
+    text = json.dumps(inventory, indent=2)
+    if output:
+        output.write_text(text, encoding='utf-8')
+    else:
+        print(text)

@@ -42,17 +42,49 @@ class Windows:
         finally:
             kernel.CloseHandle(snapshot)
 
-    def read(self, pid):
-        handle = w.HANDLE(kernel.OpenProcess(0x410, False, pid))
-        check(handle)
-        try:
-            start, end, system, user = (c.c_ulonglong() for _ in range(4))
-            check(kernel.GetProcessTimes(handle, c.byref(start), c.byref(end),
-                                         c.byref(system), c.byref(user)))
-            memory = Memory(c.sizeof(Memory))
-            check(psapi.GetProcessMemoryInfo(handle, c.byref(memory), memory.size))
-            wall = (start.value - 116444736000000000) / 10000
-            return (self.snapshot[pid], start.value, wall, (system.value + user.value) / 1e7,
-                    dict(private=memory.private, working=memory.working))
-        finally:
-            kernel.CloseHandle(handle)
+    def __init__(self):
+        self.handles = {}
+        self.finished = 0
+
+    def read(self, pid, memory, earliest):
+        handle = self.handles.get(pid)
+        if not handle:
+            handle = w.HANDLE(kernel.OpenProcess(0x410, False, pid))
+            check(handle)
+            self.handles[pid] = handle
+        start, end, cpu = times(handle)
+        if start < earliest:
+            self.close(pid, 0)
+            raise ProcessLookupError
+        if end:
+            self.close(pid, cpu)
+            raise ProcessLookupError
+        counters = {}
+        if memory:
+            info = Memory(c.sizeof(Memory))
+            if not psapi.GetProcessMemoryInfo(handle, c.byref(info), info.size):
+                error = c.WinError(c.get_last_error())
+                _, end, cpu = times(handle)
+                if not end:
+                    raise error
+                self.close(pid, cpu)
+                raise ProcessLookupError
+            counters = dict(private=info.private, working=info.working)
+        return self.snapshot[pid], start, (start - 116444736000000000) / 10000, cpu, counters
+
+    def close(self, pid, cpu):
+        self.finished += cpu
+        check(kernel.CloseHandle(self.handles.pop(pid)))
+
+    def retire(self, live):
+        for pid in self.handles.keys() - live.keys():
+            _, end, cpu = times(self.handles[pid])
+            self.close(pid, cpu if end else 0)
+        return self.finished
+
+
+def times(handle):
+    start, end, system, user = (c.c_ulonglong() for _ in range(4))
+    check(kernel.GetProcessTimes(handle, c.byref(start), c.byref(end),
+                                 c.byref(system), c.byref(user)))
+    return start.value, end.value, (system.value + user.value) / 1e7
