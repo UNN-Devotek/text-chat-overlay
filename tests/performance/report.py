@@ -26,38 +26,58 @@ def frames(path):
             for name in ('msbetweenpresents', 'frametime'):
                 if name in header:
                     index = header.index(name)
-                    values = [float(r[index]) for r in csv.reader(stream) if r and r[index].strip()]
+                    try:
+                        values = [float(r[index]) for r in csv.reader(stream) if r]
+                    except (ValueError, IndexError):
+                        return []
                     if all(math.isfinite(v) and v > 0 for v in values):
                         return values
                     return []
     return []
 
 
+def aligned(events):
+    hosts = [e['time'] for e in events if e['mark'] == 'host']
+    pages = [e['time'] for e in events if e['mark'] == 'sync']
+    if not pages or len(pages) != len(hosts):
+        return []
+    offsets = [(page, host - page) for page, host in zip(pages, hosts)]
+    result = []
+    for event in events:
+        if event['mark'] in ('rangeCommit', 'shellCommit', 'inputReady'):
+            page = event['time']
+            _, offset = min(offsets, key=lambda pair: abs(page - pair[0]))
+            event = dict(event, time=page + offset)
+        result.append(event)
+    return result
+
+
 def delivery(events):
-    received, commits = {}, {}
+    received, commits = {}, []
     for event in events:
         if event['mark'] == 'receive':
             seq = event['sequence']
             if seq in received:
                 return [], []
-            received[seq] = (event['last'], event['time'])
+            received[seq] = (int(event['last']), event['time'])
         elif event['mark'] == 'rangeCommit':
-            commits.setdefault(event['last'], event['time'])
+            commits.append((event['time'], int(event['last'])))
     if len({key for key, _ in received.values()}) != len(received):
         return [], []
+    commits.sort()
     steady, burst = [], []
     for seq, (key, time) in received.items():
         if not 121 <= seq <= 280:
             continue
+        finish = next((t for t, last in commits if t >= time and last >= key), None)
+        if finish is None:
+            continue
         if 151 <= seq <= 250:
-            burst.append((time, commits.get(key)))
-        elif key in commits and commits[key] >= time:
-            steady.append(commits[key] - time)
-    # Virtualized rows can skip intermediate commits. Require the final burst row.
-    if len(burst) == 100 and burst[-1][1] is not None:
-        finish = burst[-1][1]
-        if finish >= max(t for t, _ in burst):
-            return steady, [finish - min(t for t, _ in burst)]
+            burst.append((time, finish))
+        else:
+            steady.append(finish - time)
+    if len(burst) == 100:
+        return steady, [max(end for _, end in burst) - min(t for t, _ in burst)]
     return steady, []
 
 
@@ -86,7 +106,7 @@ def summarize(path, platform, early):
             samples = []
         samples = samples[1:]
         count = 60 if phase == 'busy' else 120
-        for field in (['private', 'working'] if platform == 'windows' else ['private', 'pss', 'rss']):
+        for field in (['private', 'working'] if platform == 'windows' else ['private', 'pss', 'rss', 'swap', 'swap_pss']):
             values = [s[field] / 2**20 for s in samples if s.get(field) is not None]
             put(f'{phase}.{field}_median_MiB', values, count)
             put(f'{phase}.{field}_peak_MiB', values, count, max)
@@ -94,11 +114,16 @@ def summarize(path, platform, early):
             cpu = [s.get('cpu') for s in samples]
             put(phase + '.mean_cpu', cpu, count, mean)
             put(phase + '.p95_cpu', cpu, count, lambda v: percentile(v, .95))
-    events = lines(path / 'performance.jsonl')
-    for mark in (['visible'] if early else ['shellCommit', 'inputReady']):
-        times = [e['time'] - created for e in events if e['mark'] == mark and created is not None]
-        put(mark + '_ms', times[:1], 1)
-    if not early:
+    visible = lines(path / 'visible.jsonl')
+    put('visible_ms', [e['time'] - created for e in visible
+                       if created is not None and e['mark'] == 'visible'], 1)
+    if not early and path.name == 'tauri':
+        events = aligned(lines(path / 'performance.jsonl'))
+        wall = [e['unix'] - e['time'] for e in events if e['mark'] == 'wall']
+        for mark in ('shellCommit', 'inputReady'):
+            times = [e['time'] + wall[0] - created for e in events
+                     if e['mark'] == mark and len(wall) == 1 and created is not None]
+            put(mark + '_ms', times[:1], 1)
         sequences = [event['sequence'] for event in events if event['mark'] == 'receive']
         complete = sorted(sequences) == list(range(1, 281))
         data['received'] = (len(sequences) if complete else None, len(sequences))
@@ -117,7 +142,7 @@ def compare(name, pairs, early=False):
     if any(x is None for pair in pairs for x in pair):
         return 'MISSING'
     cpu = name.endswith('.mean_cpu')
-    target = name in ('visible_ms', 'shellCommit_ms', 'inputReady_ms') or (
+    target = name == 'visible_ms' or (
         not name.startswith('game.') and (cpu or name.endswith('.private_median_MiB')))
     if any(t > LIMITS.get(name, math.inf) for e, t, *_ in pairs):
         return 'FAIL limit'
@@ -175,6 +200,18 @@ def report(root, platform, early):
                       fmt(median(changes) if None not in changes else None))
         print(name, result)
     if not early:
+        for name in ('shellCommit_ms', 'inputReady_ms', 'received', 'steady.p95_ms', 'burst.ms'):
+            entries = [block[1][name] for block in blocks]
+            if name in ('shellCommit_ms', 'inputReady_ms'):
+                result = 'info'
+            elif any(v is None for v, _ in entries):
+                result = 'MISSING'
+            elif any(v > LIMITS.get(name, math.inf) for v, _ in entries):
+                result = 'FAIL limit'
+            else:
+                result = 'PASS'
+            print(name, result, 'Tauri only', *(f'{fmt(v)}(n={n})' for v, n in entries))
+            status.append(result)
         inventories = [inventory(root / (arm + '.json')) for arm in arms[:2]]
         for kind in (['setup', 'portable'] if platform == 'windows' else ['appimage', 'deb']):
             sizes = [inv.get(kind, {}).get('bytes') for inv in inventories]

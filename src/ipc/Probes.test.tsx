@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react'
+import { render, waitFor, fireEvent } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { createFake } from '../../dev/backend'
 import { RangeProbe, StartupProbes } from './Probes'
 import { createStore, StoreContext } from './store'
 
 test.each([
-  ['dev', true, 3], ['prod', true, 0], ['dev', false, 0],
+  ['dev', true, 5], ['prod', true, 0], ['dev', false, 0],
 ] as const)('capture only enabled Dev commits (%s, %s)', async (channel, profiling, count) => {
   const fake = createFake(3)
   fake.set('build', { channel, profiling })
@@ -20,7 +20,13 @@ test.each([
     <StartupProbes />
     <RangeProbe rows={fake.rows()} start={1} end={3} />
   </StoreContext>)
-  expect(call).toHaveBeenCalledTimes(count)
+  expect(call).not.toHaveBeenCalled()
+  await waitFor(() => expect(call).toHaveBeenCalledTimes(count))
+  if (count) {
+    fireEvent.keyDown(window, { key: 'F8' })
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(count + 2))
+    expect(call).toHaveBeenLastCalledWith('probe', expect.objectContaining({ mark: 'sync', count: 1 }), '1')
+  }
   if (count) expect(call).toHaveBeenCalledWith('probe', expect.objectContaining({
     mark: 'rangeCommit', first: '2', last: '3', count: 2,
   }), '1')
