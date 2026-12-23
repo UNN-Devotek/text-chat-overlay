@@ -27,6 +27,9 @@ Install kdotool on KDE Wayland or xdotool on X11 from your distribution.
 Hyprland needs neither. Without it the overlay does not hide with the game,
 and its keys stay active in other programs.
 
+Register once with the in-game Text Chat mod. The overlay then uses that
+account. Remove the in-game mod before you install the optional bridge.
+
 Only sending on Local, Party and Server requires the optional bridge.
 Follow INSTALL.txt in the bridge archive. Install HUDModLoader 72 or
 later and exactly one of xScal 0.2.17 or later or the latest ZFE.

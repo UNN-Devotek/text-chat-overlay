@@ -9,6 +9,9 @@ to remove the app and its local data. Never share your TCOData folder.
 Set the display mode of Fallout 76 to Borderless Windowed. No overlay can
 show over exclusive fullscreen.
 
+Register once with the in-game Text Chat mod. The overlay then uses that
+account. Remove the in-game mod before you install the optional bridge.
+
 Only sending on Local, Party and Server requires the optional bridge.
 Follow INSTALL.txt in the bridge archive. Install HUDModLoader 72 or
 later and exactly one of xScal 0.2.17 or later or the latest ZFE.
