@@ -9,6 +9,9 @@ pub(super) use host::{
     foreground_sampler, select_session, show_failure,
 };
 
+#[cfg(target_os = "linux")]
+pub(super) use host::terminated;
+
 pub(super) enum Event {
     /// Visibility, focus or minimization changed.
     Status,

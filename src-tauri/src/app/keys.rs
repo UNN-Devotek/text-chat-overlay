@@ -4,7 +4,7 @@ use tauri::AppHandle;
 
 use super::{App, Event, settings::Saved};
 use crate::{
-    desktop::shortcuts::{self, Availability, Effect, Foreground, Manager, native::Adapter},
+    desktop::shortcuts::{self, Adapter, Availability, Effect, Foreground, Manager},
     ipc::{
         request::Reply,
         types::{BindingOp, Code, InputContext},
@@ -61,8 +61,8 @@ impl App {
 
     pub(super) fn shortcuts(&mut self, event: shortcuts::Event) {
         let now = self.now();
-        if let shortcuts::Event::Input { generation, pressed } = &event {
-            eprintln!("TRACE {} input {generation} {pressed}", crate::trace());
+        if let shortcuts::Event::Pressed(generation) = &event {
+            eprintln!("TRACE {} pressed {generation}", crate::trace());
         }
         if let shortcuts::Event::Availability(next) = &event {
             eprintln!("TRACE {} keys {:?}", crate::trace(), next.foreground);
@@ -76,14 +76,12 @@ impl App {
         match effect {
             Effect::Apply(operation) => {
                 eprintln!("TRACE {} apply {} {} {}", crate::trace(), operation.generation, operation.key, operation.register);
-                let generation = operation.generation;
-                let submitted = match &self.shortcut_adapter {
-                    Some(adapter) => adapter.submit(operation),
-                    None => Err(Code::Unavailable),
-                };
-                if let Err(code) = submitted {
-                    let failed = shortcuts::Event::Completed(generation, Err(code));
-                    super::post(Event::Shortcuts(failed));
+                if let Some(adapter) = &self.shortcut_adapter {
+                    adapter.submit(operation);
+                } else {
+                    let failed = Err(Code::Unavailable);
+                    let completed = shortcuts::Event::Completed(operation.generation, failed);
+                    super::post(Event::Shortcuts(completed));
                 }
             }
             Effect::Fire(target) => {

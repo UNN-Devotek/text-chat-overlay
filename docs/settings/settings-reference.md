@@ -180,7 +180,7 @@ Collapse has no separate key. Delete is manual hide, Insert restores and expands
 
 ### Registration scope
 
-Rust must own all registrations through `global-hotkey` 0.8.0, on the threads named in the [execution model](../architecture/architecture.md#execution-and-ownership). Supported keys, including Insert, need no modifier. Parsing a bare key does not guarantee OS delivery. Unsupported key codes, OS reservations and conflicts must produce visible failures. Never ask the webview to register global keys.
+Rust must own all registrations, through `global-hotkey` on Windows and `x11rb` on Linux, on the threads named in the [execution model](../architecture/architecture.md#execution-and-ownership). Supported keys, including Insert, need no modifier. Parsing a bare key does not guarantee OS delivery. Unsupported key codes, OS reservations and conflicts must produce visible failures. Never ask the webview to register global keys.
 
 | Context | Required behavior |
 | --- | --- |
@@ -193,7 +193,7 @@ Rust must own all registrations through `global-hotkey` 0.8.0, on the threads na
 Apply [lifecycle](../overlay/game-lifecycle.md) rules. Use Windows foreground process or stabilized Linux game focus. Fall back to game presence without detection or on unreadable Linux foreground. Ignore overlayOnly for settings, cycling and presets.
 
 - **Windows** uses RegisterHotKey. Treat a registered key as swallowed from ordinary game keyboard input while held by the overlay. Never promise pass-through. F12 is reserved for the debugger. **Unverified** whether each game input mode also observes raw events. Test with actual game focus before release.
-- **X11** uses passive root-window grabs. Each grabbed key sends the focused window a focus loss and a focus gain. Read the input focus of the X server instead of these events. A conflicting grab may fail. Under XWayland these grabs apply to the X server receiving the events. Delivery depends on compositor routing and the game sharing that X server. **Unverified** across compositors and exclusive grabs.
+- **X11** uses passive root-window grabs, one for each state of Caps Lock and Num Lock. XWayland sends no key release when the focus moves while a grabbed key is held. Read the key state of the X server to end a press, then release the active grab. Each grabbed key sends the focused window a focus loss and a focus gain. Read the input focus of the X server instead of these events. A conflicting grab may fail. Under XWayland these grabs apply to the X server receiving the events. Delivery depends on compositor routing and the game sharing that X server. **Unverified** across compositors and exclusive grabs.
 - **Native Wayland** is not supported (WIN-042). Without XWayland show global actions as unavailable. Do not claim that an XWayland registration controls native clients.
 
 ### Migration precedence
@@ -295,5 +295,5 @@ Use an allowlist, run the normal validators and show skipped fields by name only
 
 - [Protocol specification](../api/backend-api-spec.md) and reference notes on [keybinds](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/docs/overlay/keybinds.md), [header controls](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/docs/overlay/header-controls.md) and [subtabs](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/docs/overlay/subtab-customization-and-bridge-review.md).
 - [Tauri 2.13.1 PathResolver](https://docs.rs/tauri/2.13.1/tauri/path/struct.PathResolver.html#method.app_config_dir).
-- [global-hotkey 0.8.0 platforms](https://docs.rs/global-hotkey/0.8.0/global_hotkey/), [key parser](https://docs.rs/global-hotkey/0.8.0/src/global_hotkey/hotkey.rs.html), [Windows registration](https://docs.rs/crate/global-hotkey/0.8.0/source/src/platform_impl/windows/mod.rs) and [X11 registration](https://docs.rs/crate/global-hotkey/0.8.0/source/src/platform_impl/x11/mod.rs).
+- global-hotkey 0.8.0 [key parser](https://docs.rs/global-hotkey/0.8.0/src/global_hotkey/hotkey.rs.html) and [Windows registration](https://docs.rs/crate/global-hotkey/0.8.0/source/src/platform_impl/windows/mod.rs).
 - [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey), [XGrabKey](https://www.x.org/releases/current/doc/man/man3/XGrabKey.3.xhtml), [XWayland architecture](https://wayland.freedesktop.org/docs/html/ch05.html) and [Electron application paths](https://www.electronjs.org/docs/latest/api/app#appgetpathname).

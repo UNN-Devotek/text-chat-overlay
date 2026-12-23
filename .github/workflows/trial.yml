@@ -59,7 +59,7 @@ jobs:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
     steps:
-      - run: pacman -Syu --noconfirm --needed base-devel git nodejs npm rustup webkit2gtk-4.1 libayatana-appindicator librsvg kwin xorg-xwayland xorg-xprop xorg-xwininfo xdotool python python-pillow python-dbus tk ttf-dejavu mesa procps-ng imagemagick >/dev/null
+      - run: pacman -Syu --noconfirm --needed base-devel git nodejs npm rustup webkit2gtk-4.1 libayatana-appindicator librsvg kwin xorg-xwayland xorg-xprop xorg-xwininfo xdotool python python-pillow python-dbus tk ttf-dejavu mesa procps-ng imagemagick python-pywayland plasma-wayland-protocols wayland >/dev/null
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -71,9 +71,10 @@ jobs:
       - name: Drive the overlay
         shell: bash
         run: |
+          python -m pywayland.scanner -i /usr/share/wayland/wayland.xml /usr/share/plasma-wayland-protocols/fake-input.xml -o /tmp/proto; chmod -R a+rX /tmp/proto
           setcap -r /usr/bin/kwin_wayland || true; useradd -m trial; install -d -o trial /home/trial/.config; printf '[Xwayland]\nXwaylandEisNoPrompt=true\n' >/home/trial/.config/kwinrc; chown trial /home/trial/.config/kwinrc; install -d -o trial -m 700 /run/trial /tmp/out /tmp/probe-O2 /tmp/probe-Q; chmod -R a+rX "$GITHUB_WORKSPACE"; mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
           session() {
-            runuser -u trial -- env HOME=/home/trial XDG_RUNTIME_DIR=/run/trial XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 "${mode[@]}" \
+            runuser -u trial -- env HOME=/home/trial XDG_RUNTIME_DIR=/run/trial XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 "${mode[@]}" \
               timeout 600 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 800 --xwayland --exit-with-session "python $PWD/trial/drive_linux.py $*"
           }
           for compose in; do

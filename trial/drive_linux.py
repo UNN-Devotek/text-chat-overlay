@@ -40,19 +40,20 @@ def shot(label):
         from PIL import Image
         Image.frombuffer("RGBA", (int(meta["width"]), int(meta["height"])), b"".join(chunks), "raw", "BGRA", int(meta["stride"]), 1).convert("RGB").save(path)
     except Exception as e: say("no screenshot:", type(e).__name__, str(e)[:200])
-import ctypes
+sys.path.insert(0, "/tmp/proto")
+CODES = {"Escape": 1, "Return": 28, "space": 57, "Home": 102, "Insert": 110, "Delete": 111,
+         **{c: 16 + i for i, c in enumerate("qwertyuiop")}, **{c: 30 + i for i, c in enumerate("asdfghjkl")}, **{c: 44 + i for i, c in enumerate("zxcvbnm")}}
 class Input:
-    """One client for the whole run, because KWin sets up its emulated devices for each client."""
+    """Input at the compositor, like a real keyboard and mouse."""
     def __init__(self):
-        self.x, self.t = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXtst.so.6")
-        self.x.XOpenDisplay.restype = ctypes.c_void_p; self.x.XStringToKeysym.restype = ctypes.c_ulong
-        self.d = ctypes.c_void_p(self.x.XOpenDisplay(None))
-        self.motion(5, 5); time.sleep(0.5)
-    def key(self, name, down):
-        code = self.x.XKeysymToKeycode(self.d, ctypes.c_ulong(self.x.XStringToKeysym(name.encode())))
-        self.t.XTestFakeKeyEvent(self.d, code, int(down), ctypes.c_ulong(0)); self.x.XFlush(self.d)
-    def motion(self, x, y): self.t.XTestFakeMotionEvent(self.d, -1, int(x), int(y), ctypes.c_ulong(0)); self.x.XFlush(self.d)
-    def button(self, down): self.t.XTestFakeButtonEvent(self.d, 1, int(down), ctypes.c_ulong(0)); self.x.XFlush(self.d)
+        from pywayland.client import Display
+        from fake_input import OrgKdeKwinFakeInput
+        self.display = Display(); self.display.connect(); registry = self.display.get_registry(); found = []
+        registry.dispatcher["global"] = lambda r, name, interface, version: interface == OrgKdeKwinFakeInput.name and found.append(r.bind(name, OrgKdeKwinFakeInput, min(version, 4)))
+        self.display.roundtrip(); self.fake = found[0]; self.fake.authenticate("trial", "trial"); self.display.roundtrip()
+    def key(self, name, down): self.fake.keyboard_key(CODES[name], int(down)); self.display.roundtrip()
+    def motion(self, x, y): self.fake.pointer_motion_absolute(float(x), float(y)); self.display.roundtrip()
+    def button(self, down): self.fake.button(0x110, int(down)); self.display.roundtrip()
 def key(k, pause=1.0, hold=0.1):
     say("press", k, hold); inp.key(k, True); time.sleep(hold); inp.key(k, False); time.sleep(pause)
 def type_text(t):
@@ -105,6 +106,9 @@ state("game started"); shot("game-started"); game_log("start")
 inp = Input(); time.sleep(1)
 key("w"); game_log("w"); expect("game keeps the focus", GAMEWIN, True)
 def corner(): L, T, R, B = rect(overlay_window()); return L, T, R, B
+def moved(label, before, change):
+    global bad; after = corner(); got = tuple(a - b for a, b in zip(after, before)); ok = all(abs(g - c) <= 6 for g, c in zip(got, change)); bad += not ok
+    say("  ok  " if ok else "  WRONG", label, f"changed by {got}, wanted {change}")
 def rounds(where):
     say("## composer rounds,", where)
     for hold in (0.012, 0.1, 0.1, 0.3, 0.1, 0.6, 0.1): key("Insert", hold=hold); expect(f"Insert {hold}", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
@@ -124,9 +128,9 @@ key("Insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); e
 key("w"); game_log("w after sending")
 W, H = map(int, run("xdotool", "getdisplaygeometry").split()); out = (W - 200, H - 200)
 click(*out); game_log("click in the game"); click((L + R) // 2, (T + B) // 2); game_log("click on the overlay")
-say("## drag"); key("Insert"); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); state("dragged"); shot("dragged")
-say("## resize"); L, T, R, B = corner(); drag((R - 2, B - 2), (R + 60, B + 40)); state("resized"); shot("resized")
-L, T, R, B = corner(); drag((L + 1, (T + B) // 2), (L - 49, (T + B) // 2)); state("resized at the left"); shot("resized-left")
+say("## drag"); key("Insert"); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); moved("drag", (L, T, R, B), (100, 60, 100, 60)); state("dragged"); shot("dragged")
+say("## resize"); L, T, R, B = corner(); drag((R - 2, B - 2), (R + 60, B + 40)); moved("resize at the corner", (L, T, R, B), (0, 0, 62, 42)); state("resized"); shot("resized")
+L, T, R, B = corner(); drag((L + 1, (T + B) // 2), (L - 49, (T + B) // 2)); moved("resize at the left", (L, T, R, B), (-50, 0, 0, 0)); state("resized at the left"); shot("resized-left")
 say("## collapse"); L, T, R, B = corner(); move(R - 34, T + 12); shot("header"); click(R - 34, T + 12, 2); state("collapse button"); shot("collapsed"); key("Insert", 1.5); state("Insert expands"); key("Escape"); expect("Escape after resize", GAMEWIN, True)
 other = subprocess.Popen([sys.executable, "-c", "import tkinter as t; r=t.Tk(className='other'); r.title('Other'); r.geometry('500x400+600+300'); r.mainloop()"]); time.sleep(3)
 run("xdotool", "search", "--name", "^Other$", "windowactivate"); time.sleep(3); expect("another app in front", "Other", False); other.kill(); time.sleep(0.6)

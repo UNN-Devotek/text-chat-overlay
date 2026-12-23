@@ -22,6 +22,14 @@ pub fn handle(invoke: Invoke<Wry>) -> bool {
         resolver.reject(Fault::from(Code::Invalid));
         return true;
     };
+    #[cfg(all(feature = "perf-probes", not(feature = "prod")))]
+    if message.command() == "probe" {
+        match argument(payload, "input").and_then(crate::diagnostics::performance::probe) {
+            Ok(time) => resolver.resolve(time),
+            Err(code) => resolver.reject(Fault::from(code)),
+        }
+        return true;
+    }
     let request = generation(message.command(), payload)
         .and_then(|generation| Ok((generation, parse(&message, payload, &resolver)?)));
     match request {
@@ -64,6 +72,12 @@ fn parse(
 
 fn sink(channel: Channel<Update>) -> Sink {
     Box::new(move |update| {
+        #[cfg(all(feature = "perf-probes", not(feature = "prod")))]
+        let update = {
+            let mut update = update;
+            crate::diagnostics::performance::receive(&mut update.body);
+            update
+        };
         if channel.send(update).is_err() {
             log::warn!("The page did not accept an update");
         }

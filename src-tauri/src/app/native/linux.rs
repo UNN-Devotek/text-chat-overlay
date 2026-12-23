@@ -1,7 +1,8 @@
-use std::{path::PathBuf, time::Duration};
+use std::{io, path::PathBuf, time::Duration};
 
 use gtk::gdk;
 use tauri::WebviewWindow;
+use tokio::signal::unix::{SignalKind, signal};
 
 pub(in crate::app) use crate::platform::linux::session::Session;
 use crate::{
@@ -35,6 +36,19 @@ pub(in crate::app) fn select_session() -> Result<Session, WindowError> {
 
 pub(in crate::app) fn show_failure(message: String) {
     eprintln!("{message}");
+}
+
+/// Returns when the session or the user asks the process to end.
+pub(in crate::app) async fn terminated() -> io::Result<()> {
+    let mut terminate = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut hangup = signal(SignalKind::hangup())?;
+    tokio::select! {
+        _ = terminate.recv() => {}
+        _ = interrupt.recv() => {}
+        _ = hangup.recv() => {}
+    }
+    Ok(())
 }
 
 pub(in crate::app) fn detector() -> impl GameDetector {

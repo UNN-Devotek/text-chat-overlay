@@ -54,6 +54,9 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test -- src --silent
+      - if: runner.os == 'Linux'
+        run: npm run test:packaging
+        timeout-minutes: 5
       - name: Check Rust
         working-directory: src-tauri
         shell: bash
@@ -61,15 +64,20 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked --lib
           TAURI_CONFIG="$(cat tauri.prod.conf.json)" cargo clippy --locked --features prod,portable -- -D warnings
+      - name: Check performance collectors
+        if: runner.os == 'Linux'
+        run: timeout 60 python3 -B tests/performance/test_performance.py -q
       - name: Check the channel rules
         if: runner.os == 'Linux'
         working-directory: src-tauri
         shell: bash
         run: |
           cargo fmt --check
+          cargo clippy --locked --features loopback-relay,perf-probes --all-targets -- -D warnings
           cargo clippy --locked --no-default-features --features loopback-relay --all-targets -- -D warnings
           cargo test --locked --no-default-features --features loopback-relay --lib
           cargo test --locked --no-default-features --features prod --lib
+          xvfb-run -a cargo test --locked --lib shortcuts::linux -- --ignored
           rejects() {
             if cargo check --locked --no-default-features --lib "${@:2}" 2>guard.log; then exit 1; fi
             grep -F "$1" guard.log
@@ -110,41 +118,14 @@ jobs:
           TCO_STAMP: ${{ needs.stamp.outputs.utc }}
           TCO_DEV_RELAY_URL: ${{ secrets.TCO_DEV_RELAY_URL }}
           TCO_DEV_SIGN_IN_URL: ${{ secrets.TCO_DEV_SIGN_IN_URL }}
-      - name: Check Linux startup
+      - name: Install, start and remove the Linux packages
         if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          binary=src-tauri/target/release/text-chat-overlay${{ env.CHANNEL == 'dev' && '-dev' || '' }}
-          # Without a desktop, GTK waits 25 s for the portal service before it starts.
-          timeout 90 xvfb-run -a bash -ec '
-            "$1" &
-            pid=$!
-            for _ in $(seq 60); do
-              if grep -qs "page ready" ~/.local/share/text-chat-overlay*/logs/main.log; then break; fi
-              sleep 1
-            done
-            kill -TERM "$pid"
-            wait "$pid" || test "$?" = 143
-          ' bash "$binary"
-          log=$(echo ~/.local/share/text-chat-overlay*/logs/main.log)
-          cat "$log"
-          grep -q 'page ready' "$log"
-      - name: Check Windows startup
+        run: xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py "$CHANNEL"
+        timeout-minutes: 10
+      - name: Install, start and remove the Windows packages
         if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/startup"
-          cd "$RUNNER_TEMP/startup"
-          cp "$GITHUB_WORKSPACE"/artifacts/*Portable*.exe overlay.exe
-          ./overlay.exe &
-          log=TCOData/$CHANNEL/logs/main.log
-          for _ in $(seq 60); do
-            if grep -qs 'page ready' "$log"; then break; fi
-            sleep 1
-          done
-          taskkill //F //IM overlay.exe
-          cat "$log"
-          grep -q 'page ready' "$log"
+        run: ./packaging/release/windows.ps1 -Channel $env:CHANNEL -Unsigned
+        timeout-minutes: 10
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ env.CHANNEL }}-${{ runner.os }}-x64

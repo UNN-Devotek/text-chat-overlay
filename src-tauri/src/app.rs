@@ -27,7 +27,7 @@ use tokio::sync::{oneshot, watch};
 
 use crate::{
     desktop::{
-        shortcuts::{self, native::Adapter},
+        shortcuts::{self, Adapter},
         tray,
     },
     ids::{Id, Now},

@@ -55,7 +55,6 @@ fn start() -> Result<(), Box<dyn Error>> {
     }
     tauri::Builder::default()
         .plugin(tray::single_instance(integration::dispatch()))
-        .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -130,6 +129,16 @@ fn install(
     let shortcuts = saved.shortcuts.clone();
     let (timer, deadline) = watch::channel(None);
     async_runtime::spawn(run_timer(clock, deadline, poster.clone()));
+    #[cfg(target_os = "linux")]
+    {
+        let poster = poster.clone();
+        async_runtime::spawn(async move {
+            match native::terminated().await {
+                Ok(()) => poster.post(Event::Lifecycle(lifecycle::Event::Quit)),
+                Err(_) => log::warn!("termination signals not watched"),
+            }
+        });
+    }
 
     let state = App {
         handle: app.clone(),
