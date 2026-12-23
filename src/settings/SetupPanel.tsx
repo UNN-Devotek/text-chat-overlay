@@ -56,13 +56,13 @@ export function SetupPanel() {
     return null
   }
 
-  function updateDraft(binding: Binding) {
+  async function updateDraft(binding: Binding) {
     const owner = findConflict(binding.action, binding.keybind)
     if (owner) {
       throw { code: 'conflict', owner }
     }
     setDrafts(prev => ({ ...prev, [binding.action]: binding }))
-    void store.call('binding', { kind: 'cancel' }).catch(() => {})
+    await store.call('binding', { kind: 'cancel' }).catch(() => {})
   }
 
   const focusBound = Boolean(drafts.focus?.keybind)

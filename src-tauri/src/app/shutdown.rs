@@ -46,15 +46,11 @@ impl App {
             return;
         }
         self.save_expanded_bounds();
-        let now = self.now();
-        for effect in self.settings.handle(now, settings::Event::Flush) {
-            if let settings::Effect::Save(_, write) = effect
-                && write.save(self.profile.root()).is_err()
-            {
-                log::warn!("settings not saved");
-            }
+        if let Some(write) = self.settings.unsaved()
+            && write.save(self.profile.root()).is_err()
+        {
+            log::warn!("settings not saved");
         }
-        log::logger().flush();
     }
 
     pub(super) fn stop_workers(&mut self) {

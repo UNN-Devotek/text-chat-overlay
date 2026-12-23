@@ -104,6 +104,14 @@ impl Store {
         Some(Ok(()))
     }
 
+    /// The newest settings, also while an older write runs.
+    pub fn unsaved(&self) -> Option<Write> {
+        (!self.blocked && self.saved.as_ref() != Some(&self.current)).then(|| Write {
+            settings: self.current.clone(),
+            original: self.original.clone(),
+        })
+    }
+
     pub fn projection(&self, keys: Vec<Key>) -> Preferences {
         let s = self.settings();
         Preferences {
@@ -181,19 +189,13 @@ impl Store {
             return vec![];
         }
         self.due = None;
-        if self.saved.as_ref() == Some(&self.current) {
+        let Some(write) = self.unsaved() else {
             self.write_error = None;
             return vec![];
-        }
+        };
         self.generation.0 += 1;
         self.writing = Some(self.current.clone());
-        vec![Effect::Save(
-            self.generation,
-            Write {
-                settings: self.current.clone(),
-                original: self.original.clone(),
-            },
-        )]
+        vec![Effect::Save(self.generation, write)]
     }
 }
 

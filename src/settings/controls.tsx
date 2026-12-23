@@ -194,7 +194,16 @@ export function SelectPopover<T extends string>({
 }
 
 /** Ends the capture of the last button that started one. Rust has a single capture for all of them. */
-let endCurrent: (() => Promise<void>) | null = null
+let endCurrent: (() => void) | null = null
+
+let lastRequest: Promise<unknown> = Promise.resolve()
+
+/** Rust refuses a request while another one runs. */
+function inOrder<T>(request: () => Promise<T>): Promise<T> {
+  const result = lastRequest.then(request)
+  lastRequest = result.catch(() => {})
+  return result
+}
 
 export function ShortcutButton({
   target,
@@ -220,32 +229,29 @@ export function ShortcutButton({
     () => store.call('binding', { kind: 'cancel' }).then(() => {}, () => {}),
     [store],
   )
-  const endCapture = useCallback(async () => {
+  const endCapture = useCallback(() => {
     setListening(false)
     if (!capturing.current) return
     capturing.current = false
-    await cancel()
+    void inOrder(cancel)
   }, [cancel])
 
-  useEffect(() => () => void endCapture(), [endCapture])
+  useEffect(() => endCapture, [endCapture])
 
   async function startCapture() {
     setError(null)
     setPendingWarning(null)
-    const ended = endCurrent?.()
+    endCurrent?.()
     endCurrent = endCapture
     capturing.current = true
-    await ended
-    if (!capturing.current) return
     try {
-      await store.call('binding', { kind: 'begin', action: target })
+      await inOrder(() => store.call('binding', { kind: 'begin', action: target }))
     } catch (err) {
       capturing.current = false
       setError(formatFault(err))
       return
     }
     if (capturing.current) setListening(true)
-    else if (endCurrent === endCapture) await cancel()
   }
 
   async function submitBinding(accel: string, accepted: boolean) {
@@ -254,9 +260,15 @@ export function ShortcutButton({
     setListening(false)
     capturing.current = false
     try {
-      await onCommit({ action: target, keybind: accel, accepted })
+      await inOrder(async () => {
+        try {
+          await onCommit({ action: target, keybind: accel, accepted })
+        } catch (err) {
+          await cancel()
+          throw err
+        }
+      })
     } catch (err) {
-      if (endCurrent === endCapture) void cancel()
       if (isFault(err) && err.code === 'warning' && !accepted) {
         const message = gameReservedWarning(accel) ?? formatFault(err)
         setPendingWarning({ accel, message })
@@ -279,13 +291,13 @@ export function ShortcutButton({
       if (!accel) return
       const warning = gameReservedWarning(accel)
       if (warning) {
-        void endCapture()
+        endCapture()
         setPendingWarning({ accel, message: warning })
         return
       }
       void submitBinding(accel, false)
     }
-    const onBlur = () => void endCapture()
+    const onBlur = () => endCapture()
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('blur', onBlur)
     return () => {
@@ -309,7 +321,7 @@ export function ShortcutButton({
           className={listening ? 'tco-kbbtn listening' : 'tco-kbbtn'}
           aria-label={`${label} shortcut: ${listening ? 'listening for key' : prettyAccel(keybind)}`}
           aria-pressed={listening}
-          onClick={() => void (listening ? endCapture() : startCapture())}
+          onClick={() => (listening ? endCapture() : void startCapture())}
         >
           {listening ? 'Press keys or Esc to clear…' : prettyAccel(keybind)}
         </button>
