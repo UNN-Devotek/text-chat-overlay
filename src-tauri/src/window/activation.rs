@@ -86,7 +86,7 @@ impl Window {
             let error = match result {
                 Err(error) => error,
                 _ if now > a.until => WindowError::TimedOut,
-                Ok(Owner::Other) => WindowError::Denied,
+                Ok(Owner::Other) if target == Target::Game => WindowError::Denied,
                 _ if self.host == Host::Windows && target == Target::Overlay => WindowError::Denied,
                 _ if now == a.until => WindowError::TimedOut,
                 _ => return,
@@ -112,6 +112,11 @@ impl Window {
             if old.visible && !old.minimized {
                 self.generation = self.id();
                 e.push(Effect::Topmost(false))
+            }
+        } else if !old.visible || old.minimized {
+            e.push(Effect::Topmost(true));
+            if self.regions.is_none() {
+                e.push(Effect::Remeasure)
             }
         }
         if old.focused && !status.focused || !status.visible || status.minimized {
@@ -141,7 +146,7 @@ impl Window {
         if mode == PointerMode::Manual && was != mode {
             self.return_game(now, e)
         }
-        if was == PointerMode::Manual && mode != was && self.game_front {
+        if was == PointerMode::Manual && mode != was && self.game_owns_pointer {
             self.show(now, Show::Active, e)
         }
     }

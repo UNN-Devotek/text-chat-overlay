@@ -111,7 +111,7 @@ impl Window {
             return InputSurface::Regions(visible);
         }
         if self.pointer == PointerMode::Normal
-            && self.game_front
+            && self.game_owns_pointer
             && !self.status.focused
             && self.guard.is_none()
         {

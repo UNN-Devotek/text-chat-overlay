@@ -10,21 +10,29 @@ impl Window {
         }
     }
     pub(super) fn grow(&mut self, e: &mut Vec<Effect>) {
+        let base = if self.temporary {
+            self.saved
+        } else {
+            self.bounds
+        };
         let b = self.monitor.fit(
             Bounds {
-                width: self.bounds.width.max(560),
-                height: self.bounds.height.max(720),
-                ..self.bounds
+                width: base.width.max(560),
+                height: base.height.max(720),
+                ..base
             },
             280,
         );
-        if b != self.bounds {
+        if b != base {
             self.modal_restore.get_or_insert(self.saved);
             self.place(b, e);
             self.position();
         }
     }
     fn position(&mut self) {
+        if self.temporary {
+            return;
+        }
         self.saved.x = self.bounds.x;
         self.saved.y = self.bounds.y
     }
@@ -41,8 +49,8 @@ impl Window {
                 self.place(
                     self.monitor.fit(
                         Bounds {
-                            x: self.bounds.x,
-                            y: self.bounds.y,
+                            x: self.saved.x,
+                            y: self.saved.y,
                             ..b
                         },
                         280,
@@ -179,13 +187,18 @@ impl Window {
         {
             return;
         }
-        let client_changed = self.client() != rect;
+        let previous = self.client();
+        let client_changed = previous != rect;
         self.observed = Some(rect);
         let m = geometry::nearest(&self.monitors, rect.x, rect.y, true);
         let changed = self.monitor != m;
         self.monitor = m;
         let b = m.bounds(rect);
         self.temporary = temporary;
+        if self.drag.is_some() {
+            self.bounds = b;
+            return;
+        }
         if temporary {
             self.cancel_size(e);
             if b != self.bounds || changed || client_changed {
@@ -204,22 +217,34 @@ impl Window {
         if b == self.bounds && !changed && !client_changed {
             return;
         }
-        if self.mode != WindowMode::Expanded {
-            if self.mode == WindowMode::Collapsed && client_changed {
-                self.invalidate(e)
+        if self.mode == WindowMode::Collapsed {
+            if (self.bounds.x, self.bounds.y) != (b.x, b.y) {
+                self.bounds.x = b.x;
+                self.bounds.y = b.y;
+                self.position();
+                self.save = Some(now + Duration::from_millis(400));
+                self.refresh_output(e);
             }
-            if self.mode == WindowMode::Collapsed
-                && now >= self.transition_at + Duration::from_millis(550)
-            {
-                self.repair = Some(now + Duration::from_millis(60))
+            if (previous.width, previous.height) != (rect.width, rect.height) {
+                self.invalidate(e);
+                self.repair = (now >= self.transition_at + Duration::from_millis(550)
+                    && (b.width, b.height) != (self.bounds.width, self.strip))
+                    .then_some(now + Duration::from_millis(60));
             }
             return;
         }
-        let fit = m.fit(b, 280);
-        if fit != b {
+        if self.mode != WindowMode::Expanded {
+            return;
+        }
+        self.commit_geometry(now, b, changed, e);
+        self.refresh_output(e)
+    }
+    fn commit_geometry(&mut self, now: Duration, b: Bounds, changed: bool, e: &mut Vec<Effect>) {
+        let fit = self.monitor.fit(b, 280);
+        if self.monitor.bounds(self.client()) != fit {
             self.place(fit, e)
         } else {
-            self.bounds = b
+            self.bounds = fit
         }
         self.position();
         if self.modal_restore.is_none()
@@ -233,9 +258,6 @@ impl Window {
             self.limits(e)
         }
         self.invalidate(e);
-        if self.drag.is_none() {
-            self.refresh_output(e)
-        }
     }
     pub(super) fn gesture(&mut self, now: Duration, g: Gesture, e: &mut Vec<Effect>) {
         match g {
@@ -259,8 +281,9 @@ impl Window {
                     GestureMode::Native
                 };
                 self.probe = Id(0);
-                self.set_shared(None, e);
+                self.stacking(false, e);
                 self.drag = Some(Drag {
+                    edge,
                     mode,
                     start: self.bounds,
                     dx: 0.,
@@ -309,8 +332,16 @@ impl Window {
         }
     }
     pub(super) fn end_gesture(&mut self, now: Duration, e: &mut Vec<Effect>) {
-        if self.drag.take().is_none() {
-            return;
+        let Some(drag) = self.drag.take() else { return };
+        if self.temporary {
+            self.invalidate(e);
+        } else if drag.mode == GestureMode::Native {
+            let mut b = self.bounds;
+            if drag.edge == Edge::Drag {
+                b.width = drag.start.width;
+                b.height = drag.start.height
+            }
+            self.commit_geometry(now, b, true, e)
         }
         if self.status.visible && !self.status.minimized {
             e.push(Effect::Topmost(true))

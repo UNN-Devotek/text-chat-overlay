@@ -37,6 +37,7 @@ struct Activation {
     until: Duration,
 }
 struct Drag {
+    edge: Edge,
     mode: GestureMode,
     start: Bounds,
     dx: f64,
@@ -54,7 +55,7 @@ pub struct Window {
     temporary: bool,
     status: Status,
     running: bool,
-    game_front: bool,
+    game_owns_pointer: bool,
     mode: WindowMode,
     panel: Panel,
     pointer: PointerMode,
@@ -63,6 +64,7 @@ pub struct Window {
     serial: u64,
     probe: Id,
     shared: Option<bool>,
+    stacking_requested: bool,
     guard: Option<Duration>,
     activation: Option<Activation>,
     blur: Option<Duration>,
@@ -103,7 +105,7 @@ impl Window {
             temporary: false,
             status: Status::default(),
             running: false,
-            game_front: false,
+            game_owns_pointer: false,
             mode: WindowMode::Expanded,
             panel: Panel::None,
             pointer: PointerMode::Normal,
@@ -112,6 +114,7 @@ impl Window {
             serial: 0,
             probe: Id(0),
             shared: None,
+            stacking_requested: false,
             guard: None,
             activation: None,
             blur: None,
@@ -196,11 +199,11 @@ impl Window {
                     self.expand(now, true, e)
                 } else {
                     self.cancel();
-                    self.game_front = false
+                    self.game_owns_pointer = false
                 }
                 self.refresh_output(e)
             }
-            GameForeground(on) => self.game_front = on,
+            GameForeground(on) => self.game_owns_pointer = on,
             Show(kind) => {
                 self.show(now, kind, e);
                 return out;
@@ -351,12 +354,23 @@ impl Window {
         if self.shared != value {
             self.shared = value;
             e.push(Effect::SharedOutput(value));
-            e.push(Effect::Reconcile(value == Some(true)))
+        }
+        self.stacking(value == Some(true), e)
+    }
+    fn stacking(&mut self, wanted: bool, e: &mut Vec<Effect>) {
+        if self.stacking_requested != wanted {
+            self.stacking_requested = wanted;
+            e.push(Effect::Reconcile(wanted))
         }
     }
     fn refresh_output(&mut self, e: &mut Vec<Effect>) {
-        self.set_shared(None, e);
-        if self.running {
+        if !self.running {
+            self.set_shared(None, e);
+            self.probe = Id(0);
+            return;
+        }
+        self.stacking(false, e);
+        if self.drag.is_none() {
             self.probe = self.id();
             e.push(Effect::Probe(self.probe))
         }
