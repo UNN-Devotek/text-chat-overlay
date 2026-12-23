@@ -50,7 +50,7 @@ Use `build.beforeBuildCommand` for the locked frontend build and `build.frontend
 
 The first public release is 1.0.0 for the overlay and for the bridge mod.
 
-Dev and Prod must be installable side by side. A Dev build without a relay URL must build and run without connecting and must show "Dev backend not configured". It must never fall back to Prod. Rust owns routing. The UI must display the same version as Rust. Use one stamp per coordinated build. Keep the full prerelease string in application metadata and filenames even where native version fields require numeric components.
+Dev and Prod must be installable side by side. A Dev build without a relay URL must build and run without connecting and must show "Dev backend not configured". It must never fall back to Prod. Rust owns routing. The UI must display the same version as Rust. Use one stamp per coordinated build. Raise the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `src-tauri/tauri.prod.conf.json` together. The build stops if they differ, because the relay headers carry the crate version. Keep the full prerelease string in application metadata and filenames even where native version fields require numeric components.
 
 Separate settings, logs, webview storage, credentials, single-instance locks, shortcuts, autostart and package registration by identity. Installers must never migrate Electron data. Portable builds must also distinguish edition and canonical folder. Follow [authentication storage](../auth/auth-and-token-storage.md) for credential ownership. Never copy tokens into release assets.
 

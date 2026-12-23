@@ -56,6 +56,12 @@ fn desktop() {
         (Some(expected.0), Some(expected.1), Some(expected.2)),
         "channel feature and Tauri config must match"
     );
+    // The relay gets the crate version, the packages get the Tauri version.
+    assert_eq!(
+        field("version").and_then(|version| version.split('-').next()),
+        Some(env!("CARGO_PKG_VERSION")),
+        "raise the version in Cargo.toml, tauri.conf.json and tauri.prod.conf.json together"
+    );
     let mut commands = vec![
         "subscribe",
         "account",
