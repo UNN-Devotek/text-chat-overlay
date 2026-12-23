@@ -136,3 +136,70 @@ fn context_requires_confirmation_and_expires_on_use() {
     ));
     assert_eq!(b.projection(now(2300)).status, BridgeStatus::Conflicting);
 }
+
+#[test]
+fn disconnect_retains_cursor_and_rate_limited_clear_precedes_replacement() {
+    let mut b = Bridge::default();
+    b.handle(now(0), Event::Start);
+    let path = Candidate {
+        path: "sample".into(),
+        provider: Provider::Xscal,
+    };
+    b.handle(now(0), Event::Discovered(b.generation, vec![path]));
+    pass(&mut b, 0, vec![sample(1)]);
+    pass(&mut b, 1100, vec![sample(2)]);
+    for adopted in [false, true] {
+        let sent = b.handle(
+            now(1200),
+            Event::Connected {
+                socket: Id(1),
+                adopted,
+            },
+        );
+        assert_eq!(sent.len(), usize::from(adopted));
+    }
+    b.handle(now(1300), Event::Disconnected(Id(1)));
+    assert_eq!(b.projection(now(1300)).count, 2);
+    b.handle(
+        now(2000),
+        Event::Connected {
+            socket: Id(2),
+            adopted: true,
+        },
+    );
+    let mut inactive = sample(3);
+    inactive["state"] = json!("inactive");
+    pass(&mut b, 2200, vec![inactive]);
+    assert_eq!(b.before_chat(), Some(now(3000).mono));
+    let mut next = sample(4);
+    next["observationSequence"] = json!(2);
+    assert!(matches!(
+        b.handle(now(3000), Event::Tick).as_slice(),
+        [Effect::Context { context: None, .. }]
+    ));
+    pass(&mut b, 3300, vec![next.clone()]);
+    assert_eq!(b.before_chat(), Some(now(4000).mono));
+    assert!(matches!(
+        b.handle(now(4000), Event::Tick).as_slice(),
+        [Effect::Context {
+            context: Some(_),
+            ..
+        }]
+    ));
+    next["sequence"] = json!(5);
+    next["observationSequence"] = json!(3);
+    pass(&mut b, 4500, vec![next]);
+    assert_eq!(b.before_chat(), None);
+    assert!(
+        b.handle(now(13999), Event::Tick)
+            .iter()
+            .all(|e| !matches!(e, Effect::Context { .. }))
+    );
+    assert!(matches!(
+        b.handle(now(14000), Event::Tick).as_slice(),
+        [Effect::Context {
+            context: Some(_),
+            ..
+        }]
+    ));
+}

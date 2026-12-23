@@ -136,14 +136,12 @@ impl Bridge {
                 socket,
                 world,
                 channels,
-            } => {
-                if self
-                    .selected
-                    .as_ref()
-                    .is_some_and(|(_, s)| s.snapshot.world == world)
-                {
-                    self.sender.reply(socket, &world, channels);
-                }
+            } if self
+                .selected
+                .as_ref()
+                .is_some_and(|(_, s)| s.snapshot.world == world) =>
+            {
+                self.sender.reply(socket, &world, channels);
             }
             _ => {}
         }
@@ -170,7 +168,7 @@ impl Bridge {
     fn clear(&mut self, effects: &mut Vec<Effect>) {
         if self.selected.take().is_some() {
             self.expired = true;
-            self.sender.channels.clear();
+            self.sender.lost();
             effects.push(Effect::Cleared);
         }
     }
@@ -201,6 +199,24 @@ impl Bridge {
             age_ms: s.age(now),
         });
         self.selected = Some((index, s.clone()));
+    }
+
+    /// Dispatch Tick before chat. A pending change inside the rate limit delays chat until this time.
+    pub fn before_chat(&self) -> Option<Duration> {
+        let live = self.selected.as_ref().map(|(_, s)| s);
+        self.sender.pending_change(live)
+    }
+
+    pub fn deadline(&self) -> Option<Duration> {
+        let live = self.selected.as_ref().map(|(_, s)| s);
+        [
+            self.sender.deadline(live),
+            live.map(|s| s.until),
+            (self.running && !self.busy).then_some(self.next),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     pub fn projection(&self, now: Now) -> types::Bridge {

@@ -118,3 +118,18 @@ impl Export {
         })
     }
 }
+
+impl Snapshot {
+    pub(super) fn same_content(&self, other: &Self) -> bool {
+        self.world == other.world
+            && normalized(&self.own_name) == normalized(&other.own_name)
+            && self
+                .server
+                .iter()
+                .map(|s| normalized(s))
+                .collect::<BTreeSet<_>>()
+                == other.server.iter().map(|s| normalized(s)).collect()
+            && roster(&self.party) == roster(&other.party)
+            && roster(&self.nearby) == roster(&other.nearby)
+    }
+}

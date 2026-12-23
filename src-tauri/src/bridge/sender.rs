@@ -6,6 +6,7 @@ pub(super) struct Sender {
     pub channels: Vec<Channel>,
     sent: Option<Live>,
     at: Option<Duration>,
+    clearing: bool,
 }
 
 impl Sender {
@@ -16,8 +17,14 @@ impl Sender {
         }
     }
 
+    pub fn lost(&mut self) {
+        self.channels.clear();
+        self.clearing = self.sent.is_some();
+    }
+
     pub fn reply(&mut self, socket: Id, world: &str, mut channels: Vec<Channel>) {
         if self.socket == Some(socket)
+            && !self.clearing
             && self
                 .sent
                 .as_ref()
@@ -30,26 +37,41 @@ impl Sender {
         }
     }
 
+    pub fn pending_change(&self, live: Option<&Live>) -> Option<Duration> {
+        if !self.clearing
+            && let (Some(old), Some(new)) = (&self.sent, live)
+            && old.snapshot.same_content(&new.snapshot)
+        {
+            return None;
+        }
+        self.deadline(live)
+    }
+
+    pub fn deadline(&self, live: Option<&Live>) -> Option<Duration> {
+        self.socket?;
+        let seconds = match (&self.sent, live) {
+            _ if self.clearing => 1,
+            (None, None) => return None,
+            (Some(old), Some(new)) if old.snapshot.same_content(&new.snapshot) => {
+                if old.session == new.session && old.observation == new.observation {
+                    return None;
+                }
+                10
+            }
+            _ => 1,
+        };
+        Some(
+            self.at
+                .map_or(Duration::ZERO, |at| at + Duration::from_secs(seconds)),
+        )
+    }
+
     pub fn send(&mut self, now: Duration, live: Option<&Live>, effects: &mut Vec<Effect>) {
         let Some(socket) = self.socket else { return };
-        let elapsed = self.at.map_or(Duration::MAX, |t| now.saturating_sub(t));
-        if elapsed < Duration::from_secs(1) {
+        if self.deadline(live).is_none_or(|t| now < t) {
             return;
         }
-        match (&self.sent, live) {
-            (None, None) => return,
-            (Some(old), Some(new)) => {
-                let mut before = old.snapshot.clone();
-                before.observed_at = new.snapshot.observed_at;
-                if before == new.snapshot
-                    && (elapsed < Duration::from_secs(10)
-                        || (old.session == new.session && old.observation == new.observation))
-                {
-                    return;
-                }
-            }
-            _ => {}
-        }
+        let live = live.filter(|_| !self.clearing);
         let context = live.map(|s| {
             let data = &s.snapshot;
             GameContext {
@@ -67,6 +89,7 @@ impl Sender {
             at: now,
         });
         self.sent = live.cloned();
+        self.clearing = false;
         self.at = Some(now);
     }
 }
