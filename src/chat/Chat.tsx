@@ -50,10 +50,16 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
     menu: (row, x, y) => setMenu({ row, x, y }),
   }), [navigate, store, report, readOnly])
 
+  const opening = useRef(false)
   const whisper = (peer: string) => {
+    opening.current = true
     navigate.select({ kind: 'whisper', peer })
     requestAnimationFrame(focusComposer)
   }
+  useEffect(() => {
+    if (opening.current && view.kind === 'whisper') focusComposer()
+    opening.current = false
+  }, [view])
   const showResult = (result: Submission) => {
     if (result === 'help' || result === 'keybinds') setHelp(result)
   }

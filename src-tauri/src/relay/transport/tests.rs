@@ -250,9 +250,6 @@ async fn tls_rejection_auth_ping_echo_and_close() {
         next(&mut events).await,
         Event::Write(WriteResult::Written)
     ));
-    assert!(
-        matches!(next(&mut events).await,Event::Frame(ServerFrame::GameContextState{world,channels}) if world=="42-7" && channels==[Channel::Server])
-    );
     handle.close();
     assert!(matches!(
         next(&mut events).await,

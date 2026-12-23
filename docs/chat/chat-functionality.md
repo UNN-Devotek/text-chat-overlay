@@ -91,7 +91,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | --- | --- | --- | --- | --- | --- |
 | CHAT-064 | Whisper inbox | PM has no second row. Text rows show recent peer, last sender and preview, time and unread count. | Build the session inbox from channel 8, newest first. Filter peer, body and prefixed preview. | Adapted | `C/ChatOverlay.tsx` · `renderPrivateInboxContent` |
 | CHAT-065 | New whisper | Message action or account search. | Use exact typed peer or selected sender, show target before send and keep private drafts isolated. | Adapted | `C/ChatOverlay.tsx` · `openPrivateConversation` |
-| CHAT-066 | Whisper conversation | Back to inbox, peer header, shared renderer, PM-only send. | Send only on 8 with a nonempty target. Group by the peer rule below. Name own rows You. | Adapted | `C/ChatOverlay.tsx` · `sendPrivateMessageFrame` |
+| CHAT-066 | Whisper conversation | Back to inbox, peer header, shared renderer, PM-only send. | Send only on 8 with a nonempty target. Group by the [whisper rule](#whispers). Name own rows `to {recipient}`. | Adapted | `C/ChatOverlay.tsx` · `sendPrivateMessageFrame` |
 | CHAT-067 | PM read state | Thread read receipts and inbox totals. | Maintain local counts only. Opening thread clears that peer. | Adapted | `C/ChatOverlay.tsx` · `pmMainUnread` |
 | CHAT-068 | PM synchronization | Remote threads and read state. | Author excludes long-term history. Keep reads local. | Dropped | `C/ChatOverlay.tsx` · `retryPrivateConversationList` |
 | CHAT-069 | Whisper aliases | HUD handles /w, /pm, /msg and /whisper. Desktop uses PM UI. | Translate locally to targeted channel 8. Never forward malformed private syntax. | Adapted | `backend/src/services/relay/hudPrivateMessages.ts` · `parseHudPrivateMessageCommand` |
@@ -180,7 +180,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | CHAT-130 | Game shortcut | /s requires a confirmed room. | Send on 7 under the bridge send rule. Never redirect. | Adapted | `C/ChatOverlay.tsx` · `handleSend` |
 | CHAT-131 | Limit updates | Fixed composer size in shell. | Requires a versioned config definition of per-channel character limits, units and reset semantics. | Follow-up | `C/ChatOverlay.tsx` · `composerMaxLength` |
 | CHAT-132 | Exact echo attribution | FCM rows have author and message ids. | Use a text match only to clear the delivery hint (OQ-CHAT-02). | Adapted | `C/ChatOverlay.tsx` · `seenMessageIdQueueRef` |
-| CHAT-133 | Reliable whisper grouping | FCM threads have conversation ids and participants. | Group by name pending echo verification (OQ-CHAT-01). | Adapted | `C/ChatOverlay.tsx` · `toPrivateChatMessage` |
+| CHAT-133 | Reliable whisper grouping | FCM threads have conversation ids and participants. | Group by name under the [whisper rule](#whispers). | Adapted | `C/ChatOverlay.tsx` · `toPrivateChatMessage` |
 | CHAT-134 | Safe formatting | Tokenized text, entities and styled mentions. | Extract typed spans in Rust under the allowlist below. | Adapted | `C/ChatOverlay.tsx` · `splitParts` |
 
 ## Channel model
@@ -280,7 +280,11 @@ Display Alert as a system row even when `sender` is empty. Disable ignore and re
 
 ### Whispers
 
-Use nonempty `whisper_target` as the peer, otherwise `sender`. Treat peer equal to sender as incoming and different as outgoing. Keep exact names separate. Never expose whisper text in public suggestions, notices or combined history. Clear account state on sign-out or identity change. Verify this interpretation before release under OQ-CHAT-01.
+`sender` wrote the whisper and `whisper_target` receives it. If the sender is this player, the peer is the target and the row starts with “to {peer}:”. Otherwise the peer is the sender and the row starts with “{peer}:”.
+
+The relay does not tell players their own name (OQ-CHAT-02). Take it from the bridge or from the sender of an echo: a live row that repeats the channel, text and target of the last sent message. Compare names trimmed and ignoring case. Ignore an own name that is neither sender nor target of a whisper. Without an own name treat a whisper as received. Correct the stored whispers when the name becomes known.
+
+Keep peers with different spelling separate. Never expose whisper text in public suggestions, notices or combined history. Clear account state on sign-out or identity change.
 
 ### Attention and ignore rules
 
@@ -343,7 +347,7 @@ The new client must never derive roles from tags or publish a moderation reason 
 
 ## Open questions
 
-[Open questions](../plan/open-questions.md) lists defaults for OQ-CHAT-01, 02, 03, 04.
+[Open questions](../plan/open-questions.md) lists defaults for OQ-CHAT-02, 03, 04.
 
 ## References
 

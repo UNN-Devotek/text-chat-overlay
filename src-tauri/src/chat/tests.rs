@@ -1,4 +1,5 @@
 mod review;
+mod whispers;
 use super::*;
 use Channel::{Clan, Dm, Global, Server, Trade};
 use review::has_notice;

@@ -53,7 +53,7 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     container: archlinux:latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -83,7 +83,7 @@ jobs:
             if [ -s /tmp/probe-$compose/02-probe.png ]; then break; fi
             mode=(KWIN_COMPOSE=Q)
           done
-          for part in resize collapse maximize full; do
+          for part in remap scroll resize collapse maximize full; do
             mode=(KWIN_COMPOSE=Q TRIAL_PART=$part)
             install -d -o trial /tmp/out/$part; rm -rf /home/trial/.config/text-chat-overlay.dev /home/trial/.local/share/text-chat-overlay.dev "/home/trial/Fallout 76"
             session /tmp/out/$part $PWD 2>/tmp/out/$part/kwin.log || true

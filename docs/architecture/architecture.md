@@ -26,7 +26,7 @@ The main-thread coordinator owns application state and native handles. `dispatch
 | `desktop` | Registered shortcuts, registration status, capture suspension and tray availability. |
 | `lifecycle` | Setup and other phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand and grace deadline. Consume window outcomes as events. |
 | `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. Compute same-output once for lifecycle and stacking. Derive the setup panel from lifecycle. |
-| `bridge` | Snapshot, relay reply and cursor. Pass [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat for sending only. |
+| `bridge` | Snapshot and cursor. Pass [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat for sending only. |
 | React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus and audio. Play every `ping`. |
 
 Tag completions with applicable account, socket, game and operation generations. Discard stale work. The coordinator owns deadlines under the [activation contract](../overlay/window-and-rendering.md#platform-boundary).
@@ -199,7 +199,7 @@ Serialize edits by view and coalesce pending input. Preserve newer DOM text. Rus
 type Choice = {account: AccountRef, expiryMs: string | null, available: boolean}
 type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
-    portable: boolean, profiling: boolean}
+    portable: boolean, profiling: boolean, gameChannels: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
       | "invalid" | "signedOut", canSignIn: boolean, signInFailed: boolean,

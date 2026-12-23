@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "lint": "eslint src dev packaging && tsc -p packaging/publish",
+    "lint": "eslint src dev packaging",
+    "typecheck": "tsc --noEmit && tsc -p packaging/publish",
     "test": "vitest run",
     "test:packaging": "node --test \"packaging/**/*.test.*\"",
     "icons": "node packaging/icons.mjs",

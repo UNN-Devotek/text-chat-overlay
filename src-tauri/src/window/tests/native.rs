@@ -246,7 +246,9 @@ fn a_captured_drag_of_a_maximized_window_is_saved() {
     };
     w.handle(at(1), maximized);
     w.handle(at(2), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
-    w.handle(at(3), Event::Gesture(Gesture::Move { dx: 40., dy: 30. }));
+    let click = w.handle(at(3), Event::Gesture(Gesture::Move { dx: 1., dy: -1. }));
+    assert_eq!(click, []);
+    w.handle(at(3), Event::Gesture(Gesture::Move { dx: 39., dy: 31. }));
     w.handle(at(4), Event::Gesture(Gesture::End));
     let moved = Bounds {
         x: Some(40),

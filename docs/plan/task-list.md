@@ -136,7 +136,7 @@ After T0-06, streams run in parallel. A stream completes the tasks of its module
 | --- | --- | --- | --- | --- | --- | --- |
 | T5-01 | Export discovery, bounded reader, Schema 2 validation, cursor and observed count | `bridge/`, `tests/bridge/` | BRG-002, BRG-003, BRG-004, BRG-005, BRG-006, BRG-007, BRG-008, BRG-009, BRG-010, BRG-019 | T4-11 | Astra medium | Opus |
 | T5-05 | Bridge mod: copy the reference mod, export the three lists in Schema 2, rename it, remove the unused parts. Build script for both channels and the copied Haxe tests | `bridge-mod/` | BRG-001 | — | Astra medium | Opus |
-| T5-06 | Send `gameContext`, apply `gameContextState` and add the [matching rules](../bridge/server-bridge.md#relay-requirements) to the mock relay | `bridge/`, `relay/`, `tests/relay/` | BRG-011 | T5-01 | Astra medium | Opus |
+| T5-06 | Send `gameContext` and add the [matching rules](../bridge/server-bridge.md#relay-requirements) to the mock relay | `bridge/`, `relay/`, `tests/relay/` | BRG-011 | T5-01 | Astra medium | Opus |
 | T5-02 | Tabs 0, 4 and 7, observed players, the send rule and its messages | `chat/`, `src/chat/`, `src/shell/`, `src/settings/` | BRG-012, BRG-013, BRG-014, BRG-015, BRG-016, BRG-017, BRG-018, BRG-023, CHAT-014, CHAT-015, CHAT-016, CHAT-017, CHAT-022, CHAT-023, CHAT-130, SET-030 | T4-11, T5-06 | Astra medium | Gemini |
 | T5-03 | Integration | `app/`, `ipc/`, `src/ipc/` | — | T5-02, T5-05 | Opus | Astra medium |
 | T5-04 | Run the exit criteria with two accounts, one with ZFE on Windows and one with xScal on Linux | Trial records | — | T5-03 | Person | Opus |

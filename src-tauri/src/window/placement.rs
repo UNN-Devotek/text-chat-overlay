@@ -1,4 +1,6 @@
 use super::*;
+/// Logical pixels of travel that tell a drag of the maximized window from a click on its header.
+const DRAG_START: f64 = 4.;
 impl Drag {
     /// The rectangle under the pointer. A resize holds the opposite edges.
     fn bounds(&self) -> Bounds {
@@ -394,6 +396,9 @@ impl Window {
                 }
                 d.dx += dx;
                 d.dy += dy;
+                if self.temporary && d.dx.abs().max(d.dy.abs()) < DRAG_START {
+                    return;
+                }
                 let b = d.bounds();
                 let (x, y) = (b.x.unwrap_or_default(), b.y.unwrap_or_default());
                 let m = geometry::nearest(&self.monitors, x, y, false);

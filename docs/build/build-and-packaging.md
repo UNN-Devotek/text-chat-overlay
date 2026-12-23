@@ -37,7 +37,7 @@ Every Nexus ZIP includes a root `SHA256SUMS.txt` covering all staged files with 
 
 Portable variants differ in archive layout and upload eligibility. Both ZIPs must contain identical signed EXE bytes. Exact unstamped source filenames for nonproduction EXEs are **Unverified**.
 
-The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. The Check job tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler, once for Dev and once for Prod. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Reject a Prod archive that contains the Dev build. The overlay must never install game files.
+The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler, once for Dev and once for Prod. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Reject a Prod archive that contains the Dev build. The overlay must never install game files.
 
 ## Build identity and routing
 
@@ -50,7 +50,7 @@ Use `build.beforeBuildCommand` for the locked frontend build and `build.frontend
 
 The first public release is 1.0.0 for the overlay and for the bridge mod.
 
-Dev and Prod must be installable side by side. A Dev build without a relay URL must build and run without connecting and must show "Dev backend not configured". It must never fall back to Prod. Rust owns routing. The UI must display the same version as Rust. Use one stamp per coordinated build. Keep the full prerelease string in application metadata and filenames even where native version fields require numeric components.
+Dev and Prod must be installable side by side. A Dev build without a relay URL must build and run without connecting and must show "Dev backend not configured". It must never fall back to Prod. Rust owns routing. The UI must display the same version as Rust. Use one stamp per coordinated build. Raise the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `src-tauri/tauri.prod.conf.json` together. The build stops if they differ, because the relay headers carry the crate version. Keep the full prerelease string in application metadata and filenames even where native version fields require numeric components.
 
 Separate settings, logs, webview storage, credentials, single-instance locks, shortcuts, autostart and package registration by identity. Installers must never migrate Electron data. Portable builds must also distinguish edition and canonical folder. Follow [authentication storage](../auth/auth-and-token-storage.md) for credential ownership. Never copy tokens into release assets.
 
@@ -59,12 +59,12 @@ Separate settings, logs, webview storage, credentials, single-instance locks, sh
 | Variable | Rule | Used by |
 | --- | --- | --- |
 | `TCO_DEV_RELAY_URL` | `wss://` host with an optional port and no path. Empty means not configured. | Dev only |
-| `TCO_DEV_SIGN_IN_URL` | `https://` page without credentials, query or fragment. Empty hides **Sign in**. | Dev only |
+| `TCO_DEV_SIGN_IN_URL` | `https://` page of the mock relay without credentials, query or fragment. Leave it empty for any other relay. Empty hides **Sign in** and disables the [proposed frames](../plan/open-questions.md#proposed-relay-additions). | Dev only |
 | `TCO_STAMP` | UTC time of a coordinated build as `YYYYMMDDhhmmss`. Default: the current time. | Dev packages |
 
 - The Rust build compiles the addresses in and fails on an invalid value or on the Prod host. The error names the variable, never its value. The running overlay reads no address from its environment.
 - Prod ignores both addresses. `loopback-relay` replaces them with the local mock relay.
-- `npm run package` also reads the variables from an uncommitted `.env` file. `.env.example` lists the names. CI reads the addresses from repository secrets.
+- `npm run package` also reads the variables from an uncommitted `.env` file. `.env.example` lists the names. CI reads `TCO_DEV_RELAY_URL` from the repository secret of the same name. The build `mock` uses the secrets `TCO_MOCK_RELAY_URL` and `TCO_MOCK_SIGN_IN_URL` instead.
 - Dev packages contain the addresses in readable form, also as public CI artifacts. A Dev backend must not rely on a hidden address.
 
 ### Icon
@@ -121,10 +121,19 @@ On Steam Deck use the native AppImage in Desktop Mode. It has no [test system](.
 - For AppImage, install `$XDG_DATA_HOME/TextChatOverlay/Text Chat Overlay.AppImage` and sibling `.tco-version`. Default data home to `~/.local/share`. Maintain `text-chat-overlay.desktop`, `text-chat-overlay.png`, guide and optional KWin rule. Preserve user rules. Remove only owned groups with KWin 5 or 6 tools.
 - Both scripts must resolve the current version from a static HTTPS release index, verify SHA-256 before execution and check Windows signatures. Prompt for reinstall when current and cancel without an answer. Stop only the owned app before replacement. Use a staged download and retain the prior working file on failure. Update the marker after success.
 
+## Branches
+
+| Branch | Role | Packages after a push |
+| --- | --- | --- |
+| `dev` | Default branch. Every change arrives through a pull request from its own branch | Dev |
+| `main` | Released state. Receives only pull requests from `dev` | Prod, unsigned |
+
+GitHub protects both branches, also from administrators: changes only through a pull request, no force push and no deletion. A merge requires these checks of `ci.yml`: `Lint (Windows)`, `Lint (Linux)`, `Type check`, `Unit tests (Windows)`, `Unit tests (Linux)`, `Mock relay` and `Bridge mod`. A pull request to `dev` must also contain the current `dev`. Change the protection together with a job name.
+
 ## CI and release gates
 
-1. **Check** every pull request and `main`: locked dependencies, strict TypeScript, lint, Rust formatting, Clippy with warnings denied, unit tests and archive contract tests. Cache package downloads and Cargo dependencies by OS, target, toolchain and lockfiles. Never cache signing material or reuse signed outputs across versions.
-2. **Build** Dev packages after each merge to `main` and either channel on request, on native Windows x64 and Ubuntu 22.04 x64 in parallel. Run the smoke test of step 4 on the unsigned packages. Keep CI artifacts for 90 days as in the source workflows. Anyone signed in to GitHub can download them, so they must contain no credentials. Restrict signing and publication to authorized production jobs. Verify channel, version and target before promotion. Reject any Prod artifact that contains the `loopback-relay` test certificate or the `probe` command.
+1. **Check** every pull request, `dev` and `main`: locked dependencies, lint, Rust formatting, Clippy with warnings denied, strict TypeScript, unit tests and archive contract tests. Cache package downloads and Cargo dependencies by OS, target, toolchain and lockfiles. Never cache signing material or reuse signed outputs across versions.
+2. **Build** the packages of the branch after each merge and the build `dev`, `mock` or `prod` on request, on native Windows x64 and Ubuntu 22.04 x64 in parallel. Run the smoke test of step 4 on the unsigned packages. Keep CI artifacts for 90 days as in the source workflows. Anyone signed in to GitHub can download them, so they must contain no credentials. Restrict signing and publication to authorized production jobs. Verify channel, version and target before promotion. Reject any Prod artifact that contains the `loopback-relay` test certificate or the `probe` command.
 3. **Sign and verify** only a commit of `main` whose own CI run succeeded, using the existing Azure Trusted Signing account with a separate CI identity limited to this repository. Sign through `bundle.windows.signCommand`. Pass `%1` to a wrapper invoking Microsoft's signing client with SHA-256 and a trusted timestamp. Use the same wrapper for portable. Verify installed binary, uninstaller, setup and portable with `Get-AuthenticodeSignature`, status `Valid` and expected publisher. No subsequent binary edits.
 4. **Smoke test** the packaged outputs in disposable profiles. Install, launch, upgrade and uninstall setup with Electron present. Upgrade and uninstall while the overlay runs, and refuse a locked file. Launch portable independently. Check fresh Rust startup and UI-ready evidence after 15 seconds on Windows and within 60 seconds on Linux, process health, absence of fatal errors and correct profile paths. Exercise both Linux formats and the no-FUSE path. Fail on missing evidence. Remove only test-owned state.
 5. **Scan** final production setup and portable EXEs separately. Require completed VirusTotal results with zero malicious and at most three suspicious verdicts. Poll every 15 seconds for up to 720 seconds and retry reads after HTTP 429 or a server error. Fail closed on errors, missing results or timeout. Bind scan and launch receipts to SHA-256.

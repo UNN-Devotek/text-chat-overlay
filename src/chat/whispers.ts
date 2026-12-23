@@ -8,6 +8,9 @@ export const visibleName = (peer: string) => peer.replace(DIRECTIONAL, '')
 
 export const isOwnWhisper = ({ sender, peer }: Row) => peer !== null && sender !== visibleName(peer)
 
+/** An own whisper names its recipient. */
+export const speaker = (row: Row) => isOwnWhisper(row) ? `to ${visibleName(row.peer!)}` : row.sender
+
 export type Thread = { peer: string, last: Row, unread: number, preview: string }
 
 /** One thread per exact name, newest first. */
@@ -18,7 +21,7 @@ export function threads(rows: Row[], unread: Id[]): Thread[] {
     if (row.channel !== 8 || !row.peer) continue
     const { peer } = row
     const count = (byPeer.get(peer)?.unread ?? 0) + (keys.has(row.key) ? 1 : 0)
-    const preview = `${isOwnWhisper(row) ? 'You' : visibleName(peer)}: ${oneLine(row)}`
+    const preview = `${speaker(row)}: ${oneLine(row)}`
     byPeer.delete(peer)
     byPeer.set(peer, { peer, last: row, unread: count, preview })
   }

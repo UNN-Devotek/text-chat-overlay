@@ -204,12 +204,12 @@ Rust must use one schema version and default map. Default missing keys once. Ret
 
 Setup works without the game. Back preserves unsaved choices. Closing early hides the overlay and leaves onboarded false.
 
-1. **Sign in.** Offer **Sign in** and the accounts of the mod under the [account rules](../auth/auth-and-token-storage.md#account-and-session-states). Present IDs, source, expiry and availability only. Never advance without a usable account. A network outage alone must not erase setup.
+1. **Sign in.** Offer the accounts of the mod, and **Sign in** in a build with a sign-in page, under the [account rules](../auth/auth-and-token-storage.md#account-and-session-states). Present IDs, source, expiry and availability only. Never advance without a usable account. A network outage alone must not erase setup.
 2. **Set up the server bridge.** Explain that only Local, Party and Server sends need the [bridge mod](../bridge/server-bridge.md#bridge-mod). Allow skipping.
    - Revalidate the saved root, discover installations and offer a native picker. Accept Fallout76.exe or Project76_GamePass.exe.
    - Require selection among multiple installations. Show local bridge status.
 3. **Choose keys.** Show defaults, conflicts and platform limits. Recommend separate overlay and mod chat keys. Allow clears and verify recovery.
-   - Finish commits validated choices and onboarded together, restores visibility policy and shows setup status. Show one notice for each key that another program holds.
+   - Finish commits validated choices and onboarded together, restores visibility policy and shows setup status. Show one notice that names the keys that other programs hold.
    - Chat requires authentication. Repeat only necessary recovery or account selection.
 
 ## Persistence contract

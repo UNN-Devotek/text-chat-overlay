@@ -114,7 +114,7 @@ Apply lifecycle eligibility before automatic presentation. Never poll to trigger
 
 Use [LIFE-014–016](game-lifecycle.md) for foreground sampling, fallback and focus thresholds. Windows tracks foreground HWND and PID. The reference refreshes unchanged ownership every 1 s.
 
-- Linux gates visibility only with detection and confirmed shared output. Accept game, overlay or unreadable foreground. Without detection use game presence for mouse policy.
+- Linux gates visibility only with detection and confirmed shared output. Accept game, overlay or unreadable foreground. When a game starts, the first foreground sample alone decides. Until then the overlay stays visible. Without detection use game presence for mouse policy.
 - Windows keeps the visible overlay above other apps.
 
 ### Windows
@@ -142,7 +142,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 ### Linux
 
 - Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Set GDK_BACKEND=x11 before GTK or other threads, also over a value of the user. Start other programs with the original value. Preserve desktop and session identity.
-- Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Never use Tauri window focus or cursor-ignore calls on Linux.
+- Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Before each map or unmap wait up to 200 ms until `WM_STATE` shows that the window manager handled the last one. Otherwise KWin can leave the window visible but unmanaged, without focus or stacking. Never use Tauri window focus or cursor-ignore calls on Linux.
 - For either activation send `_NET_ACTIVE_WINDOW` to root with source 2 and current X server timestamp. Verify target XID via root property within 500 ms.
 
 **Chat key**

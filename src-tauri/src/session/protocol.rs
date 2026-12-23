@@ -183,9 +183,6 @@ impl Session {
                 self.cursor = self.cursor.max(Some(row.timestamp));
                 out.push(Effect::Live(row));
             }
-            ServerFrame::GameContextState { world, channels } if self.phase == Phase::Connected => {
-                out.push(Effect::Context { world, channels });
-            }
             _ => {}
         }
     }

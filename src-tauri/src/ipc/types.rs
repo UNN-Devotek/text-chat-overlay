@@ -422,12 +422,15 @@ pub enum Section {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
 pub struct Build {
     pub version: String,
     pub channel: String,
     pub platform: String,
     pub portable: bool,
     pub profiling: bool,
+    /// The relay accepts chat for Local, Party and Server.
+    pub game_channels: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

@@ -201,6 +201,7 @@ struct App {
     shared_shortcuts: Shortcuts,
     /// Taken keys that the player already knows about.
     reported_keys: HashSet<String>,
+    taken_keys: Vec<String>,
     sign_in: account::SignIn,
     chat_settings: chat::Applied,
     bridge_view: bridge::View,

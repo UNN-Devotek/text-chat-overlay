@@ -49,6 +49,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const drafts = useDrafts()
   const entry = useDraft(view)
   const layout = useProjection(({ state }) => layoutOf(state))
+  const build = useProjection(({ state }) => state.build)
   const running = useProjection(({ state }) => state.window)
   const bridge = useProjection(({ state }) => state.bridge)
   const session = useProjection(({ state }) => state.session)
@@ -69,7 +70,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const limit = entry?.route ? entry.route.limit ?? Infinity : limitOf(home)
   const used = entry?.route?.text === text ? entry.route.used : [...text].length
   const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel
-  const blocked = blockedReason(attempted, { window: running, bridge, session })
+  const blocked = blockedReason(attempted, { build, window: running, bridge, session })
 
   // Undo must never bring back the text of another conversation.
   useLayoutEffect(() => {
@@ -118,7 +119,8 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
     }
   }
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return
+    // WebKit ends the composition before the key that ended it, and marks that key with 229.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     const { key } = event
     if (suggestion) {
       const count = suggestion.choices.length

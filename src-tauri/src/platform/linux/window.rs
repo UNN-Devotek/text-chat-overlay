@@ -1,6 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gtk::cairo::{RectangleInt, Region};
 use gtk::gdk::{self, ModifierType, WindowState};
@@ -15,6 +15,7 @@ use super::{WM_CLASS, is_game_class};
 use crate::platform::{InputSurface, OverlayWindow, Owner, PhysicalRect, Target, WindowError};
 
 const RAISE_INTERVAL: Duration = Duration::from_secs(3);
+const HANDLED_LIMIT: Duration = Duration::from_millis(200);
 const BUTTONS: ModifierType = ModifierType::BUTTON1_MASK
     .union(ModifierType::BUTTON2_MASK)
     .union(ModifierType::BUTTON3_MASK);
@@ -103,6 +104,18 @@ impl X11Window {
         has_pressed_button(&self.window)
     }
 
+    /// A window that is mapped or unmapped again before the window manager handled the last change
+    /// can end up visible but unmanaged, so that it gets neither the focus nor its place (ICCCM
+    /// 4.1.4).
+    fn await_window_manager(&self, managed: bool) -> Result<(), WindowError> {
+        let window = self.x11_window()?.xid();
+        let deadline = Instant::now() + HANDLED_LIMIT;
+        while self.x11.is_managed(window)? != managed && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
+    }
+
     fn x11_window(&self) -> Result<gdkx11::X11Window, WindowError> {
         self.window
             .window()
@@ -117,12 +130,18 @@ impl OverlayWindow for X11Window {
             // Window managers may focus a window that is restored, but not one that is new.
             self.hide()?;
         }
+        if !self.window.is_mapped() {
+            self.await_window_manager(false)?;
+        }
         self.window.deiconify();
         self.window.show_all();
         Ok(())
     }
 
     fn hide(&self) -> Result<(), WindowError> {
+        if self.window.is_mapped() {
+            self.await_window_manager(true)?;
+        }
         let position = (!self.window.is_maximized()).then(|| self.window.position());
         self.window.hide();
         if let Some((x, y)) = position {

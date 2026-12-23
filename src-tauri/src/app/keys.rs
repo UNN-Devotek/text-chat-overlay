@@ -102,19 +102,20 @@ impl App {
             Effect::Failed(target, code) => {
                 log::warn!("shortcut registration failed");
                 if code == Code::Conflict {
-                    self.report_taken_key(target);
+                    self.note_taken_key(target);
                 }
             }
             Effect::Idle => {
                 eprintln!("TRACE {} keys idle", crate::trace());
-                self.shortcuts_idle()
+                self.report_taken_keys();
+                self.shortcuts_idle();
             }
         }
     }
 
     /// Once per key, because every change of the foreground registers the keys again. A binding
     /// command reports its own failure.
-    fn report_taken_key(&mut self, target: BindingTarget) {
+    fn note_taken_key(&mut self, target: BindingTarget) {
         let keys = self.shortcuts.keys();
         let Some(key) = keys.into_iter().find(|key| key.action == target) else {
             return;
@@ -123,9 +124,18 @@ impl App {
             && self.stream.is_open()
             && self.reported_keys.insert(key.keybind.clone())
         {
+            let name = key.keybind.replace("CommandOrControl", "Ctrl");
+            self.taken_keys.push(name);
+        }
+    }
+
+    /// One notice for all keys, because a newer notice replaces the one on screen.
+    fn report_taken_keys(&mut self) {
+        if !self.taken_keys.is_empty() {
+            let names = std::mem::take(&mut self.taken_keys).join(", ");
             self.act(UiAction::Notice {
                 code: Code::Conflict,
-                verb: Some(key.keybind),
+                verb: Some(names),
             });
         }
     }

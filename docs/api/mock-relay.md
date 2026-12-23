@@ -2,7 +2,7 @@
 
 The standalone Rust crate in `tests/relay` serves the [chat protocol](backend-api-spec.md),
 the proposed [sign-in exchange](../auth/auth-and-token-storage.md#sign-in-with-the-service)
-and [game context](../bridge/server-bridge.md#proposed-relay-frames).
+and [game context](../bridge/server-bridge.md#proposed-relay-frame).
 It never connects to an upstream service. Use synthetic accounts and messages only.
 Anyone with the shared access code can sign in under a chosen name.
 
@@ -74,19 +74,20 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
 - All accounts share one clan. Playback includes Global, Trade, Clan and Event
   rows strictly newer than `lastMsgGot`, or all retained rows without a cursor.
   Mentions require a boundary after the name. Letters, digits, underscores, periods
-  and hyphens continue the name. Whisper echoes identify the recipient as peer. Incoming whispers identify the sender.
+  and hyphens continue the name. The echo and the delivered whisper both carry the sender
+  and the recipient. Every connection of the sender receives the echo.
   Whisper `RelayBot` for a reply when bots are enabled.
 - World IDs belong to individual connections. Server and Party use transitive
   mutual matches. Local requires direct mutual proximity. Missing list entries
   retain Server and Party matches for at most ten seconds. Null lists, world
-  changes and observation expiry clear matches immediately. After silence the relay sends only the latest pending channel state. Simulated peers echo
+  changes and observation expiry clear matches immediately. Chat needs a live context whose list for
+  the channel is not null. The sender always receives it back. Simulated peers echo
   the tester's message back on the matching channel.
 
 ## Differences from a real relay
 
 The mock is more forgiving than the production relay may be. A passing test does not settle these points.
 
-- Several connections of one account stay open side by side.
 - A replaced token stays valid until it expires.
 - A missing Pong has no consequence.
 - An overlong message is dropped, not shortened or rejected with an error.

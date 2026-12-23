@@ -19,6 +19,8 @@ Each build targets one relay, fixed at compile time.
 | Prod | `wss://relay.fo76.chat` |
 | Dev | Build variable `TCO_DEV_RELAY_URL` |
 
+**Protocol.** The Dev relay is a separate instance with its own token store. It can be unavailable at any time.
+
 **Client.** A Dev build without a relay URL must start, must not open a connection, and must show "Dev backend not configured". A Dev build must never use the Prod URL.
 
 **Protocol.** Start with HTTPS and the standard WebSocket upgrade. Include both application headers in addition to the standard handshake headers.
@@ -40,7 +42,7 @@ The token belongs only in the authenticated transport's `auth` payload. The webv
 
 ## Connection lifecycle
 
-**Protocol.** Authentication precedes chat. The platform limits each connection to one hour. Cloudflare may terminate it earlier despite Ping/Pong. The client may reconnect in either case. A valid session may receive a replacement token before expiry. A user connecting with an expired token must authenticate again through the game mod.
+**Protocol.** Authentication precedes chat. The platform limits each connection to one hour. Cloudflare may terminate it earlier despite Ping/Pong. The client may reconnect in either case. A valid session may receive a replacement token before expiry. A user connecting with an expired token must authenticate again through the game mod. One account may hold several connections at the same time, such as the game mod and the overlay. Each of them receives every message.
 
 **Client.** Apply the following transitions. Only events from the current socket and account may change state. On every exit from an active socket, finish or abort that socket before opening another.
 
@@ -229,7 +231,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 **Protocol.** Relay → client. Deliver live chat, sender echoes and entries in `connected.oldMsgs`.
 
 ```json
-{"type":"message","timestamp":1800000000100,"tag":null,"tag_color":null,"color":null,"sender":"PlayerA","channel":8,"message":"Ready?","whisper_target":"PlayerA","has_mention":false}
+{"type":"message","timestamp":1800000000100,"tag":null,"tag_color":null,"color":null,"sender":"PlayerA","channel":8,"message":"Ready?","whisper_target":"PlayerB","has_mention":false}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
@@ -242,16 +244,16 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `sender` | string | Yes | No | Sender name | No player ID supplied |
 | `channel` | integer | Yes | No | 0–8 | See channel table |
 | `message` | string | Yes | No | May contain HTML | May include mention markup |
-| `whisper_target` | string | No | Yes | DM only | Author describes incoming DM sender. Client treats omission as null |
+| `whisper_target` | string | No | Yes | DM only | Recipient, both on the sender’s echo and on the recipient’s copy. Client treats omission as null |
 | `has_mention` | boolean | No | No | Mentions receiving user | Independent of markup. Client treats omission as false |
 
-**Client.** Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Ignore target outside DMs. For DMs use nonempty `whisper_target` as the peer, otherwise `sender`. See [chat functionality](../chat/chat-functionality.md).
+**Client.** Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
 
 ## Channels and limits
 
 **Protocol.** IDs and character limits below come from the author. Limits and message rates may change. Overlong messages may be truncated or dropped. Alert carries system messages. Local, party and server routing depend on game context.
 
-**Client.** Send and receive columns describe overlay policy under the documented subset. They do not establish account permissions. Render every delivered local, party or server row. Receipt alone never enables sending on these channels. The [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) does. The protocol defines no game-context upload, so sending requires the adoption of the [proposed frames](../bridge/server-bridge.md#proposed-relay-frames).
+**Client.** Send and receive columns describe overlay policy under the documented subset. They do not establish account permissions. Render every delivered local, party or server row. Receipt alone never enables sending on these channels. The [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) does. This specification contains no game-context upload yet, so sending requires the [proposed frame](../bridge/server-bridge.md#proposed-relay-frame) or an equivalent (OQ-BRG-03).
 
 | ID | Name | Sendable | Receivable | Character limit | Send without game context |
 | --- | --- | --- | --- | --- | --- |
@@ -310,7 +312,7 @@ Ignore arbitrary configuration values and unknown fields, even on known messages
 
 ## Open questions
 
-[Open questions](../plan/open-questions.md) holds OQ-API-01, 02, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 16, 17, 18, 19, 20, 23, 25, 26 with the default that applies until the author answers.
+[Open questions](../plan/open-questions.md) holds OQ-API-02, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 17, 18, 19, 20, 23, 25 with the default that applies until the author answers.
 
 ## References
 

@@ -21,7 +21,8 @@ TextChatServerBridge
 3. Open Fallout76Custom.ini in Documents/My Games/Fallout 76. On Linux it is
    in the same folder of the game's Proton prefix. Find sResourceArchive2List
    under [Archive]. Append TextChatServerBridge.ba2 with a comma. Keep
-   HUDModLoader.ba2 and all other entries.
+   HUDModLoader.ba2 and all other entries. In the Xbox app edition the file is
+   Project76Custom.ini.
 4. Start the overlay and enter a world.
 
 Update

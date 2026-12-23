@@ -31,17 +31,19 @@ test('hiding the default channel chooses the next one and removes its rows from 
 
 test('a bridge channel names the first thing that stops sending', () => {
   const live = {
+    build: state.build,
     window: { ...state.window, running: true },
     bridge: { ...state.bridge, status: 'live' as const, sendable: [] },
     session: { ...state.session, phase: 'connected' as const },
   }
   expect(blockedReason(1, { ...live, window: { ...live.window, running: false } })).toBeNull()
+  expect(blockedReason(7, { ...live, build: { ...live.build, gameChannels: false } })).toContain('does not accept')
   expect(blockedReason(7, { ...live, window: { ...live.window, running: false } })).toContain('Start Fallout 76')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'waiting' } })).toContain('Install')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'expired' } })).toContain('Enter a world')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'conflicting' } })).toContain('one script extender')
   expect(blockedReason(7, { ...live, session: { ...live.session, phase: 'backoff' } })).toContain('Not connected')
-  expect(blockedReason(7, live)).toContain('No other chat player')
+  expect(blockedReason(7, live)).toContain('No other player')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, sendable: [7] } })).toBeNull()
 })
 
@@ -89,7 +91,7 @@ test('whispers form one thread per name, and a search reads every message', () =
   const all = [whisper(1, 'Player B'), whisper(2, 'Player C'), whisper(3, 'Player B', 'Player A')]
   const found = threads(all, ['1', '2'])
   expect(found.map(({ peer, unread, preview }) => [peer, unread, preview])).toEqual([
-    ['Player B', 1, 'You: text 3'], ['Player C', 1, 'Player C: text 2'],
+    ['Player B', 1, 'to Player B: text 3'], ['Player C', 1, 'Player C: text 2'],
   ])
   expect(searchThreads(found, all, 'TEXT 1').map(({ peer }) => peer)).toEqual(['Player B'])
 })

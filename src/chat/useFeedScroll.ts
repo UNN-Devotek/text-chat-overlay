@@ -134,10 +134,9 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       if (up || DOWN_KEYS.includes(event.key)) gesture(up)
     }
     const press = (event: PointerEvent) => {
-      const onScrollbar = event.target === feed && event.offsetX >= feed.clientWidth
-      if (event.pointerType !== 'touch' && !onScrollbar) return
-      dragging = true
-      gesture(true)
+      // The content fills the feed, so only the scrollbar leaves the feed itself as the target. An
+      // overlay scrollbar takes no width that could be measured.
+      dragging = event.pointerType === 'touch' || event.target === feed
     }
     const release = () => {
       if (dragging) gestureUntil = Date.now() + GESTURE_MS

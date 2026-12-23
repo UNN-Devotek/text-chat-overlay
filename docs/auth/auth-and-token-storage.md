@@ -1,6 +1,6 @@
 # Authentication and token storage
 
-The proposed Text Chat sign-in uses the system browser without a mod. Players can also use an existing in-game Text Chat account. Rust holds the credential, authenticates one account on the [chat connection](../api/backend-api-spec.md) and saves server-issued replacements.
+A player registers once through the in-game Text Chat mod. The overlay uses the account in the token file of the mod. Rust holds the credential, authenticates one account on the [chat connection](../api/backend-api-spec.md) and saves server-issued replacements.
 
 ## Feature mapping
 
@@ -8,7 +8,7 @@ Source paths in this table are relative to `cross-platform-overlay/` in the [ref
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
-| AUTH-001 | Browser sign-in | Browser sign-in requires community membership. | [Sign in](#sign-in-with-the-service) at the Text Chat service in the system browser and receive the token on a loopback address. No community membership is required. | Adapted | `main.js` `discord:link`, `refreshDiscordStatus`, `src/onboarding.ts` `buildStepDiscord` |
+| AUTH-001 | Browser sign-in | Browser sign-in requires community membership. | Use the account that the in-game mod registered. No community membership is required. The [browser sign-in](#sign-in-with-the-service) works only with the mock relay. | Adapted | `main.js` `discord:link`, `refreshDiscordStatus`, `src/onboarding.ts` `buildStepDiscord` |
 | AUTH-002 | Steam sign-in | Steam OpenID unlocks chat. | Service supports Discord only. | Dropped | `main.js` `steam:link`, `refreshSteamStatus` |
 | AUTH-003 | Link Discord | Links Discord to installation. | No install-token binding. | Dropped | `main.js` `discord:link` |
 | AUTH-004 | Link Steam | Adds Steam to the same installation. | Remove the old OpenID binding. | Dropped | `main.js` `steam:link` |
@@ -39,12 +39,14 @@ Source paths in this table are relative to `cross-platform-overlay/` in the [ref
 
 ## Sign in with the service
 
-The [current protocol](../api/backend-api-spec.md) registers players only through the in-game mod. The sign-in page and both frames below are proposals. The overlay must not use them until the backend author adopts them. The first release requires an adopted sign-in without a mod (OQ-AUTH-05).
+The service registers players only through the in-game mod, because it needs data from the game to establish an account. The first release has no other sign-in. The backend author plans registration through Steam and Game Pass sign-in for later.
+
+The sign-in page and both frames below are proposals for that time. Only the mock relay implements them. The overlay must not use them with another relay.
 
 | Channel | Sign-in page |
 | --- | --- |
 | Prod | Not set |
-| Dev | Build variable `TCO_DEV_SIGN_IN_URL`. Not set without `TCO_DEV_RELAY_URL`. |
+| Dev | Build variable `TCO_DEV_SIGN_IN_URL`. Set it only for the mock relay. |
 
 The address is fixed at compile time. A build without an address has no **Sign in** button and offers only accounts of the mod.
 
@@ -84,7 +86,8 @@ Rust must reuse the discovery rules in `cross-platform-overlay/local-bridge-path
    - Check at most 16 distinct libraries for `steamapps/appmanifest_1151340.acf`. Each metadata read has a 65,536-byte limit.
    - Require app ID `1151340` and a single nonempty `installdir` component without separators, colon, controls, `.` or `..` as path segments. Resolve under `steamapps/common`. Proton uses this installation directory. Prefix Documents and AppData are bridge fallbacks only.
 4. For multiple installations require an explicit choice. If discovery fails, show “Choose your Fallout 76 installation.” Offer **Choose game folder** through a Rust-owned native directory picker, including for Xbox/Microsoft Store or other layouts. Accept an accessible local game root with the game executable or existing fixed mod file. Never elevate, change storefront permissions, scan drives or accept a webview-supplied path. Revalidate saved roots before use. Never switch installations on a token error.
-5. Fix the token filename at compile time. Use `textchat.json` in Prod and `textchat-dev.json` in Dev. A Dev build must never open `textchat.json`, because it would send a Prod token to the Dev relay and a Dev renewal would overwrite it.
+5. Fix the token filename at compile time. Use `textchat.json` in Prod and `textchat-dev.json` in Dev. A Dev build must never open `textchat.json`, because a Dev renewal would overwrite the Prod token.
+   - For the Dev relay, register on Prod, ask the backend author to copy the token to the Dev token store and copy `textchat.json` to `textchat-dev.json` once.
    - Look for the file in `data/modsdata` under the selected root. On Linux check both `Data/modsdata` and `data/modsdata` first. Only if neither exists, search those components case-insensitively.
    - Report ambiguity only for multiple distinct files. Use `std::fs::canonicalize` to follow links and keep the resolved target for replacement.
 
@@ -188,7 +191,7 @@ Grant the single [overlay window](../overlay/window-and-rendering.md) and its we
 
 ## Open questions
 
-[Open questions](../plan/open-questions.md) holds OQ-AUTH-01, 04, 05, 06, 07 with the default that applies until the author answers.
+[Open questions](../plan/open-questions.md) holds OQ-AUTH-01, 06, 07 with the default that applies until the author answers.
 
 ## References
 

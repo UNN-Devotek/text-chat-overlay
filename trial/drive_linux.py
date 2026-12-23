@@ -89,7 +89,7 @@ def wait_log(text, limit=40):
         time.sleep(0.3)
     say("NOT IN LOG:", text)
 say("session", {k: os.environ.get(k) for k in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE")}, run("kwin_wayland", "--version"))
-env = dict(os.environ, TCO_MOCK_ACCESS_CODE="trial-access-code", TCO_MOCK_TOKEN_KEY=KEY, TCO_MOCK_BOT_INTERVAL_S="0", TCO_MOCK_SIMULATE_PEERS="true",
+env = dict(os.environ, TCO_MOCK_ACCESS_CODE="trial-access-code", TCO_MOCK_TOKEN_KEY=KEY, TCO_MOCK_BOT_INTERVAL_S="5" if os.environ.get("TRIAL_PART") == "scroll" else "0", TCO_MOCK_SIMULATE_PEERS="true",
            TCO_MOCK_TLS_CERT=str(ROOT / "tests/relay/tls/localhost.pem"), TCO_MOCK_TLS_KEY=str(ROOT / "tests/relay/tls/localhost.key"))
 relay_exe = next(p for p in (ROOT / "tests/relay/target/debug").glob("*relay*") if p.is_file() and os.access(p, os.X_OK) and p.suffix == "")
 relay = subprocess.Popen([relay_exe], env=env, stdout=open(OUT / "relay.log", "w"), stderr=subprocess.STDOUT); time.sleep(1)
@@ -154,6 +154,30 @@ if os.environ.get("TRIAL_PART") == "maximize":
     time.sleep(2); size("a double click maximizes", screen); shot("maximized"); key("Home", 2); state("settings on the maximized window"); shot("maximized-settings"); key("Escape", 2); state("settings closed on the maximized window")
     key("Insert", 1.5); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 112)); size("a drag restores the size", normal); shot("dragged-from-maximized"); key("Escape"); expect("Escape", GAMEWIN, True)
     say("WRONG count:", bad); overlay.terminate(); time.sleep(2); say("saved window:", json.dumps(json.loads((PROFILE / "settings.json").read_text()).get("window"))); game.kill(); relay.kill(); sys.exit()
+if os.environ.get("TRIAL_PART") == "remap":
+    def burst(times, gap):
+        for _ in range(times): inp.key("Delete", True); time.sleep(0.012); inp.key("Delete", False); time.sleep(gap)
+        time.sleep(1.2)
+    for turn in range(3):
+        for gap in (0.004, 0.02, 0.05, 0.12, 0.25):
+            burst(2, gap); expect(f"hide and show, gap {gap}", GAMEWIN, True); key("Insert"); expect("Insert", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
+            burst(3, gap); expect(f"hide, show, hide, gap {gap}", GAMEWIN, False); key("Insert"); expect("Insert shows and focuses", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
+    for gap in (0.004, 0.05, 0.2):
+        inp.key("Delete", True); time.sleep(0.012); inp.key("Delete", False); time.sleep(gap); key("Insert", 1.5); expect(f"Insert {gap} after hiding", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
+    say("WRONG count:", bad); overlay.terminate(); time.sleep(2); game.kill(); relay.kill(); sys.exit()
+if os.environ.get("TRIAL_PART") == "scroll":
+    from PIL import Image, ImageChops
+    def feed():
+        global count
+        shot("feed"); L, T, R, B = corner(); return Image.open(OUT / f"{count:02d}-feed.png").crop((L + 8, T + 130, R - 24, B - 110))
+    def compare(label, a, b, same):
+        global bad; box = ImageChops.difference(a, b).getbbox(); ok = (box is None) == same; bad += not ok; say("  ok  " if ok else "  WRONG", label, "changed area", box, "of", a.size)
+    key("Insert"); type_text("/mock flood 100"); key("Return", 2); key("Insert", 1.5); L, T, R, B = corner(); bottom = feed()
+    move((L + R) // 2, (T + B) // 2); [(inp.fake.axis(0, -30.0), inp.display.roundtrip(), time.sleep(0.05)) for _ in range(10)]; time.sleep(1.5); up = feed(); compare("the wheel scrolls up", bottom, up, False); time.sleep(12); compare("rows stay while messages arrive", up, feed(), True)
+    [(inp.fake.axis(0, 60.0), inp.display.roundtrip(), time.sleep(0.03)) for _ in range(60)]; time.sleep(1.5); low = feed(); compare("the wheel returns to the end", up, low, False); time.sleep(12); compare("the end follows new messages", low, feed(), False)
+    for inset in (3, 6, 10):
+        before = feed(); drag((R - inset, B - 125), (R - inset, (T + B) // 2)); now = feed(); say("scrollbar at", inset, "changed area", ImageChops.difference(before, now).getbbox()); time.sleep(12); say("    after new messages", ImageChops.difference(now, feed()).getbbox()); key("Escape"); key("Insert", 1.5)
+    say("WRONG count:", bad); overlay.terminate(); time.sleep(2); game.kill(); relay.kill(); sys.exit()
 rounds("pointer in the corner")
 L, T, R, B = corner(); move((L + R) // 2, (T + B) // 2); rounds("pointer over the overlay")
 key("Insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); expect("Enter", GAMEWIN, True); shot("sent"); game_log("everything so far")

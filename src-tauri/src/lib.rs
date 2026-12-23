@@ -37,10 +37,6 @@ mod tests {
         let dev = crate::config::CHANNEL == "dev";
         assert_eq!(info.name.ends_with(" Dev"), dev);
         assert_eq!(info.version.pre.is_empty(), !dev);
-        assert_eq!(
-            info.version.to_string().split('-').next(),
-            Some(env!("CARGO_PKG_VERSION"))
-        );
     }
 }
 

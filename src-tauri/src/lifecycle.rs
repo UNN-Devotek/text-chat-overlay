@@ -309,12 +309,14 @@ impl Lifecycle {
         ]);
         out
     }
+    /// Before the first sample the game counts as focused, or the overlay would hide and show again
+    /// while the game starts. That sample alone decides.
     fn seed_focus(&mut self) {
-        self.pending_focus_loss = false;
+        self.pending_focus_loss = self.owner.is_none() && !self.status.focused;
         self.game_focused = self.host == Host::Linux
             && self.running
             && self.detection
-            && (self.status.focused || self.owner.is_some_and(|owner| owner != Owner::Other));
+            && (self.status.focused || self.owner != Some(Owner::Other));
     }
     fn foreground(&mut self, now: Duration, owner: Option<Owner>) {
         let Some(owner) = owner else {

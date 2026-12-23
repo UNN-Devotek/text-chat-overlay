@@ -133,20 +133,6 @@ pub(super) fn decode(text: &str) -> Option<ServerFrame> {
                 }
             }
         }
-        "gameContextState" => {
-            let channels = v["channels"]
-                .as_array()?
-                .iter()
-                .map(channel)
-                .collect::<Option<Vec<_>>>()?;
-            if channels.iter().any(|c| !c.needs_game_context()) {
-                return None;
-            }
-            ServerFrame::GameContextState {
-                world: v["world"].as_str()?.into(),
-                channels,
-            }
-        }
         _ => return None,
     })
 }
@@ -178,13 +164,7 @@ mod tests {
         };
         assert_eq!(playback.len(), 2);
         assert!(!playback[0].has_mention);
-        for invalid in [
-            "{",
-            "[]",
-            r#"{"type":"connected"}"#,
-            r#"{"type":"future"}"#,
-            r#"{"type":"gameContextState","world":"x","channels":[1]}"#,
-        ] {
+        for invalid in ["{", "[]", r#"{"type":"connected"}"#, r#"{"type":"future"}"#] {
             assert!(decode(invalid).is_none());
         }
     }

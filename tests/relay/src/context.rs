@@ -24,7 +24,6 @@ pub struct Context {
     name: String,
     lists: [Option<HashSet<String>>; 3],
     first: [Option<String>; 3],
-    channels: Option<Vec<u8>>,
 }
 impl Context {
     fn parse(value: &Value) -> Option<(Self, String)> {
@@ -58,7 +57,6 @@ impl Context {
                 lists: lists.map(|list| {
                     list.map(|names| names.iter().map(|name| normalize_name(name)).collect())
                 }),
-                channels: None,
             },
             sample.name.trim().to_owned(),
         ))
@@ -85,6 +83,15 @@ impl Matches {
         self.edges
             .retain(|&(left_id, right_id, _), _| left_id != id && right_id != id);
         self.dirty = true;
+    }
+    /// The context of the connection has the list of the channel.
+    pub fn lists(&self, id: u64, channel: u8) -> bool {
+        self.contexts.get(&id).is_some_and(|context| {
+            CHANNELS
+                .iter()
+                .zip(&context.lists)
+                .any(|(&listed, names)| listed == channel && names.is_some())
+        })
     }
     pub fn reaches(&self, id: u64, channel: u8, other: u64) -> bool {
         self.reachable
@@ -168,24 +175,7 @@ impl Hub {
             return;
         }
         matches.dirty = false;
-        matches.contexts.retain(|&id, context| {
-            if context.expires > now {
-                return true;
-            }
-            if (context
-                .channels
-                .as_ref()
-                .is_some_and(|value| !value.is_empty())
-                || self
-                    .clients
-                    .get(&id)
-                    .is_some_and(|client| client.pending_context.is_some()))
-                && let Some(client) = self.clients.get_mut(&id)
-            {
-                client.context_state(&context.world, &[]);
-            }
-            false
-        });
+        matches.contexts.retain(|_, context| context.expires > now);
         matches.update_edges(now);
         let online = self
             .clients
@@ -193,32 +183,14 @@ impl Hub {
             .map(|client| normalize_name(&client.name))
             .collect();
         matches.routes(simulate, &online);
-        for (&id, context) in &mut matches.contexts {
-            let channels: Vec<_> = CHANNELS
-                .into_iter()
-                .filter(|&channel| {
-                    matches.reachable.contains_key(&(id, channel))
-                        || matches.peers.contains_key(&(id, channel))
-                })
-                .collect();
-            if context.channels.as_ref() != Some(&channels)
-                && let Some(client) = self.clients.get_mut(&id)
-            {
-                client.context_state(&context.world, &channels);
-                context.channels = Some(channels)
-            }
-        }
     }
     pub fn update_context(&mut self, id: u64, value: &Value, simulate: bool) {
         if value.is_null() {
-            if let Some(client) = self.clients.get_mut(&id) {
-                client.pending_context = None;
-            }
             self.matches.clear(id);
             self.refresh(simulate);
             return;
         }
-        let Some((mut context, name)) = Context::parse(value) else {
+        let Some((context, name)) = Context::parse(value) else {
             return;
         };
         let Some(client) = self.clients.get(&id) else {
@@ -227,18 +199,15 @@ impl Hub {
         let account = client.account;
         if context.expires <= Instant::now() || !self.claim(id, account, &name) {
             self.matches.clear(id);
-            if let Some(client) = self.clients.get_mut(&id) {
-                client.context_state(&context.world, &[]);
-            }
             self.refresh(simulate);
             return;
         }
-        if let Some(old) = self.matches.contexts.get(&id)
-            && old.world == context.world
-            && old.name == context.name
+        if self
+            .matches
+            .contexts
+            .get(&id)
+            .is_none_or(|old| old.world != context.world || old.name != context.name)
         {
-            context.channels = old.channels.clone()
-        } else {
             self.matches.clear(id)
         }
         self.matches.contexts.insert(id, context);
@@ -286,11 +255,6 @@ impl Hub {
             }
             client.name = name.to_owned();
             client.alert(&format!("Game name registered: {name}"));
-            if connection != id
-                && let Some(previous) = self.matches.contexts.get(&connection)
-            {
-                client.context_state(&previous.world, &[]);
-            }
             self.matches.clear(connection);
         }
         true

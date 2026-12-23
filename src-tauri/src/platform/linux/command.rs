@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 const MAX_OUTPUT: u64 = 8 * 1024 * 1024;
 const SIGKILL: i32 = 9;
+/// A launcher that fails does so at once. One that keeps running has become the browser.
+const LAUNCH_LIMIT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CommandError {
@@ -41,7 +43,8 @@ pub fn run_silently(command: Command, limit: Duration) -> Result<(), CommandErro
     execute(command, Stdio::null(), limit).map(|_| ())
 }
 
-/// Hands an address or a folder to the program that the desktop has for it.
+/// Hands an address or a folder to the program that the desktop has for it. Blocks for up to two
+/// seconds per launcher.
 pub fn open(target: &str) -> Result<(), CommandError> {
     for (launcher, verb) in [("xdg-open", None), ("gio", Some("open"))] {
         let mut command = Command::new(launcher);
@@ -53,12 +56,19 @@ pub fn open(target: &str) -> Result<(), CommandError> {
             .stderr(Stdio::null())
             .process_group(0)
             .spawn();
-        if let Ok(mut child) = started {
-            thread::spawn(move || child.wait());
+        if started.is_ok_and(|child| launches(child, LAUNCH_LIMIT)) {
             return Ok(());
         }
     }
     Err(CommandError::NotStarted)
+}
+
+fn launches(mut child: Child, limit: Duration) -> bool {
+    let status = wait(&mut child, Instant::now() + limit);
+    if status.is_none() {
+        thread::spawn(move || child.wait());
+    }
+    status.is_none_or(|status| status.success())
 }
 
 /// Kills the whole process group at the time limit.
@@ -192,6 +202,17 @@ mod tests {
             run(Command::new("/nonexistent"), limit),
             Err(CommandError::NotStarted)
         );
+    }
+
+    #[test]
+    fn only_a_launcher_that_fails_at_once_has_not_launched() {
+        let launch = |script| {
+            let child = shell(script).spawn().expect("sh runs");
+            launches(child, Duration::from_millis(500))
+        };
+        assert!(!launch("exit 3"));
+        assert!(launch("exit 0"));
+        assert!(launch("sleep 1; exit 3"));
     }
 
     #[test]

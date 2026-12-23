@@ -253,6 +253,28 @@ fn known_game_owner_prevents_flash_on_launch_or_detection_ready() {
     }
 }
 #[test]
+fn an_unknown_owner_shows_the_overlay_until_the_first_sample() {
+    for (owner, intent) in [
+        (Owner::Game, Intent::Inactive),
+        (Owner::Other, Intent::Hidden),
+    ] {
+        let mut l = Lifecycle::new(Host::Linux);
+        for event in [
+            start(false),
+            Event::Detection(true),
+            game(true),
+            game(true),
+            visible(true),
+            Event::SharedOutput(Some(true)),
+        ] {
+            l.handle(at(0), event);
+        }
+        assert_eq!(l.intent(), Intent::Inactive);
+        l.handle(at(1), Event::Foreground(Ok(owner)));
+        assert_eq!(l.intent(), intent);
+    }
+}
+#[test]
 fn restored_focus_reverses_an_unconfirmed_hide() {
     let mut l = Lifecycle::new(Host::Linux);
     for event in [
@@ -262,6 +284,7 @@ fn restored_focus_reverses_an_unconfirmed_hide() {
         game(true),
         visible(true),
         Event::SharedOutput(Some(true)),
+        Event::Foreground(Ok(Owner::Other)),
     ] {
         l.handle(at(0), event);
     }

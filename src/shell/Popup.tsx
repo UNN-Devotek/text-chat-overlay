@@ -54,7 +54,7 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
       event.preventDefault()
       event.stopImmediatePropagation()
       close.current()
-      if (opener instanceof HTMLElement) opener.focus()
+      if (layer !== 'popup' && opener instanceof HTMLElement) opener.focus()
     }
     const resize = () => close.current()
     document.addEventListener('pointerdown', press, true)
@@ -65,7 +65,7 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
       document.removeEventListener('keydown', escape, true)
       removeEventListener('resize', resize)
     }
-  }, [surface, opener])
+  }, [surface, opener, layer])
 
   return createPortal(
     <div ref={ref} className={`popup ${className}`} role={role} aria-label={label} data-zoomed=""
