@@ -48,3 +48,12 @@ test('updates of another account and of a replaced stream are ignored', async ()
   send({ kind: 'action', value: { kind: 'focus' } }, 1)
   expect(action).toHaveBeenCalledOnce()
 })
+
+test('a rejected subscription is visible and can start again', async () => {
+  const subscribe = vi.fn().mockRejectedValueOnce({ code: 'unavailable', owner: null }).mockResolvedValueOnce(undefined)
+  const store = createStore({ call: vi.fn(), subscribe })
+  await store.start()
+  expect(store.failed()).toBe(true)
+  await store.start()
+  expect(store.failed()).toBe(false)
+})
