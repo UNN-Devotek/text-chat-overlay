@@ -14,7 +14,7 @@ Paths in this table refer to the [reference repository](#references) unless pref
 | BRG-002 | Windows discovery | Running install, Steam libraries and ZFE fallbacks | Check the same roots in Rust | Adapted | cross-platform-overlay/local-bridge-paths.js discoverBridgePaths |
 | BRG-003 | Proton discovery | Process metadata, Steam manifests and matching prefixes | Preserve discovery bounds and precedence | Parity | cross-platform-overlay/local-bridge-paths.js steamLibraries |
 | BRG-004 | ZFE support | Scoped storage and fallback locations | Read the same locations under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx save |
-| BRG-005 | xScal support | Named or registered mod storage | Read the same location under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx xscal |
+| BRG-005 | xScal support | Named or registered mod storage | Use named storage with xScal 0.2.17 or later | Adapted | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx xscal |
 | BRG-006 | Startup and recovery | Waits for advancing files | Require liveness. Retry empty discovery | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
 | BRG-007 | Multiple providers | Selection clears | Report conflict. Select neither | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
 | BRG-008 | Loading and HUD rebuild | Briefly retain prior evidence | Keep live evidence during holding and the bounded HUD handoff | Parity | cross-platform-overlay/local-bridge-files.js ExportCursor |
@@ -45,7 +45,7 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 - HUDModLoader 72 or later loads `Interface/TextChatServerBridge.swf` from `Data/TextChatServerBridge.ba2`. The player installs HUDModLoader and exactly one script extender, ZFE with `zfe-storage-v1` or xScal 0.2.17 or later.
 - HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The install guide must tell the player to add the line `TextChatServerBridge` to `Data/hudmodloader.ini` until HUDModLoader lists it.
 - The mod must read only data that the game gives its HUD. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
-- A second copy of the mod must stop itself. The files are separate from those of FCMServerBridge, so both mods may be installed.
+- While a marked copy of the mod runs, a second copy must not read, write or mark itself. It checks again every two seconds, so that it takes over when the game replaces the HUD. The files are separate from those of FCMServerBridge, so both mods may be installed.
 - Dev and Prod are separate builds with separate files.
 
 ### HUD data
@@ -53,17 +53,20 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 | List | Source | Evidence |
 | --- | --- | --- |
 | `server` | `MapMenuData`, then `PlayerListData`, then `PublicTeamsData` | Used by the reference mod |
-| `party` | `PartyMenuList`, otherwise the team in `PublicTeamsData` that contains the player | The reference mod parses both. Their meaning as the party is **Unverified** |
+| `party` | `PartyMenuList` | Its meaning as the party is **Unverified** |
 | `nearby` | `VoiceChatAreaData` | The reference mod parses it. Its range and its dependence on voice chat settings are **Unverified** |
 
-The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
+The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` and `VoiceChatAreaData` again after fast travel, a HUD rebuild and the main menu, and whether an unchanged party list stays readable for five minutes. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
 
 ### Export timing
 
-- Observe the sources every two seconds and on HUD events. Export a list only while its own data is younger than 30 seconds, otherwise null.
-- The game publishes a list only when it changes. Apply the reference rule for quiet worlds (`continueEvidence`) to each exported list, so that an unchanged list does not expire while the player stays in the world.
-- Write at most once per second. Write a change of world, state, own name, `server` or `party` at once. Write a change of only `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
-- Keep the lists in state `holding` during loading screens. Write state `inactive` in the main menu.
+- Observe the sources every two seconds and on HUD events. Export `server` while its data is younger than 30 seconds, and `party` and `nearby` while theirs is younger than 24 seconds, otherwise null. The lower limit leaves time to write and read the document before its oldest list expires.
+- A failed read of a list or of the menu does not clear a list. The list expires at its own limit and an expired `server` or `nearby` list returns only when the game publishes it again.
+- The game publishes a list only when it changes. Apply the reference rule for quiet worlds (`continueEvidence`) to `server` and `nearby`, so that an unchanged list does not expire while the player stays in the world.
+- A party does not depend on the world. Continue `party` after every clean read of the list and the menu in a world, also if the mod did not see the game publish it. A new world keeps it.
+- A loading screen blocks `nearby` until its content changes or the game publishes it again. The main menu blocks every list in the same way. After a loading screen `server` can show the earlier world for at most 30 seconds, as in the reference mod.
+- Write at most once per second. Write a change of world, state, own name, `server` or `party` at once, and also when `nearby` becomes null or available. Write the second active document of a HUD movie at once, because the reader accepts a movie only after it. Write other changes of `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
+- During loading or empty-roster recovery, pin the last settled observation. If it is still fresh and unsaved, publish it once as `active` before writing `holding`. Increase its age without changing the lists or observation sequence. If `party` or `nearby` reaches 24 seconds, publish the observation without it once as `active` under a new sequence, then hold again. If the larger age or counter makes a holding write exceed the size limit, skip that write. Write `inactive` when it expires or the player enters the main menu.
 
 ## Discovery and bounded reads
 
@@ -100,7 +103,7 @@ The mod passes one JSON document to provider storage. Writer and reader cap it a
 | observationAgeMs | finite number 0–60000 | Age of the oldest list in the document |
 | state | active, holding or inactive | Settled fresh sample, pinned transition or loss of evidence |
 | ownName | string 0–64 | Name of the local player in the roster, otherwise the account name of the HUD. Nonblank while active |
-| server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. Null means that no fresh data exists. `server` is never null while active |
+| server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. A clean empty read gives `[]`. Null means missing, blocked, expired or omitted for size. `server` is never null while active |
 
 ### Cursor rules
 
