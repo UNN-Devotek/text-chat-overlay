@@ -154,7 +154,7 @@ jobs:
         env:
           NO_STRIP: 'true'
           TCO_STAMP: ${{ needs.stamp.outputs.utc }}
-          TCO_DEV_RELAY_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_RELAY_URL || secrets.TCO_DEV_RELAY_URL }}
+          TCO_DEV_RELAY_URL: ${{ secrets[env.BUILD == 'mock' && 'TCO_MOCK_RELAY_URL' || 'TCO_DEV_RELAY_URL'] }}
           TCO_DEV_SIGN_IN_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_SIGN_IN_URL || '' }}
       - name: Install, start and remove the Linux packages
         if: runner.os == 'Linux'

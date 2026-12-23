@@ -312,7 +312,7 @@ Ignore arbitrary configuration values and unknown fields, even on known messages
 
 ## Open questions
 
-[Open questions](../plan/open-questions.md) holds OQ-API-02, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 17, 18, 19, 20, 23, 25 with the default that applies until the author answers.
+[Open questions](../plan/open-questions.md) holds OQ-API-02, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 17, 18, 19, 20, 23, 25, 27 with the default that applies until the author answers.
 
 ## References
 
