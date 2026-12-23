@@ -162,6 +162,7 @@ fn install(
         shortcut_scope: Shortcuts::Off,
         shared_shortcuts: shortcuts,
         reported_keys: HashSet::new(),
+        taken_keys: Vec::new(),
         sign_in: Default::default(),
         chat_settings: None,
         bridge_view: Default::default(),
