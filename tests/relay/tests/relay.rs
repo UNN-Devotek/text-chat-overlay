@@ -109,8 +109,10 @@ async fn limits_echo_playback_and_cursor() {
     for ch in [0, 2, 4, 7, 8, 9] {
         chat(&mut a, ch, "ignored").await
     }
+    assert_eq!(received(&mut a).await, [2, 2, 2]);
     chat(&mut a, 1, "hello @B").await;
     let v = recv(&mut a).await;
+    assert_eq!(v["message"], "hello @B");
     assert_eq!(v["has_mention"], false);
     let t = r.mint("B", false);
     let mut b = login(&r, &t, Value::Null).await;

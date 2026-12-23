@@ -300,7 +300,7 @@ impl Chat {
                         }
                     }
                     self.bridge = true;
-                    if self.learn_name(&own, &mut effects) {
+                    if self.learn_name(&own, false, &mut effects) {
                         effects.insert(0, Effect::Snapshot);
                     }
                     if socket.is_some() {

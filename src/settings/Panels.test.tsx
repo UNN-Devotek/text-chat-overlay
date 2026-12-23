@@ -221,6 +221,7 @@ describe('Panels', () => {
       s.account.status = 'invalid'
     })
     expect(r4.host.textContent).toContain('Sign-in rejected. Sign in again.')
+    expect([...r4.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
 
     const r5 = renderPanels(s => {
       s.window.panel = 'account'

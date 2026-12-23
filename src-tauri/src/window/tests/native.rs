@@ -178,6 +178,25 @@ fn a_display_change_during_a_native_drag_waits_for_the_release() {
     assert!(effects.contains(&Effect::Place(placed)), "{effects:?}");
 }
 #[test]
+fn unchanged_displays_keep_a_maximized_window() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    let rect = PhysicalRect {
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1040,
+    };
+    let maximized = Event::Observed {
+        rect,
+        maximized_or_snapped: true,
+    };
+    w.handle(at(1), maximized);
+    let monitors = w.monitors.clone();
+    assert!(w.handle(at(2), Event::Monitors(monitors)).is_empty());
+    assert_eq!(w.client(), rect);
+}
+#[test]
 fn bounds_return_with_their_display() {
     let mut w = window(Host::Windows);
     w.handle(at(0), visible(true));

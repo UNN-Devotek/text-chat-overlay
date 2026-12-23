@@ -110,6 +110,10 @@ impl Window {
         e.push(Effect::Persist(self.saved));
     }
     pub(super) fn displays(&mut self, now: Duration, monitors: Vec<Monitor>, e: &mut Vec<Effect>) {
+        // Windows also reports changes that leave every monitor as it was.
+        if self.temporary && self.monitors == monitors {
+            return;
+        }
         let client = self.client();
         self.monitors = monitors;
         if self

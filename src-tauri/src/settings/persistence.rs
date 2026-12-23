@@ -90,7 +90,9 @@ pub fn load(profile: &Path, unix_ms: i64) -> Store {
         }
         Err(error) => return Store::blocked(problem(error)),
     };
-    let root = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    // Some Windows editors add a byte order mark.
+    let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+    let root = serde_json::from_slice(json).unwrap_or(Value::Null);
     match super::load::decode(&root) {
         Ok((settings, warning, migrate)) => Store::new(settings, root, warning, migrate),
         Err(Code::Corrupt)

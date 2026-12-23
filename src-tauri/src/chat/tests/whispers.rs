@@ -93,6 +93,11 @@ fn a_whisper_from_another_own_account_is_received() {
     c.handle(now(3), live(whisper("Sibling", "Me", "hey")));
     assert_eq!(peers(&c), ["Sibling"]);
     assert_eq!(c.section().unread.len(), 1);
+    send(&mut c, 4, "/w Sibling hi");
+    c.handle(now(5), live(whisper("Me", "Sibling", "hi")));
+    c.handle(now(6), live(whisper("Sibling", "Me", "bye")));
+    assert_eq!(peers(&c), ["Sibling"; 3]);
+    assert_eq!(c.last_peer.as_deref(), Some("Sibling"));
 }
 
 #[test]

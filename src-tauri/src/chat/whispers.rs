@@ -8,6 +8,8 @@ pub(super) fn same_name(a: &str, b: &str) -> bool {
 #[derive(Default)]
 pub(super) struct OwnNames {
     known: Vec<String>,
+    /// The name that an echo proved. The bridge can report the name of another account.
+    on_relay: Option<String>,
     candidate: Option<String>,
 }
 
@@ -21,11 +23,16 @@ impl OwnNames {
             .replace(sender.to_owned())
             .is_some_and(|last| same_name(&last, sender))
     }
-    /// One of two own names belongs to another account of the player, so a whisper between them
-    /// counts as received.
+    /// Between two own names only the name on the relay tells the direction.
     pub fn sent(&self, sender: &str, target: Option<&str>) -> bool {
         self.contain(sender)
-            && target.is_none_or(|target| same_name(sender, target) || !self.contain(target))
+            && (self.is_on_relay(sender)
+                || target.is_none_or(|target| same_name(sender, target) || !self.contain(target)))
+    }
+    fn is_on_relay(&self, name: &str) -> bool {
+        self.on_relay
+            .as_deref()
+            .is_some_and(|own| same_name(own, name))
     }
     fn peer<'a>(&self, sender: &'a str, target: Option<&'a str>) -> &'a str {
         target
@@ -42,11 +49,22 @@ impl Chat {
         self.own_names.peer(sender, target).to_owned()
     }
     /// Corrects the whispers that arrived before the name was known. Returns true if one changed.
-    pub(super) fn learn_name(&mut self, name: &str, effects: &mut Vec<Effect>) -> bool {
-        if self.is_own(name) {
+    pub(super) fn learn_name(
+        &mut self,
+        name: &str,
+        is_echo: bool,
+        effects: &mut Vec<Effect>,
+    ) -> bool {
+        let is_known = self.is_own(name);
+        if is_known && (!is_echo || self.own_names.is_on_relay(name)) {
             return false;
         }
-        self.own_names.known.push(name.to_owned());
+        if !is_known {
+            self.own_names.known.push(name.to_owned());
+        }
+        if is_echo {
+            self.own_names.on_relay = Some(name.to_owned());
+        }
         let mut changed = false;
         for entry in &mut self.rows {
             let row = &mut entry.row;

@@ -217,8 +217,9 @@ button.chip:hover {
 }
 .body {
   font-weight: 600;
+  unicode-bidi: plaintext;
 }
-.sender, .body {
+.sender {
   unicode-bidi: isolate;
 }
 .mention, .link {

@@ -224,7 +224,10 @@ impl Session {
                 self.rejected = None;
                 self.cursor = None;
             }
-            Event::Retry => self.permanent = None,
+            Event::Retry => {
+                self.permanent = None;
+                self.rejected = None;
+            }
             Event::Resumed => {
                 if self.sign_in.is_none() {
                     self.stop(&mut effects);
