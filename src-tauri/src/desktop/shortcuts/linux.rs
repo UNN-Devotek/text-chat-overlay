@@ -10,6 +10,7 @@ use x11rb::{
     errors::ReplyError,
     protocol::{
         ErrorKind, Event as Message,
+        xkb::{self, BoolCtrl, ConnectionExt as _, PerClientFlag},
         xproto::{ConnectionExt, GrabMode, Keycode, Keysym, ModMask, Window},
     },
     rust_connection::RustConnection,
@@ -68,6 +69,15 @@ impl Keyboard {
     fn connect() -> Option<Self> {
         let (connection, screen) = x11rb::connect(None).ok()?;
         let root = connection.setup().roots.get(screen)?.root;
+        // Without this flag every repeat of a held key also sends a release.
+        let flag = PerClientFlag::DETECTABLE_AUTO_REPEAT;
+        let none = BoolCtrl::default();
+        connection.xkb_use_extension(1, 0).ok()?.reply().ok()?;
+        connection
+            .xkb_per_client_flags(xkb::ID::USE_CORE_KBD.into(), flag, flag, none, none, none)
+            .ok()?
+            .reply()
+            .ok()?;
         Some(Self {
             connection,
             root,
@@ -80,6 +90,13 @@ impl Keyboard {
         if op.register {
             let (symbol, modifiers) = chord(&op.key).ok_or(Code::Invalid)?;
             let code = self.keycode(symbol)?;
+            // Two characters can share a key on another keyboard layout.
+            if grabs
+                .values()
+                .any(|grab| (grab.code, grab.modifiers) == (code, modifiers))
+            {
+                return Err(Code::Conflict);
+            }
             self.grab(code, modifiers)?;
             let generation = op.generation;
             grabs.insert(
@@ -145,7 +162,7 @@ impl Keyboard {
     }
 
     /// Reports each press once. XWayland sends no release when the focus moves while a key is
-    /// held, so the key state of the server ends the press and the grab that it activated.
+    /// held. The key state of the server then ends the press and the grab that it activated.
     fn listen(&self, pressed: impl Fn(u64)) -> Result<(), ReplyError> {
         let mut held = BTreeSet::<Keycode>::new();
         loop {
@@ -161,6 +178,9 @@ impl Keyboard {
                     {
                         pressed(generation);
                     }
+                }
+                Some(Message::KeyRelease(event)) => {
+                    held.remove(&event.detail);
                 }
                 Some(_) => {}
                 None => {
@@ -309,7 +329,6 @@ mod tests {
         assert_eq!(presses.recv_timeout(WAIT), Ok(7));
         assert!(presses.recv_timeout(WAIT).is_err(), "a repeat was reported");
         fake("Insert", KEY_RELEASE_EVENT);
-        std::thread::sleep(HELD_POLL * 5);
         fake("Insert", KEY_PRESS_EVENT);
         assert_eq!(presses.recv_timeout(WAIT), Ok(7));
         fake("Insert", KEY_RELEASE_EVENT);
