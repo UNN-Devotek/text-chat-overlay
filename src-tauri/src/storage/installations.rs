@@ -30,7 +30,7 @@ pub struct Installation {
 /// Start points of the discovery, resolved by the caller so that tests need no real profile.
 #[derive(Clone, Debug, Default)]
 pub struct Roots {
-    pub chosen: Option<PathBuf>,
+    pub known: Option<PathBuf>,
     pub steam: Vec<PathBuf>,
 }
 
@@ -42,7 +42,7 @@ pub enum TokenFileError {
     WrongChannel,
 }
 
-/// The chosen folder comes first. Steam libraries count only while no running game is located.
+/// The known folder comes first. Steam libraries count only while no running game is located.
 pub fn discover(game: Option<&GameSample>, roots: &Roots) -> Vec<Installation> {
     let running: Vec<PathBuf> = game
         .into_iter()
@@ -50,7 +50,7 @@ pub fn discover(game: Option<&GameSample>, roots: &Roots) -> Vec<Installation> {
         .filter_map(|pid| canonical_folder(&native::running_folder(*pid)?))
         .collect();
     let mut found: Vec<Installation> = roots
-        .chosen
+        .known
         .iter()
         .filter_map(|root| validate(root))
         .collect();
@@ -271,9 +271,9 @@ mod tests {
         format!(r#""AppState" {{ "appid" "{app}" "name" "installdir" "installdir" "{folder}" }}"#)
     }
 
-    fn found(steam: &Path, chosen: Option<PathBuf>) -> Vec<PathBuf> {
+    fn found(steam: &Path, known: Option<PathBuf>) -> Vec<PathBuf> {
         let roots = Roots {
-            chosen,
+            known,
             steam: vec![steam.to_owned()],
         };
         discover(None, &roots)

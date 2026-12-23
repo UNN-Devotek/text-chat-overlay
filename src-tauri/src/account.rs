@@ -75,6 +75,8 @@ pub struct Account {
     disk: Disk,
 
     chosen: Option<PathBuf>,
+    /// The last folder in use. Some launchers reveal it only through the running game.
+    last: Option<PathBuf>,
     installations: Vec<Installation>,
     root: Option<PathBuf>,
     discovery: Option<Id>,
@@ -106,6 +108,7 @@ impl Account {
             last_tag: 0,
             disk: Disk::default(),
             chosen: setup.game_directory.clone(),
+            last: setup.last_game_directory.clone(),
             installations: Vec::new(),
             root: None,
             discovery: None,
@@ -447,6 +450,7 @@ impl Account {
         self.transition
             .take_if(|transition| !matches!(transition, Transition::SignOut));
         self.disk.drop_reads();
+        self.disk.retry_save();
         for (request, _) in self.waiting.drain(..) {
             reply(out, request, Err(Code::Closing));
         }
@@ -455,6 +459,7 @@ impl Account {
     fn save_setup(&self, out: &mut Vec<Effect>) {
         out.push(Effect::SaveSetup {
             game_directory: self.chosen.clone(),
+            last_game_directory: self.last.clone(),
             active_account: self.selected.filter(|_| !self.signed_out),
             signed_out: self.signed_out,
         });

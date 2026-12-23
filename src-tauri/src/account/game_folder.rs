@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use super::{Account, Effect};
 use crate::{ids::Id, settings::model::Source, storage::installations::Installation};
 
@@ -8,7 +10,7 @@ impl Account {
             self.discovery = Some(tag);
             out.push(Effect::Discover {
                 tag,
-                chosen: self.chosen.clone(),
+                known: self.chosen.clone().or_else(|| self.last.clone()),
             });
         }
     }
@@ -23,9 +25,12 @@ impl Account {
             return;
         }
         self.discovery = None;
+        let at = |root: &PathBuf| installations.iter().find(|found| found.root == *root);
         let next = match &self.chosen {
-            Some(chosen) => installations.iter().find(|found| found.root == *chosen),
-            None => installations.first().filter(|_| installations.len() == 1),
+            Some(chosen) => at(chosen),
+            None => sole(installations.iter().filter(|found| found.running))
+                .or_else(|| sole(installations.iter()))
+                .or_else(|| at(self.last.as_ref()?)),
         }
         .cloned();
         let is_bound = self.selects(Source::Mod) && self.held.is_some();
@@ -53,9 +58,17 @@ impl Account {
             return;
         }
         self.root = root;
+        if self.root.is_some() && self.last != self.root {
+            self.last = self.root.clone();
+            self.save_setup(out);
+        }
         self.disk.forget_file();
         if self.selects(Source::Mod) && self.held.is_some() {
             self.switch(self.selected, false, out);
         }
     }
+}
+
+fn sole<T>(mut items: impl Iterator<Item = T>) -> Option<T> {
+    items.next().filter(|_| items.next().is_none())
 }
