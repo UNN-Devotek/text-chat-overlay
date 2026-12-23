@@ -16,12 +16,16 @@ export function passed(report, sha256) {
   return true
 }
 
-async function request(url, signal, body) {
-  assert.equal(new globalThis.URL(url).origin, 'https://www.virustotal.com')
+export async function request(address, signal, body) {
+  const url = new globalThis.URL(address)
+  if (url.protocol === 'http:') url.protocol = 'https:'
+  assert.equal(url.origin, 'https://www.virustotal.com')
   const response = await globalThis.fetch(url, {
     method: body ? 'POST' : 'GET', headers: { 'x-apikey': process.env.VT_API_KEY },
     body, signal, redirect: 'error',
   })
+  if (url.pathname.startsWith('/api/v3/analyses/') && !body &&
+      (response.status === 429 || response.status >= 500)) return null
   assert(response.ok, `VirusTotal HTTP ${response.status}`)
   return response.json()
 }
@@ -35,9 +39,11 @@ async function scan(name, digest) {
   const { data: { id } } = await request(url, upload, body)
   assert(id)
   const signal = globalThis.AbortSignal.timeout(720000)
-  do {
+  for (;;) {
     await sleep(15000, undefined, { signal })
-  } while (!passed(await request(api + '/analyses/' + encodeURIComponent(id), signal), digest))
+    const report = await request(api + '/analyses/' + encodeURIComponent(id), signal)
+    if (report && passed(report, digest)) return
+  }
 }
 
 if (import.meta.main) {

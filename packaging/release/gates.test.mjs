@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { inspect } from './inspect.mjs'
 import { index, receipt, verifyAsset } from './metadata.mjs'
-import { passed } from './scan.mjs'
+import { passed, request } from './scan.mjs'
 
 const sha256 = 'a'.repeat(64)
 test('index preserves GitHub names, fixed key order and one record per line', () => {
@@ -40,4 +40,19 @@ test('reject embedded test trust and probe registration', () => {
   const pem = readFileSync('tests/relay/tls/ca.pem')
   assert.throws(() => inspect(pem))
   assert.throws(() => inspect(Buffer.from(pem.toString().replace(/-----.+-----/g, ''), 'base64')))
+})
+
+test('scan upgrades upload URLs and tolerates transient errors only while polling', async t => {
+  const api = 'https://www.virustotal.com/api/v3'
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.protocol, 'https:')
+    return { status: 429 }
+  })
+  await assert.rejects(request('https://example.org/upload', undefined, {}))
+  assert.equal(fetch.mock.callCount(), 0)
+  await assert.rejects(request('http://www.virustotal.com/upload', undefined, {}), /HTTP 429/)
+  assert.equal(await request(api + '/analyses/id'), null)
+  fetch.mock.mockImplementation(async () => ({ status: 503 }))
+  assert.equal(await request(api + '/analyses/id'), null)
+  await assert.rejects(request(api + '/files/upload_url'), /HTTP 503/)
 })

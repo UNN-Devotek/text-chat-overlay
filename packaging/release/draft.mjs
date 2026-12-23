@@ -8,7 +8,7 @@ import { index, receipts, verifyAsset } from './metadata.mjs'
 
 const { GITHUB_REPOSITORY, GITHUB_SHA, SIGNING, WINDOWS_LAUNCH, LINUX_LAUNCH, SCAN } = process.env
 const tag = 'v' + version
-const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' })
+const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 const api = (...args) => JSON.parse(gh('api', ...args))
 
 const raw = { ...windows, ...linux, 'bridge-mod': `TextChatServerBridge-${version}-prod.zip` }
@@ -31,9 +31,14 @@ const metadata = receipts(records, JSON.parse(SIGNING), {
 }, JSON.parse(SCAN))
 
 const paths = Object.values(records).map(({ path }) => path + '#' + basename(path))
-gh('release', 'create', tag, '--draft', '--target', GITHUB_SHA,
-  '--title', product + ' ' + version, '--notes', '', ...paths)
-const endpoint = gh('release', 'view', tag, '--json', 'apiUrl', '--jq', '.apiUrl').trim()
+const releases = `repos/${GITHUB_REPOSITORY}/releases`
+const matches = api('--paginate', '--slurp', releases + '?per_page=100').flat().filter(r => r.tag_name === tag)
+assert(!matches.some(r => !r.draft), `Release ${tag} is already public`)
+if (matches.length) throw new Error('Delete existing draft before retrying: ' + matches.map(r => r.html_url).join(', '))
+const { id } = api(releases, '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + GITHUB_SHA,
+  '-f', 'name=' + product + ' ' + version, '-F', 'draft=true')
+const endpoint = releases + '/' + id
+gh('release', 'upload', tag, ...paths)
 const draft = api(endpoint)
 assert(draft.draft && draft.tag_name === tag && draft.target_commitish === GITHUB_SHA, 'Unexpected draft')
 for (const record of Object.values(records)) {

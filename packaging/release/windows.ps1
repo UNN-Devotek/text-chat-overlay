@@ -49,7 +49,12 @@ $sentinel = "$legacy\Fallout Chat Mod.exe"
 Set-Content $sentinel 'legacy'
 $uninstaller = "$installed\uninstall.exe"
 foreach ($pass in 1, 2) {
+    $marker = "$profileRoot\upgrade-marker.txt"
+    if ($pass -eq 2) { Set-Content -LiteralPath $marker 'preserve' }
     Invoke-Installer $setup
+    if ($pass -eq 2 -and (Get-Content -LiteralPath $marker) -cne 'preserve') {
+        throw 'Upgrade did not preserve the installed profile'
+    }
     $app = "$installed\text-chat-overlay.exe"
     Assert-Signed $app
     Assert-Signed $uninstaller

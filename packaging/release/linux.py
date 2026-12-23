@@ -35,9 +35,15 @@ def launch(version, binary, *args):
                    XDG_CONFIG_HOME=str(config), XDG_CACHE_HOME=home + '/cache')
         app = subprocess.Popen([binary, *args], env=env, start_new_session=True)
         try:
-            time.sleep(15)
             log = data / 'text-chat-overlay/logs/main.log'
-            lines = log.read_text()
+            deadline = time.monotonic() + 60
+            lines = ''
+            while app.poll() is None:
+                if log.exists():
+                    lines = log.read_text()
+                if f' page ready {version} linux' in lines or time.monotonic() >= deadline:
+                    break
+                time.sleep(0.5)
             if (app.poll() is not None or not (config / 'text-chat-overlay').is_dir()
                     or re.search(' ERROR |panic|fatal', lines, re.I)
                     or f' started {version} linux' not in lines
@@ -47,7 +53,7 @@ def launch(version, binary, *args):
         finally:
             if app.poll() is None:
                 os.killpg(app.pid, signal.SIGTERM)
-            app.wait(timeout=10)
+            app.wait(timeout=15)
 
 
 def smoke():
