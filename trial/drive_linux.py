@@ -136,7 +136,7 @@ if os.environ.get("TRIAL_PART") == "resize":
             inp.motion(R - d - 8, B - d - 8); time.sleep(0.05); inp.motion(R - d, B - d); time.sleep(0.4)
             say("    -", d, (R - d, B - d), run("xdotool", "getmouselocation"), "own window", w)
     def look(label):
-        shot(label); os.environ["TRIAL_SHOTS"] = "kwin"; shot(label + "-kwin"); del os.environ["TRIAL_SHOTS"]
+        shot(label)
     probe("before"); look("before")
     attempt("own corner handle", ("r", -9, "b", -9), (60, 40)); look("after"); probe("after")
     time.sleep(6); probe("6 s later"); look("later")
