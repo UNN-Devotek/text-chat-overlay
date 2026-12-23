@@ -96,6 +96,16 @@ test('a panel gives the focus to the composer when its opener is gone', async ()
   expect(document.activeElement).toBe(composer())
 })
 
+test('the layout dialog takes the focus and gives it back', async () => {
+  const user = userEvent.setup()
+  const opener = screen.getByRole('button', { name: 'Channel layout settings' })
+  await user.click(opener)
+  expect(document.activeElement?.textContent).toBe('Close')
+  await user.keyboard('{Enter}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(opener)
+})
+
 test('relay text never becomes markup', async () => {
   await act(async () => fake.arrive(1, { sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }] }))
   expect(document.querySelector('.feed img, .feed i')).toBeNull()

@@ -74,6 +74,13 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
   )
 }
 
+/** Takes the focus without a scroll, so that a long dialog opens at its start. */
+export function CloseButton({ onClick }: { onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => ref.current!.focus({ preventScroll: true }), [])
+  return <button ref={ref} type="button" className="button" onClick={onClick}>Close</button>
+}
+
 export type MenuItem = { label: string, run: () => void, disabled?: boolean, keepOpen?: boolean }
 
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
