@@ -1,3 +1,4 @@
+import { StartupProbes } from '../ipc/Probes'
 import { useEffect, useMemo, useState } from 'react'
 import { Chat } from '../chat/Chat'
 import { useProjection, useStore } from '../ipc/store'
@@ -63,6 +64,7 @@ export function App() {
 
   return (
     <ShellContext value={shell}>
+      {import.meta.env.MODE === 'perf-probes' && <StartupProbes />}
       <main id="chat-root" data-chat-root="" inert={modal}>
         <Chat notice={<Notice toast={toast} />} hints={<Hints />} />
         <ResizeHandles />
