@@ -17,8 +17,21 @@ fn config() -> Config {
 async fn start() -> MockRelay {
     MockRelay::start(config()).await.unwrap()
 }
+fn request(relay: &MockRelay) -> axum::http::Request<()> {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let mut request = format!("ws://{}/", relay.addr)
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("x-textchat-mod-version", "1.0".parse().unwrap());
+    request
+        .headers_mut()
+        .insert("user-agent", "Test overlay".parse().unwrap());
+    request
+}
 async fn socket(r: &MockRelay) -> Ws {
-    connect_async(format!("ws://{}/", r.addr)).await.unwrap().0
+    connect_async(request(r)).await.unwrap().0
 }
 async fn send(w: &mut Ws, v: Value) {
     w.send(Message::Text(v.to_string().into())).await.unwrap()
@@ -146,11 +159,14 @@ async fn whisper_and_commands_are_private() {
 }
 
 async fn http(r: &MockRelay, uri: &str, body: Option<&str>) -> String {
+    forwarded_http(r, uri, body, "").await
+}
+async fn forwarded_http(r: &MockRelay, uri: &str, body: Option<&str>, extra: &str) -> String {
     let mut s = TcpStream::connect(r.addr).await.unwrap();
     let method = if body.is_some() { "POST" } else { "GET" };
     let body = body.unwrap_or_default();
     let req = format!(
-        "{method} {uri} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "{method} {uri} HTTP/1.1\r\nHost: localhost\r\n{extra}Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     s.write_all(req.as_bytes()).await.unwrap();
@@ -303,6 +319,7 @@ async fn game_name_wins_and_conflicts() {
     assert_eq!(recv(&mut a).await["channel"], 2);
     state(&mut a, "one", &[]).await;
     assert_eq!(recv(&mut old).await["channel"], 2);
+    assert_eq!(recv(&mut old).await["code"], "invalid");
     context(&mut b, "taken", "two", json!([null, null, ["Taken"]]), 0).await;
     assert_eq!(recv(&mut b).await["channel"], 2);
     state(&mut b, "two", &[]).await;
@@ -373,7 +390,7 @@ async fn controls_and_rate_limit() {
     r.fail_handshakes(1, axum::http::StatusCode::TOO_MANY_REQUESTS, 7)
         .await;
     let Err(tokio_tungstenite::tungstenite::Error::Http(response)) =
-        connect_async(format!("ws://{}/", r.addr)).await
+        connect_async(request(&r)).await
     else {
         panic!("expected rejection")
     };
@@ -447,4 +464,154 @@ async fn local_tls_trusts_test_ca_for_both_loopback_names() {
         io.read_to_string(&mut response).await.unwrap();
         assert!(response.ends_with("\r\n\r\nok"));
     }
+}
+
+#[tokio::test]
+async fn upgrade_requires_application_headers() {
+    let relay = start().await;
+    for header in ["user-agent", "x-textchat-mod-version"] {
+        for empty in [true, false] {
+            let mut req = request(&relay);
+            req.headers_mut().remove(header);
+            if empty {
+                req.headers_mut().insert(header, "".parse().unwrap());
+            }
+            let Err(tokio_tungstenite::tungstenite::Error::Http(response)) =
+                connect_async(req).await
+            else {
+                panic!("expected rejection")
+            };
+            assert_eq!(response.status(), 400);
+        }
+    }
+}
+#[tokio::test]
+async fn early_frames_and_close_handshake() {
+    let relay = start().await;
+    relay.early_config_and_renewal().await;
+    let mut ws = login(&relay, &relay.mint("A", false), Value::Null).await;
+    for kind in ["config", "newAuthToken", "connected"] {
+        assert_eq!(recv(&mut ws).await["type"], kind)
+    }
+    ws.close(None).await.unwrap();
+    assert!(matches!(ws.next().await, Some(Ok(Message::Close(_)))));
+}
+#[tokio::test]
+async fn timeout_closes_without_rejecting_credentials() {
+    let relay = start().await;
+    let mut ws = socket(&relay).await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(16)).await;
+    tokio::time::resume();
+    assert!(matches!(
+        timeout(Duration::from_secs(2), ws.next()).await.unwrap(),
+        Some(Ok(Message::Close(_)))
+    ));
+}
+
+#[tokio::test]
+async fn pending_pool_is_separate() {
+    let mut cfg = config();
+    cfg.max_connections = 2;
+    let relay = MockRelay::start(cfg).await.unwrap();
+    let mut active = player(&relay, "A").await;
+    let mut pending = socket(&relay).await;
+    let Err(tokio_tungstenite::tungstenite::Error::Http(response)) =
+        connect_async(request(&relay)).await
+    else {
+        panic!("expected full pending pool")
+    };
+    assert_eq!(response.status(), 503);
+    barrier(&mut active).await;
+    pending.close(None).await.unwrap();
+    assert!(matches!(pending.next().await, Some(Ok(Message::Close(_)))));
+    let mut second = player(&relay, "B").await;
+    barrier(&mut second).await;
+    let _pending = socket(&relay).await;
+}
+
+#[tokio::test]
+async fn sign_in_limit_uses_last_forwarded_address() {
+    let relay = start().await;
+    let path = uri("http://127.0.0.1:4/callback");
+    for i in 0..32 {
+        let last = if i == 31 { 2 } else { 1 };
+        let header = format!("X-Forwarded-For: 192.0.2.{i}, 198.51.100.{last}\r\n");
+        let response = forwarded_http(&relay, &path, Some("action=signin"), &header).await;
+        assert!(response.starts_with(if i == 30 {
+            "HTTP/1.1 429"
+        } else {
+            "HTTP/1.1 403"
+        }))
+    }
+}
+
+#[tokio::test]
+async fn bridge_rename_sign_in_and_restart() {
+    let relay = start().await;
+    let mut first = player(&relay, "Entered").await;
+    let mut other = player(&relay, "Entered").await;
+    context(&mut other, "Entered", "old", json!([null, null, []]), 0).await;
+    state(&mut other, "old", &[]).await;
+    context(&mut first, "Game", "new", json!([null, null, []]), 0).await;
+    assert_eq!(recv(&mut first).await["channel"], 2);
+    state(&mut first, "new", &[]).await;
+    assert_eq!(recv(&mut other).await["channel"], 2);
+    state(&mut other, "old", &[]).await;
+    let path = uri("http://127.0.0.1:4/callback");
+    let form = |name: &str| format!("name={name}&access_code={}&action=signin", "a".repeat(12));
+    assert!(
+        http(&relay, &path, Some(&form("Entered")))
+            .await
+            .starts_with("HTTP/1.1 409")
+    );
+    let response = http(&relay, &path, Some(&form("game"))).await;
+    let code = response
+        .split_once("?code=")
+        .unwrap()
+        .1
+        .split_once('&')
+        .unwrap()
+        .0;
+    let mut ws = socket(&relay).await;
+    send(
+        &mut ws,
+        json!({"type":"signIn","code":code,"code_verifier":"x".repeat(43)}),
+    )
+    .await;
+    let signed = recv(&mut ws).await;
+    assert_eq!(signed["id"], relay.mint("Entered", false).id);
+    relay.shutdown().await.unwrap();
+    let relay = start().await;
+    let mut restored = socket(&relay).await;
+    send(
+        &mut restored,
+        json!({"type":"auth","id":signed["id"],"token":signed["token"]}),
+    )
+    .await;
+    assert_eq!(recv(&mut restored).await["type"], "connected");
+    let mut challenger = player(&relay, "Other").await;
+    context(&mut challenger, "Game", "other", json!([null, null, []]), 0).await;
+    assert_eq!(recv(&mut challenger).await["message"], "Game name is taken");
+}
+
+#[tokio::test]
+async fn mention_requires_a_complete_name() {
+    let relay = start().await;
+    let mut ws = player(&relay, "Ann").await;
+    for (text, expected) in [("@Anne @Ann_2 @Ann-x @Ann.y", false), ("@Anne @ANN!", true)] {
+        chat(&mut ws, 1, text).await;
+        assert_eq!(recv(&mut ws).await["has_mention"], expected);
+    }
+}
+#[tokio::test]
+async fn silence_defers_only_the_latest_context_reply() {
+    let relay = start().await;
+    let mut ws = player(&relay, "A").await;
+    chat(&mut ws, 1, "/mock silent 1").await;
+    assert_eq!(recv(&mut ws).await["channel"], 2);
+    for world in ["old", "new"] {
+        context(&mut ws, "A", world, json!([null, null, []]), 0).await;
+    }
+    state(&mut ws, "new", &[]).await;
 }

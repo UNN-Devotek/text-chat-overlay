@@ -44,12 +44,12 @@ impl Config {
         }
     }
     pub fn from_env() -> Result<Self, &'static str> {
-        let mut c = Self::new(
+        let mut config = Self::new(
             read("TCO_MOCK_ACCESS_CODE", String::new())?,
             read("TCO_MOCK_TOKEN_KEY", String::new())?,
         );
-        c.bind = read("TCO_MOCK_BIND", c.bind)?;
-        c.tls = match (
+        config.bind = read("TCO_MOCK_BIND", config.bind)?;
+        config.tls = match (
             env::var_os("TCO_MOCK_TLS_CERT"),
             env::var_os("TCO_MOCK_TLS_KEY"),
         ) {
@@ -57,17 +57,17 @@ impl Config {
             (None, None) => None,
             _ => return Err("TCO_MOCK_TLS_CERT and TCO_MOCK_TLS_KEY"),
         };
-        c.token_ttl_s = read("TCO_MOCK_TOKEN_TTL_S", c.token_ttl_s)?;
-        c.renew_before_s = read("TCO_MOCK_RENEW_BEFORE_S", c.renew_before_s)?;
-        c.session_s = read("TCO_MOCK_SESSION_S", c.session_s)?;
-        c.ping_s = read("TCO_MOCK_PING_S", c.ping_s)?;
-        c.history = read("TCO_MOCK_HISTORY", c.history)?;
-        c.max_connections = read("TCO_MOCK_MAX_CONNECTIONS", c.max_connections)?;
-        c.rate_per_10s = read("TCO_MOCK_RATE_PER_10S", c.rate_per_10s)?;
-        c.bot_interval_s = read("TCO_MOCK_BOT_INTERVAL_S", c.bot_interval_s)?;
-        c.simulate_peers = read("TCO_MOCK_SIMULATE_PEERS", false)?;
-        c.validate()?;
-        Ok(c)
+        config.token_ttl_s = read("TCO_MOCK_TOKEN_TTL_S", config.token_ttl_s)?;
+        config.renew_before_s = read("TCO_MOCK_RENEW_BEFORE_S", config.renew_before_s)?;
+        config.session_s = read("TCO_MOCK_SESSION_S", config.session_s)?;
+        config.ping_s = read("TCO_MOCK_PING_S", config.ping_s)?;
+        config.history = read("TCO_MOCK_HISTORY", config.history)?;
+        config.max_connections = read("TCO_MOCK_MAX_CONNECTIONS", config.max_connections)?;
+        config.rate_per_10s = read("TCO_MOCK_RATE_PER_10S", config.rate_per_10s)?;
+        config.bot_interval_s = read("TCO_MOCK_BOT_INTERVAL_S", config.bot_interval_s)?;
+        config.simulate_peers = read("TCO_MOCK_SIMULATE_PEERS", false)?;
+        config.validate()?;
+        Ok(config)
     }
     pub(crate) fn validate(&self) -> Result<(), &'static str> {
         for (ok, key) in [
