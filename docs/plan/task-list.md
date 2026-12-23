@@ -29,16 +29,37 @@ Review with a different model in a fresh session. Supply specification, task and
 - Require passing formatting, Clippy, lint and tests, no open Blocker or Major findings and integration owner merge.
 - Report completed IDs, commands, results and open problems.
 
+## Work streams
+
+After T0-06, streams run in parallel. A stream completes the tasks of its modules in all listed phases, so the dependencies between those tasks do not apply. The phase tables own the work, feature IDs and trials. Stream L joins the results.
+
+| Stream | Modules | Tasks | Author | Reviewer |
+| --- | --- | --- | --- | --- |
+| A | `tests/relay/` | T0-02, mock part of T2-10 and T5-06 | Astra medium | Opus |
+| B | `relay/`, `session/` | T1-02, T1-03, T2-03, relay part of T2-10 and T5-06 | Astra medium | Opus |
+| C | `account/`, `storage/`, `desktop/callback.rs`, `desktop/picker.rs` | T1-01, T1-04, T2-01, T2-02, T2-10 | Opus | Astra medium |
+| D | `chat/`, `format/` | T1-05, T2-06, T4-01 to T4-05, chat part of T5-02 | Astra medium | Opus |
+| E | `lifecycle/`, `window/` | T1-06, T3-01, T3-02 | Astra medium | Opus |
+| F | `platform/windows/` | T1-07, T3-03 | Opus | Astra medium |
+| G | `platform/linux/` | T1-08, T3-04, T3-13 | Opus | Astra medium |
+| H | `src/shell/`, `src/chat/` | T1-09, T1-10, T3-07, T3-10, T4-06 to T4-09 | Opus | Astra medium |
+| I | `src/settings/`, `src/styles/` | T2-07, T3-08, T3-09, T4-10 | Gemini | Astra medium |
+| J | Rest of `desktop/` | T1-13, T3-05 | Astra medium | Opus |
+| K | `settings/`, `diagnostics/`, `bridge/` | T2-04, T2-05, T3-06, T5-01, overlay part of T5-06 | Astra medium | Opus |
+| L | `app/`, `ipc/`, `src/ipc/`, `main.rs`, manifests | T1-11, T2-08, T3-11, T4-11, T5-03 | Opus | Astra medium |
+
+- Run at most five compiling streams at once.
+- Each domain module exposes a struct with `handle(&mut self, now: Now, event: Event) -> Vec<Effect>` and its own `Event` and `Effect`. The caller supplies time and performs effects.
+- Review sign-in, window, relay and bridge code in full. Review small modules together.
+
 ## Phase 0 — Foundation and feasibility
 
 | Task | Work | Files | Depends on | Author | Reviewer |
 | --- | --- | --- | --- | --- | --- |
-| T0-01 | Create the project: manifests with every listed dependency, lockfiles, Tauri configuration for Prod and Dev, icons rendered from `assets/icon/`, capability file, isolation script, empty modules, and CI. CI runs formatting, Clippy, lint and tests on native Windows x64 and Ubuntu 22.04 x64 and uploads an unsigned Dev package for each as an artifact. A manual job builds the unsigned Prod package for T1-12 | Repository root, `src-tauri/`, `src/`, `.github/` | — | Astra medium | Opus |
-| T0-02 | Mock relay with TLS, `auth`, playback, echo, renewal, errors and scripted disconnects. Include the relay slice client | `tests/relay/` | T0-01 | Astra medium | Opus |
-| T0-03 | Window slice for Linux and the builds and steps for trials 1, 2, 4 and 5 | `spikes/linux/` | T0-01 | Opus | Astra medium |
-| T0-04 | Window slice for Windows and the builds and steps for trials 3 to 5 | `spikes/windows/` | T0-01 | Opus | Astra medium |
-| T0-05 | Run the window trials and record the results | Trial records | T0-03, T0-04 | Person | Opus |
-| T0-06 | Freeze the interfaces: IPC types with one JSON fixture per variant, `Event`, `Effect` and `dispatch`, platform traits, relay types with the proposed frames, bridge Schema 2 with fixtures, `Row`, `ChatSpan`, `View`, `Route`, `Settings`, `Installation` and `commands.json`. Delete `spikes/` | Contract files in `src-tauri/src/`, `src/ipc/`, `src/shared/`, `tests/fixtures/` | T0-02, T0-05 | Opus | Astra medium and Gemini |
+| T0-01 | Create the project: manifests with every listed dependency, lockfiles, Tauri configuration for Prod and Dev, icons rendered from `assets/icon/`, capability file, isolation script, empty modules, and CI. CI runs formatting, Clippy, lint and tests on native Windows x64 and Ubuntu 22.04 x64 and uploads an unsigned Dev package for each after a merge. A manual job builds the unsigned Prod package for T1-12 | Repository root, `src-tauri/`, `src/`, `.github/` | — | Astra medium | Opus |
+| T0-02 | Mock relay with TLS, `auth`, playback, echo, renewal, errors and scripted disconnects. Read all settings from environment variables and package it as a container | `tests/relay/` | T0-01 | Astra medium | Opus |
+| T0-05 | Run the window trials on the first integrated build and record the results | Trial records | Integration build | Person | Opus |
+| T0-06 | Freeze the interfaces: IPC types with one JSON fixture per variant, `Event`, `Effect` and `dispatch`, platform traits, relay types with the proposed frames, bridge Schema 2 with fixtures, `Row`, `ChatSpan`, `View`, `Route`, `Settings`, `Installation` and `commands.json` | Contract files in `src-tauri/src/`, `src/ipc/`, `src/shared/`, `tests/fixtures/` | T0-01 | Opus | Astra medium and Gemini |
 
 ## Phase 1 — Global chat over the game
 
@@ -93,8 +114,6 @@ Review with a different model in a fresh session. Supply specification, task and
 | T3-12 | Run the exit criteria and repeat window trials 1, 2, 3 and 5 | Trial records | — | T3-11 | Person | Opus |
 
 ## Phase 4 — Chat and private conversations
-
-Run two parallel sequences against frozen types. Serialize T4-01 to T4-05 in `chat/` and T4-06 to T4-09 in `src/chat/`.
 
 | Task | Work | Files | Feature IDs | Depends on | Author | Reviewer |
 | --- | --- | --- | --- | --- | --- | --- |

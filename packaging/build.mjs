@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
 import './icons.mjs'
+
+if (existsSync('.env')) process.loadEnvFile()
 
 const production = process.argv.includes('--prod')
 const windows = process.platform === 'win32'

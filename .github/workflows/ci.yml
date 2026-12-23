@@ -4,55 +4,48 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [dev, prod]
+        default: dev
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  stamp:
+  check:
     if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    outputs:
-      utc: ${{ steps.version.outputs.utc }}
-    steps:
-      - id: version
-        run: echo "utc=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
-
-  dev:
-    needs: stamp
-    strategy: &platforms
+    strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
-      TCO_STAMP: ${{ needs.stamp.outputs.utc }}
-    steps: &package
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
-          package-manager-cache: false
-      - name: Locate npm cache
-        shell: bash
-        run: echo "NPM_CACHE=$(npm config get cache)" >> "$GITHUB_ENV"
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+          cache: npm
+      - &rust-cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ${{ env.NPM_CACHE }}
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: ${{ matrix.os }}-${{ runner.arch }}-node24-${{ hashFiles('rust-toolchain.toml', 'package-lock.json', 'src-tauri/Cargo.lock') }}
-      - if: runner.os == 'Linux'
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - &linux-packages
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb
@@ -65,28 +58,63 @@ jobs:
         working-directory: src-tauri
         shell: bash
         run: |
-          cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
-          cargo clippy --locked --no-default-features --features loopback-relay --all-targets -- -D warnings
           cargo test --locked --lib
+          TAURI_CONFIG="$(cat tauri.prod.conf.json)" cargo clippy --locked --features prod,portable -- -D warnings
+      - name: Check the channel rules
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        shell: bash
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --no-default-features --features loopback-relay --all-targets -- -D warnings
           cargo test --locked --no-default-features --features loopback-relay --lib
-          export TAURI_CONFIG="$(cat tauri.prod.conf.json)"
-          cargo clippy --locked --features prod,portable --all-targets -- -D warnings
-          cargo test --locked --features prod --lib
-          unset TAURI_CONFIG
-          if cargo check --locked --no-default-features --features prod,loopback-relay --lib 2>guard.log; then
-            exit 1
-          fi
-          grep -F 'loopback-relay is Dev only' guard.log
+          cargo test --locked --no-default-features --features prod --lib
+          rejects() {
+            if cargo check --locked --no-default-features --lib "${@:2}" 2>guard.log; then exit 1; fi
+            grep -F "$1" guard.log
+          }
+          rejects 'loopback-relay is Dev only' --features prod,loopback-relay
+          TCO_DEV_RELAY_URL=wss://relay.fo76.chat rejects 'must not name the Prod relay'
+
+  stamp:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      utc: ${{ steps.version.outputs.utc }}
+    steps:
+      - id: version
+        run: echo "utc=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: stamp
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CHANNEL: ${{ inputs.channel || 'dev' }}
+    steps:
+      - *checkout
+      - *node
+      - *rust-cache
+      - *linux-packages
+      - run: npm ci
       - name: Build unsigned packages
-        run: npm run package -- ${{ github.job == 'prod' && '--prod' || '' }}
+        run: npm run package -- ${{ env.CHANNEL == 'prod' && '--prod' || '' }}
         env:
           NO_STRIP: 'true'
+          TCO_STAMP: ${{ needs.stamp.outputs.utc }}
+          TCO_DEV_RELAY_URL: ${{ secrets.TCO_DEV_RELAY_URL }}
+          TCO_DEV_SIGN_IN_URL: ${{ secrets.TCO_DEV_SIGN_IN_URL }}
       - name: Check Linux startup
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          binary=src-tauri/target/release/text-chat-overlay${{ github.job == 'dev' && '-dev' || '' }}
+          binary=src-tauri/target/release/text-chat-overlay${{ env.CHANNEL == 'dev' && '-dev' || '' }}
           timeout 30 xvfb-run -a bash -ec '
             "$1" &
             pid=$!
@@ -96,7 +124,7 @@ jobs:
           ' bash "$binary"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ${{ github.job }}-${{ runner.os }}-x64
+          name: ${{ env.CHANNEL }}-${{ runner.os }}-x64
           path: artifacts/
           if-no-files-found: error
           retention-days: 90
@@ -129,10 +157,3 @@ jobs:
           path: bridge-mod/*.zip
           if-no-files-found: error
           retention-days: 90
-
-  prod:
-    if: github.event_name == 'workflow_dispatch'
-    strategy: *platforms
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps: *package
