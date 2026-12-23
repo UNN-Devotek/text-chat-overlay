@@ -123,7 +123,7 @@ token_file = GAME / "Data" / "modsdata" / "textchat-dev.json"; token_file.parent
 number, token, expiry = mint("TrialDweller", 200)
 token_file.write_text(json.dumps({"tokens": {str(number): {"token": token, "expiresAt": expiry, "note": "kept"}, "7": {"token": "other", "expiresAt": 5}}, "other": [1, 2]}))
 PROFILE.mkdir(parents=True, exist_ok=True)
-(PROFILE / "settings.json").write_text(json.dumps({"schemaVersion": 1, "setup": {"gameDirectory": str(GAME), "activeAccount": {"source": "mod", "id": str(number)}, "onboarded": True, "signedOut": False}}))
+(PROFILE / "settings.json").write_text(json.dumps({"schemaVersion": 1, "setup": {"gameDirectory": "\\\\?\\" + str(GAME), "activeAccount": {"source": "mod", "id": str(number)}, "onboarded": True, "signedOut": False}}))
 
 game = None
 exe = next((ROOT / "src-tauri/target/debug").glob("text-chat-overlay*.exe"))
@@ -133,7 +133,7 @@ wait_log("page ready"); say(f"page ready after {time.time() - started:.1f}s"); t
 state("started without a game"); shot("no-game")
 
 game = subprocess.Popen([str(GAME / "Fallout76.exe"), str(OUT / "game.log")])
-time.sleep(1); g = windows(game.pid); u.SetForegroundWindow(g[0]) if g else None
+time.sleep(1); g = [h for h in windows(game.pid) if u.IsWindowVisible(h)]; u.SetForegroundWindow(g[0]) if g else None
 time.sleep(9); state("game started"); shot("game-started"); game_log("start")
 key(0x57); state("W in the game"); game_log("W")
 key(0x2D); state("Insert"); shot("insert")
@@ -162,7 +162,10 @@ say("renewal saved:", mine["token"] != token, "note kept:", mine.get("note") == 
 subprocess.run(["powershell", "-c", f"Get-CimInstance Win32_Process | Where-Object {{ $_.ProcessId -eq {overlay.pid} -or $_.ParentProcessId -eq {overlay.pid} }} | ForEach-Object {{ \"$($_.Name) $([int]($_.WorkingSetSize/1MB)) MB\" }}"])
 game.kill(); time.sleep(10); state("game closed"); shot("game-closed")
 h = overlay_window(); before = (PROFILE / "settings.json").read_text()
-u.SendMessageTimeoutW(h, 0x11, 0, 0, 2, 3000, None); u.SendMessageTimeoutW(h, 0x16, 1, 0, 2, 3000, None); time.sleep(3)
+all_windows = windows(overlay.pid)
+for m, a in ((0x11, 0), (0x16, 1)):
+    for x in all_windows: u.SendMessageTimeoutW(x, m, a, 0, 2, 3000, None)
+time.sleep(3)
 say("after the session end: exit code", overlay.poll())
 settings = json.loads((PROFILE / "settings.json").read_text()); say("saved window:", json.dumps(settings.get("window")))
 if overlay.poll() is None: overlay.kill()

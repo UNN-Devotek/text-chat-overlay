@@ -50,3 +50,33 @@ jobs:
           name: trial-windows
           path: C:\trial\out
           retention-days: 3
+  linux:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel git nodejs npm rustup webkit2gtk-4.1 libayatana-appindicator librsvg kwin xorg-xwayland xorg-xprop xorg-xwininfo xdotool python python-pillow python-dbus tk ttf-dejavu mesa procps-ng >/dev/null
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: npm ci && npm run icons && npm run build
+      - run: rustup show >/dev/null && cargo build --locked --features loopback-relay
+        working-directory: src-tauri
+      - run: cargo build --locked
+        working-directory: tests/relay
+      - name: Drive the overlay
+        shell: bash
+        run: |
+          useradd -m trial; install -d -o trial -m 700 /run/trial /tmp/out; chmod -R a+rX "$GITHUB_WORKSPACE"; mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
+          runuser -u trial -- env HOME=/home/trial XDG_RUNTIME_DIR=/run/trial XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
+            timeout 400 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 800 --xwayland --exit-with-session "python $PWD/trial/drive_linux.py /tmp/out $PWD" 2>/tmp/out/kwin.log || true
+          tail -30 /tmp/out/kwin.log; test -s /tmp/out/report.txt
+      - if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: trial-linux
+          path: /tmp/out
+          retention-days: 3
