@@ -56,7 +56,24 @@ fn desktop() {
         (Some(expected.0), Some(expected.1), Some(expected.2)),
         "channel feature and Tauri config must match"
     );
-    let manifest = tauri_build::AppManifest::new().commands(&[]);
+    let mut commands = vec![
+        "subscribe",
+        "account",
+        "panel",
+        "preferences",
+        "binding",
+        "navigate",
+        "draft",
+        "submit",
+        "surface",
+        "layout",
+        "gesture",
+        "open_link",
+    ];
+    if cfg!(feature = "perf-probes") {
+        commands.push("probe");
+    }
+    let manifest = tauri_build::AppManifest::new().commands(commands.leak());
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("Tauri build failed");
 }

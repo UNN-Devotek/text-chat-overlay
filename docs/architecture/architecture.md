@@ -9,7 +9,7 @@ One resident Rust process owns the Tauri 2 `overlay` window on Windows and Linux
 
 The main-thread coordinator owns application state and native handles. `dispatch(event)` runs nonblocking reducers, then window effects. Queue reentrant events and drain them before the outer call returns.
 
-- Dispatch synchronous commands and Windows shortcut callbacks directly. Workers, async commands and X11 shortcuts use `run_on_main_thread`.
+- Dispatch commands and Windows shortcut callbacks directly. Workers and X11 shortcuts use `run_on_main_thread`.
 - Windows main thread owns the shortcut manager.
 - On Linux one `desktop` worker owns the manager. Register and report one key at a time because each X11 request can block for 50 ms.
 
@@ -73,25 +73,26 @@ The sampling worker supplies `GameSample { pids: Vec<u32>, input_grab: Option<In
 
 Follow the [trust boundary](../auth/auth-and-token-storage.md#tauri-2-trust-boundary). Import Channel from `@tauri-apps/api/core` and `tauri::ipc`. Reject stale account generations before dispatch.
 
-- Sync returns after dispatch. Async awaits listed completion off main thread.
+- One handler in `ipc/commands.rs` receives every command on the main thread in call order, after the Tauri permission check. Do not generate async handlers. They run on a thread pool, which can reorder gestures, drafts and slider edits.
+- A command resolves on the listed completion. The main thread never waits for it.
 - Rust `Result<T, Fault>` resolves with T or rejects with `Fault`. Map `()` to `null`.
 - Exclude raw errors and submitted values from faults. Report later failures via state or notices.
 
-| Command | Arguments | Result | Handler and completion |
+| Command | Arguments | Result | Completion |
 | --- | --- | --- | --- |
-| `subscribe` | `{stream: Channel<Update>}` | `null` | Sync, initial snapshot queued |
-| `account` | `{input: AccountOp}` | `null` | Async, requested discovery, picker or account transaction complete. `signIn` returns when the browser is open |
-| `panel` | `{input: PanelOp}` | `null` | Async, open applied, close flushed or setup committed |
-| `preferences` | `{accountGeneration: Id, input: PreferenceOp}` | `null` | Async, continuous edit accepted, discrete commit or recall complete |
-| `binding` | `{input: BindingOp}` | `null` | Async, capture applied or registration plan and save complete |
-| `navigate` | `{accountGeneration: Id, input: Navigation}` | `null` | Sync, local action applied |
-| `draft` | `{accountGeneration: Id, input: {view: View, text: string}}` | `Draft` | Async, route resolved |
-| `submit` | `{accountGeneration: Id, input: {view: View, text: string, route: Route}}` | `Submission` | Async, write returned, queue accepted or local action complete |
-| `surface` | `{input: SurfaceOp}` | `Bounds \| null` | Async, actual bounds on matching size event or 250 ms readback for size, otherwise null on acceptance |
-| `layout` | `{input: Measurement}` | `null` | Sync, regions applied |
-| `gesture` | `{input: Gesture}` | `"native" \| "captured" \| null` | Sync, mode on begin, otherwise null |
-| `open_link` | `{input: LinkOp}` | `null` | Async, opener returned |
-| `probe` | `{input: Probe}` | `number` | Sync, monotonic host milliseconds |
+| `subscribe` | `{stream: Channel<Update>}` | `null` | Initial snapshot sent |
+| `account` | `{input: AccountOp}` | `null` | Requested discovery, picker or account transaction complete. `signIn` returns when the browser is open |
+| `panel` | `{input: PanelOp}` | `null` | Open applied, close flushed or setup committed |
+| `preferences` | `{accountGeneration: Id, input: PreferenceOp}` | `null` | Continuous edit accepted, discrete commit or recall complete |
+| `binding` | `{input: BindingOp}` | `null` | Capture applied or registration plan and save complete |
+| `navigate` | `{accountGeneration: Id, input: Navigation}` | `null` | Local action applied |
+| `draft` | `{accountGeneration: Id, input: {view: View, text: string}}` | `Draft` | Route resolved |
+| `submit` | `{accountGeneration: Id, input: {view: View, text: string, route: Route}}` | `Submission` | Write returned, queue accepted or local action complete |
+| `surface` | `{input: SurfaceOp}` | `Bounds \| null` | Actual bounds on matching size event or 250 ms readback for size, otherwise null on acceptance |
+| `layout` | `{input: Measurement}` | `null` | Regions applied |
+| `gesture` | `{input: Gesture}` | `"native" \| "captured" \| null` | Mode on begin, otherwise null |
+| `open_link` | `{input: LinkOp}` | `null` | Opener returned |
+| `probe` | `{input: Probe}` | `number` | Monotonic host milliseconds |
 
 ### Serialization
 

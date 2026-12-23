@@ -48,7 +48,7 @@ After T0-06, streams run in parallel. A stream completes the tasks of its module
 | K | `settings/`, `diagnostics/`, `bridge/` | T2-04, T2-05, T3-06, T5-01, overlay part of T5-06 | Astra medium | Opus |
 | L | `app/`, `ipc/`, `src/ipc/`, `main.rs`, manifests | T1-11, T2-08, T3-11, T4-11, T5-03 | Opus | Astra medium |
 
-- Run at most five compiling streams at once.
+- Run at most five desktop builds at once.
 - Each domain module exposes a struct with `handle(&mut self, now: Now, event: Event) -> Vec<Effect>` and its own `Event` and `Effect`. The caller supplies time and performs effects.
 - Review sign-in, window, relay and bridge code in full. Review small modules together.
 
