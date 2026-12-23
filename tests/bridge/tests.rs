@@ -1,0 +1,138 @@
+use super::*;
+use crate::{
+    config::CHANNEL,
+    storage::{files::testing::TestDir, installations::Installation},
+};
+use serde_json::{Value, json};
+
+fn sample(sequence: u64) -> Value {
+    json!({"schemaVersion":2,"environment":CHANNEL,"provider":"xscal","build":"1.0.0","sessionId":"movie-quiet","worldGeneration":"world-quiet","sequence":sequence,"observationSequence":1,"observationAgeMs":100,"state":"active","ownName":"Self","server":["Peer"],"party":[],"nearby":null})
+}
+fn doc(v: Value) -> Export {
+    parse(v.to_string().as_bytes(), Provider::Xscal).unwrap()
+}
+fn now(ms: u64) -> Now {
+    Now {
+        mono: Duration::from_millis(ms),
+        unix_ms: 0,
+    }
+}
+
+#[test]
+fn exact_schema_and_bounded_reader() {
+    let dir = TestDir::new();
+    let path = dir.write(
+        &format!("Data/modsdata/textchatserverbridge-{CHANNEL}.json"),
+        &sample(1).to_string(),
+    );
+    let install = Installation {
+        root: dir.0.clone(),
+        library: None,
+        running: true,
+    };
+    let paths = discover(&[install], Fallback::Proton { libraries: &[] });
+    assert_eq!(paths[0].path, path);
+    assert!(read(&paths[0]).is_some());
+    std::fs::write(&path, vec![b' '; 8193]).unwrap();
+    assert!(read(&paths[0]).is_none());
+    for (key, value) in [
+        ("extra", json!(1)),
+        ("sequence", json!(9007199254740992_u64)),
+        ("server", json!(["A", "a"])),
+        ("party", json!(["self"])),
+        ("nearby", json!(["Z", "A"])),
+        ("environment", json!("other")),
+        ("schemaVersion", json!(1)),
+    ] {
+        let mut v = sample(1);
+        v[key] = value;
+        assert!(parse(v.to_string().as_bytes(), Provider::Xscal).is_none());
+    }
+    let mut v = sample(1);
+    v.as_object_mut().unwrap().remove("nearby");
+    assert!(parse(v.to_string().as_bytes(), Provider::Xscal).is_none());
+}
+
+#[test]
+fn baseline_holding_and_replacement_do_not_extend_evidence() {
+    let mut c = Cursor::default();
+    let mut accept = |v: Value, ms: u64| {
+        let t = now(ms).mono;
+        c.accept(doc(v), t, t);
+        c.current(t).map(|s| s.until)
+    };
+    assert_eq!(accept(sample(1), 0), None);
+    assert_eq!(accept(sample(1), 500), None);
+    assert_eq!(accept(sample(2), 1000), Some(now(29900).mono));
+    let mut hold = sample(3);
+    hold["state"] = json!("holding");
+    assert_eq!(accept(hold, 2000), Some(now(29900).mono));
+    let mut replacement = sample(1);
+    replacement["sessionId"] = json!("new");
+    assert_eq!(accept(replacement.clone(), 3000), Some(now(8000).mono));
+    assert_eq!(accept(replacement, 8000), None);
+    assert_eq!(accept(sample(4), 9000), None);
+}
+
+fn pass(b: &mut Bridge, ms: u64, docs: Vec<Value>) -> Vec<Effect> {
+    b.handle(now(ms), Event::Tick);
+    let readings = docs
+        .into_iter()
+        .map(|v| Reading {
+            started: now(ms).mono,
+            export: Some(doc(v)),
+        })
+        .collect();
+    b.handle(now(ms + 10), Event::Read(b.generation, readings))
+}
+
+#[test]
+fn context_requires_confirmation_and_expires_on_use() {
+    let mut b = Bridge::default();
+    b.handle(now(0), Event::Start);
+    let path = Candidate {
+        path: "sample".into(),
+        provider: Provider::Xscal,
+    };
+    b.handle(
+        now(0),
+        Event::Discovered(b.generation, vec![path.clone(), path]),
+    );
+    b.handle(
+        now(0),
+        Event::Connected {
+            socket: Id(5),
+            adopted: true,
+        },
+    );
+    pass(&mut b, 0, vec![sample(1), sample(1)]);
+    let effects = pass(&mut b, 1100, vec![sample(2)]);
+    assert!(matches!(
+        &effects[..],
+        [
+            Effect::Updated { age_ms: 1210, .. },
+            Effect::Context {
+                context: Some(GameContext { age_ms: 1210, .. }),
+                ..
+            }
+        ]
+    ));
+    for (world, count) in [("old", 0), ("world-quiet", 1)] {
+        b.handle(
+            now(1200),
+            Event::Reply {
+                socket: Id(5),
+                world: world.into(),
+                channels: vec![Channel::Server],
+            },
+        );
+        assert_eq!(b.projection(now(1200)).sendable.len(), count);
+    }
+    assert_eq!(b.projection(now(29900)).count, 0);
+    let effects = pass(&mut b, 2200, vec![sample(2), sample(2)]);
+    assert!(matches!(
+        &effects[..],
+        [Effect::Cleared, Effect::Context { context: None, .. }]
+    ));
+    assert_eq!(b.projection(now(2300)).status, BridgeStatus::Conflicting);
+}
