@@ -59,7 +59,11 @@ impl App {
     pub(super) fn lifecycle(&mut self, event: lifecycle::Event) {
         let before = (self.lifecycle.phase(), self.lifecycle.intent());
         let now = self.now();
+        let label = format!("{event:?}");
         let effects = self.lifecycle.handle(now, event);
+        if !(effects.is_empty() && (label.starts_with("Game") || label.starts_with("Foreground"))) {
+            eprintln!("TRACE {} life {label} -> {effects:?}", crate::trace());
+        }
         let (phase, window) = (self.lifecycle.phase(), self.lifecycle.intent());
         if (phase, window) != before {
             log::info!(phase:?, window:?; "lifecycle changed");
@@ -164,7 +168,11 @@ impl App {
 
     pub(super) fn window(&mut self, event: window::Event) {
         let now = self.now();
+        let label = format!("{event:?}");
         let effects = self.window.handle(now, event);
+        if !(effects.is_empty() && label.starts_with("Observed")) {
+            eprintln!("TRACE {} window {label} -> {effects:?}", crate::trace());
+        }
         self.present(effects);
     }
 

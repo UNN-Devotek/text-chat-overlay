@@ -5,7 +5,7 @@ PROFILE = HOME / ".config/text-chat-overlay.dev"; LOG = HOME / ".local/share/tex
 KEY = "trial-token-key-that-is-long-enough-000"
 report = open(OUT / "report.txt", "w")
 def say(*t):
-    line = " ".join(str(x) for x in t); print(line, flush=True); report.write(line + "\n"); report.flush()
+    line = f"{time.time() % 1000:.3f} " + " ".join(str(x) for x in t); print(line, flush=True); report.write(line + "\n"); report.flush()
 def run(*a, **k): return subprocess.run([str(x) for x in a], capture_output=True, text=True, timeout=20, **k).stdout.strip()
 def mint(name, ttl):
     number = int.from_bytes(hashlib.sha256(name.lower().encode()).digest()[:6], "big") + 1
@@ -40,13 +40,14 @@ def shot(label):
         from PIL import Image
         Image.frombuffer("RGBA", (int(meta["width"]), int(meta["height"])), b"".join(chunks), "raw", "BGRA", int(meta["stride"]), 1).convert("RGB").save(path)
     except Exception as e: say("no screenshot:", type(e).__name__, str(e)[:200])
-def key(k, pause=1.0): run("xdotool", "key", k); time.sleep(pause)
+def key(k, pause=1.0): say("press", k); run("xdotool", "key", k); time.sleep(pause)
 def type_text(t): run("xdotool", "type", "--delay", "40", t); time.sleep(0.5)
-def move(x, y, pause=0.6): run("xdotool", "mousemove", x, y); time.sleep(pause)
+def move(x, y, pause=0.6):
+    run("xdotool", "mousemove_relative", "--", -4000, -4000); time.sleep(0.05); run("xdotool", "mousemove_relative", "--", x, y); say("pointer", run("xdotool", "getmouselocation")); time.sleep(pause)
 def click(x, y, pause=1.0): move(x, y); run("xdotool", "click", "1"); time.sleep(pause)
 def drag(a, b):
     move(*a); run("xdotool", "mousedown", "1"); time.sleep(0.2)
-    for i in range(1, 11): run("xdotool", "mousemove", a[0] + (b[0] - a[0]) * i // 10, a[1] + (b[1] - a[1]) * i // 10); time.sleep(0.05)
+    for i in range(1, 11): run("xdotool", "mousemove_relative", "--", (b[0] - a[0]) // 10, (b[1] - a[1]) // 10); time.sleep(0.05)
     run("xdotool", "mouseup", "1"); time.sleep(1)
 if len(sys.argv) > 3:
     os.environ["TRIAL_SHOTS"] = "kwin"; time.sleep(2); shot("probe"); time.sleep(1); shot("probe"); sys.exit()

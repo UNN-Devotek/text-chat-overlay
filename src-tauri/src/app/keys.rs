@@ -61,6 +61,12 @@ impl App {
 
     pub(super) fn shortcuts(&mut self, event: shortcuts::Event) {
         let now = self.now();
+        if let shortcuts::Event::Input { generation, pressed } = &event {
+            eprintln!("TRACE {} input {generation} {pressed}", crate::trace());
+        }
+        if let shortcuts::Event::Availability(next) = &event {
+            eprintln!("TRACE {} keys {:?}", crate::trace(), next.foreground);
+        }
         for effect in self.shortcuts.handle(now, event) {
             self.shortcut_effect(effect);
         }
@@ -79,7 +85,10 @@ impl App {
                     super::post(Event::Shortcuts(failed));
                 }
             }
-            Effect::Fire(target) => self.lifecycle(lifecycle::Event::Shortcut(target)),
+            Effect::Fire(target) => {
+                eprintln!("TRACE {} fire {target:?}", crate::trace());
+                self.lifecycle(lifecycle::Event::Shortcut(target));
+            }
             Effect::Save(binding) => {
                 if let Some(waiting) = &mut self.waiting.binding {
                     waiting.saves = true;

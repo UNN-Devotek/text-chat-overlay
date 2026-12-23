@@ -1,5 +1,9 @@
-import sys, tkinter as tk
-log = open(sys.argv[2], "a", buffering=1)
+import sys, time, tkinter as tk
+raw = open(sys.argv[2], "a", buffering=1)
+class Log:
+    def write(self, text):
+        if text.strip(): raw.write(f"{time.time() % 1000:.3f} {text}\n")
+log = Log()
 root = tk.Tk(className="steam_app_1151340"); root.title("Fallout76")
 root.attributes("-fullscreen", True); root.configure(bg="steelblue")
 c = tk.Canvas(root, bg="steelblue", highlightthickness=0); c.pack(fill="both", expand=True)

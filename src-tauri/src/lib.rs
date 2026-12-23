@@ -43,3 +43,8 @@ mod tests {
         );
     }
 }
+
+pub fn trace() -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+    format!("{}.{:03}", now / 1000 % 1000, now % 1000)
+}
