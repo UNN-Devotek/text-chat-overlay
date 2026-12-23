@@ -54,10 +54,9 @@ fn ignored_game_row_reveals_on_unignore_and_links_require_visible_row() {
     };
     layout.ignored_senders.insert("Peer".into());
     c.handle(now(0), settings(layout.clone()));
-    c.handle(
-        now(1),
-        connect(1, vec![msg(Server, "https://example.org/path")]),
-    );
+    let mut row = msg(Server, "https://example.org/path");
+    row.sender = "Pe\u{202e}er".into();
+    c.handle(now(1), connect(1, vec![row]));
     assert!(c.section().revealed.is_empty());
     assert_eq!(c.view, View::Channel { id: Global });
     assert_eq!(c.link(Id(1), 0), None);

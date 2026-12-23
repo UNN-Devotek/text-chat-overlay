@@ -119,7 +119,7 @@ test('the expiry warning covers only the last five minutes', async () => {
 
 test('a connection problem stays visible and can be retried', async () => {
   const user = userEvent.setup()
-  await act(async () => fake.set('session', { phase: 'backoff', problem: 'transport' }))
+  await act(async () => fake.set('session', { phase: 'stopped', problem: 'transport' }))
   await user.click(screen.getByRole('button', { name: 'Retry' }))
   expect(calls('account')).toEqual([{ kind: 'retry' }])
   await act(async () => fake.set('session', { phase: 'connected', problem: null }))
