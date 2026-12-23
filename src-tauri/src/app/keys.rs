@@ -137,18 +137,7 @@ fn availability(scope: Scope, shortcuts: &Shortcuts) -> Availability {
 fn reserved(context: InputContext, shortcuts: &Shortcuts) -> BTreeSet<BindingTarget> {
     let keys: &[&str] = match context {
         InputContext::Normal | InputContext::Capture => &[],
-        InputContext::Editor => &[
-            "Home",
-            "End",
-            "Left",
-            "Right",
-            "Up",
-            "Down",
-            "Tab",
-            "Return",
-            "Backspace",
-            "Delete",
-        ],
+        InputContext::Editor => &["Left", "Right", "Up", "Down", "Tab", "Return", "Backspace"],
         InputContext::Menu | InputContext::Picker => &[
             "Home",
             "End",
@@ -179,14 +168,18 @@ mod tests {
     use crate::settings::model::Action;
 
     #[test]
-    fn an_editor_keeps_its_caret_keys_but_not_the_channel_keys() {
-        let shortcuts = Shortcuts::default();
+    fn an_editor_keeps_its_arrows_and_a_menu_also_its_other_keys() {
+        let mut shortcuts = Shortcuts::default();
+        shortcuts.keybinds.insert(Action::GoGlobal, "Up".into());
         let editor = reserved(InputContext::Editor, &shortcuts);
-        let kept = |action| editor.contains(&BindingTarget::Action(action));
-        assert!(kept(Action::Settings) && kept(Action::Toggle) && kept(Action::ClickThrough));
-        assert!(!kept(Action::NextChannel) && !kept(Action::Focus));
+        assert_eq!(
+            editor,
+            BTreeSet::from([BindingTarget::Action(Action::GoGlobal)])
+        );
         assert!(reserved(InputContext::Normal, &shortcuts).is_empty());
         let menu = reserved(InputContext::Menu, &shortcuts);
-        assert!(menu.contains(&BindingTarget::Action(Action::NextChannel)));
+        for action in [Action::NextChannel, Action::Settings, Action::Toggle] {
+            assert!(menu.contains(&BindingTarget::Action(action)));
+        }
     }
 }

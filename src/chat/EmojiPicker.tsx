@@ -1,12 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjection } from '../ipc/store'
 import { Popup, type Anchor } from '../shell/Popup'
-import data from './emoji.json'
 import { layoutOf } from './channels'
+import { CATEGORIES, WORDS } from './emoji'
 
-type Emoji = [native: string, words: string]
-const CATEGORIES = data as { label: string, emojis: Emoji[] }[]
-const WORDS = new Map(CATEGORIES.flatMap(({ emojis }) => emojis))
 const NONE: string[] = []
 
 export function EmojiPicker({ at, opener, onClose, onChoose }: {
@@ -29,7 +26,7 @@ export function EmojiPicker({ at, opener, onClose, onChoose }: {
   }, [])
 
   const sections = useMemo(() => [
-    { label: 'Recent', emojis: recent.map((native): Emoji => [native, WORDS.get(native) ?? '']) }, ...CATEGORIES,
+    { label: 'Recent', emojis: recent.map(native => [native, WORDS.get(native) ?? ''] as const) }, ...CATEGORIES,
   ].map(({ label, emojis }) => ({
     label, emojis: wanted ? emojis.filter(([, words]) => words.includes(wanted)) : emojis,
   })).filter(({ emojis }) => emojis.length), [recent, wanted])

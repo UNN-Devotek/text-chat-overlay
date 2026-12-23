@@ -2,9 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import process from 'node:process'
-import prod from '../../src-tauri/tauri.prod.conf.json' with { type: 'json' }
+import { bridge, product, version } from '../release/files.mjs'
 
-const { productName: product, version } = prod
 const [, , source, output] = process.argv
 const entries = readdirSync(source, { withFileTypes: true })
 function raw(pattern, expected) {
@@ -19,7 +18,6 @@ const setup = raw(/ Setup .*\.exe$/i, `${product} Setup ${version}.exe`)
 const portable = raw(/ Portable .*\.exe$/i, `${product} Portable ${version}.exe`)
 const image = raw(/\.AppImage$/i, `${product}-${version}.AppImage`)
 const deb = raw(/\.deb$/i, `${product}-${version}.deb`)
-const bridge = `TextChatServerBridge-${version}-prod.zip`
 const bridgeFiles = raw(/^TextChatServerBridge-.*\.zip$/i, bridge)
 execFileSync('python3', ['-B', '-c',
   'import sys, package; package.validate_zip(sys.argv[1], "prod")', resolve(bridgeFiles[bridge]),

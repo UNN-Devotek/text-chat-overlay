@@ -57,11 +57,6 @@ fn start() -> Result<(), Box<dyn Error>> {
         .plugin(tray::single_instance(integration::dispatch()))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(
-            tauri_plugin_opener::Builder::new()
-                .open_js_links_on_click(false)
-                .build(),
-        )
         .invoke_handler(ipc::commands::handle)
         .on_window_event(|_, event| forward(event))
         .setup(move |app| {
@@ -114,7 +109,8 @@ fn install(
     let clock = Clock(Instant::now());
     let settings = settings::load(profile.root(), clock.now().unix_ms);
     let saved = settings.settings();
-    diagnostics::install(profile.logs(), saved.desktop.debug_logging)
+    let version = app.package_info().version.to_string();
+    diagnostics::install(profile.logs(), version, saved.desktop.debug_logging)
         .map_err(|_| "The log is not available.")?;
     log::info!("started");
 

@@ -24,7 +24,8 @@ class TestTextChatBridgeState {
             {isLocalPlayer:true,displayName:"CharacterLabel"}, {displayName:"PrivatePeer"}
         ]), "AccountLabel", 1000, true);
         aliases.settle(1000);
-        check(aliases.rosterSelfName(1000, "AccountLabel") == "CharacterLabel", "selected self row supplies the bridge label");
+        check(aliases.ownName(1000, "AccountLabel") == "AccountLabel", "the account name wins over a roster label");
+        check(aliases.ownName(1000, "") == "CharacterLabel", "the roster label fills in for a missing account name");
         check(TextChatBridgeRead.retryDelay(1) == 2000 && TextChatBridgeRead.retryDelay(2) == 4000
             && TextChatBridgeRead.retryDelay(5) == 30000 && TextChatBridgeRead.retryDelay(99) == 30000,
             "repeated source exceptions back off within a fixed ceiling");
@@ -40,8 +41,6 @@ class TestTextChatBridgeState {
         observe(state, "PlayerListData", ready(data), "Self", 10);
         state.settle(10);
         check(state.fresh(10) && state.names(10).join("|") == "Other", "roster normalized and bounded to unique peers");
-        check(state.rosterSelfName(10, "AccountSelf") == "Self",
-            "same-source local roster name overrides account handle for grouping evidence");
         menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
         check(state.inWorld && state.session.requestId == "nonce-1",
             "same-server loading must retain the confirmed room and nonce");

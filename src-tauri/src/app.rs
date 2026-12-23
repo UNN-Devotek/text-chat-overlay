@@ -61,6 +61,8 @@ enum Input {
 
 enum Event {
     Started,
+    /// The system woke from sleep.
+    Resumed,
     Tick,
     Lifecycle(crate::lifecycle::Event),
     Window(crate::window::Event),
@@ -227,6 +229,10 @@ impl App {
     fn event(&mut self, event: Event) {
         match event {
             Event::Started => self.start(),
+            Event::Resumed => {
+                self.event(Event::Account(crate::account::Event::Resumed));
+                self.session(crate::session::Event::Resumed);
+            }
             Event::Tick => self.tick(),
             Event::Lifecycle(event) => self.lifecycle(event),
             Event::Window(event) => self.window(event),

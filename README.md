@@ -10,7 +10,7 @@ Unofficial fan project — not affiliated with, endorsed, or sponsored by Bethes
 
 ## Installation
 
-These instructions apply to builds from source. Extract ZIP files before running the overlay.
+Extract ZIP files before running the overlay.
 Choose one format for your system.
 
 | System and format | Installation |
@@ -23,6 +23,23 @@ Choose one format for your system.
 Linux requires glibc 2.35 or newer and WebKitGTK 4.1. The packaging targets Ubuntu 22.04
 and Debian 12. See [Linux desktops](docs/overlay/window-and-rendering.md#linux-desktops)
 for window stacking and session requirements.
+
+Set the display mode of Fallout 76 to Borderless Windowed. No overlay can show over exclusive fullscreen.
+On Linux, do not run the game inside gamescope. Install `kdotool` on KDE Wayland or `xdotool` on X11.
+Without it the overlay does not hide with the game, and its keys stay active in other programs.
+
+From the first public release on, these commands install the overlay or update it:
+
+```powershell
+irm https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.ps1 | iex
+```
+
+```sh
+curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.sh && sh install.sh
+```
+
+To remove the overlay on Windows, use Installed apps in the Windows settings. On Linux, run `uninstall.sh` from the
+same address. Add `--purge` to delete the settings and the sign-in too.
 
 ## First start
 

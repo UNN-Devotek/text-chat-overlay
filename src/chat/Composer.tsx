@@ -6,9 +6,10 @@ import type { Submission, View } from '../ipc/types'
 import { visualRect } from '../shell/geometry'
 import type { Anchor } from '../shell/Popup'
 import { useShell } from '../shell/surface'
-import { NAMES, blockedReason, channelColor, layoutOf } from './channels'
+import { NAMES, blockedReason, channelColor, layoutOf, limitOf } from './channels'
 import { readable, usePalette } from './contrast'
 import { useDraft, useDrafts } from './drafts'
+import { emojisIn } from './emoji'
 import { EmojiPicker } from './EmojiPicker'
 import { tint } from './FeedRow'
 import { alarmFrom, mentionInsert, replyText, suggest, warnFrom, type Suggestion } from './suggestions'
@@ -63,7 +64,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const target = route && 'channel' in route ? route : null
   const channel = target?.channel ?? home
   const redirected = target !== null && text !== '' && channel !== home
-  const limit = entry?.route?.limit ?? Infinity
+  const limit = entry?.route ? entry.route.limit ?? Infinity : limitOf(home)
   const used = entry?.route?.text === text ? entry.route.used : [...text].length
   const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel
   const blocked = blockedReason(attempted, { window: running, bridge })
@@ -108,6 +109,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   async function submit() {
     try {
       const result = await drafts.submit(view)
+      if (result === 'written' || result === 'queued') emojisIn(text).forEach(onEmoji)
       if (result) onResult(result)
     } catch (fault) {
       report(fault)
@@ -170,14 +172,14 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
             refreshSuggestion(event.currentTarget)
           }}
           onBlur={() => setSuggestion(null)} onKeyDown={keyDown} />
-        {text !== '' && limit !== Infinity && (
-          <span className={`counter${level}`}>{used}/{limit}{used > limit && ` (${used - limit} over)`}</span>
-        )}
         <button ref={emoji} type="button" className="emoji-button" title="Emoji" aria-label="Emoji" disabled={!signedIn}
           onClick={() => {
             const { right, top } = visualRect(emoji.current!)
             setPicker(picker ? null : { x: right, y: top - 4, alignX: 'end', alignY: 'above' })
           }}>☢</button>
+        {limit !== Infinity && (
+          <span className={`counter${level}`}>{used}/{limit}{used > limit && ` (${used - limit} over)`}</span>
+        )}
       </div>
       {picker && <EmojiPicker at={picker} opener={emoji.current} onClose={() => setPicker(null)} onChoose={value => {
         setPicker(null)

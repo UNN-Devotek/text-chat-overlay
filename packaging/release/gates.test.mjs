@@ -42,7 +42,7 @@ test('reject embedded test trust and probe registration', () => {
   assert.throws(() => inspect(Buffer.from(pem.toString().replace(/-----.+-----/g, ''), 'base64')))
 })
 
-test('scan upgrades upload URLs and tolerates transient errors only while polling', async t => {
+test('scan upgrades upload URLs and tolerates transient errors only while reading', async t => {
   const api = 'https://www.virustotal.com/api/v3'
   const fetch = t.mock.method(globalThis, 'fetch', async url => {
     assert.equal(url.protocol, 'https:')
@@ -54,5 +54,6 @@ test('scan upgrades upload URLs and tolerates transient errors only while pollin
   assert.equal(await request(api + '/analyses/id'), null)
   fetch.mock.mockImplementation(async () => ({ status: 503 }))
   assert.equal(await request(api + '/analyses/id'), null)
-  await assert.rejects(request(api + '/files/upload_url'), /HTTP 503/)
+  assert.equal(await request(api + '/files/upload_url'), null)
+  await assert.rejects(request('https://www.virustotal.com/upload', undefined, {}), /HTTP 503/)
 })

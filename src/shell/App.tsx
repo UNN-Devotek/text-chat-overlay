@@ -22,9 +22,8 @@ function useEscape() {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
       // An open panel closes itself after it has saved pending changes.
       if (store.get()!.state.window.panel !== 'none') return
-      const input = document.activeElement
-      if (!isEditable(input)) return
-      (input as HTMLElement).blur()
+      const { activeElement } = document
+      if (activeElement instanceof HTMLElement) activeElement.blur()
       void store.call('surface', { kind: 'returnFocus' }).catch(() => null)
     }
     addEventListener('keydown', escape)

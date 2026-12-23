@@ -256,7 +256,7 @@ Exclude `probe` from that file. Only builds with the `perf-probes` Cargo feature
 
 The hook in `src-tauri/isolation/` permits the command table and `plugin:__TAURI_CHANNEL__|fetch`. It may list probe in every build. The ACL rejects unregistered commands. For any other name, return the message with `cmd` replaced by unregistered `denied` so the promise rejects. Never throw.
 
-Renderer code makes no plugin invokes. Notification and dialog inject scripts that cannot be disabled. Deny their calls. Expect one denied `is_permission_granted` per Linux page load. Disable opener interception with `open_js_links_on_click(false)`. Packaged isolation compatibility is **Unverified**.
+Renderer code makes no plugin invokes. Notification and dialog inject scripts that cannot be disabled. Deny their calls. Expect one denied `is_permission_granted` per Linux page load. Packaged isolation compatibility is **Unverified**.
 
 ## Direct Rust dependencies
 
@@ -271,7 +271,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [global-hotkey 0.8.0](https://docs.rs/crate/global-hotkey/0.8.0) | Global key registration on Windows. It is not used on Linux, because it ignores the next press after a lost key release. |
 | [tauri-plugin-notification 2.8.1](https://docs.rs/crate/tauri-plugin-notification/2.8.1) | Setup and cursor notices |
 | [tauri-plugin-dialog 2.9.0](https://docs.rs/crate/tauri-plugin-dialog/2.9.0) | Native picker for the installation folder |
-| [tauri-plugin-opener 2.7.3](https://docs.rs/crate/tauri-plugin-opener/2.7.3) | Open the fixed log folder and validated external links |
+| [tauri-plugin-opener 2.7.3](https://docs.rs/crate/tauri-plugin-opener/2.7.3) | Open the fixed log folder and validated external links on Windows. Call it as a library and register no plugin. Linux starts `xdg-open`, then `gio open`, without the library paths of the AppImage. |
 | [log 0.4.35](https://docs.rs/crate/log/0.4.35) | Enable `release_max_level_debug` |
 | [serde 1.0.230](https://docs.rs/crate/serde/1.0.230) | Typed wire, file and IPC serialization |
 | [serde_json 1.0.157](https://docs.rs/crate/serde_json/1.0.157) | JSON decoding and credential updates |
@@ -321,7 +321,7 @@ Verify denied labels, redaction, large snapshots and reload during playback in b
 - [Webview focus](https://docs.rs/tauri/2.13.1/tauri/webview/struct.Webview.html#method.set_focus), [Rust rename](https://doc.rust-lang.org/std/fs/fn.rename.html) and [login registration modes](https://docs.rs/auto-launch/0.6.1/auto_launch/enum.WindowsEnableMode.html)
 - [Tauri process model](https://v2.tauri.app/concept/process-model/), [async runtime](https://docs.rs/tauri/2.13.1/tauri/async_runtime/), [main thread](https://docs.rs/tauri/2.13.1/tauri/struct.AppHandle.html#method.run_on_main_thread) and [window builder](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html)
 - [Application manifest](https://docs.rs/tauri-build/2.8.1/tauri_build/struct.AppManifest.html), [permission generator](https://docs.rs/crate/tauri-utils/2.11.1/source/src/acl/build.rs), [capabilities](https://v2.tauri.app/security/capabilities/), [permissions](https://v2.tauri.app/security/permissions/), [channels](https://v2.tauri.app/develop/calling-frontend/#channels) and [channel fetch implementation](https://docs.rs/tauri/2.13.1/src/tauri/ipc/channel.rs.html)
-- [Isolation](https://v2.tauri.app/concept/inter-process-communication/isolation/), [CSP](https://v2.tauri.app/security/csp/), [security configuration](https://v2.tauri.app/reference/config/#securityconfig), [opener builder](https://docs.rs/tauri-plugin-opener/2.7.3/tauri_plugin_opener/struct.Builder.html), [single instance source](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5/source/src/platform_impl/windows.rs)
+- [Isolation](https://v2.tauri.app/concept/inter-process-communication/isolation/), [CSP](https://v2.tauri.app/security/csp/), [security configuration](https://v2.tauri.app/reference/config/#securityconfig), [single instance source](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5/source/src/platform_impl/windows.rs)
 - [Isolation hook](https://docs.rs/crate/tauri-utils/2.11.1/source/src/pattern/isolation.js), [notification script](https://docs.rs/crate/tauri-plugin-notification/2.8.1/source/src/init-iife.js), [dialog initialization](https://docs.rs/crate/tauri-plugin-dialog/2.9.0/source/src/lib.rs) and [ACL validation](https://docs.rs/crate/tauri-build/2.8.1/source/src/acl.rs)
 - [Reference shell](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6/cross-platform-overlay), especially overlay-core.js nextPresenceState and src/main.tsx hide handling
 - [Window platform evidence](../overlay/window-and-rendering.md#references), [lifecycle](../overlay/game-lifecycle.md#references), [credential filesystem contracts](../auth/auth-and-token-storage.md#references) and [package profiles](../build/build-and-packaging.md)

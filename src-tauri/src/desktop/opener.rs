@@ -8,21 +8,24 @@ impl Destination {
     }
 
     #[cfg(feature = "desktop")]
-    pub fn open(self, app: &tauri::AppHandle) -> Result<(), Code> {
-        use tauri_plugin_opener::OpenerExt;
-        app.opener()
-            .open_url(self.0.to_string(), None::<&str>)
-            .map_err(|_| Code::Native)
+    pub fn open(self) -> Result<(), Code> {
+        launch(self.0.as_str())
     }
 }
 
 #[cfg(feature = "desktop")]
-pub fn open_folder(app: &tauri::AppHandle, folder: &std::path::Path) -> Result<(), Code> {
-    use tauri_plugin_opener::OpenerExt;
-    let folder = folder.to_str().ok_or(Code::Invalid)?;
-    app.opener()
-        .open_path(folder, None::<&str>)
-        .map_err(|_| Code::Native)
+pub fn open_folder(folder: &std::path::Path) -> Result<(), Code> {
+    launch(folder.to_str().ok_or(Code::Invalid)?)
+}
+
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+fn launch(target: &str) -> Result<(), Code> {
+    crate::platform::linux::command::open(target).map_err(|_| Code::Native)
+}
+
+#[cfg(all(feature = "desktop", windows))]
+fn launch(target: &str) -> Result<(), Code> {
+    tauri_plugin_opener::open_url(target, None::<&str>).map_err(|_| Code::Native)
 }
 
 #[cfg(test)]

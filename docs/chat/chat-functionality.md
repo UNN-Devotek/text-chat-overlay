@@ -16,11 +16,11 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | CHAT-004 | Channel labels | Click a chip to filter. | Open its visible destination, including Clan. | Adapted | `C/ChatOverlay.tsx` · `channelTag` |
 | CHAT-005 | Ordering | Drag tabs after 5 px or use Move left/right from context menu. | Persist stable channel order per account and device. | Parity | `C/subtabPreferences.ts` · `moveTab` |
 | CHAT-006 | Hide and restore | Menu hides, layout checkboxes restore, hidden channels leave aggregate. | Keep controls and exclude hidden ids from cycling and badges. | Parity | `C/subtabPreferences.ts` · `hideTab` |
-| CHAT-007 | Startup default | Selectable default, repaired when hidden. | Use saved eligible id, then Global, first available or parent. Reconsider Server when it becomes available. | Adapted | `C/subtabPreferences.ts` · `defaultTabTransition` |
+| CHAT-007 | Startup default | Selectable default, repaired when hidden. | Use saved eligible id, then Global, first available or parent. Select a Server default again [when Server becomes available](#default-channel). | Adapted | `C/subtabPreferences.ts` · `defaultTabTransition` |
 | CHAT-008 | Layout menu | Gear opens default, visibility, combined view and reset. Arrows, Home and End navigate context menu. | Reset order, hidden ids and default together. Escape closes. | Parity | `C/ChatOverlay.tsx` · `subtabSettings` |
 | CHAT-009 | Keyboard navigation | Next/previous wrap through visible views. | Cycle configured available children, Clan chat and PM. Keep last public selection separate. | Adapted | `C/channelNavigation.ts` · `nextConversation` |
 | CHAT-010 | Direct navigation | Shortcuts open Fallout or Guild. | Select Global or fallback and Clan respectively. | Adapted | `C/ChatOverlay.tsx` · `openGuildChat` |
-| CHAT-011 | Channel colors | Colored labels and shortcut drafts. | Use local channel colors and theme foreground for messages. | Adapted | `C/ChatOverlay.tsx` · `inputRelayColor` |
+| CHAT-011 | Channel colors | Colored labels and shortcut drafts. | Use local channel colors for row labels, the theme accent for sub-tabs and the theme foreground for messages. | Adapted | `C/ChatOverlay.tsx` · `inputRelayColor` |
 | CHAT-012 | Raids | Dedicated Raids with /r and /raid. | Relay excludes Raids. Suggest Global or Event. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
 | CHAT-013 | Infests | Dedicated Infests with /i. | Relay excludes Infests. Suggest Event. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
 | CHAT-014 | Server transcript | Session rooms. General limits replay to the loaded non-server span. | Keep transcript and replay rule on 7. Never invent room labels. Clear at game session end. | Adapted | `C/bridgeFeed.ts` · `bridgeReplayRowsInMainFeed` |
@@ -59,7 +59,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
 | CHAT-039 | Composer | Rich caret insertion, selection replacement, plain paste, Shift+Enter newline, Enter submits. | Keep editing semantics with canonical text and safe spans. Preserve caret after rapid inserts. | Adapted | `C/ChatOverlay.tsx` · `richInsertAtCaret` |
-| CHAT-040 | Character counter | Fixed counter with color warnings. | Use [resolved limits](#send-lifecycle). | Adapted | `C/ChatOverlay.tsx` · `composerMaxLength` |
+| CHAT-040 | Character counter | Fixed counter with color warnings. | Always show the counter with the [resolved limits](#send-lifecycle). | Adapted | `C/ChatOverlay.tsx` · `composerMaxLength` |
 | CHAT-041 | Draft and input history | Draft survives composer remount. Arrow keys select suggestions. No sent-line recall. | Preserve unsent drafts by destination in memory. No persistent input log or arrow recall. | Adapted | `C/ChatOverlay.tsx` · `inputText` |
 | CHAT-042 | Send focus | Successful ordinary and relay submissions return focus to game. PM keeps input focused. | Return focus to the game after a write or queue insertion. A whisper keeps the input focused. | Parity | `C/ChatOverlay.tsx` · `handleSend` |
 | CHAT-043 | Command suggestions | Case-insensitive prefix, description, bottom choice selected, arrows wrap, Enter or Tab completes with space. | List supported local shortcuts and help only. Escape dismisses. Selection moves caret to end. | Adapted | `C/ChatOverlay.tsx` · `selectAcSuggestion` |
@@ -83,7 +83,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | CHAT-061 | Name motion | Optional name effects pause offscreen. | FCM-only supporter cosmetics. | Dropped | `C/observeNameMotion.ts` · `observeNameMotion` |
 | CHAT-062 | Appearance editor | Tiered color, tag and effect editor. | FCM-only supporter cosmetics. | Dropped | `O/src/supporterAppearance.ts` · `mountSupporterAppearance` |
 | CHAT-063 | Footer hints | Focus, hide, cycle, settings, /help, running version, update and development indicators. Enabled by default. | Reflect current bindings and the local version. Use [lifecycle](../overlay/game-lifecycle.md) for update state. | Parity | `C/ChatOverlay.tsx` · `showHints` |
-| CHAT-135 | Queued messages | Header shows the offline outbox count. | Show `<n> queued` while disconnected with a nonempty queue. | Parity | `C/ChatOverlay.tsx` · `outboxCount` |
+| CHAT-135 | Queued messages | Header shows the offline outbox count. | Show `<n> queued` while the queue is not empty. | Parity | `C/ChatOverlay.tsx` · `outboxCount` |
 
 ### Private conversations
 
@@ -91,7 +91,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | --- | --- | --- | --- | --- | --- |
 | CHAT-064 | Whisper inbox | PM has no second row. Text rows show recent peer, last sender and preview, time and unread count. | Build the session inbox from channel 8, newest first. Filter peer, body and prefixed preview. | Adapted | `C/ChatOverlay.tsx` · `renderPrivateInboxContent` |
 | CHAT-065 | New whisper | Message action or account search. | Use exact typed peer or selected sender, show target before send and keep private drafts isolated. | Adapted | `C/ChatOverlay.tsx` · `openPrivateConversation` |
-| CHAT-066 | Whisper conversation | Back to inbox, peer header, shared renderer, PM-only send. | Send only on 8 with a nonempty target. Group by the peer rule below. | Adapted | `C/ChatOverlay.tsx` · `sendPrivateMessageFrame` |
+| CHAT-066 | Whisper conversation | Back to inbox, peer header, shared renderer, PM-only send. | Send only on 8 with a nonempty target. Group by the peer rule below. Name own rows You. | Adapted | `C/ChatOverlay.tsx` · `sendPrivateMessageFrame` |
 | CHAT-067 | PM read state | Thread read receipts and inbox totals. | Maintain local counts only. Opening thread clears that peer. | Adapted | `C/ChatOverlay.tsx` · `pmMainUnread` |
 | CHAT-068 | PM synchronization | Remote threads and read state. | Author excludes long-term history. Keep reads local. | Dropped | `C/ChatOverlay.tsx` · `retryPrivateConversationList` |
 | CHAT-069 | Whisper aliases | HUD handles /w, /pm, /msg and /whisper. Desktop uses PM UI. | Translate locally to targeted channel 8. Never forward malformed private syntax. | Adapted | `backend/src/services/relay/hudPrivateMessages.ts` · `parseHudPrivateMessageCommand` |
@@ -207,14 +207,18 @@ Default tabs are Fallout 76, Clan and PM. Fallout 76 opens Global and shows Glob
 - The read-only parent shows the same rows. Keep original channel chips.
 - Never infer Discord, Raid or Infest channels from text. Guild means Clan, never Party.
 
+### Default channel
+
+Server becomes available with its first row or bridge route after the overlay starts, and again after each game exit. A default of Server is then selected from any view, unless Server is hidden or the current view holds a draft.
+
 Persist channel colors by relay, account and integer id through [settings](../settings/settings-reference.md). Seed Global with `#C8A840`, Trade with `#4A9FE0`, Event with `#50C878` and remaining channels with the theme accent. Changes and reset must repaint existing rows.
 
 Enter or Space selects a focused tab. Shift+F10 or the context-menu key opens its menu. Drag must preserve the draft selection and suppress the following click. Cancel on pointer loss or scope change.
 
 ## Command routing
 
-- For recognition only, trim outer whitespace and match the first token case-insensitively.
-- Forward other slash commands unchanged with arguments on the active route.
+- Remove outer whitespace from every message. Match the first token of a command case-insensitively.
+- Forward other slash commands with unchanged arguments on the active route.
 - Require a nonempty body. Reject nested commands. Keep malformed shortcuts with usage help.
 - Never change a PM draft’s audience.
 
@@ -264,7 +268,7 @@ Expand these shortcuts to `<event> event on this server.` on channel 6. Forward 
 - Hold at most 50 entries in memory. Drop the oldest first and discard entries older than five minutes.
 - Clear the queue on sign-out or account switch.
 
-After `connected`, drain in order at one message per second. Remove each entry when its write returns. Stop on a failed write and retain only definitely unwritten entries. Never requeue written messages.
+After `connected`, drain in order at one message per second. Until the queue is empty, append new queueable messages to it. Remove each entry when its write returns. Stop on a failed write and retain only definitely unwritten entries. Restore an entry of uncertain delivery to its original empty composer. Never requeue written messages.
 
 ## Receive lifecycle
 

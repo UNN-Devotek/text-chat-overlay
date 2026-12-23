@@ -5,10 +5,8 @@ import { Menu, type Anchor } from '../shell/Popup'
 import { visualRect } from '../shell/geometry'
 import { mentionCounts } from './attention'
 import {
-  CLAN, NAMES, channelColor, channelView, fallbackView, hideTab, layoutOf, mainTab, moveTab, setDefault, visibleTabs,
+  CLAN, NAMES, channelView, fallbackView, hideTab, layoutOf, mainTab, moveTab, setDefault, visibleTabs,
 } from './channels'
-import { readable, usePalette } from './contrast'
-import { tint } from './FeedRow'
 import { LayoutDialog } from './LayoutDialog'
 import { Badge } from './MainTabs'
 import type { Navigate } from './useNavigation'
@@ -22,7 +20,6 @@ export function SubTabs({ view, navigate }: { view: View, navigate: Navigate }) 
   const layout = useProjection(({ state }) => layoutOf(state))
   const hasAccount = useProjection(({ state }) => state.preferences.layout !== null)
   const showDots = useProjection(({ state }) => state.preferences.appearance.showUnreadDots)
-  const palette = usePalette()
   const counts = useMemo(() => mentionCounts(rows, mentions), [rows, mentions])
   const [menu, setMenu] = useState<TabMenu | null>(null)
   const [dialog, setDialog] = useState(false)
@@ -54,8 +51,8 @@ export function SubTabs({ view, navigate }: { view: View, navigate: Navigate }) 
         const active = view.kind === 'channel' && view.id === id
         const count = counts.get(id)
         return (
-          <button key={id} type="button" data-tab={id} aria-current={active} style={tint(readable(channelColor(id, layout), palette))}
-            className={`sub-tab tint${active ? ' active' : ''}${drop?.target === id ? ` drop-${drop.side}` : ''}`}
+          <button key={id} type="button" data-tab={id} aria-current={active}
+            className={`sub-tab${active ? ' active' : ''}${drop?.target === id ? ` drop-${drop.side}` : ''}`}
             onClick={() => { if (!dragged()) navigate.select(channelView(id)) }}
             onContextMenu={event => openMenu(event, id)}
             onKeyDown={event => {

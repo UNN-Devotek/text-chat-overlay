@@ -13,8 +13,22 @@ env:
   NEXUS_MOD_ID: ${{ vars.NEXUS_MOD_ID }}
 
 jobs:
-  sign:
+  checked:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Require a successful CI run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          test "$runs" -gt 0
+
+  sign:
+    needs: checked
     runs-on: windows-2025
     timeout-minutes: 75
     permissions:
@@ -58,7 +72,7 @@ jobs:
           retention-days: 1
 
   linux:
-    if: github.ref == 'refs/heads/main'
+    needs: checked
     runs-on: ubuntu-22.04
     timeout-minutes: 75
     steps:
@@ -66,7 +80,8 @@ jobs:
       - *node
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio
       - run: npm ci
       - run: npm run package -- --prod
         env:

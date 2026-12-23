@@ -1,7 +1,11 @@
 import hashlib
 import json
 from pathlib import Path
+import sys
 from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'bridge-mod'))
+import package
 
 
 def verify(name, payload, guide=None, prefix=''):
@@ -33,7 +37,7 @@ def verify(name, payload, guide=None, prefix=''):
 
 version = json.loads(Path('src-tauri/tauri.prod.conf.json').read_text())['version']
 raw = Path('artifacts')
-bridge = raw / f'TextChatServerBridge-{version}-prod.zip'
+bridge = raw / f'TextChatServerBridge-{package.VERSION}-prod.zip'
 setup = raw / f'Text Chat Overlay Setup {version}.exe'
 portable = raw / f'Text Chat Overlay Portable {version}.exe'
 image = raw / f'Text Chat Overlay-{version}.AppImage'

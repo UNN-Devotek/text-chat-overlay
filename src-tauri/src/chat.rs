@@ -106,6 +106,7 @@ pub struct Chat {
     latest_socket: Option<Id>,
     offline: Option<Duration>,
     game: bool,
+    server: bool,
     own_name: Option<String>,
     observed: Vec<String>,
     sendable: BTreeSet<Channel>,
@@ -138,6 +139,7 @@ impl Default for Chat {
             latest_socket: None,
             offline: None,
             game: false,
+            server: false,
             own_name: None,
             observed: Vec::new(),
             sendable: BTreeSet::new(),
@@ -266,6 +268,7 @@ impl Chat {
             Event::Game(running) => {
                 self.game = running;
                 if !running {
+                    self.server = false;
                     self.clear_bridge();
                     self.purge_server(&mut effects);
                 }

@@ -54,6 +54,13 @@ impl Session {
             self.permanent = terminal;
             return;
         }
+        if self
+            .connected_at
+            .take()
+            .is_some_and(|since| at.saturating_sub(since) >= STABLE)
+        {
+            self.failures = 0;
+        }
         let limit = 1000_u64 << self.failures;
         let delay = Duration::from_millis((u64::from(random) * limit) >> 32);
         self.failures = (self.failures + 1).min(4);
@@ -99,7 +106,7 @@ impl Session {
                 if self.auth_written
                     && matches!(self.phase, Phase::Authenticating | Phase::Connected) =>
             {
-                self.frame(frame, out)
+                self.frame(at, frame, out)
             }
             _ => {}
         }
@@ -136,7 +143,7 @@ impl Session {
         }
     }
 
-    fn frame(&mut self, frame: ServerFrame, out: &mut Vec<Effect>) {
+    fn frame(&mut self, at: Duration, frame: ServerFrame, out: &mut Vec<Effect>) {
         match frame {
             ServerFrame::AuthError(code) => {
                 if !self.fail_sign_in(out) {
@@ -168,7 +175,7 @@ impl Session {
                 self.deadline = None;
                 self.slow_at = None;
                 self.problem = None;
-                self.failures = 0;
+                self.connected_at = Some(at);
                 self.cursor = self.cursor.max(playback.iter().map(|m| m.timestamp).max());
                 out.push(Effect::Playback(playback));
             }

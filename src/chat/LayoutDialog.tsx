@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useProjection } from '../ipc/store'
 import { Popup } from '../shell/Popup'
-import { CLAN, NAMES, availableTabs, channelColor, layoutOf, setColor, setDefault, showTab } from './channels'
+import { BRIDGED, CLAN, NAMES, availableTabs, channelColor, layoutOf, setColor, setDefault, showTab } from './channels'
 import { readable, usePalette } from './contrast'
 import { tint } from './FeedRow'
 import type { Navigate } from './useNavigation'
@@ -32,9 +32,8 @@ export function LayoutDialog({ navigate, opener, onClose, onHide }: {
   navigate: Navigate, opener: Element | null, onClose: () => void, onHide: (id: number) => void
 }) {
   const layout = useProjection(({ state }) => layoutOf(state))
-  const revealed = useProjection(({ state }) => state.chat.revealed)
   const palette = usePalette()
-  const tabs = availableTabs(layout, revealed)
+  const tabs = availableTabs(layout, BRIDGED)
   const close = (run: () => void) => () => {
     onClose()
     run()

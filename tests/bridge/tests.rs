@@ -87,6 +87,47 @@ fn pass(b: &mut Bridge, ms: u64, docs: Vec<Value>) -> Vec<Effect> {
 }
 
 #[test]
+fn discovery_repeats_until_a_mod_answers_and_keeps_known_files() {
+    let candidate = |path: &str| Candidate {
+        path: path.into(),
+        provider: Provider::Xscal,
+    };
+    let mut b = Bridge::default();
+    b.handle(now(0), Event::Start);
+    b.handle(
+        now(0),
+        Event::Discovered(b.generation, vec![candidate("old")]),
+    );
+    pass(&mut b, 0, vec![sample(1)]);
+    assert!(matches!(
+        b.handle(now(5000), Event::Tick)[..],
+        [Effect::Read(..)]
+    ));
+    b.handle(now(5000), Event::Read(b.generation, vec![]));
+    assert!(matches!(
+        b.handle(now(10_000), Event::Tick)[..],
+        [Effect::Discover(_)]
+    ));
+    let found = vec![candidate("new"), candidate("old")];
+    let effects = b.handle(now(10_000), Event::Discovered(b.generation, found));
+    assert!(matches!(&effects[..], [Effect::Read(_, paths)] if paths.len() == 2));
+    let none = Reading {
+        started: now(10_000).mono,
+        export: None,
+    };
+    let answer = Reading {
+        started: now(10_000).mono,
+        export: Some(doc(sample(2))),
+    };
+    b.handle(now(10_000), Event::Read(b.generation, vec![none, answer]));
+    assert_eq!(b.projection(now(10_000)).status, BridgeStatus::Live);
+    assert!(matches!(
+        b.handle(now(21_000), Event::Tick)[..],
+        [Effect::Read(..)]
+    ));
+}
+
+#[test]
 fn context_requires_confirmation_and_expires_on_use() {
     let mut b = Bridge::default();
     b.handle(now(0), Event::Start);

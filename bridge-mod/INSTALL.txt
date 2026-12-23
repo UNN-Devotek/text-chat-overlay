@@ -10,6 +10,8 @@ Close Fallout 76. Install HUDModLoader 72 or later from
 https://www.nexusmods.com/fallout76/mods/3144
 Older versions crash when a world loads. Install exactly one script extender,
 xScal 0.2.17 or later or the latest ZFE. With both, the mod writes nothing.
+Do not use this mod together with the in-game Text Chat mod. It is not known
+whether they can run side by side.
 
 1. Extract the ZIP for your overlay channel. Copy Data/TextChatServerBridge.ba2
    into the game's Data folder.

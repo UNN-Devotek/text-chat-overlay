@@ -127,6 +127,38 @@ async fn a_certificate_for_another_name_is_refused() {
     relay.shutdown().await.unwrap();
 }
 
+#[tokio::test]
+async fn a_connection_that_stops_answering_ends_soon_after_a_message() {
+    let (relay, _) = relay([127, 0, 0, 1]).await;
+    let mut observed = relay.observe();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = Some(format!("wss://{}", listener.local_addr().unwrap()));
+    let (freeze, frozen) = oneshot::channel::<()>();
+    let upstream = relay.addr;
+    tokio::spawn(async move {
+        let (mut client, _) = listener.accept().await.unwrap();
+        let mut server = TcpStream::connect(upstream).await.unwrap();
+        tokio::select! {
+            _ = tokio::io::copy_bidirectional(&mut client, &mut server) => {}
+            _ = frozen => std::future::pending().await,
+        }
+    });
+    let (handle, mut events) = authenticated(&relay, url).await;
+    while !matches!(observed.recv().await.unwrap().1, MockMessage::Ping(_)) {}
+    sleep(Duration::from_millis(200)).await;
+    freeze.send(()).unwrap();
+    handle.write(ClientFrame::GameContext(None)).unwrap();
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Write(WriteResult::Written)
+    ));
+    let ended = timeout(PING_TIMEOUT + Duration::from_secs(2), events.recv()).await;
+    assert!(matches!(
+        ended.unwrap().unwrap().event,
+        Event::Closed(Failure::Io)
+    ));
+}
+
 #[test]
 fn only_an_untrusted_certificate_stops_retries() {
     let tls = |error| classify(Error::Io(std::io::Error::other(error)));
@@ -164,11 +196,15 @@ async fn tls_rejection_auth_ping_echo_and_close() {
                 .push(id, MockMessage::Ping(bytes.clone().into()))
                 .await
         );
-        let (_, msg) = timeout(Duration::from_secs(3), observed.recv())
-            .await
-            .unwrap()
-            .unwrap();
-        assert!(matches!(msg,MockMessage::Pong(b) if b==bytes));
+        let answer = async {
+            loop {
+                if let MockMessage::Pong(payload) = observed.recv().await.unwrap().1 {
+                    return payload;
+                }
+            }
+        };
+        let answer = timeout(Duration::from_secs(3), answer).await.unwrap();
+        assert_eq!(answer, bytes);
     }
     handle
         .write(ClientFrame::Message(OutgoingMessage {

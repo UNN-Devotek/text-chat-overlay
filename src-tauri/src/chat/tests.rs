@@ -329,6 +329,22 @@ fn server_default_reveals_without_granting_access() {
     assert!(c.rows.is_empty());
     assert_eq!(c.game_error(Server), Some(Code::GameNotRunning));
     assert_eq!(c.draft(&c.view).text, "hey");
+
+    let row = || Event::Live {
+        socket: Id(1),
+        message: msg(Server, "joined"),
+    };
+    let trade = View::Channel { id: Trade };
+    c.handle(now(4), select(trade.clone()));
+    c.handle(now(5), row());
+    assert_eq!(c.view, View::Channel { id: Server });
+    c.handle(now(6), select(trade.clone()));
+    c.handle(now(7), row());
+    assert_eq!(c.view, trade);
+    c.handle(now(8), Event::Game(false));
+    c.drafts.insert(trade.clone(), "typing".into());
+    c.handle(now(10), row());
+    assert_eq!(c.view, trade);
 }
 
 #[test]
@@ -386,13 +402,13 @@ fn layout_retains_dormant_slots_and_falls_back_to_parent() {
 }
 
 #[test]
-fn commands_stay_verbatim_and_notice_contains_only_verb() {
+fn commands_keep_inner_text_and_notice_contains_only_verb() {
     let mut c = account();
     c.handle(now(0), connect(1, vec![]));
     let line = "  /Unknown  private arguments ";
     let effects = c.handle(now(1), submit(&c, line));
     let (op, message) = written(&effects);
-    assert_eq!(message.message, line);
+    assert_eq!(message.message, line.trim());
     let effects = c.handle(now(2), done(op));
     assert!(effects.iter().any(|e|matches!(e,Effect::Update(body) if matches!(&**body,UpdateBody::Action{value:UiAction::Notice{code:Code::SentCommand,verb:Some(verb)}} if verb=="/Unknown"))));
     let effects = c.handle(now(3), submit(&c, "hello"));

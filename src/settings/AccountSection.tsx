@@ -225,6 +225,10 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
         </div>
       )}
 
+      {!account.canSignIn && ['none', 'expired', 'invalid', 'signedOut'].includes(account.status) && (
+        <p className="tco-note">Sign in with the Text Chat mod in the game. The overlay then connects by itself.</p>
+      )}
+
       <div className="tco-inline-actions tco-row">
         {account.canSignIn && account.status !== 'signingIn' && (
           <button

@@ -65,6 +65,24 @@ fn closing_setup_hides_the_overlay_until_the_next_recovery() {
     assert!(shown.contains(&Effect::Window(Window::Show(Show::Active))));
 }
 #[test]
+fn the_settings_shortcut_closes_settings_that_are_on_screen() {
+    let mut l = Lifecycle::new(Host::Linux);
+    l.handle(at(0), start(false));
+    let mut panel = |on| {
+        l.handle(at(1), visible(on));
+        let key = Event::Shortcut(BindingTarget::Action(Action::Settings));
+        let effects = l.handle(at(2), key);
+        effects.into_iter().find_map(|effect| match effect {
+            Effect::Window(Window::Panel(panel)) => Some(panel),
+            _ => None,
+        })
+    };
+    assert_eq!(panel(true), Some(Panel::Settings));
+    assert_eq!(panel(false), Some(Panel::Settings));
+    assert_eq!(panel(true), Some(Panel::None));
+    assert_eq!(panel(true), Some(Panel::Settings));
+}
+#[test]
 fn grace_is_confirmed_and_never_extended() {
     let mut l = Lifecycle::new(Host::Windows);
     l.handle(at(0), start(false));
