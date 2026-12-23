@@ -114,6 +114,10 @@ impl Window {
                 e.push(Effect::Topmost(false))
             }
         } else if !old.visible || old.minimized {
+            if old.minimized && self.observed.is_none() {
+                // The system ignored the placement of a minimized window.
+                e.push(Effect::Place(self.placement()))
+            }
             self.settling = Some((self.client(), now + SETTLE));
             e.push(Effect::Topmost(true));
             if self.regions.is_none() {

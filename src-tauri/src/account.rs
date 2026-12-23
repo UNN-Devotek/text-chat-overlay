@@ -90,6 +90,8 @@ pub struct Account {
 
     transition: Option<Transition>,
     sign_in: Option<SignIn>,
+    /// The last attempt failed in the browser or at the relay.
+    sign_in_failed: bool,
     waiting: Vec<(Id, Wait)>,
     quitting: bool,
     quiesced: bool,
@@ -116,6 +118,7 @@ impl Account {
             credential_needed: false,
             transition: None,
             sign_in: None,
+            sign_in_failed: false,
             waiting: Vec::new(),
             quitting: false,
             quiesced: false,
@@ -232,7 +235,7 @@ impl Account {
                         stage: Stage::Returned(grant),
                     });
                     if self.sign_in.is_none() {
-                        out.push(Effect::Notice(Code::SignInFailed));
+                        self.fail_sign_in(&mut out);
                     }
                 }
             }
@@ -249,8 +252,7 @@ impl Account {
             }
             Event::ExchangeFailed { attempt } => {
                 if self.is_attempt(attempt) {
-                    self.sign_in = None;
-                    out.push(Effect::Notice(Code::SignInFailed));
+                    self.fail_sign_in(&mut out);
                 }
             }
             Event::Quit => self.quit(&mut out),
@@ -388,6 +390,7 @@ impl Account {
         self.selected = selected;
         self.held = None;
         self.rejection = None;
+        self.sign_in_failed = false;
         self.credential_needed = false;
         self.offered = None;
         self.disk.forget_account();

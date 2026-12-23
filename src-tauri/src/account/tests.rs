@@ -466,8 +466,10 @@ fn a_failed_or_cancelled_sign_in_keeps_the_account() {
     let failed = harness.send(Event::ExchangeFailed { attempt });
     assert!(has_notice(&failed, Code::SignInFailed));
     assert_eq!(harness.status(), AccountStatus::Ready);
+    assert!(harness.account.projection(true).sign_in_failed);
 
     let attempt = harness.exchange();
+    assert!(!harness.account.projection(true).sign_in_failed);
     let cancelled = harness.op(AccountOp::CancelSignIn);
     assert!(matches!(cancelled[0], Effect::StopSignIn { .. }));
     assert!(!has_notice(&cancelled, Code::SignInFailed));

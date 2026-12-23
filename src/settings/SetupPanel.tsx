@@ -133,7 +133,7 @@ export function SetupPanel() {
                   target={meta.id}
                   label={meta.label}
                   keybind={current?.keybind ?? ''}
-                  status={live?.status}
+                  status={live?.keybind === current?.keybind ? live?.status : undefined}
                   onCommit={updateDraft}
                 />
               )

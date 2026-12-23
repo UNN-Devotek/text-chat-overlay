@@ -441,6 +441,7 @@ pub struct Account {
     pub selected: Option<AccountRef>,
     pub status: AccountStatus,
     pub can_sign_in: bool,
+    pub sign_in_failed: bool,
     pub refresh_unsaved: bool,
     pub onboarded: bool,
 }

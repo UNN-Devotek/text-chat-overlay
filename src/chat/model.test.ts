@@ -30,10 +30,17 @@ test('hiding the default channel chooses the next one and removes its rows from 
 })
 
 test('a bridge channel names the first thing that stops sending', () => {
-  const live = { window: { ...state.window, running: true }, bridge: { ...state.bridge, status: 'live' as const, sendable: [] } }
+  const live = {
+    window: { ...state.window, running: true },
+    bridge: { ...state.bridge, status: 'live' as const, sendable: [] },
+    session: { ...state.session, phase: 'connected' as const },
+  }
   expect(blockedReason(1, { ...live, window: { ...live.window, running: false } })).toBeNull()
   expect(blockedReason(7, { ...live, window: { ...live.window, running: false } })).toContain('Start Fallout 76')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'waiting' } })).toContain('Install')
+  expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'expired' } })).toContain('Enter a world')
+  expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'conflicting' } })).toContain('one script extender')
+  expect(blockedReason(7, { ...live, session: { ...live.session, phase: 'backoff' } })).toContain('Not connected')
   expect(blockedReason(7, live)).toContain('No other chat player')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, sendable: [7] } })).toBeNull()
 })

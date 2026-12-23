@@ -868,6 +868,7 @@
      },
      "status": "ready",
      "canSignIn": true,
+     "signInFailed": false,
      "refreshUnsaved": false,
      "onboarded": true
     },
@@ -1175,6 +1176,7 @@
      },
      "status": "ready",
      "canSignIn": true,
+     "signInFailed": false,
      "refreshUnsaved": false,
      "onboarded": true
     }

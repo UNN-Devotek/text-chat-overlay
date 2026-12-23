@@ -135,7 +135,10 @@ Keep the current live snapshot and the last relay reply. Clear the reply on disc
 | First matching condition | Message |
 | --- | --- |
 | The game is closed | “Start Fallout 76 to send to {channel}.” |
-| No live export | “Install the server bridge mod to send to {channel}.” |
+| No export since the game started | “Install the server bridge mod to send to {channel}.” |
+| The export is no longer live | “Enter a world to send to {channel}.” |
+| Several live exports | “Keep only one script extender to send to {channel}.” |
+| The overlay is not connected | “Not connected. Sending to {channel} needs a connection.” |
 | The latest reply does not contain the channel | “No other chat player found in {channel}.” |
 
 ## Proposed relay frames

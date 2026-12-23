@@ -1,4 +1,4 @@
-use std::{error::Error, sync::Arc, time::Instant};
+use std::{collections::HashSet, error::Error, sync::Arc, time::Instant};
 
 use tauri::{
     AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
@@ -161,6 +161,7 @@ fn install(
         shortcut_adapter: keys::adapter(app.clone()),
         shortcut_scope: Shortcuts::Off,
         shared_shortcuts: shortcuts,
+        reported_keys: HashSet::new(),
         sign_in: Default::default(),
         chat_settings: None,
         bridge_view: Default::default(),
