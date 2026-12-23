@@ -74,6 +74,9 @@
   .server-count, .status-text {
     display: none;
   }
+  .header-button.offline {
+    color: #ffb000;
+  }
 }
 @container (max-width: 300px) {
   .main-tab {
