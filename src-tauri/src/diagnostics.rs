@@ -73,21 +73,49 @@ impl Log for Logger {
         if !self.enabled(record.metadata()) {
             return;
         }
-        let component = match record.target().split("::").nth(1) {
-            Some(
-                name @ ("account" | "bridge" | "chat" | "desktop" | "diagnostics" | "lifecycle"
-                | "platform" | "relay" | "session" | "settings" | "storage" | "window"),
-            ) => name,
-            _ => "app",
-        };
-        let event = match record.args().as_str() {
-            Some(
-                name @ ("panic" | "webview_failure" | "startup" | "shutdown" | "tick" | "connected"
-                | "disconnected" | "unavailable" | "failed" | "timeout" | "invalid"
-                | "retry"),
-            ) => name,
-            _ => "redacted",
-        };
+        let component = record
+            .target()
+            .split("::")
+            .nth(1)
+            .filter(|name| {
+                matches!(
+                    *name,
+                    "account"
+                        | "bridge"
+                        | "chat"
+                        | "desktop"
+                        | "diagnostics"
+                        | "lifecycle"
+                        | "platform"
+                        | "relay"
+                        | "session"
+                        | "settings"
+                        | "storage"
+                        | "window"
+                )
+            })
+            .unwrap_or("app");
+        let event = record
+            .args()
+            .as_str()
+            .filter(|name| {
+                matches!(
+                    *name,
+                    "panic"
+                        | "webview_failure"
+                        | "startup"
+                        | "shutdown"
+                        | "tick"
+                        | "connected"
+                        | "disconnected"
+                        | "unavailable"
+                        | "failed"
+                        | "timeout"
+                        | "invalid"
+                        | "retry"
+                )
+            })
+            .unwrap_or("redacted");
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
@@ -174,6 +202,7 @@ mod tests {
         let old = log::max_level();
         log::set_max_level(LevelFilter::Trace);
         let token = "synthetic-sensitive-value";
+        let renewed = "synthetic-renewed-value";
         for target in [
             "tungstenite",
             "text_chat_overlay::relay",
@@ -183,14 +212,14 @@ mod tests {
                 &Record::builder()
                     .target(target)
                     .level(log::Level::Trace)
-                    .args(format_args!("token={token}"))
+                    .args(format_args!("token={token} newAuthToken={renewed}"))
                     .build(),
             );
         }
         log::set_max_level(old);
         let content = fs::read_to_string(&path).unwrap();
         assert_eq!(content.lines().count(), 2);
-        assert!(!content.contains(token));
+        assert!(!content.contains(token) && !content.contains(renewed));
         assert!(path.with_extension("log.1").exists());
         fs::remove_dir_all(dir).unwrap();
         assert_eq!(timestamp(0), "1970-01-01T00:00:00.000Z");
