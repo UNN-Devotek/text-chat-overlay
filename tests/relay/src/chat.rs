@@ -1,6 +1,6 @@
 use crate::{
     CloseFrame, Config, Message, Rate,
-    auth::{Auth, norm, now, valid},
+    auth::{Auth, normalize_name, now, valid_name},
     context::{CHANNELS, Matches},
 };
 use axum::http::StatusCode;
@@ -36,8 +36,8 @@ impl Client {
             false
         }
     }
-    pub fn send(&mut self, v: Value) {
-        self.queue(Output::Frame(Message::Text(v.to_string().into())));
+    pub fn send(&mut self, frame: Value) {
+        self.queue(Output::Frame(Message::Text(frame.to_string().into())));
     }
     pub fn context_state(&mut self, world: &str, channels: &[u8]) {
         self.pending_context =
@@ -60,12 +60,12 @@ impl Client {
     pub fn alert(&mut self, text: &str) {
         self.send(personalize(row(2, "System", text), &self.name))
     }
-    pub fn renew(&mut self, c: &Config) {
-        let token = c.issue(
+    pub fn renew(&mut self, config: &Config) {
+        let token = config.issue(
             self.account,
             &self.name,
             self.game,
-            (now() + c.token_ttl_s * 1000).max(self.expiry + 1),
+            (now() + config.token_ttl_s * 1000).max(self.expiry + 1),
         );
         self.expiry = token.expires_at;
         self.send(json!({"type":"newAuthToken","token":token.token,"expires_at":token.expires_at}))
@@ -84,16 +84,16 @@ pub struct Hub {
     bot: usize,
     last_bot: Option<Instant>,
 }
-fn row(ch: u8, sender: &str, text: &str) -> Value {
+fn row(channel: u8, sender: &str, text: &str) -> Value {
     json!({
         "type": "message", "timestamp": now(), "tag": null, "tag_color": null,
-        "color": null, "sender": sender, "channel": ch, "message": text,
+        "color": null, "sender": sender, "channel": channel, "message": text,
         "whisper_target": null, "has_mention": false
     })
 }
-fn personalize(mut v: Value, name: &str) -> Value {
-    v["has_mention"] = Value::Bool(v["message"].as_str().is_some_and(|text| {
-        let mention = format!("@{}", norm(name));
+fn personalize(mut frame: Value, name: &str) -> Value {
+    frame["has_mention"] = Value::Bool(frame["message"].as_str().is_some_and(|text| {
+        let mention = format!("@{}", normalize_name(name));
         let lower = text.to_lowercase();
         lower.match_indices(&mention).any(|(offset, _)| {
             lower[offset + mention.len()..]
@@ -102,27 +102,27 @@ fn personalize(mut v: Value, name: &str) -> Value {
                 .is_none_or(|next| !next.is_alphanumeric() && !matches!(next, '_' | '-' | '.'))
         })
     }));
-    v
+    frame
 }
 fn whisper(sender: &str, peer: &str, text: &str) -> Value {
-    let mut v = row(8, sender, text);
-    v["whisper_target"] = json!(peer);
-    v
+    let mut frame = row(8, sender, text);
+    frame["whisper_target"] = json!(peer);
+    frame
 }
 impl Hub {
     pub fn push(&mut self, id: u64, frame: Message) -> bool {
         self.clients
             .get_mut(&id)
-            .is_some_and(|c| c.queue(Output::Frame(frame)))
+            .is_some_and(|client| client.queue(Output::Frame(frame)))
     }
-    pub fn send(&mut self, id: u64, v: Value) {
-        if let Some(c) = self.clients.get_mut(&id) {
-            c.send(v)
+    pub fn send(&mut self, id: u64, frame: Value) {
+        if let Some(client) = self.clients.get_mut(&id) {
+            client.send(frame)
         }
     }
     pub fn alert(&mut self, id: u64, text: &str) {
-        if let Some(c) = self.clients.get_mut(&id) {
-            c.alert(text)
+        if let Some(client) = self.clients.get_mut(&id) {
+            client.alert(text)
         }
     }
     pub fn playback(&self, name: &str, cursor: Option<i64>) -> Vec<Value> {
@@ -130,30 +130,30 @@ impl Hub {
             .history
             .values()
             .flatten()
-            .filter(|v| v["timestamp"].as_i64() > cursor)
-            .map(|v| personalize(v.clone(), name))
+            .filter(|frame| frame["timestamp"].as_i64() > cursor)
+            .map(|frame| personalize(frame.clone(), name))
             .collect();
-        rows.sort_by_key(|v| v["timestamp"].as_u64());
+        rows.sort_by_key(|frame| frame["timestamp"].as_u64());
         rows
     }
-    fn broadcast(&mut self, ch: u8, v: Value, limit: usize) {
-        for c in self.clients.values_mut() {
-            c.send(personalize(v.clone(), &c.name))
+    fn broadcast(&mut self, channel: u8, frame: Value, limit: usize) {
+        for client in self.clients.values_mut() {
+            client.send(personalize(frame.clone(), &client.name))
         }
-        let h = self.history.entry(ch).or_default();
-        h.push_back(v);
-        if h.len() > limit {
-            h.pop_front();
+        let history = self.history.entry(channel).or_default();
+        history.push_back(frame);
+        if history.len() > limit {
+            history.pop_front();
         }
     }
-    pub fn tick(&mut self, c: &Config) {
-        self.refresh(c.simulate_peers);
+    pub fn tick(&mut self, config: &Config) {
+        self.refresh(config.simulate_peers);
         for client in self.clients.values_mut() {
             client.flush_context()
         }
-        if c.bot_interval_s == 0
+        if config.bot_interval_s == 0
             || self.last_bot.get_or_insert_with(Instant::now).elapsed()
-                < Duration::from_secs(c.bot_interval_s)
+                < Duration::from_secs(config.bot_interval_s)
         {
             return;
         }
@@ -167,15 +167,15 @@ impl Hub {
             2 => "<b>Meet here</b> &amp; &lt;test&gt;".into(),
             _ => "Long text ".repeat(30),
         };
-        let ch = [1, 3, 6][self.bot % 3];
+        let channel = [1, 3, 6][self.bot % 3];
         self.bot += 1;
-        let mut v = row(ch, "RelayBot", &text);
-        v["tag"] = json!("Test");
-        v["tag_color"] = json!("#ffcc00");
-        v["color"] = json!("66ccff");
-        self.broadcast(ch, v, c.history)
+        let mut frame = row(channel, "RelayBot", &text);
+        frame["tag"] = json!("Test");
+        frame["tag_color"] = json!("#ffcc00");
+        frame["color"] = json!("66ccff");
+        self.broadcast(channel, frame, config.history)
     }
-    pub fn handle(&mut self, id: u64, v: Value, c: &Config) {
+    pub fn handle(&mut self, id: u64, frame: Value, config: &Config) {
         if !self
             .clients
             .get(&id)
@@ -183,27 +183,27 @@ impl Hub {
         {
             return;
         }
-        self.refresh(c.simulate_peers);
-        match v["type"].as_str() {
+        self.refresh(config.simulate_peers);
+        match frame["type"].as_str() {
             Some("gameContext") => {
-                if let Some(x) = v.get("context") {
-                    self.context(id, x, c.simulate_peers)
+                if let Some(context) = frame.get("context") {
+                    self.update_context(id, context, config.simulate_peers)
                 }
             }
-            Some("message") => self.chat(id, v, c),
+            Some("message") => self.chat(id, frame, config),
             Some(_) => self.send(id, json!({"type":"error","code":"unsupportedMessage"})),
             None => {}
         }
     }
-    fn chat(&mut self, id: u64, v: Value, c: &Config) {
-        let (Some(ch), Some(text), Some(target)) = (
-            v["channel"].as_u64().and_then(|n| u8::try_from(n).ok()),
-            v["message"].as_str(),
-            v.get("whisper_target"),
+    fn chat(&mut self, id: u64, frame: Value, config: &Config) {
+        let (Some(channel), Some(text), Some(target)) = (
+            frame["channel"].as_u64().and_then(|n| u8::try_from(n).ok()),
+            frame["message"].as_str(),
+            frame.get("whisper_target"),
         ) else {
             return;
         };
-        let limit = match ch {
+        let limit = match channel {
             0 | 4 | 7 => 500,
             1 | 3 | 6 => 300,
             5 | 8 => 1000,
@@ -211,109 +211,112 @@ impl Hub {
         };
         if text.is_empty()
             || text.chars().count() > limit
-            || if ch == 8 {
-                !target.as_str().is_some_and(valid)
+            || if channel == 8 {
+                !target.as_str().is_some_and(valid_name)
             } else {
                 !target.is_null()
             }
         {
             return;
         }
-        let Some(sender) = self.clients.get(&id).map(|p| p.name.clone()) else {
+        let Some(sender) = self.clients.get(&id).map(|client| client.name.clone()) else {
             return;
         };
-        if CHANNELS.contains(&ch)
-            && !self.matches.peers.contains_key(&(id, ch))
+        if CHANNELS.contains(&channel)
+            && !self.matches.peers.contains_key(&(id, channel))
             && !self
                 .clients
                 .keys()
-                .any(|&k| self.matches.reaches(id, ch, k))
+                .any(|&connection| self.matches.reaches(id, channel, connection))
         {
             return;
         }
         if text.starts_with('/') {
-            self.command(id, text, c);
+            self.command(id, text, config);
             return;
         }
         if let Some(peer) = target.as_str() {
             let echo = whisper(&sender, peer, text);
             self.send(id, personalize(echo, &sender));
-            for (&k, p) in &mut self.clients {
-                if k != id && norm(&p.name) == norm(peer) {
-                    p.send(personalize(whisper(&sender, &sender, text), &p.name))
+            for (&connection, client) in &mut self.clients {
+                if connection != id && normalize_name(&client.name) == normalize_name(peer) {
+                    client.send(personalize(whisper(&sender, &sender, text), &client.name))
                 }
             }
-            if c.bot_interval_s > 0 && norm(peer) == "relaybot" {
+            if config.bot_interval_s > 0 && normalize_name(peer) == "relaybot" {
                 self.send(
                     id,
                     personalize(whisper("RelayBot", "RelayBot", text), &sender),
                 )
             }
-        } else if CHANNELS.contains(&ch) {
-            for (&k, p) in &mut self.clients {
-                if k == id || self.matches.reaches(id, ch, k) {
-                    p.send(personalize(row(ch, &sender, text), &p.name))
+        } else if CHANNELS.contains(&channel) {
+            for (&connection, client) in &mut self.clients {
+                if connection == id || self.matches.reaches(id, channel, connection) {
+                    client.send(personalize(row(channel, &sender, text), &client.name))
                 }
             }
-            if let Some(peer) = self.matches.peers.get(&(id, ch)) {
-                self.send(id, personalize(row(ch, peer, text), &sender))
+            if let Some(peer) = self.matches.peers.get(&(id, channel)) {
+                self.send(id, personalize(row(channel, peer, text), &sender))
             }
         } else {
-            self.broadcast(ch, row(ch, &sender, text), c.history)
+            self.broadcast(channel, row(channel, &sender, text), config.history)
         }
     }
-    fn command(&mut self, id: u64, text: &str, c: &Config) {
-        let Some(p) = self.clients.get_mut(&id) else {
+    fn command(&mut self, id: u64, text: &str, config: &Config) {
+        let Some(client) = self.clients.get_mut(&id) else {
             return;
         };
         let Some(rest) = text.strip_prefix("/mock ") else {
-            p.alert("Commands are not implemented");
+            client.alert("Commands are not implemented");
             return;
         };
         let (cmd, arg) = rest.split_once(' ').unwrap_or((rest, ""));
         if cmd == "help" {
-            p.alert("/mock close drop ping renew renew-bad expire invalid error malformed flood alert whisper silent");
+            client.alert("/mock close drop ping renew renew-bad expire invalid error malformed flood alert whisper silent");
             return;
         }
-        p.alert(&format!("Mock: {cmd}"));
+        client.alert(&format!("Mock: {cmd}"));
         match cmd {
             "close" => {
                 if let Ok(n @ (1000..=1003 | 1007..=1014 | 3000..=4999)) = arg.parse() {
-                    p.close(n)
+                    client.close(n)
                 } else {
-                    p.alert("Invalid close code")
+                    client.alert("Invalid close code")
                 }
             }
             "drop" => {
-                p.queue(Output::Drop);
+                client.queue(Output::Drop);
             }
             "ping" => {
-                p.queue(Output::Frame(Message::Ping(b"mock".as_slice().into())));
+                client.queue(Output::Frame(Message::Ping(b"mock".as_slice().into())));
             }
-            "renew" => p.renew(c),
-            "renew-bad" => p.send(json!({"type":"newAuthToken","token":"","expires_at":-1})),
+            "renew" => client.renew(config),
+            "renew-bad" => client.send(json!({"type":"newAuthToken","token":"","expires_at":-1})),
             "expire" | "invalid" => {
-                p.send(
+                client.send(
                     json!({"type":"authError","code":if cmd=="expire"{"expired"}else{"invalid"}}),
                 );
-                p.close(1008)
+                client.close(1008)
             }
-            "error" => p.send(json!({"type":"error","code":"unsupportedMessage"})),
+            "error" => client.send(json!({"type":"error","code":"unsupportedMessage"})),
             "malformed" => {
-                p.queue(Output::Frame(Message::Text("{".into())));
+                client.queue(Output::Frame(Message::Text("{".into())));
             }
             "flood" => {
                 for i in 0..arg.parse::<usize>().unwrap_or(0).min(100) {
-                    p.send(row(1, "RelayBot", &format!("Flood {i}")))
+                    client.send(row(1, "RelayBot", &format!("Flood {i}")))
                 }
             }
-            "alert" => p.alert(arg),
-            "whisper" => p.send(personalize(whisper("RelayBot", "RelayBot", arg), &p.name)),
+            "alert" => client.alert(arg),
+            "whisper" => client.send(personalize(
+                whisper("RelayBot", "RelayBot", arg),
+                &client.name,
+            )),
             "silent" => {
-                p.silent =
+                client.silent =
                     Instant::now() + Duration::from_secs(arg.parse::<u64>().unwrap_or(0).min(3600))
             }
-            _ => p.alert("Unknown mock command"),
+            _ => client.alert("Unknown mock command"),
         }
     }
 }

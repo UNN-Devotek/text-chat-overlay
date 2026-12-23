@@ -25,17 +25,17 @@ enum AuthFailure {
 
 async fn authenticate(
     ws: &mut WebSocket,
-    s: &Shared,
+    server: &Shared,
     id: u64,
     tx: mpsc::Sender<Output>,
 ) -> Result<OwnedSemaphorePermit, AuthFailure> {
-    let v: Value = loop {
+    let frame: Value = loop {
         let frame = ws
             .recv()
             .await
             .and_then(Result::ok)
             .ok_or(AuthFailure::Closed)?;
-        let _observed = s.frames.send((id, frame.clone()));
+        let _observed = server.frames.send((id, frame.clone()));
         match frame {
             Message::Text(text) => {
                 break serde_json::from_str(&text).map_err(|_| AuthFailure::Rejected("invalid"))?;
@@ -48,14 +48,14 @@ async fn authenticate(
             _ => return Err(AuthFailure::Rejected("invalid")),
         }
     };
-    let mut hub = s.hub.lock().await;
-    let active = s
+    let mut hub = server.hub.lock().await;
+    let active = server
         .slots
         .clone()
         .try_acquire_owned()
         .map_err(|_| AuthFailure::Full)?;
     let login = hub
-        .login(id, &s.config, &v)
+        .login(id, &server.config, &frame)
         .map_err(AuthFailure::Rejected)?;
     let account = hub
         .auth
@@ -79,25 +79,25 @@ async fn authenticate(
     let early = std::mem::take(&mut hub.early_frames);
     if early {
         client.send(json!({"type":"config"}));
-        client.renew(&s.config);
+        client.renew(&server.config);
     }
-    let rows = hub.playback(&client.name, v["lastMsgGot"].as_i64());
+    let rows = hub.playback(&client.name, frame["lastMsgGot"].as_i64());
     client.send(json!({"type":"connected","oldMsgs":rows}));
     if !early {
         client.send(json!({"type":"config"}));
     }
     hub.clients.insert(id, client);
     hub.matches.clear(id);
-    hub.refresh(s.config.simulate_peers);
+    hub.refresh(server.config.simulate_peers);
     Ok(active)
 }
-pub async fn run(mut ws: WebSocket, s: Shared, id: u64, pending: OwnedSemaphorePermit) {
+pub async fn run(mut ws: WebSocket, server: Shared, id: u64, pending: OwnedSemaphorePermit) {
     let (tx, mut rx) = mpsc::channel(128);
-    let mut stop = s.stop.clone();
+    let mut stop = server.stop.clone();
     let start = Instant::now();
     let result = tokio::select! {
         _ = stop.changed() => return,
-        result = timeout(Duration::from_secs(15), authenticate(&mut ws, &s, id, tx)) => result
+        result = timeout(Duration::from_secs(15), authenticate(&mut ws, &server, id, tx)) => result
     };
     let _active = match result {
         Ok(Ok(slot)) => slot,
@@ -115,7 +115,7 @@ pub async fn run(mut ws: WebSocket, s: Shared, id: u64, pending: OwnedSemaphoreP
         }
     };
     drop(pending);
-    let cfg = &s.config;
+    let cfg = &server.config;
     let deadline = start + Duration::from_secs(cfg.session_s);
     let mut ping = start + Duration::from_secs(cfg.ping_s);
     let mut check = Instant::now();
@@ -126,13 +126,13 @@ pub async fn run(mut ws: WebSocket, s: Shared, id: u64, pending: OwnedSemaphoreP
             _ = sleep_until(deadline) => break,
             _ = sleep_until(ping) => {
                 ping = Instant::now() + Duration::from_secs(cfg.ping_s);
-                s.hub.lock().await.push(id, Message::Ping(Vec::new().into()));
+                server.hub.lock().await.push(id, Message::Ping(Vec::new().into()));
             }
             _ = sleep_until(check) => {
-                let mut hub = s.hub.lock().await;
-                let Some(p) = hub.clients.get_mut(&id) else { break };
-                if p.expiry <= now() + cfg.renew_before_s * 1000 && p.silent <= Instant::now() {
-                    p.renew(cfg);
+                let mut hub = server.hub.lock().await;
+                let Some(client) = hub.clients.get_mut(&id) else { break };
+                if client.expiry <= now() + cfg.renew_before_s * 1000 && client.silent <= Instant::now() {
+                    client.renew(cfg);
                 }
                 check = Instant::now() + Duration::from_millis(250);
             }
@@ -143,15 +143,15 @@ pub async fn run(mut ws: WebSocket, s: Shared, id: u64, pending: OwnedSemaphoreP
             }
             incoming = ws.recv() => {
                 let Some(Ok(frame)) = incoming else { break };
-                let _observed = s.frames.send((id, frame.clone()));
+                let _observed = server.frames.send((id, frame.clone()));
                 match frame {
                     Message::Close(_) => {
                         let _flush = timeout(Duration::from_secs(2), ws.flush()).await;
                         break;
                     }
                     Message::Text(text) if rate.allow(cfg.rate_per_10s) => {
-                        if let Ok(v) = serde_json::from_str(&text) {
-                            s.hub.lock().await.handle(id, v, cfg);
+                        if let Ok(frame) = serde_json::from_str(&text) {
+                            server.hub.lock().await.handle(id, frame, cfg);
                         }
                     }
                     _ => {}
@@ -159,7 +159,7 @@ pub async fn run(mut ws: WebSocket, s: Shared, id: u64, pending: OwnedSemaphoreP
             }
         }
     }
-    let mut hub = s.hub.lock().await;
+    let mut hub = server.hub.lock().await;
     hub.clients.remove(&id);
     hub.matches.clear(id);
     hub.refresh(cfg.simulate_peers);

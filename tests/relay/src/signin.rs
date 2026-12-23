@@ -1,6 +1,6 @@
 use crate::{
     Shared,
-    auth::{Grant, equal, random, valid},
+    auth::{Grant, constant_time_equal, random_code, valid_name},
 };
 use axum::{
     Form,
@@ -30,8 +30,8 @@ impl Request {
         let port = self
             .redirect_uri
             .strip_prefix("http://127.0.0.1:")
-            .and_then(|v| v.strip_suffix("/callback"))
-            .and_then(|v| v.parse::<u16>().ok())
+            .and_then(|part| part.strip_suffix("/callback"))
+            .and_then(|part| part.parse::<u16>().ok())
             .ok_or(StatusCode::BAD_REQUEST)?;
         if port == 0
             || self.redirect_uri != format!("http://127.0.0.1:{port}/callback")
@@ -56,11 +56,11 @@ impl Request {
         Redirect::to(&format!("{}?{query}", self.redirect_uri)).into_response()
     }
 }
-pub async fn page(Query(q): Query<Request>) -> Result<Response, StatusCode> {
-    q.validate()?;
+pub async fn page(Query(query): Query<Request>) -> Result<Response, StatusCode> {
+    query.validate()?;
     let policy = format!(
         "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {}",
-        q.redirect_uri
+        query.redirect_uri
     );
     Ok(([(header::CONTENT_SECURITY_POLICY,policy),(header::REFERRER_POLICY,"no-referrer".into()),(header::CACHE_CONTROL,"no-store".into())],Html(r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Text Chat test server</title>
 <h1>Text Chat test server</h1><p>Use a fictional player name and the test access code. Never enter real credentials.</p>
@@ -71,17 +71,17 @@ pub async fn page(Query(q): Query<Request>) -> Result<Response, StatusCode> {
 <button name="action" value="cancel" formnovalidate>Cancel</button></form></html>"#)).into_response())
 }
 pub async fn submit(
-    State(s): State<Shared>,
-    Query(q): Query<Request>,
+    State(server): State<Shared>,
+    Query(query): Query<Request>,
     axum::Extension(peer): axum::Extension<std::net::IpAddr>,
     headers: axum::http::HeaderMap,
-    Form(f): Form<Entry>,
+    Form(entry): Form<Entry>,
 ) -> Result<Response, StatusCode> {
-    q.validate()?;
-    if f.action.as_deref() == Some("cancel") {
-        return Ok(q.redirect("error", "access_denied"));
+    query.validate()?;
+    if entry.action.as_deref() == Some("cancel") {
+        return Ok(query.redirect("error", "access_denied"));
     }
-    let mut hub = s.hub.lock().await;
+    let mut hub = server.hub.lock().await;
     let address = headers
         .get_all("x-forwarded-for")
         .iter()
@@ -95,11 +95,14 @@ pub async fn submit(
     {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
-    if !equal(&s.config.access_code, &f.access_code.unwrap_or_default()) {
+    if !constant_time_equal(
+        &server.config.access_code,
+        &entry.access_code.unwrap_or_default(),
+    ) {
         return Err(StatusCode::FORBIDDEN);
     }
-    let name = f.name.unwrap_or_default().trim().to_owned();
-    if !valid(&name) {
+    let name = entry.name.unwrap_or_default().trim().to_owned();
+    if !valid_name(&name) {
         return Err(StatusCode::BAD_REQUEST);
     }
     if hub.auth.sign_in_id(&name).is_none() {
@@ -111,14 +114,14 @@ pub async fn submit(
     if grants.len() >= 256 {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
-    let code = random().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let code = random_code().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     grants.insert(
         code.clone(),
         Grant {
             name,
-            challenge: q.code_challenge.clone(),
+            challenge: query.code_challenge.clone(),
             until: now + Duration::from_secs(60),
         },
     );
-    Ok(q.redirect("code", &code))
+    Ok(query.redirect("code", &code))
 }

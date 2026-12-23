@@ -92,19 +92,19 @@ impl MockRelay {
             .route("/signin", get(signin::page).post(signin::submit))
             .layer(DefaultBodyLimit::max(16384))
             .with_state(server.clone());
-        let s = server.clone();
+        let shared = server.clone();
         let task = tokio::spawn(async move {
-            let mut stop = s.stop.clone();
+            let mut stop = shared.stop.clone();
             let mut jobs = JoinSet::new();
             let mut tick = tokio::time::interval(Duration::from_millis(250));
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
                 tokio::select! {
                     _ = stop.changed() => break,
-                    _ = tick.tick() => s.hub.lock().await.tick(&s.config),
+                    _ = tick.tick() => shared.hub.lock().await.tick(&shared.config),
                     Some(_) = jobs.join_next() => {},
                     Ok((stream, peer)) = listener.accept() => {
-                        if jobs.len() >= s.config.max_connections + 16 {
+                        if jobs.len() >= shared.config.max_connections + 16 {
                             continue;
                         }
                         let app = app.clone().layer(axum::Extension(peer.ip()));
@@ -125,7 +125,9 @@ impl MockRelay {
             drop(listener);
             let _drain = timeout(
                 Duration::from_secs(3),
-                s.slots.acquire_many(s.config.max_connections as u32),
+                shared
+                    .slots
+                    .acquire_many(shared.config.max_connections as u32),
             )
             .await;
         });
@@ -170,7 +172,7 @@ async fn serve<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(io: T, app: R
         .await;
 }
 async fn upgrade(
-    State(s): State<Shared>,
+    State(shared): State<Shared>,
     headers: axum::http::HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Response {
@@ -182,14 +184,14 @@ async fn upgrade(
             return StatusCode::BAD_REQUEST.into_response();
         }
     }
-    let mut hub = s.hub.lock().await;
+    let mut hub = shared.hub.lock().await;
     if let Some((n, status, retry)) = &mut hub.failure
         && *n > 0
     {
         *n -= 1;
         return (*status, [(header::RETRY_AFTER, retry.to_string())]).into_response();
     }
-    let Ok(slot) = s.pending.clone().try_acquire_owned() else {
+    let Ok(slot) = shared.pending.clone().try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     hub.next += 1;
@@ -197,5 +199,5 @@ async fn upgrade(
     drop(hub);
     ws.max_frame_size(16384)
         .max_message_size(16384)
-        .on_upgrade(move |ws| async move { socket::run(ws, s, id, slot).await })
+        .on_upgrade(move |ws| async move { socket::run(ws, shared, id, slot).await })
 }

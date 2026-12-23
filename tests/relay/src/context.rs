@@ -1,5 +1,5 @@
 use crate::{
-    auth::{norm, valid},
+    auth::{normalize_name, valid_name},
     chat::Hub,
 };
 use serde::Deserialize;
@@ -27,42 +27,46 @@ pub struct Context {
     channels: Option<Vec<u8>>,
 }
 impl Context {
-    fn parse(v: &Value) -> Option<(Self, String)> {
-        let s: Sample = serde_json::from_value(v.clone()).ok()?;
-        if !valid(&s.name)
-            || s.world.is_empty()
-            || s.world.len() > 64
-            || !s
+    fn parse(value: &Value) -> Option<(Self, String)> {
+        let sample: Sample = serde_json::from_value(value.clone()).ok()?;
+        if !valid_name(&sample.name)
+            || sample.world.is_empty()
+            || sample.world.len() > 64
+            || !sample
                 .world
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            || !(0.0..=60000.0).contains(&s.age)
+            || !(0.0..=60000.0).contains(&sample.age)
         {
             return None;
         }
-        let lists = [s.nearby, s.party, Some(s.server)];
+        let lists = [sample.nearby, sample.party, Some(sample.server)];
         if lists
             .iter()
             .flatten()
-            .any(|list| list.len() > 24 || list.iter().any(|n| !valid(n)))
+            .any(|list| list.len() > 24 || list.iter().any(|n| !valid_name(n)))
         {
             return None;
         }
         Some((
             Self {
-                world: s.world,
-                expires: Instant::now() + Duration::from_secs_f64((30.0 - s.age / 1000.0).max(0.0)),
-                name: norm(&s.name),
+                world: sample.world,
+                expires: Instant::now()
+                    + Duration::from_secs_f64((30.0 - sample.age / 1000.0).max(0.0)),
+                name: normalize_name(&sample.name),
                 first: lists.each_ref().map(|list| list.as_ref()?.first().cloned()),
-                lists: lists
-                    .map(|list| list.map(|names| names.iter().map(|name| norm(name)).collect())),
+                lists: lists.map(|list| {
+                    list.map(|names| names.iter().map(|name| normalize_name(name)).collect())
+                }),
                 channels: None,
             },
-            s.name.trim().to_owned(),
+            sample.name.trim().to_owned(),
         ))
     }
-    fn lists(&self, i: usize, name: &str) -> bool {
-        self.lists[i].as_ref().is_some_and(|l| l.contains(name))
+    fn lists(&self, index: usize, name: &str) -> bool {
+        self.lists[index]
+            .as_ref()
+            .is_some_and(|names| names.contains(name))
     }
 }
 type Edge = (u64, u64, usize);
@@ -78,29 +82,30 @@ pub struct Matches {
 impl Matches {
     pub fn clear(&mut self, id: u64) {
         self.contexts.remove(&id);
-        self.edges.retain(|&(a, b, _), _| a != id && b != id);
+        self.edges
+            .retain(|&(left_id, right_id, _), _| left_id != id && right_id != id);
         self.dirty = true;
     }
-    pub fn reaches(&self, id: u64, ch: u8, other: u64) -> bool {
+    pub fn reaches(&self, id: u64, channel: u8, other: u64) -> bool {
         self.reachable
-            .get(&(id, ch))
+            .get(&(id, channel))
             .is_some_and(|set| set.contains(&other))
     }
     fn update_edges(&mut self, now: Instant) {
         let mut edges = HashMap::new();
-        for (&a, x) in &self.contexts {
-            for (&b, y) in &self.contexts {
-                if b <= a || x.name == y.name {
+        for (&left_id, left) in &self.contexts {
+            for (&right_id, right) in &self.contexts {
+                if right_id <= left_id || left.name == right.name {
                     continue;
                 }
-                for i in 0..3 {
-                    if x.lists[i].is_none() || y.lists[i].is_none() {
+                for index in 0..3 {
+                    if left.lists[index].is_none() || right.lists[index].is_none() {
                         continue;
                     }
-                    let key = (a, b, i);
-                    if x.lists(i, &y.name) && y.lists(i, &x.name) {
+                    let key = (left_id, right_id, index);
+                    if left.lists(index, &right.name) && right.lists(index, &left.name) {
                         edges.insert(key, None);
-                    } else if i != 0
+                    } else if index != 0
                         && let Some(old) = self.edges.get(&key)
                     {
                         let until = old.unwrap_or(now + Duration::from_secs(10));
@@ -115,41 +120,41 @@ impl Matches {
         self.next = self
             .contexts
             .values()
-            .map(|x| x.expires)
+            .map(|left| left.expires)
             .chain(self.edges.values().flatten().copied())
             .min();
     }
     fn routes(&mut self, simulate: bool, online: &HashSet<String>) {
         self.reachable.clear();
         self.peers.clear();
-        for (i, ch) in CHANNELS.into_iter().enumerate() {
+        for (index, channel) in CHANNELS.into_iter().enumerate() {
             let mut direct: HashMap<u64, Vec<u64>> = HashMap::new();
-            for &(a, b, k) in self.edges.keys() {
-                if k == i {
-                    direct.entry(a).or_default().push(b);
-                    direct.entry(b).or_default().push(a);
+            for &(left_id, right_id, list_index) in self.edges.keys() {
+                if list_index == index {
+                    direct.entry(left_id).or_default().push(right_id);
+                    direct.entry(right_id).or_default().push(left_id);
                 }
             }
-            for (&id, x) in &self.contexts {
+            for (&id, context) in &self.contexts {
                 let mut pending = direct.get(&id).cloned().unwrap_or_default();
                 let mut seen = HashSet::new();
                 while let Some(peer) = pending.pop() {
                     if peer != id
                         && seen.insert(peer)
-                        && ch != 0
+                        && channel != 0
                         && let Some(next) = direct.get(&peer)
                     {
                         pending.extend(next)
                     }
                 }
                 if !seen.is_empty() {
-                    self.reachable.insert((id, ch), seen);
+                    self.reachable.insert((id, channel), seen);
                 }
                 if simulate
-                    && let Some(name) = &x.first[i]
-                    && !online.contains(&norm(name))
+                    && let Some(name) = &context.first[index]
+                    && !online.contains(&normalize_name(name))
                 {
-                    self.peers.insert((id, ch), name.clone());
+                    self.peers.insert((id, channel), name.clone());
                 }
             }
         }
@@ -158,46 +163,54 @@ impl Matches {
 impl Hub {
     pub fn refresh(&mut self, simulate: bool) {
         let now = Instant::now();
-        let m = &mut self.matches;
-        if !m.dirty && m.next.is_none_or(|t| t > now) {
+        let matches = &mut self.matches;
+        if !matches.dirty && matches.next.is_none_or(|t| t > now) {
             return;
         }
-        m.dirty = false;
-        m.contexts.retain(|&id, x| {
-            if x.expires > now {
+        matches.dirty = false;
+        matches.contexts.retain(|&id, context| {
+            if context.expires > now {
                 return true;
             }
-            if (x.channels.as_ref().is_some_and(|v| !v.is_empty())
+            if (context
+                .channels
+                .as_ref()
+                .is_some_and(|value| !value.is_empty())
                 || self
                     .clients
                     .get(&id)
                     .is_some_and(|client| client.pending_context.is_some()))
-                && let Some(c) = self.clients.get_mut(&id)
+                && let Some(client) = self.clients.get_mut(&id)
             {
-                c.context_state(&x.world, &[]);
+                client.context_state(&context.world, &[]);
             }
             false
         });
-        m.update_edges(now);
-        let online = self.clients.values().map(|c| norm(&c.name)).collect();
-        m.routes(simulate, &online);
-        for (&id, x) in &mut m.contexts {
+        matches.update_edges(now);
+        let online = self
+            .clients
+            .values()
+            .map(|client| normalize_name(&client.name))
+            .collect();
+        matches.routes(simulate, &online);
+        for (&id, context) in &mut matches.contexts {
             let channels: Vec<_> = CHANNELS
                 .into_iter()
-                .filter(|&ch| {
-                    m.reachable.contains_key(&(id, ch)) || m.peers.contains_key(&(id, ch))
+                .filter(|&channel| {
+                    matches.reachable.contains_key(&(id, channel))
+                        || matches.peers.contains_key(&(id, channel))
                 })
                 .collect();
-            if x.channels.as_ref() != Some(&channels)
-                && let Some(c) = self.clients.get_mut(&id)
+            if context.channels.as_ref() != Some(&channels)
+                && let Some(client) = self.clients.get_mut(&id)
             {
-                c.context_state(&x.world, &channels);
-                x.channels = Some(channels)
+                client.context_state(&context.world, &channels);
+                context.channels = Some(channels)
             }
         }
     }
-    pub fn context(&mut self, id: u64, v: &Value, simulate: bool) {
-        if v.is_null() {
+    pub fn update_context(&mut self, id: u64, value: &Value, simulate: bool) {
+        if value.is_null() {
             if let Some(client) = self.clients.get_mut(&id) {
                 client.pending_context = None;
             }
@@ -205,30 +218,30 @@ impl Hub {
             self.refresh(simulate);
             return;
         }
-        let Some((mut x, name)) = Context::parse(v) else {
+        let Some((mut context, name)) = Context::parse(value) else {
             return;
         };
         let Some(client) = self.clients.get(&id) else {
             return;
         };
         let account = client.account;
-        if x.expires <= Instant::now() || !self.claim(id, account, &name) {
+        if context.expires <= Instant::now() || !self.claim(id, account, &name) {
             self.matches.clear(id);
             if let Some(client) = self.clients.get_mut(&id) {
-                client.context_state(&x.world, &[]);
+                client.context_state(&context.world, &[]);
             }
             self.refresh(simulate);
             return;
         }
         if let Some(old) = self.matches.contexts.get(&id)
-            && old.world == x.world
-            && old.name == x.name
+            && old.world == context.world
+            && old.name == context.name
         {
-            x.channels = old.channels.clone()
+            context.channels = old.channels.clone()
         } else {
             self.matches.clear(id)
         }
-        self.matches.contexts.insert(id, x);
+        self.matches.contexts.insert(id, context);
         self.matches.dirty = true;
         self.refresh(simulate);
     }
@@ -259,7 +272,7 @@ impl Hub {
             return false;
         };
         registered.game = true;
-        let renamed = norm(&registered.name) != norm(name);
+        let renamed = normalize_name(&registered.name) != normalize_name(name);
         if renamed {
             registered.name = name.to_owned();
         }

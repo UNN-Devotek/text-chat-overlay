@@ -20,19 +20,21 @@ pub fn now() -> u64 {
         .unwrap_or_default()
         .as_millis() as u64
 }
-pub fn norm(s: &str) -> String {
-    s.trim().to_lowercase()
+pub fn normalize_name(input: &str) -> String {
+    input.trim().to_lowercase()
 }
-pub fn valid(s: &str) -> bool {
-    !s.trim().is_empty() && s.encode_utf16().count() <= 64 && !s.chars().any(char::is_control)
+pub fn valid_name(input: &str) -> bool {
+    !input.trim().is_empty()
+        && input.encode_utf16().count() <= 64
+        && !input.chars().any(char::is_control)
 }
-pub fn hash(s: &str) -> String {
-    B64.encode(digest(&SHA256, s.as_bytes()))
+pub fn hash(input: &str) -> String {
+    B64.encode(digest(&SHA256, input.as_bytes()))
 }
-pub fn equal(a: &str, b: &str) -> bool {
-    bool::from(hash(a).as_bytes().ct_eq(hash(b).as_bytes()))
+pub fn constant_time_equal(left: &str, right: &str) -> bool {
+    bool::from(hash(left).as_bytes().ct_eq(hash(right).as_bytes()))
 }
-pub fn random() -> Option<String> {
+pub fn random_code() -> Option<String> {
     let mut buf = [0; 32];
     SystemRandom::new().fill(&mut buf).ok()?;
     Some(B64.encode(buf))
@@ -67,9 +69,9 @@ pub struct Auth {
 }
 
 fn account_id(name: &str) -> u64 {
-    digest(&SHA256, norm(name).as_bytes()).as_ref()[..6]
+    digest(&SHA256, normalize_name(name).as_bytes()).as_ref()[..6]
         .iter()
-        .fold(0u64, |n, b| n * 256 + u64::from(*b))
+        .fold(0u64, |id, byte| id * 256 + u64::from(*byte))
         + 1
 }
 impl Config {
@@ -100,14 +102,14 @@ impl Config {
             expires_at,
         }
     }
-    fn verify(&self, v: &Value) -> Option<Claims> {
-        let (body, sig) = v["token"].as_str()?.split_once('.')?;
+    fn verify(&self, frame: &Value) -> Option<Claims> {
+        let (body, sig) = frame["token"].as_str()?.split_once('.')?;
         let mac = hmac::sign(&self.key(), body.as_bytes());
-        if !equal(&B64.encode(mac), sig) {
+        if !constant_time_equal(&B64.encode(mac), sig) {
             return None;
         }
         let claims: Claims = serde_json::from_slice(&B64.decode(body).ok()?).ok()?;
-        (Some(claims.id) == v["id"].as_u64() && valid(&claims.name)).then_some(claims)
+        (Some(claims.id) == frame["id"].as_u64() && valid_name(&claims.name)).then_some(claims)
     }
 }
 pub struct Login {
@@ -117,10 +119,10 @@ pub struct Login {
 }
 impl Auth {
     pub fn owner(&self, name: &str) -> Option<u64> {
-        let target = norm(name);
+        let target = normalize_name(name);
         self.accounts
             .iter()
-            .find_map(|(&id, account)| (norm(&account.name) == target).then_some(id))
+            .find_map(|(&id, account)| (normalize_name(&account.name) == target).then_some(id))
     }
     pub fn sign_in_id(&self, name: &str) -> Option<u64> {
         if let Some(id) = self.owner(name) {
@@ -137,7 +139,7 @@ impl Auth {
             && verifier
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
-            && equal(&hash(verifier), &grant.challenge))
+            && constant_time_equal(&hash(verifier), &grant.challenge))
         .then_some(grant.name)
     }
 }
