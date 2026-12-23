@@ -137,12 +137,12 @@ impl Emitter {
 }
 
 fn request(url: &str) -> Result<Request, Failure> {
-    let mut request = url
+    let mut request = format!("{}/connect", url.trim_end_matches('/'))
         .into_client_request()
         .map_err(|_| Failure::Configuration)?;
     let uri = request.uri();
     if uri.scheme_str() != Some("wss")
-        || uri.path() != "/"
+        || uri.path() != "/connect"
         || uri.query().is_some()
         || (cfg!(feature = "prod") && uri.port_u16().is_some_and(|p| p != 443))
     {

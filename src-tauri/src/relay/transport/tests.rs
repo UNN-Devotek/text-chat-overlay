@@ -285,6 +285,8 @@ async fn tls_rejection_auth_ping_echo_and_close() {
 fn handshake_is_secure_and_identifies_release() {
     assert!(request("ws://localhost/").is_err());
     let req = request("wss://localhost").unwrap();
+    assert_eq!(req.uri(), "wss://localhost/connect");
+    assert_eq!(req.uri(), request("wss://localhost/").unwrap().uri());
     let version = env!("CARGO_PKG_VERSION");
     assert_eq!(req.headers()["x-textchat-mod-version"], version);
     assert_eq!(

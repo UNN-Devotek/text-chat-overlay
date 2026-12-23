@@ -20,7 +20,7 @@ async fn start() -> MockRelay {
 }
 fn request(relay: &MockRelay) -> axum::http::Request<()> {
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-    let mut request = format!("ws://{}/", relay.addr)
+    let mut request = format!("ws://{}/connect", relay.addr)
         .into_client_request()
         .unwrap();
     request

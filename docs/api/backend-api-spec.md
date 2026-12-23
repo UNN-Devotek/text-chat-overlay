@@ -30,7 +30,7 @@ Each build targets one relay, fixed at compile time.
 | `x-textchat-mod-version` | Version string | Overlay release version |
 | `user-agent` | Consistent overlay identifier | `Fallout 76 Overlay v<version>` with the release version substituted |
 
-**Client.** Rust must open one secure WebSocket at a time. Use `wss`, port 443 and the root path. A Dev address may name another port. Validate the certificate chain and hostname. Stop on verification failure or an unexpected redirect. Never downgrade to plaintext.
+**Client.** Rust must open one secure WebSocket at a time. Use `wss`, port 443 and the path `/connect`. A Dev address may name another port. Validate the certificate chain and hostname. Stop on verification failure or an unexpected redirect. Never downgrade to plaintext.
 
 Use the standard HTTP/1.1 WebSocket handshake with Host, Upgrade, Connection, Sec-WebSocket-Key and Sec-WebSocket-Version. Verify the switching-protocols response and accept key before sending credentials.
 
@@ -93,7 +93,7 @@ Treat playback as history without live notifications. Preserve array order and a
 
 ## Credential file
 
-**Protocol.** The provisional first-use flow requires registration and authentication through the in-game Text Chat mod. The game-relative file `data/modsdata/textchat.json` can contain several accounts. Expiry is milliseconds since the Unix epoch.
+**Protocol.** The provisional first-use flow requires registration and authentication through the in-game Text Chat mod. The game-relative file `data/modsdata/textchat.json` can contain several accounts. A warning line that starts with `//` precedes the JSON. Expiry is milliseconds since the Unix epoch.
 
 ```json
 {"tokens":{"42":{"token":"example-only","expiresAt":1900000000000.0}}}

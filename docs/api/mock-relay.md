@@ -10,7 +10,7 @@ Anyone with the shared access code can sign in under a chosen name.
 
 Set both required variables in the process environment. From the repository root run
 `cargo run --locked --manifest-path tests/relay/Cargo.toml` with Rust 1.100.1.
-The WebSocket path is `/`. Both `x-textchat-mod-version` and `user-agent` must be nonempty. A healthy server answers `GET /healthz` with HTTP 200 and `ok`.
+The WebSocket path is `/connect`. Both `x-textchat-mod-version` and `user-agent` must be nonempty. A healthy server answers `GET /healthz` with HTTP 200 and `ok`.
 
 For integration tests, pass a `Config` with port zero to `MockRelay::start` and use
 `addr` for the assigned endpoint. Subscribe with `observe` before connecting.

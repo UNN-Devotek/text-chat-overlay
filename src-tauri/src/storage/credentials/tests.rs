@@ -99,6 +99,25 @@ fn a_renewal_changes_only_two_fields() {
 }
 
 #[test]
+fn a_renewal_keeps_the_warning_line_of_the_mod() {
+    const WARNING: &str = "// WARNING! Do NOT share this file!\n";
+    let game = Game::new(&two_accounts());
+    let json = fs::read_to_string(&game.file).unwrap();
+    fs::write(&game.file, format!("{WARNING}{json}")).unwrap();
+    let outcome = game.save(
+        &pair(42, "new", 200),
+        &pair(42, "old", 100),
+        false,
+        &ticket(),
+        |_| {},
+    );
+    assert!(matches!(outcome, SaveOutcome::Saved));
+    let saved = fs::read_to_string(&game.file).unwrap();
+    let document: Value = serde_json::from_str(saved.strip_prefix(WARNING).unwrap()).unwrap();
+    assert_eq!(document["tokens"]["42"]["token"], "new");
+}
+
+#[test]
 fn the_mod_wins_if_it_writes_after_the_baseline() {
     let game = Game::new(&two_accounts());
     let mut by_mod = two_accounts();

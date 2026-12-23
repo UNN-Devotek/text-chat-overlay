@@ -99,7 +99,9 @@ fn merge(
     let entry = &mut document["tokens"][renewed.id.to_string()];
     entry["token"] = renewed.token.expose_secret().into();
     entry["expiresAt"] = renewed.expires_ms.into();
-    let bytes = serde_json::to_vec(&document).map_err(|_| StoreError::Malformed)?;
+    let (notice, _) = split_notice(&loaded.bytes);
+    let mut bytes = notice.to_vec();
+    serde_json::to_writer(&mut bytes, &document).map_err(|_| StoreError::Malformed)?;
     if bytes.len() > MAX_BYTES {
         return Err(FileError::TooLarge.into());
     }
@@ -117,7 +119,8 @@ fn load(root: &Path, pause: Pause) -> Result<Loaded, StoreError> {
         let result = read_bounded(&path, MAX_BYTES)
             .map_err(StoreError::File)
             .and_then(|bytes| {
-                let document = serde_json::from_slice(&bytes).map_err(|_| StoreError::Malformed)?;
+                let (_, json) = split_notice(&bytes);
+                let document = serde_json::from_slice(json).map_err(|_| StoreError::Malformed)?;
                 Ok((bytes, document))
             });
         let error = match result {
@@ -139,6 +142,15 @@ fn load(root: &Path, pause: Pause) -> Result<Loaded, StoreError> {
             _ => return Err(error),
         }
     }
+}
+
+/// The mod writes a `//` warning line above the JSON.
+fn split_notice(bytes: &[u8]) -> (&[u8], &[u8]) {
+    let end = match bytes.iter().position(|byte| *byte == b'\n') {
+        Some(newline) if bytes.starts_with(b"//") => newline + 1,
+        _ => 0,
+    };
+    bytes.split_at(end)
 }
 
 /// `None` if the shape is wrong. Keys that are not canonical IDs are not selectable.
