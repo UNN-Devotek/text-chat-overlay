@@ -1,0 +1,10 @@
+<!doctype html>
+<html>
+  <body>
+    <script>
+      const allowed = new Set(['plugin:__TAURI_CHANNEL__|fetch'])
+      window.__TAURI_ISOLATION_HOOK__ = message =>
+        allowed.has(message.cmd) ? message : { ...message, cmd: 'denied' }
+    </script>
+  </body>
+</html>
