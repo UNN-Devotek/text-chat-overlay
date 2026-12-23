@@ -54,7 +54,7 @@ fn entry(app: &tauri::AppHandle) -> Option<auto_launch::AutoLaunch> {
     #[cfg(target_os = "linux")]
     let image = tauri::Manager::env(app).appimage;
     #[cfg(windows)]
-    let image = None;
+    let image: Option<std::ffi::OsString> = None;
     let path = match image {
         Some(image) => image.into(),
         None => std::env::current_exe().ok()?,
