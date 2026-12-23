@@ -67,9 +67,13 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --no-default-features --features loopback-relay --all-targets -- -D warnings
           cargo test --locked --lib
           cargo test --locked --no-default-features --features loopback-relay --lib
-          TAURI_CONFIG="$(cat tauri.prod.conf.json)" cargo test --locked --features prod --lib
+          export TAURI_CONFIG="$(cat tauri.prod.conf.json)"
+          cargo clippy --locked --features prod,portable --all-targets -- -D warnings
+          cargo test --locked --features prod --lib
+          unset TAURI_CONFIG
           if cargo check --locked --no-default-features --features prod,loopback-relay --lib 2>guard.log; then
             exit 1
           fi
@@ -94,6 +98,35 @@ jobs:
         with:
           name: ${{ github.job }}-${{ runner.os }}-x64
           path: artifacts/
+          if-no-files-found: error
+          retention-days: 90
+
+  bridge:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bridge-mod
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install Haxe
+        run: |
+          curl -fsSLo haxe.tar.gz https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz
+          echo 'a156b3d039daa572f1f9329870ee753e3c39b7514fe8c818069323579659acca  haxe.tar.gz' | sha256sum -c
+          mkdir "$RUNNER_TEMP/haxe"
+          tar -xzf haxe.tar.gz -C "$RUNNER_TEMP/haxe" --strip-components=1
+          echo "$RUNNER_TEMP/haxe" >> "$GITHUB_PATH"
+          echo "HAXE_STD_PATH=$RUNNER_TEMP/haxe/std" >> "$GITHUB_ENV"
+      - run: haxe test-state.hxml
+      - run: haxe test-export.hxml
+      - run: python3 -m unittest -q test_package.py
+      - run: python3 package.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: bridge-mod
+          path: bridge-mod/*.zip
           if-no-files-found: error
           retention-days: 90
 

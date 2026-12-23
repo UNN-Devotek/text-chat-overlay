@@ -27,6 +27,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Devotek",
     "targets": ["nsis", "appimage", "deb"],
     "createUpdaterArtifacts": false,
     "icon": [

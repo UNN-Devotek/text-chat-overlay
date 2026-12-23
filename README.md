@@ -6,7 +6,7 @@ A chat overlay for Fallout 76 on Windows and Linux, built with Tauri 2, Rust, Re
 It connects to the Text Chat service and replaces the overlay of
 [Fallout Chat Mod](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod).
 
-**Status: early development.** The app only loads its name and version in a hidden window.
+**Status: early development.** The app only opens a hidden window.
 There is no chat and no download yet.
 
 - [Documentation](docs/README.md)

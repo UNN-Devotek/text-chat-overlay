@@ -5,19 +5,25 @@ fn main() {
 
 #[cfg(feature = "desktop")]
 fn desktop() {
-    println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
-    let overlay = std::env::var("TAURI_CONFIG").unwrap_or_else(|_| "{}".into());
-    let config: serde_json::Value = serde_json::from_str(&overlay).expect("invalid Tauri overlay");
-    let identifier = config["identifier"]
-        .as_str()
-        .unwrap_or("text-chat-overlay.dev");
+    let parse = |json: &str| -> serde_json::Value {
+        serde_json::from_str(json).expect("invalid Tauri config")
+    };
+    let base = parse(include_str!("tauri.conf.json"));
+    let overlay = parse(&std::env::var("TAURI_CONFIG").unwrap_or_else(|_| "{}".into()));
+    let field = |key| overlay.get(key).or(base.get(key)).and_then(|v| v.as_str());
+    let identity = (
+        field("identifier"),
+        field("productName"),
+        field("version").map(|version| version.contains('-')),
+    );
     let expected = if cfg!(feature = "prod") {
-        "text-chat-overlay"
+        ("text-chat-overlay", "Text Chat Overlay", false)
     } else {
-        "text-chat-overlay.dev"
+        ("text-chat-overlay.dev", "Text Chat Overlay Dev", true)
     };
     assert_eq!(
-        identifier, expected,
+        identity,
+        (Some(expected.0), Some(expected.1), Some(expected.2)),
         "channel feature and Tauri config must match"
     );
     let manifest = tauri_build::AppManifest::new().commands(&[]);

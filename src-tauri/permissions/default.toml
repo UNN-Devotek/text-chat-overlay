@@ -1,0 +1,4 @@
+# Tauri checks app commands only if an app permission file exists.
+[default]
+description = "Grants no command."
+permissions = []

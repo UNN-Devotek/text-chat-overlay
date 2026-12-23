@@ -52,6 +52,13 @@ mod tests {
 
     #[cfg(feature = "desktop")]
     #[test]
+    fn app_commands_need_a_grant() {
+        let manifests = include_str!(concat!(env!("OUT_DIR"), "/acl-manifests.json"));
+        assert!(manifests.contains("\"__app-acl__\""));
+    }
+
+    #[cfg(feature = "desktop")]
+    #[test]
     fn packaged_identity_matches_channel() {
         let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
         let info = context.package_info();

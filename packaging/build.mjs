@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
 import './icons.mjs'
@@ -10,13 +10,12 @@ const windows = process.platform === 'win32'
 const stamp = process.env.TCO_STAMP ?? new Date().toISOString().replace(/\D/g, '').slice(0, 14)
 const config = production ? prod : { ...dev, version: `${prod.version}-dev.${stamp}` }
 const { productName, version, mainBinaryName } = config
-process.env.VITE_PRODUCT_NAME = productName
-process.env.VITE_VERSION = version
 
 const args = ['build', '--config', JSON.stringify(config)]
 if (production) args.push('--features', 'prod')
 const release = 'src-tauri/target/release'
-mkdirSync('artifacts', { recursive: true })
+rmSync('artifacts', { recursive: true, force: true })
+mkdirSync('artifacts')
 
 function stage(format, suffix, filename) {
   const dir = `${release}/bundle/${format}`
