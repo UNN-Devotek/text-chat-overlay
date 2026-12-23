@@ -2,7 +2,8 @@ param([string]$Executable, [string]$Product)
 $ErrorActionPreference = 'Stop'
 $folder = Split-Path -LiteralPath $Executable
 $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Product"
-if (!(Test-Path -LiteralPath $folder) -or !(Get-ChildItem -LiteralPath $folder -Force)) { exit 0 }
+# User files that outlive an earlier uninstall do not make the folder another product's.
+if (!(Test-Path -LiteralPath $folder) -or !(Get-ChildItem -LiteralPath $folder -Filter *.exe -Force)) { exit 0 }
 $installed = Get-ItemProperty -LiteralPath $key
 $name = [IO.Path]::GetFileName($Executable)
 if ($installed.InstallLocation.Trim('"') -ne $folder -or $installed.MainBinaryName -ne $name) {
@@ -32,7 +33,8 @@ public static class OverlayExit {
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 foreach ($item in Get-CimInstance Win32_Process -Filter "Name='$name'") {
     if ($item.ExecutablePath -ne $Executable) { continue }
-    $process = Get-Process -Id $item.ProcessId
+    $process = Get-Process -Id $item.ProcessId -ErrorAction SilentlyContinue
+    if (!$process) { continue }
     if ($process.Path -ne $Executable -or (Invoke-CimMethod -InputObject $item -MethodName GetOwnerSid).Sid -ne $sid) { exit 1 }
     [OverlayExit]::Request($process.Id)
     if (!$process.WaitForExit(10000)) { exit 1 }

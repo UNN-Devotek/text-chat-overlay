@@ -5,8 +5,8 @@ Use Manual Download on Nexus Mods and extract the ZIP.
 Debian or Ubuntu
 In the download folder, run sudo apt install ./filename.deb with the
 actual filename in quotes. Repeat to update. Launch Text Chat Overlay
-from Applications. To remove it, run sudo apt remove text-chat-overlay
-(or text-chat-overlay-dev for Dev).
+from Applications. To remove it, turn off Start at login in the tray,
+quit and run sudo apt remove text-chat-overlay.
 
 On KWin before 6.5, if the overlay stays behind the game, open System
 Settings > Window Management > Window Rules > Import and choose

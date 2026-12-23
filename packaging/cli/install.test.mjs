@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
@@ -61,9 +62,24 @@ touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/icons/
   assert.equal(readFileSync(image, 'utf8'), old)
   assert.equal(readFileSync(marker, 'utf8').trim(), '1.0.0')
   corrupt = false
+  mkdirSync(home + '/mount/usr/bin', { recursive: true })
+  const binary = home + '/mount/usr/bin/text-chat-overlay'
+  copyFileSync('/bin/sleep', binary)
+  const overlay = spawn(binary, ['60'], { env: { APPIMAGE: image } })
+  t.after(() => overlay.kill('SIGKILL'))
+  await once(overlay, 'spawn')
+  await assert.rejects(uninstall('--purge'), /Quit Text Chat Overlay/)
+  assert.ok(existsSync(settings) && overlay.exitCode === null)
+  const stopped = once(overlay, 'exit')
   await install()
+  assert.equal((await stopped)[1], 'SIGTERM')
   assert.ok(readFileSync(image, 'utf8').includes(version))
   assert.equal(readFileSync(marker, 'utf8').trim(), version)
+  version = '1.0.0'
+  const before = downloads
+  assert.match((await install()).stdout, /Installed: 1\.1\.0\. Latest release: 1\.0\.0\./)
+  assert.equal(downloads, before + 1)
+  version = '1.1.0'
   const rules = home + '/.config/kwinrulesrc'
   mkdirSync(home + '/bin')
   writeFileSync(home + '/bin/kreadconfig6', '#!/bin/sh\necho user,text-chat-overlay-keepabove\n', { mode: 0o755 })

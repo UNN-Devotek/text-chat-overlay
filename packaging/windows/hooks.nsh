@@ -25,9 +25,4 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro TcoRelease
-  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
-  ${If} $0 == '$\"$INSTDIR\${MAINBINARYNAME}.exe$\"'
-  ${OrIf} $0 == "$INSTDIR\${MAINBINARYNAME}.exe"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
-  ${EndIf}
 !macroend

@@ -7,7 +7,7 @@ plan=no
 while [ "$#" -gt 0 ]; do
     case $1 in
         --print-plan) plan=yes ;;
-        --format) shift; format=${1:-} ;;
+        --format) [ "$#" -gt 1 ] || die 'Expected auto, deb or appimage.'; shift; format=$1 ;;
         --format=*) format=${1#*=} ;;
         *) die "Usage: install.sh [--print-plan] [--format auto|appimage|deb]" ;;
     esac
@@ -30,7 +30,7 @@ case $desktop in
     *) compositor=$desktop ;;
 esac
 fuse=no
-if ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2 '; then fuse=yes; fi
+if PATH=$PATH:/sbin:/usr/sbin ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2 '; then fuse=yes; fi
 if [ "$format" = auto ]; then
     format=appimage
     if [ "$deb" = yes ] && [ -t 0 ]; then
@@ -57,7 +57,7 @@ dir="$data/TextChatOverlay"
 app="$dir/Text Chat Overlay.AppImage"
 marker="$dir/.tco-version"
 if [ "$format" = deb ]; then
-    [ -t 0 ] || die 'Run in a terminal for sudo apt-get.'
+    [ -t 0 ] && command -v sudo >/dev/null || die 'Run in a terminal with sudo.'
     current=$(dpkg-query -W -f='${Version}' text-chat-overlay 2>/dev/null || true)
     target=/usr/bin/text-chat-overlay
     stage=$(mktemp -d)
@@ -70,18 +70,19 @@ else
     stage=$(mktemp -d "$dir/.stage.XXXXXXXX")
 fi
 trap 'rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
 base=https://github.com/UNN-Devotek/text-chat-overlay/releases
 download() { curl -qfsSL --proto '=https' -o "$2" "$1"; }
 download "$base/latest/download/index.json" "$stage/index"
 version=$(sed -nE '1s/^\{"version":"([0-9]+\.[0-9]+\.[0-9]+)","files":\[$/\1/p' "$stage/index")
-entry=$(grep -F "{\"kind\":\"linux-$format\"," "$stage/index")
+entry=$(grep -F "{\"kind\":\"linux-$format\"," "$stage/index") || die 'Invalid release index.'
 url=$(echo "$entry" | sed -nE 's/^.*"url":"([^"]+)".*$/\1/p')
 size=$(echo "$entry" | sed -nE 's/^.*"size":([0-9]+),.*$/\1/p')
 hash=$(echo "$entry" | sed -nE 's/^.*"sha256":"([a-f0-9]{64})"\},?$/\1/p')
 [ -n "$version" ] && [ "${#hash}" = 64 ] || die 'Invalid release index.'
 case $url in "$base"/download/*) ;; *) die 'Unexpected download URL.' ;; esac
-if [ "$version" = "$current" ]; then
-    printf 'Already current. Reinstall? [y/N] '
+if [ -n "$current" ] && [ "$(printf '%s\n' "$version" "$current" | sort -V | tail -n 1)" = "$current" ]; then
+    printf 'Installed: %s. Latest release: %s. Install it again? [y/N] ' "$current" "$version"
     [ -t 0 ] && read -r answer || exit 0
     case $answer in y|Y|yes|Yes|YES) ;; *) exit 0 ;; esac
 fi
@@ -95,6 +96,7 @@ actual=$(sha256sum < "$file")
 stop_overlay() {
     [ -f "$target" ] || return 0
     uid=$(id -u)
+    image=$(readlink -f "$target")
     for proc in /proc/[0-9]*; do
         read -r name < "$proc/comm" || continue
         case $name in text-chat-overl*) ;; *) continue ;; esac
@@ -103,11 +105,12 @@ stop_overlay() {
         case $exe in
             /usr/bin/text-chat-overlay) [ "$format" = deb ] || continue ;;
             */usr/bin/text-chat-overlay)
-                [ "$format" = appimage ] && grep -zFxq "APPIMAGE=$target" "$proc/environ" || continue ;;
+                [ "$format" = appimage ] && grep -zFxq "APPIMAGE=$image" "$proc/environ" || continue ;;
             *) continue ;;
         esac
-        kill -TERM "${proc##*/}"
-        for delay in 1 2 3 4 5; do
+        kill -TERM "${proc##*/}" || continue
+        # The overlay takes up to 12 s to save and to restore the desktop.
+        for delay in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
             [ -d "$proc" ] || break
             sleep 1
         done

@@ -11,8 +11,9 @@ $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Text Chat Over
 $arguments = '/S'
 if (Test-Path -LiteralPath $key) {
     $installed = Get-ItemProperty -LiteralPath $key
-    if ($installed.DisplayVersion -eq $index.version) {
-        if ([Console]::IsInputRedirected -or (Read-Host 'Already current. Reinstall? [y/N]') -notmatch '^y(es)?$') { return }
+    if ([version]$installed.DisplayVersion -ge [version]$index.version) {
+        $question = "Installed: $($installed.DisplayVersion). Latest release: $($index.version). Install it again? [y/N]"
+        if ([Console]::IsInputRedirected -or (Read-Host $question) -notmatch '^y(es)?$') { return }
     }
     # NSIS requires /D last and unquoted, including for paths with spaces.
     $arguments += ' /D=' + $installed.InstallLocation.Trim('"')
