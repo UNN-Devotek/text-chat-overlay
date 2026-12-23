@@ -65,6 +65,7 @@ Separate settings, logs, webview storage, credentials, single-instance locks, sh
 - The Rust build compiles the addresses in and fails on an invalid value or on the Prod host. The error names the variable, never its value. The running overlay reads no address from its environment.
 - Prod ignores both addresses. `loopback-relay` replaces them with the local mock relay.
 - `npm run package` also reads the variables from an uncommitted `.env` file. `.env.example` lists the names. CI reads the addresses from repository secrets.
+- Dev packages contain the addresses in readable form, also as public CI artifacts. A Dev backend must not rely on a hidden address.
 
 ### Icon
 

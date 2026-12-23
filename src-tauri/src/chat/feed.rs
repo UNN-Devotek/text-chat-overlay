@@ -1,6 +1,9 @@
 use super::*;
 use Channel::{Alert, Dm, Global, Server};
 
+const MAX_ROWS: usize = 2000;
+const MAX_BYTES: usize = 16 * 1024 * 1024;
+
 pub(super) fn keyword(words: &[String], text: &str) -> bool {
     if words.is_empty() {
         return false;
@@ -97,6 +100,7 @@ impl Chat {
     ) {
         let prior = self.sequence;
         let mut remove = Vec::new();
+        let mut stored: usize = self.rows.iter().map(|e| e.raw.len()).sum();
         for msg in batch {
             if playback
                 && self.rows.iter().any(|e| {
@@ -148,13 +152,15 @@ impl Chat {
                 self.echo(msg.channel, &text);
                 self.attention(time, &mut entry, effects);
             }
+            stored += entry.raw.len();
             self.rows.push_back(entry);
-            if self.rows.len() > 2000
+            while (self.rows.len() > MAX_ROWS || stored > MAX_BYTES)
                 && let Some(old) = self.rows.pop_front()
-                && old.row.key.0 <= prior
-                && !self.ignored(&old.row)
             {
-                remove.push(old.row.key);
+                stored -= old.raw.len();
+                if old.row.key.0 <= prior && !self.ignored(&old.row) {
+                    remove.push(old.row.key);
+                }
             }
         }
         let mut append: Vec<_> = self

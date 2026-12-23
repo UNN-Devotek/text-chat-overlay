@@ -71,7 +71,7 @@ The relay decides whether a credential is valid. The client must not close a ses
 
 | Outcome | Client action |
 | --- | --- |
-| Timeout, temporary DNS or I/O failure, EOF, reset, missing close frame, HTTP 408, 429 or 5xx | Backoff. Respect a longer HTTP Retry-After delay given in whole seconds. Ignore other forms |
+| Timeout, temporary DNS or I/O failure, EOF, reset, missing close frame, HTTP 408, 429 or 5xx | Backoff. Respect a longer HTTP Retry-After delay given in whole seconds, up to one hour. Ignore other forms |
 | Unexpected remote close including 1000, 1001, 1011, 1012 or 1013 | Backoff if still requested, including at the one-hour cap |
 | Protocol violation, invalid frame encoding, remote 1002, 1003, 1007, 1008, 1009 or 1010 | Stop with a sanitized diagnostic |
 | Other remote close, including undocumented application codes | Backoff unless a previous terminal event applies. Never infer token expiry from close text |

@@ -14,6 +14,7 @@ import { EmojiPicker } from './EmojiPicker'
 import { tint } from './FeedRow'
 import { alarmFrom, mentionInsert, replyText, suggest, warnFrom, type Suggestion } from './suggestions'
 import { SuggestionList } from './SuggestionList'
+import { visibleName } from './whispers'
 
 const MAX_HEIGHT = 90
 
@@ -158,14 +159,14 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
       {suggestion && <SuggestionList {...suggestion} selected={selected} onSelect={setSelected} onChoose={complete} />}
       {redirected && (
         <div className="destination tint" style={tint(color)}>
-          {target.kind === 'command' ? 'Command to' : 'To'} {target.peer ?? NAMES[channel]}
+          {target.kind === 'command' ? 'Command to' : 'To'} {target.peer ? visibleName(target.peer) : NAMES[channel]}
         </div>
       )}
       {blocked && <div className="blocked">{blocked}</div>}
       <div className="composer-line">
         <span className="prompt" aria-hidden="true">&gt;</span>
         <textarea ref={input} data-composer="" className={redirected ? 'tint' : undefined} style={tint(color)} rows={1}
-          aria-label={`Message to ${view.kind === 'whisper' ? view.peer : NAMES[home]}`} disabled={!signedIn}
+          aria-label={`Message to ${view.kind === 'whisper' ? visibleName(view.peer) : NAMES[home]}`} disabled={!signedIn}
           placeholder={signedIn ? 'Type a message...' : 'Sign in to chat.'} defaultValue=""
           onInput={event => {
             drafts.edit(view, event.currentTarget.value)

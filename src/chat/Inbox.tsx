@@ -3,7 +3,7 @@ import { useProjection } from '../ipc/store'
 import { Badge } from './MainTabs'
 import { recentSenders } from './text'
 import { timeText } from './time'
-import { searchThreads, threads } from './whispers'
+import { searchThreads, threads, visibleName } from './whispers'
 
 const SUGGESTED = 4
 
@@ -26,7 +26,7 @@ export function Inbox({ onOpen }: { onOpen: (peer: string) => void }) {
         {found.map(({ peer, last, unread, preview }) => (
           <button key={peer} type="button" className="thread" onClick={() => onOpen(peer)}>
             <span className="thread-top">
-              <b>{peer}</b>
+              <b>{visibleName(peer)}</b>
               <Badge count={unread} label={`${unread} unread`} />
               <time>{timeText(last.timestamp, format)}</time>
             </span>
@@ -35,7 +35,7 @@ export function Inbox({ onOpen }: { onOpen: (peer: string) => void }) {
         ))}
         {starts.map(peer => (
           <button key={peer} type="button" className="thread" onClick={() => onOpen(peer)}>
-            New whisper to <b>{peer}</b>
+            New whisper to <b>{visibleName(peer)}</b>
           </button>
         ))}
         {!found.length && !starts.length && <p className="empty">No Private Messages Yet...</p>}

@@ -25,6 +25,7 @@ const PING_INTERVAL: Duration = Duration::from_secs(30);
 const PING_TIMEOUT: Duration = Duration::from_secs(8);
 const NEXT_ADDRESS: Duration = Duration::from_millis(250);
 const MAX_INBOUND: usize = 4 * 1024 * 1024;
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(3600);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
@@ -232,7 +233,7 @@ fn classify(error: Error) -> Failure {
                 .and_then(|v| v.to_str().ok())
                 .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
                 .and_then(|s| s.parse().ok())
-                .map(Duration::from_secs);
+                .map(|seconds| Duration::from_secs(seconds).min(MAX_RETRY_AFTER));
             Failure::Http {
                 status: response.status().as_u16(),
                 retry_after,
