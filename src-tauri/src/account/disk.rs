@@ -148,7 +148,7 @@ impl Account {
             return;
         };
         self.disk.read_at = now.mono;
-        if service && self.disk.service.is_none() {
+        if service && self.disk.service.is_none() && self.sign_in_page.is_some() {
             self.disk.service = reading.service;
         }
         match reading.accounts {

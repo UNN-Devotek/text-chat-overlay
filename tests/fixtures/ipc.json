@@ -747,6 +747,10 @@
     "owner": null
    },
    {
+    "code": "noGameChannels",
+    "owner": null
+   },
+   {
     "code": "gameNotRunning",
     "owner": null
    },

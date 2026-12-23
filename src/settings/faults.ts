@@ -44,6 +44,7 @@ const CODE_MESSAGES: Record<Code, string> = {
   noReplyPeer: 'No recent whisper peer to reply to.',
   noBridge: 'Server bridge is not connected.',
   noGameRoute: 'Game channel is not currently available.',
+  noGameChannels: 'The chat service does not accept this channel from the overlay yet.',
   gameNotRunning: 'Fallout 76 is not running.',
   notQueueable: 'Cannot queue this message while offline.',
   unconfigured: 'Dev backend not configured.',

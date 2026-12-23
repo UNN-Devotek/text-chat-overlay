@@ -21,6 +21,7 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     time::Duration,
 };
+use whispers::{Evidence, OwnNames};
 
 pub enum Event {
     Account {
@@ -112,8 +113,9 @@ pub struct Chat {
     slept: bool,
     game: bool,
     server: bool,
-    /// The name of this player, as far as known.
-    name: Option<String>,
+    /// Whether the relay accepts the game context, without which it routes no game channel.
+    game_channels: bool,
+    own_names: OwnNames,
     bridge: bool,
     observed: Vec<String>,
     sendable: BTreeSet<Channel>,
@@ -134,8 +136,8 @@ pub struct Chat {
     operation: u64,
 }
 
-impl Default for Chat {
-    fn default() -> Self {
+impl Chat {
+    pub fn new(game_channels: bool) -> Self {
         let global = View::Channel {
             id: Channel::Global,
         };
@@ -148,7 +150,8 @@ impl Default for Chat {
             slept: false,
             game: false,
             server: false,
-            name: None,
+            game_channels,
+            own_names: OwnNames::default(),
             bridge: false,
             observed: Vec::new(),
             sendable: BTreeSet::new(),
@@ -169,9 +172,6 @@ impl Default for Chat {
             operation: 0,
         }
     }
-}
-
-impl Chat {
     pub fn section(&self) -> Section {
         let mut dots = BTreeSet::new();
         let mut mentions = Vec::new();
@@ -213,7 +213,7 @@ impl Chat {
                 game: self.game,
                 operation: self.operation,
                 latest_socket: self.latest_socket,
-                ..Self::default()
+                ..Self::new(self.game_channels)
             };
             let mut effects = vec![Effect::Snapshot];
             if cancel {
@@ -300,7 +300,7 @@ impl Chat {
                         }
                     }
                     self.bridge = true;
-                    if self.learn_name(&own, &mut effects) {
+                    if self.learn_name(&own, Evidence::Certain, &mut effects) {
                         effects.insert(0, Effect::Snapshot);
                     }
                     if socket.is_some() {

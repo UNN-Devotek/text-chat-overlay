@@ -98,7 +98,7 @@ pub struct Account {
 }
 
 impl Account {
-    /// `sign_in_page` is `config::SIGN_IN_URL`.
+    /// `sign_in_page` is `config::SIGN_IN_URL`. Without it the relay knows no service account.
     pub fn new(setup: &Setup, sign_in_page: Option<&'static str>) -> Self {
         Self {
             sign_in_page,
@@ -110,7 +110,9 @@ impl Account {
             root: None,
             discovery: None,
             game_running: false,
-            selected: setup.active_account.filter(|_| !setup.signed_out),
+            selected: setup.active_account.filter(|account| {
+                !setup.signed_out && (sign_in_page.is_some() || account.source == Source::Mod)
+            }),
             held: None,
             rejection: None,
             signed_out: setup.signed_out,

@@ -22,18 +22,21 @@ impl Harness {
 
     /// Started, one game folder found and both sources read.
     fn started(setup: &Setup, service: Option<Credential>, accounts: Vec<ModAccount>) -> Self {
-        let mut harness = Self::new(setup);
-        let effects = harness.send(Event::Started);
+        Self::new(setup).start(service, accounts)
+    }
+
+    fn start(mut self, service: Option<Credential>, accounts: Vec<ModAccount>) -> Self {
+        let effects = self.send(Event::Started);
         let tag = tag_of(&effects, |effect| match effect {
             Effect::Discover { tag, .. } => Some(*tag),
             _ => None,
         });
-        let effects = harness.send(Event::Discovered {
+        let effects = self.send(Event::Discovered {
             tag,
             installations: vec![game("/library/steamapps/common/Fallout76")],
         });
-        harness.finish_read(&effects, service, Some(accounts));
-        harness
+        self.finish_read(&effects, service, Some(accounts));
+        self
     }
 
     /// Mod account 42 is selected and its token is `token-old`.
@@ -208,6 +211,19 @@ fn selects_the_service_account_first_and_a_sole_mod_account_second() {
     let signed_out = Harness::started(&setup, Some(pair(7, "token-other")), accounts());
     assert_eq!(signed_out.account.selected, None);
     assert_eq!(signed_out.status(), AccountStatus::SignedOut);
+}
+
+#[test]
+fn a_relay_without_a_sign_in_page_gets_no_service_account() {
+    let setup = Setup {
+        active_account: Some(account(Source::Service, 7)),
+        ..Setup::default()
+    };
+    let mut harness = Harness::new(&setup);
+    harness.account = Account::new(&setup, None);
+    let harness = harness.start(Some(pair(7, "token-other")), vec![entry(42, "token-old")]);
+    assert_eq!(harness.account.selected, Some(account(Source::Mod, 42)));
+    assert_eq!(harness.account.projection(true).choices.len(), 1);
 }
 
 #[test]

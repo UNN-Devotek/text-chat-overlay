@@ -83,6 +83,8 @@ impl Chat {
     pub fn game_error(&self, channel: Channel) -> Option<Code> {
         if !channel.needs_game_context() {
             None
+        } else if !self.game_channels {
+            Some(Code::NoGameChannels)
         } else if !self.game {
             Some(Code::GameNotRunning)
         } else if !self.bridge {

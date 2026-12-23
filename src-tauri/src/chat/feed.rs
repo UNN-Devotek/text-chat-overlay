@@ -30,7 +30,7 @@ impl Entry {
 }
 
 impl Chat {
-    fn ignored(&self, row: &Row) -> bool {
+    pub(super) fn ignored(&self, row: &Row) -> bool {
         row.channel != Alert && ignores(&self.layout, &row.sender)
     }
     pub fn rows(&self) -> Vec<Row> {
@@ -118,7 +118,12 @@ impl Chat {
             let text = format::plain(&spans);
             let target = msg.whisper_target;
             if !playback && self.is_echo(msg.channel, &text, target.as_deref()) {
-                corrected |= self.learn_name(&msg.sender, effects);
+                let evidence = if msg.channel == Dm {
+                    Evidence::Certain
+                } else {
+                    Evidence::Likely
+                };
+                corrected |= self.learn_name(&msg.sender, evidence, effects);
             }
             let peer = (msg.channel == Dm).then(|| self.peer(&msg.sender, target.as_deref()));
             let tag = format::tag(msg.tag);

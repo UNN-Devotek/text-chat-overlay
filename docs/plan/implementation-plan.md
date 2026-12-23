@@ -9,7 +9,7 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 - Each task owns its files. One integration owner edits `app`, `ipc`, `main.rs`, `lib.rs`, manifests, lockfiles, Tauri configuration, capabilities, shared fixtures and CI.
 - A phase ends when every exit criterion has recorded evidence with version, platform, package and display session. A missing observation is not a pass.
 - A person runs trials requiring the game, a real desktop session or a real account. Agents prepare builds and steps and must not claim a pass.
-- Prod uses `wss://relay.fo76.chat`. Dev takes its addresses from [build variables](../build/build-and-packaging.md#build-variables) and uses a hosted mock relay until the backend author supplies one. An unconfigured Dev build shows “Dev backend not configured” and opens no socket.
+- Prod uses `wss://relay.fo76.chat`. Dev takes its addresses from [build variables](../build/build-and-packaging.md#build-variables) and uses the Dev relay of the backend author or a hosted mock relay. An unconfigured Dev build shows “Dev backend not configured” and opens no socket.
 - Build Phases 1 to 5 by module in parallel after the interface freeze. Window trials run on the first integrated build, without spike code. The [work streams](task-list.md#work-streams) own the order. A phase still ends only with its own evidence.
 - Combine the trials of Phases 0 and 1, of Phases 2 and 3, and of Phases 4 and 5 into three sessions.
 - Automated tests use the mock relay through the Dev-only [`loopback-relay` feature](../architecture/architecture.md#test-seams) and synthetic accounts. Never send automated traffic to Prod.

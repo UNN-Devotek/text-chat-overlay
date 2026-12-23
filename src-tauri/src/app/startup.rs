@@ -146,7 +146,7 @@ fn install(
         host_session: session,
         account,
         session: Default::default(),
-        chat: Default::default(),
+        chat: crate::chat::Chat::new(config::RELAY_KNOWS_GAME_CONTEXT),
         settings,
         lifecycle: Lifecycle::new(HOST),
         window,

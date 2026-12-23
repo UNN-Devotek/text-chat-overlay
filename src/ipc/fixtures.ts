@@ -96,7 +96,7 @@ const codes: { [K in Code]: true } = {
   denied: true, invalid: true, stale: true, busy: true, closing: true, disconnected: true,
   unavailable: true, storage: true, cancelled: true, conflict: true, warning: true, native: true,
   offline: true, tooLong: true, wrongTarget: true, unwritten: true, uncertain: true, usage: true,
-  noReplyPeer: true, noBridge: true, noGameRoute: true, gameNotRunning: true, notQueueable: true,
+  noReplyPeer: true, noBridge: true, noGameRoute: true, noGameChannels: true, gameNotRunning: true, notQueueable: true,
   unconfigured: true, slowSignIn: true, rateLimited: true, transport: true, certificate: true,
   protocol: true, unsupportedMessage: true, readOnly: true, corrupt: true, incompatible: true,
   focusDenied: true, inputGrab: true, renewed: true, sentCommand: true, deliveryUnconfirmed: true,
