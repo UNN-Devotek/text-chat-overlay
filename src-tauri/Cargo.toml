@@ -27,18 +27,6 @@ desktop = [
     "dep:tauri-plugin-notification",
     "dep:tauri-plugin-dialog",
     "dep:tauri-plugin-opener",
-    "dep:log",
-    "dep:serde",
-    "dep:serde_json",
-    "dep:tokio",
-    "dep:tokio-tungstenite",
-    "dep:rustls",
-    "dep:futures-util",
-    "dep:rand",
-    "dep:sha2",
-    "dep:base64",
-    "dep:secrecy",
-    "dep:html5ever",
     "dep:windows",
     "dep:gtk",
     "dep:gdkx11",
@@ -55,18 +43,18 @@ global-hotkey = { version = "=0.8.0", optional = true }
 tauri-plugin-notification = { version = "=2.8.1", optional = true }
 tauri-plugin-dialog = { version = "=2.9.0", optional = true }
 tauri-plugin-opener = { version = "=2.7.3", optional = true }
-log = { version = "=0.4.35", optional = true, features = ["release_max_level_debug"] }
-serde = { version = "=1.0.230", optional = true, features = ["derive"] }
-serde_json = { version = "=1.0.157", optional = true }
-tokio = { version = "=1.55.0", optional = true, features = ["macros", "time", "sync", "net"] }
-tokio-tungstenite = { version = "=0.30.0", optional = true, features = ["rustls-tls-native-roots"] }
-rustls = { version = "=0.23.49", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
-futures-util = { version = "=0.3.34", optional = true, features = ["sink"] }
-rand = { version = "=0.10.5", optional = true }
-sha2 = { version = "=0.11.3", optional = true }
-base64 = { version = "=0.23.1", optional = true }
-secrecy = { version = "=0.10.3", optional = true }
-html5ever = { version = "=0.40.1", optional = true }
+log = { version = "=0.4.35", features = ["release_max_level_debug"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tokio = { version = "=1.55.0", features = ["macros", "time", "sync", "net"] }
+tokio-tungstenite = { version = "=0.30.0", features = ["rustls-tls-native-roots"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+futures-util = { version = "=0.3.34", features = ["sink"] }
+rand = "=0.10.5"
+sha2 = "=0.11.3"
+base64 = "=0.23.1"
+secrecy = "=0.10.3"
+html5ever = "=0.40.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "=0.19.0", optional = true }
@@ -80,4 +68,4 @@ webview2-com = { version = "=0.39.1", optional = true }
 
 [build-dependencies]
 tauri-build = { version = "=2.8.1", optional = true, features = ["isolation"] }
-serde_json = { version = "=1.0.157", optional = true }
+serde_json = "=1.0.157"
