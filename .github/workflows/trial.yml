@@ -71,19 +71,19 @@ jobs:
       - name: Drive the overlay
         shell: bash
         run: |
-          setcap -r /usr/bin/kwin_wayland || true; useradd -m trial; install -d -o trial -m 700 /run/trial /tmp/out /tmp/probe-O2 /tmp/probe-Q; chmod -R a+rX "$GITHUB_WORKSPACE"; mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
+          setcap -r /usr/bin/kwin_wayland || true; useradd -m trial; install -d -o trial /home/trial/.config; printf '[Xwayland]\nXwaylandEisNoPrompt=true\nXwaylandEavesdrops=All\n' >/home/trial/.config/kwinrc; chown trial /home/trial/.config/kwinrc; install -d -o trial -m 700 /run/trial /tmp/out /tmp/probe-O2 /tmp/probe-Q; chmod -R a+rX "$GITHUB_WORKSPACE"; mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
           session() {
             runuser -u trial -- env HOME=/home/trial XDG_RUNTIME_DIR=/run/trial XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 "${mode[@]}" \
               timeout 400 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 800 --xwayland --exit-with-session "python $PWD/trial/drive_linux.py $*"
           }
-          for compose in O2 Q; do
+          for compose in; do
             mode=(KWIN_COMPOSE=$compose TRIAL_SHOTS=kwin)
             session /tmp/probe-$compose $PWD probe >/tmp/out/probe-$compose.log 2>&1 || true
             ls -la /tmp/probe-$compose
             if [ -s /tmp/probe-$compose/02-probe.png ]; then break; fi
             mode=(KWIN_COMPOSE=Q)
           done
-          echo "mode: ${mode[*]}"
+          mode=(KWIN_COMPOSE=Q); echo "mode: ${mode[*]}"
           session /tmp/out $PWD 2>/tmp/out/kwin.log || true
           tail -30 /tmp/out/kwin.log; test -s /tmp/out/report.txt
       - if: always()
