@@ -21,11 +21,14 @@ function Status() {
   const open = () => setAt(below(button.current!))
   const close = () => setAt(null)
   const live = status === 'live'
+  const connected = session.phase === 'connected'
   const observed = live ? `${count} observed on Server` : 'Server players: unavailable'
   return <>
-    <button ref={button} type="button" className="header-button" aria-label="Connection status"
-      aria-expanded={at !== null} onPointerEnter={open} onPointerLeave={close} onFocus={open} onBlur={close}
-      onClick={open}>{session.phase === 'connected' ? '● Live' : '● Offline'}</button>
+    <button ref={button} type="button" className={`header-button${connected ? '' : ' offline'}`}
+      aria-label="Connection status" aria-expanded={at !== null}
+      onPointerEnter={open} onPointerLeave={close} onFocus={open} onBlur={close} onClick={open}>
+      ●<span className="status-text"> {connected ? 'Live' : 'Offline'}</span>
+    </button>
     {pinned && live && <span className="server-count" title={observed}>{count} Server</span>}
     {at && (
       <Popup at={at} layer="popup" role="tooltip" label="Connection status" className="status-popup"

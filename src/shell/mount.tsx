@@ -15,12 +15,17 @@ class ErrorScreen extends Component<{ store: Store, children: ReactNode }, { fai
   }
   render() {
     if (!this.state.failed) return this.props.children
-    return <StartupStrip store={this.props.store} text="The interface stopped." onReload={() => location.reload()} />
+    return <StartupStrip store={this.props.store} text="The interface stopped." action={{ label: 'Reload', run: () => location.reload() }} />
   }
 }
 
 function Root({ store }: { store: Store }) {
+  const failed = useSyncExternalStore(store.watch, store.failed)
   const ready = useSyncExternalStore(store.watch, () => store.get() !== null)
+  if (failed) {
+    return <StartupStrip store={store} text="Could not start the interface."
+      action={{ label: 'Retry', run: () => void store.start() }} />
+  }
   if (!ready) return <StartupStrip store={store} text="Starting…" />
   return <ErrorScreen store={store}><StoreContext value={store}><App /></StoreContext></ErrorScreen>
 }

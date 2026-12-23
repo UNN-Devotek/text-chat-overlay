@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useProjection } from '../ipc/store'
 import type { View } from '../ipc/types'
 import { badge, mentionCounts, total } from './attention'
@@ -27,6 +27,10 @@ export function MainTabs({ view, navigate, controls }: { view: View, navigate: N
   const tabs = visibleTabs(layout, revealed)
   const game = useRef<View | null>(null)
   if (active === 'game') game.current = view
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    void list.current!.querySelector('.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [active])
 
   const targets: Record<MainTab, View> = {
     game: game.current?.kind === 'channel' && !tabs.some(id => id === (game.current as { id: number }).id)
@@ -46,15 +50,16 @@ export function MainTabs({ view, navigate, controls }: { view: View, navigate: N
 
   return (
     <nav className="main-tabs" data-drag="" data-tab-row="" aria-label="Chats">
-      {TABS.map(([tab, label]) => (
-        <button key={tab} type="button" className={`main-tab${tab === active ? ' active' : ''}`}
-          aria-current={tab === active} onClick={() => navigate.select(targets[tab])}>
-          <Badge count={badges[tab]} label={`${badges[tab]} unread`} onClick={() => openBadge(tab)} />
-          {tab === 'clan' && active !== 'clan' && showDots && dots.includes(CLAN) && <i className="dot" />}
-          {label}
-        </button>
-      ))}
-      <span className="main-tabs-rest" />
+      <div ref={list} className="main-tabs-list">
+        {TABS.filter(([tab]) => tab !== 'clan' || !layout.hidden.includes(CLAN)).map(([tab, label]) => (
+          <button key={tab} type="button" className={`main-tab${tab === active ? ' active' : ''}`}
+            aria-current={tab === active} onClick={() => navigate.select(targets[tab])}>
+            <Badge count={badges[tab]} label={`${badges[tab]} unread`} onClick={() => openBadge(tab)} />
+            {tab === 'clan' && active !== 'clan' && showDots && dots.includes(CLAN) && <i className="dot" />}
+            {label}
+          </button>
+        ))}
+      </div>
       {controls}
     </nav>
   )

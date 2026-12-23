@@ -8,7 +8,8 @@ import { timeText } from './time'
 /** Stays the same object while the feed is mounted, so that rows never render again without a change. */
 export type RowActions = {
   openChannel: (id: number) => void
-  mention: (name: string) => void
+  /** Null where the view has no composer. */
+  mention: ((name: string) => void) | null
   openLink: (key: string, span: number) => void
   menu: (row: Row, x: number, y: number) => void
 }
@@ -35,7 +36,8 @@ function Span({ span, open }: { span: ChatSpan, open: () => void }) {
 export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions }: Props) {
   const { key, channel, sender, tag, tagColor, color, spans } = row
   const time = timestamps && timeText(row.timestamp, timestamps)
-  const mention = () => actions.mention(sender)
+  const { mention } = actions
+  const insert = () => mention?.(sender)
   const openMenu = (event: MouseEvent) => {
     event.preventDefault()
     actions.menu(row, event.clientX, event.clientY)
@@ -48,10 +50,10 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
           onClick={() => actions.openChannel(channel)}>[{NAMES[channel]}]</button>}
       {time && <time className="time">{time}</time>}
       {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}>[{tag}]</span>}
-      {sender && (channel === 2
+      {sender && (channel === 2 || !mention
         ? <b className="sender tint" style={tint(readable(color, palette))}>{sender}:</b>
         : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}
-          onClick={mention} onKeyDown={onKeys(mention)}>{sender}:</b>)}
+          onClick={insert} onKeyDown={onKeys(insert)}>{sender}:</b>)}
       <span className="body">
         {spans.map((span, i) => <Span key={i} span={span} open={() => actions.openLink(key, i)} />)}
       </span>

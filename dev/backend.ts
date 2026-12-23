@@ -101,6 +101,7 @@ export function createFake(rowCount = 120) {
       if (state.session.phase !== 'connected') {
         if (route.kind === 'command' || ![1, 3, 6].includes(channel)) return reject('offline')
         set('chat', { queued: state.chat.queued + 1 })
+        act({ kind: 'blur' })
         return 'queued'
       }
       if (route.kind === 'command') act({ kind: 'notice', code: 'sentCommand', verb: text.trim().split(/\s/)[0] })
@@ -112,6 +113,7 @@ export function createFake(rowCount = 120) {
         setTimeout(() => feed([row]), 100)
       }
       emit({ kind: 'draft', value: { ...draftOf(view, ''), text: '' } })
+      if (channel !== 8) act({ kind: 'blur' })
       return 'written'
     },
     surface(input) {

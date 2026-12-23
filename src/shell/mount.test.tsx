@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createFake, type Fake } from '../../dev/backend'
@@ -25,13 +25,24 @@ afterEach(() => {
 const calls = (command: string) =>
   vi.mocked(fake.backend.call).mock.calls.filter(([name]) => name === command).map(([, input]) => input)
 
-test('Enter sends once, clears the composer and returns focus to the game', async () => {
+test('Enter sends once, clears the composer and leaves the focus to Rust', async () => {
   const user = userEvent.setup()
   const composer = screen.getByRole('textbox', { name: 'Message to Global' })
   await user.type(composer, 'hello{Enter}')
   await waitFor(() => expect(composer).toHaveProperty('value', ''))
   expect(calls('submit')).toMatchObject([{ text: 'hello', view: { kind: 'channel', id: 1 } }])
-  await waitFor(() => expect(calls('surface')).toContainEqual({ kind: 'returnFocus' }))
+  expect(calls('surface')).toEqual([])
+})
+
+test('only the body of a channel command counts towards the limit', async () => {
+  const user = userEvent.setup()
+  const composer = screen.getByRole('textbox', { name: 'Message to Global' })
+  const text = `/g ${'a'.repeat(300)}`
+  await act(async () => { fireEvent.input(composer, { target: { value: text } }) })
+  expect(screen.getByText('300/300')).toBeTruthy()
+  await user.type(composer, '{Enter}')
+  expect(calls('submit')).toMatchObject([{ text }])
+  await waitFor(() => expect(composer).toHaveProperty('value', ''))
 })
 
 test('Enter completes a suggestion instead of sending', async () => {
@@ -51,6 +62,25 @@ test('a rejected message stays in the composer and shows the reason', async () =
   await waitFor(() => expect(calls('submit')).toHaveLength(1))
   expect(composer).toHaveProperty('value', 'hello')
   expect(screen.getByRole('status').textContent).not.toBe('')
+})
+
+test('a panel closes open popups, holds the focus and gives it back', async () => {
+  const user = userEvent.setup()
+  const opener = screen.getByRole('button', { name: 'Overlay actions' })
+  await user.click(opener)
+  await user.click(screen.getByRole('menuitem', { name: 'Settings' }))
+  const panel = screen.getByRole('dialog', { name: 'Settings' })
+  expect(document.activeElement).toBe(panel)
+  await user.tab({ shift: true })
+  expect(document.activeElement?.textContent).toBe('CLOSE')
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close settings' }))
+  await user.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(opener))
+
+  await user.click(opener)
+  await act(async () => fake.set('window', { panel: 'account' }))
+  expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('relay text never becomes markup', async () => {

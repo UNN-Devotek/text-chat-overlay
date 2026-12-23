@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Backend } from '../ipc/backend'
 import { state } from '../ipc/fixtures'
 import { createStore } from '../ipc/store'
-import type { Draft, Submission, Update, View } from '../ipc/types'
+import type { Draft, Submission, Submit, Update, View } from '../ipc/types'
 import { createDrafts } from './drafts'
 
 const view: View = { kind: 'channel', id: 1 }
@@ -12,27 +12,37 @@ const draft = (text: string): Draft =>
 async function setup() {
   const sent: string[] = []
   const waiting: (() => void)[] = []
+  const submitted: Submit[] = []
+  let answerWith: (text: string) => Draft = draft
   let outcome: () => Submission = () => 'written'
   let emit: (update: Update) => void = () => {}
   const backend = {
-    async call(command: string, input: { text: string }) {
-      if (command === 'submit') return outcome()
+    async call(command: string, input: Submit) {
+      if (command === 'submit') {
+        submitted.push(input)
+        return outcome()
+      }
       sent.push(input.text)
       await new Promise<void>(resolve => waiting.push(resolve))
-      return draft(input.text)
+      return answerWith(input.text)
     },
     async subscribe(listener: (update: Update) => void) {
       emit = listener
-      emit({ accountGeneration: '1', kind: 'snapshot', state, rows: [], drafts: [] })
+      signIn('1')
     },
   } as unknown as Backend
+  const signIn = (accountGeneration: string) =>
+    emit({ accountGeneration, kind: 'snapshot', state, rows: [], drafts: [] })
   const store = createStore(backend)
   await store.start()
   const drafts = createDrafts(store)
   drafts.observe()
   const settle = () => new Promise(resolve => setTimeout(resolve))
   return {
-    drafts, sent, settle,
+    drafts, sent, submitted, settle, signIn,
+    replyTo: (peer: string) => {
+      answerWith = text => ({ ...draft(text), route: { kind: 'message', channel: 8, peer } })
+    },
     answer: async () => { waiting.shift()?.(); await settle() },
     receive: (text: string) => emit({ accountGeneration: '1', kind: 'draft', value: draft(text) }),
     submitWith: (next: () => Submission) => { outcome = next },
@@ -71,7 +81,7 @@ test('text typed during a submission stays, and a failure keeps everything', asy
   drafts.edit(view, 'hello next')
   await settle()
   await answer()
-  expect((await first)?.result).toBe('written')
+  expect(await first).toBe('written')
   expect(text()).toBe(' next')
 
   await answer()
@@ -81,4 +91,38 @@ test('text typed during a submission stays, and a failure keeps everything', asy
   await answer()
   await second
   expect(text()).toBe(' next')
+})
+
+test('work of the previous account never reaches Rust as work of the next one', async () => {
+  const { drafts, sent, submitted, settle, answer, signIn, text } = await setup()
+  drafts.edit(view, 'old account')
+  const queued = expect(drafts.submit(view)).rejects.toMatchObject({ code: 'stale' })
+  await settle()
+  signIn('2')
+  await answer()
+  await queued
+  expect(sent).toEqual(['old account'])
+  expect(submitted).toEqual([])
+  expect(text()).toBeUndefined()
+})
+
+test('a reply goes only to the recipient that the composer showed', async () => {
+  const { drafts, submitted, settle, answer, replyTo, text } = await setup()
+  replyTo('Player B')
+  drafts.edit(view, '/re hi')
+  await settle()
+  await answer()
+  replyTo('Player C')
+  const changed = expect(drafts.submit(view)).rejects.toMatchObject({ code: 'wrongTarget' })
+  await settle()
+  await answer()
+  await changed
+  expect(submitted).toEqual([])
+  expect(text()).toBe('/re hi')
+
+  const second = drafts.submit(view)
+  await settle()
+  await answer()
+  expect(await second).toBe('written')
+  expect(submitted).toMatchObject([{ route: { peer: 'Player C' } }])
 })

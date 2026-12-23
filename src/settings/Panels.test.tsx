@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import { fireEvent } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { Backend } from '../ipc/backend'
@@ -244,5 +245,62 @@ describe('Panels', () => {
     })
     const finishCall = ready.calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
     expect(finishCall).toBeDefined()
+  })
+
+  test('the native capture ends after a conflict, when another button starts and when the tab closes', async () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+    }, (command, input) => {
+      if (command === 'binding' && (input as Commands['binding'][0]).kind === 'commit') {
+        throw { code: 'conflict', owner: 'toggle' } satisfies Fault
+      }
+      return null as never
+    })
+    const press = (label: string) => act(async () => {
+      host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!.click()
+    })
+    const kinds = () => calls.splice(0).map(c => (c.input as { kind: string }).kind)
+    clickButton(host, 'Keybinds')
+
+    await press('Open chat input')
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+    })
+    expect(kinds()).toEqual(['begin', 'commit', 'cancel'])
+
+    await press('Open chat input')
+    await press('Open settings')
+    expect(host.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1)
+    expect(kinds()).toEqual(['begin', 'cancel', 'begin'])
+
+    await act(async () => {
+      clickButton(host, 'Identity')
+    })
+    expect(kinds()).toEqual(['cancel'])
+  })
+
+  test('a rejected edit restores the accepted appearance and keeps the panel open', async () => {
+    let reject: () => void = () => {}
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.preferences.appearance.windowOpacity = 0.9
+    }, command => command === 'preferences'
+      ? new Promise<never>((_, fail) => { reject = () => fail({ code: 'storage', owner: null } satisfies Fault) })
+      : null as never)
+    const alpha = () => document.documentElement.style.getPropertyValue('--tco-chrome-alpha')
+    clickButton(host, 'Appearance')
+    act(() => {
+      fireEvent.change(host.querySelector('input[type="range"]')!, { target: { value: '0.2' } })
+    })
+    expect(alpha()).toBe('0.2')
+
+    await act(async () => {
+      clickButton(host, 'CLOSE')
+    })
+    expect(calls.map(c => c.command)).toEqual(['preferences'])
+    await act(async () => reject())
+    expect(alpha()).toBe('0.9')
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Could not save changes.')
+    expect(calls.map(c => c.command)).toEqual(['preferences'])
   })
 })

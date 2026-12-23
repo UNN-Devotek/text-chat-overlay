@@ -6,7 +6,9 @@ import { plainText } from './text'
 export type MenuTarget = { row: Row, x: number, y: number }
 type Props = {
   target: MenuTarget, onClose: () => void
-  onReply: (name: string) => void, onWhisper: (peer: string) => void, onIgnore: (sender: string) => void
+  /** Null where the view has no composer. */
+  onReply: ((name: string) => void) | null
+  onWhisper: (peer: string) => void, onIgnore: (sender: string) => void
 }
 
 export function MessageMenu({ target: { row, x, y }, onClose, onReply, onWhisper, onIgnore }: Props) {
@@ -18,7 +20,7 @@ export function MessageMenu({ target: { row, x, y }, onClose, onReply, onWhisper
   return (
     <Menu key={row.key} at={{ x, y }} label="Message" onClose={onClose} items={[
       ...(player ? [
-        { label: 'Reply', run: () => onReply(sender) },
+        ...(onReply ? [{ label: 'Reply', run: () => onReply(sender) }] : []),
         { label: 'Message', run: () => onWhisper(sender) },
       ] : []),
       copyItem('Copy Message', plainText(row)),

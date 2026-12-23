@@ -64,7 +64,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const channel = target?.channel ?? home
   const redirected = target !== null && text !== '' && channel !== home
   const limit = entry?.route?.limit ?? Infinity
-  const used = redirected ? entry!.route!.used : [...text].length
+  const used = entry?.route?.text === text ? entry.route.used : [...text].length
   const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel
   const blocked = blockedReason(attempted, { window: running, bridge })
 
@@ -106,16 +106,9 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
     setSuggestion(null)
   }
   async function submit() {
-    if (used > limit) return report({ code: 'tooLong' })
     try {
-      const sent = await drafts.submit(view)
-      if (!sent) return
-      onResult(sent.result)
-      const { result, draft: { route } } = sent
-      const whisper = route.kind === 'message' && route.channel === 8
-      if ((result === 'written' || result === 'queued') && !whisper) {
-        await store.call('surface', { kind: 'returnFocus' })
-      }
+      const result = await drafts.submit(view)
+      if (result) onResult(result)
     } catch (fault) {
       report(fault)
     }

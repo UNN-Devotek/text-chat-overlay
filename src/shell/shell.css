@@ -70,8 +70,8 @@ body {
 /* Header */
 .header-controls {
   display: flex;
+  flex: none;
   align-items: center;
-  min-width: 0;
   color: var(--accent);
   font-size: 10px;
   white-space: nowrap;

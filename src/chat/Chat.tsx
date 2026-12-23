@@ -29,7 +29,8 @@ function JumpToMention({ view, navigate }: { view: View, navigate: Navigate }) {
     if (!mentions.length) return null
     const shown = new Set(rowsOf(rows, view, layout, revealed).map(({ key }) => key))
     const elsewhere = mentions.filter(key => !shown.has(key))
-    return jumpTarget(mentionCounts(rows, elsewhere), visibleTabs(layout, revealed))
+    const visible = rows.filter(({ channel }) => !layout.hidden.includes(channel))
+    return jumpTarget(mentionCounts(visible, elsewhere), visibleTabs(layout, revealed))
   }, [mentions, revealed, rows, view, layout])
   if (!target) return null
   return <button type="button" className="jump button" onClick={() => navigate.jump(target)}>Jump to mention</button>
@@ -45,6 +46,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
   const composer = useRef<ComposerHandle>(null)
   const [menu, setMenu] = useState<MenuTarget | null>(null)
   const [help, setHelp] = useState<'help' | 'keybinds' | null>(null)
+  const readOnly = view.kind === 'combined'
   const [center, setCenter] = useState<Id | null>(null)
 
   useEffect(() => drafts.observe(), [drafts])
@@ -53,10 +55,10 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
 
   const actions = useMemo<RowActions>(() => ({
     openChannel: id => navigate.select(id === 8 ? { kind: 'inbox' } : channelView(id)),
-    mention: name => composer.current?.mention(name),
+    mention: readOnly ? null : name => composer.current?.mention(name),
     openLink: (key, span) => void store.call('open_link', { kind: 'chat', key, span }).catch(report),
     menu: (row, x, y) => setMenu({ row, x, y }),
-  }), [navigate, store, report])
+  }), [navigate, store, report, readOnly])
 
   const whisper = (peer: string) => {
     navigate.select({ kind: 'whisper', peer })
@@ -85,13 +87,13 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
           {(view.kind === 'channel' || view.kind === 'whisper') && (
             <Composer ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />
           )}
-          {view.kind === 'combined' && <p className="read-only">Combined feed. Choose a channel to send.</p>}
+          {readOnly && <p className="read-only">Combined feed. Choose a channel to send.</p>}
         </div>
         {hints}
       </div>
       {menu && (
         <MessageMenu target={menu} onClose={() => setMenu(null)} onWhisper={whisper} onIgnore={navigate.ignore}
-          onReply={name => composer.current?.reply(name)} />
+          onReply={readOnly ? null : name => composer.current?.reply(name)} />
       )}
       {help && <LocalHelp topic={help} onClose={() => setHelp(null)} />}
     </DraftsContext>

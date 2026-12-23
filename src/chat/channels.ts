@@ -7,7 +7,7 @@ export const CLAN = 5
 const GLOBAL = 1
 const ALERT = 2
 /** The relay needs the server bridge for these channels. */
-const BRIDGED = [0, 4, 7]
+export const BRIDGED = [0, 4, 7]
 const DEFAULT_ORDER = [GLOBAL, 3, 6, ...BRIDGED]
 const GROUP = 'game'
 const COLORS: Record<number, string> = { 1: '#C8A840', 3: '#4A9FE0', 6: '#50C878' }
@@ -79,7 +79,8 @@ export function rowsOf(rows: Row[], view: View, layout: LayoutEdit, revealed: nu
   if (view.kind === 'inbox') return []
   if (view.kind === 'whisper') return rows.filter(row => row.channel === 8 && row.peer === view.peer)
   if (view.kind === 'channel' && view.id !== GLOBAL) return rows.filter(row => row.channel === view.id)
-  const shown = new Set<number>([...visibleTabs(layout, revealed), CLAN, ALERT])
+  const shown = new Set<number>([...visibleTabs(layout, revealed), ALERT])
+  if (!layout.hidden.includes(CLAN)) shown.add(CLAN)
   if (view.kind === 'channel') shown.add(GLOBAL)
   return rows.filter(row => shown.has(row.channel))
 }
