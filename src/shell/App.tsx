@@ -31,6 +31,23 @@ function useEscape() {
   }, [store])
 }
 
+/** WebKitGTK binds no keys to the edit history. */
+function useHistoryKeys() {
+  const platform = useProjection(({ state }) => state.build.platform)
+  useEffect(() => {
+    if (platform !== 'linux') return
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !event.ctrlKey || event.altKey || event.metaKey) return
+      const key = event.key.toLowerCase()
+      if (!['y', 'z'].includes(key) || !isEditable(document.activeElement)) return
+      event.preventDefault()
+      document.execCommand(key === 'y' || event.shiftKey ? 'redo' : 'undo')
+    }
+    addEventListener('keydown', keyDown)
+    return () => removeEventListener('keydown', keyDown)
+  }, [platform])
+}
+
 const keepNativeMenu = (event: MouseEvent) => {
   if (!isEditable(event.target as Element)) event.preventDefault()
 }
@@ -54,6 +71,7 @@ export function App() {
   useClickThroughNotice(notify)
   useComposerFocus()
   useEscape()
+  useHistoryKeys()
   const collapse = useCollapse(surface)
   useIdle(surface, collapse)
   useEffect(() => surface.observe(), [surface])
