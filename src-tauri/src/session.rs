@@ -15,6 +15,8 @@ use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
+/// A connection that ends earlier counts as a failure in the retry delay.
+const STABLE: Duration = Duration::from_secs(60);
 
 pub enum Event {
     /// Increment generation on selection changes and sign-out. Supply the effective in-memory credential.
@@ -29,6 +31,8 @@ pub enum Event {
     Exchange(Option<Exchange>),
     Shutdown,
     Retry,
+    /// After system sleep. An old socket can look open for minutes.
+    Resumed,
     /// Random samples are independent uniform 32-bit integers.
     Tick {
         random: u32,
@@ -96,6 +100,7 @@ pub struct Session {
     deadline: Option<Duration>,
     retry_after: Duration,
     failures: u8,
+    connected_at: Option<Duration>,
     slow_at: Option<Duration>,
     connected_once: bool,
 }
@@ -125,6 +130,7 @@ impl Default for Session {
             deadline: None,
             retry_after: Duration::ZERO,
             failures: 0,
+            connected_at: None,
             slow_at: None,
             connected_once: false,
         }
@@ -210,6 +216,7 @@ impl Session {
             Event::Exchange(exchange) => {
                 if exchange.is_some() || self.sign_in.is_some() {
                     self.stop(&mut effects);
+                    self.permanent = None;
                 }
                 self.sign_in = exchange.map(SignIn::Waiting);
             }
@@ -222,6 +229,11 @@ impl Session {
                 self.cursor = None;
             }
             Event::Retry => self.permanent = None,
+            Event::Resumed => {
+                if self.sign_in.is_none() {
+                    self.stop(&mut effects);
+                }
+            }
             Event::Socket { output, random } => {
                 if output.generation != self.generation || !self.active {
                     return effects;

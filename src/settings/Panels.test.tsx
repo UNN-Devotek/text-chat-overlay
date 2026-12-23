@@ -196,6 +196,7 @@ describe('Panels', () => {
     const r3 = renderPanels(s => {
       s.window.panel = 'account'
       s.account.status = 'expired'
+      s.account.canSignIn = false
       s.account.refreshUnsaved = true
       s.account.choices = [
         { account: { source: 'mod', id: '100' }, expiryMs: null, available: true },
@@ -203,6 +204,7 @@ describe('Panels', () => {
       ]
     })
     expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
+    expect(r3.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
     expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
     // Numeric ordering: ID 20 appears before ID 100, and unavailable choice is disabled
     const text = r3.host.textContent ?? ''

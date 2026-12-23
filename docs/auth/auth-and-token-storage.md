@@ -119,7 +119,7 @@ Rust must bind each socket, pending write and callback to the installation, sele
 | invalid | “Sign-in rejected. Sign in again.” | On `authError` code `invalid`, stop using the token. |
 | signedOut | “Signed out of the overlay. Sign in to reconnect.” | Select no account automatically, also after a restart, until the player signs in or chooses an account. |
 
-A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” For an expired or rejected account of the mod, a renewal by the in-game mod also restores the session.
+A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” For an expired or rejected account of the mod, a renewal by the in-game mod also restores the session. A build without a sign-in page tells the player to sign in with the in-game mod.
 
 `session` owns connection states. Show “Signing in as {id}…” while authenticating and “Connected as {id}.” after `connected`. Enable chat only after `connected`.
 
