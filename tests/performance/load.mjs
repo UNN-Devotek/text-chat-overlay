@@ -50,6 +50,7 @@ try {
   }
   let sequence = phase === 'busy' ? 120 : 0
   const expected = new Set()
+  if (target !== 'export') console.log('READY', phase)
   const start = performance.now()
   for (let second = 0; second < seconds; second++) {
     const burst = phase === 'busy' && second === 30
