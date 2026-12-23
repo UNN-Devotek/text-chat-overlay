@@ -58,6 +58,7 @@ impl Client {
 }
 #[derive(Default)]
 pub struct Hub {
+    pub early_frames: bool,
     pub auth: Auth,
     pub attempts: Rate,
     pub next: u64,

@@ -4,6 +4,7 @@ use crate::{
     chat::{Client, Output},
 };
 use axum::extract::ws::WebSocket;
+use futures_util::SinkExt;
 use serde_json::{Value, json};
 use tokio::{
     sync::mpsc,
@@ -28,6 +29,10 @@ async fn authenticate(
         match frame {
             Message::Text(text) => break serde_json::from_str(&text).map_err(|_| "invalid")?,
             Message::Ping(_) | Message::Pong(_) => continue,
+            Message::Close(_) => {
+                let _flush = timeout(Duration::from_secs(2), ws.flush()).await;
+                return Err("closed");
+            }
             _ => return Err("invalid"),
         }
     };
@@ -44,9 +49,16 @@ async fn authenticate(
     if v["type"] == "signIn" {
         client.send(json!({"type":"signedIn","token":t.token,"id":t.id,"expires_at":t.expires_at}))
     }
+    let early = std::mem::take(&mut hub.early_frames);
+    if early {
+        client.send(json!({"type":"config"}));
+        client.renew(&s.config);
+    }
     let rows = hub.playback(&client.name, v["lastMsgGot"].as_i64());
     client.send(json!({"type":"connected","oldMsgs":rows}));
-    client.send(json!({"type":"config"}));
+    if !early {
+        client.send(json!({"type":"config"}));
+    }
     hub.clients.insert(id, client);
     hub.matches.clear(id);
     hub.refresh(s.config.simulate_peers);
@@ -60,7 +72,14 @@ pub async fn run(mut ws: WebSocket, s: Shared, id: u64) {
         _ = stop.changed() => return,
         result = timeout(Duration::from_secs(15), authenticate(&mut ws, &s, id, tx)) => result
     };
-    if let Err(code) = result.unwrap_or(Err("invalid")) {
+    let Ok(auth) = result else {
+        write(&mut ws, Message::Close(None)).await;
+        return;
+    };
+    if let Err(code) = auth {
+        if code == "closed" {
+            return;
+        }
         write(
             &mut ws,
             Message::Text(json!({"type":"authError","code":code}).to_string().into()),
@@ -99,7 +118,10 @@ pub async fn run(mut ws: WebSocket, s: Shared, id: u64) {
                 let Some(Ok(frame)) = incoming else { break };
                 let _observed = s.frames.send((id, frame.clone()));
                 match frame {
-                    Message::Close(_) => break,
+                    Message::Close(_) => {
+                        let _flush = timeout(Duration::from_secs(2), ws.flush()).await;
+                        break;
+                    }
                     Message::Text(text) if rate.allow(cfg.rate_per_10s) => {
                         if let Ok(v) = serde_json::from_str(&text) {
                             s.hub.lock().await.handle(id, v, cfg);

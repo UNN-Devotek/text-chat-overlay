@@ -17,8 +17,21 @@ fn config() -> Config {
 async fn start() -> MockRelay {
     MockRelay::start(config()).await.unwrap()
 }
+fn request(relay: &MockRelay) -> axum::http::Request<()> {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let mut request = format!("ws://{}/", relay.addr)
+        .into_client_request()
+        .unwrap();
+    request
+        .headers_mut()
+        .insert("x-textchat-mod-version", "1.0".parse().unwrap());
+    request
+        .headers_mut()
+        .insert("user-agent", "Test overlay".parse().unwrap());
+    request
+}
 async fn socket(r: &MockRelay) -> Ws {
-    connect_async(format!("ws://{}/", r.addr)).await.unwrap().0
+    connect_async(request(r)).await.unwrap().0
 }
 async fn send(w: &mut Ws, v: Value) {
     w.send(Message::Text(v.to_string().into())).await.unwrap()
@@ -373,7 +386,7 @@ async fn controls_and_rate_limit() {
     r.fail_handshakes(1, axum::http::StatusCode::TOO_MANY_REQUESTS, 7)
         .await;
     let Err(tokio_tungstenite::tungstenite::Error::Http(response)) =
-        connect_async(format!("ws://{}/", r.addr)).await
+        connect_async(request(&r)).await
     else {
         panic!("expected rejection")
     };
@@ -447,4 +460,47 @@ async fn local_tls_trusts_test_ca_for_both_loopback_names() {
         io.read_to_string(&mut response).await.unwrap();
         assert!(response.ends_with("\r\n\r\nok"));
     }
+}
+
+#[tokio::test]
+async fn upgrade_requires_application_headers() {
+    let relay = start().await;
+    for header in ["user-agent", "x-textchat-mod-version"] {
+        for empty in [true, false] {
+            let mut req = request(&relay);
+            req.headers_mut().remove(header);
+            if empty {
+                req.headers_mut().insert(header, "".parse().unwrap());
+            }
+            let Err(tokio_tungstenite::tungstenite::Error::Http(response)) =
+                connect_async(req).await
+            else {
+                panic!("expected rejection")
+            };
+            assert_eq!(response.status(), 400);
+        }
+    }
+}
+#[tokio::test]
+async fn early_frames_and_close_handshake() {
+    let relay = start().await;
+    relay.early_config_and_renewal().await;
+    let mut ws = login(&relay, &relay.mint("A", false), Value::Null).await;
+    for kind in ["config", "newAuthToken", "connected"] {
+        assert_eq!(recv(&mut ws).await["type"], kind)
+    }
+    ws.close(None).await.unwrap();
+    assert!(matches!(ws.next().await, Some(Ok(Message::Close(_)))));
+}
+#[tokio::test]
+async fn timeout_closes_without_rejecting_credentials() {
+    let relay = start().await;
+    let mut ws = socket(&relay).await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(16)).await;
+    tokio::time::resume();
+    assert!(matches!(
+        timeout(Duration::from_secs(2), ws.next()).await.unwrap(),
+        Some(Ok(Message::Close(_)))
+    ));
 }

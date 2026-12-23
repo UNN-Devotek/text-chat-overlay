@@ -143,6 +143,9 @@ impl MockRelay {
     pub async fn fail_handshakes(&self, n: usize, status: StatusCode, retry_after: u64) {
         self.server.hub.lock().await.failure = Some((n, status, retry_after))
     }
+    pub async fn early_config_and_renewal(&self) {
+        self.server.hub.lock().await.early_frames = true;
+    }
     pub async fn push(&self, connection: u64, frame: Message) -> bool {
         self.server.hub.lock().await.push(connection, frame)
     }
@@ -162,7 +165,19 @@ async fn serve<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(io: T, app: R
         .with_upgrades()
         .await;
 }
-async fn upgrade(State(s): State<Shared>, ws: WebSocketUpgrade) -> Response {
+async fn upgrade(
+    State(s): State<Shared>,
+    headers: axum::http::HeaderMap,
+    ws: WebSocketUpgrade,
+) -> Response {
+    for name in ["x-textchat-mod-version", "user-agent"] {
+        if headers
+            .get(name)
+            .is_none_or(|value| value.as_bytes().trim_ascii().is_empty())
+        {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+    }
     let mut hub = s.hub.lock().await;
     if let Some((n, status, retry)) = &mut hub.failure
         && *n > 0

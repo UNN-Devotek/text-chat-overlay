@@ -10,12 +10,13 @@ Anyone with the shared access code can sign in under a chosen name.
 
 Set both required variables in the process environment. From the repository root run
 `cargo run --locked --manifest-path tests/relay/Cargo.toml` with Rust 1.100.1.
-The WebSocket path is `/`. A healthy server answers `GET /healthz` with HTTP 200 and `ok`.
+The WebSocket path is `/`. Both `x-textchat-mod-version` and `user-agent` must be nonempty. A healthy server answers `GET /healthz` with HTTP 200 and `ok`.
 
 For integration tests, pass a `Config` with port zero to `MockRelay::start` and use
 `addr` for the assigned endpoint. Subscribe with `observe` before connecting.
 Frames include credentials and must stay out of logs. Use the connection ID from
-the subscription with `push` after authentication. Drop the handle to stop or
+the subscription with `push` after authentication. Call `early_config_and_renewal` to send
+`config` and `newAuthToken` before the next successful `connected`. Drop the handle to stop or
 await `shutdown` to wait for the listener to close.
 
 Build with `docker build -t mock-relay tests/relay`. The non-root container listens on
