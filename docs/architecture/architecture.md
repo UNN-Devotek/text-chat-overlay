@@ -284,6 +284,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [base64 0.23.1](https://docs.rs/crate/base64/0.23.1) | URL-safe encoding of the PKCE values |
 | [secrecy 0.10.3](https://docs.rs/crate/secrecy/0.10.3) | SecretString for selected and rejected secrets |
 | [html5ever 0.40.1](https://docs.rs/crate/html5ever/0.40.1) | Inert HTML tokenization and character reference decoding |
+| [url 2.5.9](https://docs.rs/crate/url/2.5.9) | Link validation. Tauri uses the same version. |
 | [windows 0.62.2](https://docs.rs/crate/windows/0.62.2) | Windows process, focus, stacking, pointer, file and credential encryption APIs. Tauri, Tao and Wry use the same release series. |
 | [gtk 0.19.0](https://docs.rs/crate/gtk/0.19.0) | GTK 3, GDK input shaping and window class on the UI thread, D-Bus calls to KWin |
 | [gdkx11 0.19.0](https://docs.rs/crate/gdkx11/0.19.0) | Resolve the GTK top-level XID |
@@ -291,7 +292,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [webkit2gtk 3.1.0](https://docs.rs/crate/webkit2gtk/3.1.0) | Transparent webview events, renderer recovery and the Linux editing menu |
 | [webview2-com 0.39.1](https://docs.rs/crate/webview2-com/0.39.1) | Renderer recovery and the Windows editing menu |
 
-Use standard file, process, collection and time primitives where sufficient. Use Tauri's URL type, path resolver, runtime and tray. Omit a second runtime, HTTP client, store, keyring, updater, process inventory library, generic shell plugin and JS filesystem access. Use direct platform bindings only for operations missing from Tauri.
+Use standard file, process, collection and time primitives where sufficient. Use Tauri's path resolver, runtime and tray. Omit a second runtime, HTTP client, store, keyring, updater, process inventory library, generic shell plugin and JS filesystem access. Use direct platform bindings only for operations missing from Tauri.
 
 ## Failure, exit and restart
 
