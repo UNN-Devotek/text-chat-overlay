@@ -9,7 +9,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   windows:
-    if: false
     runs-on: windows-latest
     timeout-minutes: 45
     env:

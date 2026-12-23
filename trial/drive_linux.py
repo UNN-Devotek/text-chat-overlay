@@ -41,7 +41,7 @@ def shot(label):
         Image.frombuffer("RGBA", (int(meta["width"]), int(meta["height"])), b"".join(chunks), "raw", "BGRA", int(meta["stride"]), 1).convert("RGB").save(path)
     except Exception as e: say("no screenshot:", type(e).__name__, str(e)[:200])
 sys.path.insert(0, "/tmp/proto")
-CODES = {"Escape": 1, "Return": 28, "space": 57, "Home": 102, "Insert": 110, "Delete": 111,
+CODES = {"slash": 53, "Escape": 1, "Return": 28, "space": 57, "Home": 102, "Insert": 110, "Delete": 111,
          **{c: 16 + i for i, c in enumerate("qwertyuiop")}, **{c: 30 + i for i, c in enumerate("asdfghjkl")}, **{c: 44 + i for i, c in enumerate("zxcvbnm")}}
 class Input:
     """Input at the compositor, like a real keyboard and mouse."""
@@ -57,7 +57,7 @@ class Input:
 def key(k, pause=1.0, hold=0.1):
     say("press", k, hold); inp.key(k, True); time.sleep(hold); inp.key(k, False); time.sleep(pause)
 def type_text(t):
-    for c in t: key_quiet({" ": "space"}.get(c, c))
+    for c in t: key_quiet({" ": "space", "/": "slash"}.get(c, c))
 def key_quiet(k): inp.key(k, True); time.sleep(0.03); inp.key(k, False); time.sleep(0.03)
 def move(x, y, pause=0.6):
     inp.motion(x - 8, y - 8); time.sleep(0.05); inp.motion(x, y); time.sleep(pause); say("pointer", (x, y), run("xdotool", "getmouselocation"))
@@ -97,7 +97,7 @@ token_file = GAME / "Data/modsdata/textchat-dev.json"; token_file.parent.mkdir(p
 number, token, expiry = mint("TrialDweller", 200)
 token_file.write_text(json.dumps({"tokens": {str(number): {"token": token, "expiresAt": expiry, "note": "kept"}, "7": {"token": "other", "expiresAt": 5}}, "other": [1, 2]}))
 PROFILE.mkdir(parents=True, exist_ok=True)
-(PROFILE / "settings.json").write_text(json.dumps({"schemaVersion": 1, "setup": {"gameDirectory": str(GAME), "activeAccount": {"source": "mod", "id": str(number)}, "onboarded": True, "signedOut": False}, **({"window": {"fadeWhenIdle": True, "autoHideMode": "subtabs", "idleCollapseSeconds": 5}} if os.environ.get("TRIAL_PART") == "collapse" else {})}))
+(PROFILE / "settings.json").write_text(json.dumps({"schemaVersion": 1, "setup": {"gameDirectory": str(GAME), "activeAccount": {"source": "mod", "id": str(number)}, "onboarded": True, "signedOut": False}, **({"window": {"fadeWhenIdle": True, "autoHideMode": "subtabs", "idleCollapseSeconds": 5}, "appearance": {"themeId": "vault-tec-green", "fontId": "mono"}} if os.environ.get("TRIAL_PART") == "collapse" else {})}))
 exe = ROOT / "src-tauri/target/debug/text-chat-overlay"
 overlay = subprocess.Popen([exe], stderr=open(OUT / "stderr.log", "w")); wait_log("page ready"); time.sleep(1)
 state("started without a game"); shot("no-game")
@@ -149,6 +149,8 @@ rounds("pointer in the corner")
 L, T, R, B = corner(); move((L + R) // 2, (T + B) // 2); rounds("pointer over the overlay")
 key("Insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); expect("Enter", GAMEWIN, True); shot("sent"); game_log("everything so far")
 key("w"); game_log("w after sending")
+key("Home", 1.5); expect("Home opens Settings", OVERLAY, True); shot("settings"); key("Home", 1.5); expect("Home closes Settings", None, True); shot("settings-closed")
+key("Insert"); type_text("/mock whisper hello there"); key("Return", 2); key("Insert"); type_text("/mock flood 6"); key("Return", 2); shot("rows"); key("Escape")
 W, H = map(int, run("xdotool", "getdisplaygeometry").split()); out = (W - 200, H - 200)
 click(*out); game_log("click in the game"); click((L + R) // 2, (T + B) // 2); game_log("click on the overlay")
 say("## drag"); key("Insert"); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); moved("drag", (L, T, R, B), (100, 60, 100, 60)); state("dragged"); shot("dragged")
