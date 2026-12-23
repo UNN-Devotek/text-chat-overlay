@@ -118,7 +118,8 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
     }
   }
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return
+    // WebKit ends the composition before the key that ended it, and marks that key with 229.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     const { key } = event
     if (suggestion) {
       const count = suggestion.choices.length

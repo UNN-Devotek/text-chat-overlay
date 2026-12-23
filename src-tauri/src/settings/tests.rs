@@ -191,6 +191,7 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
         },
     );
     s.handle(now(0), Event::Recent("\u{1f600}".into()));
+    s.handle(now(0), Event::Recent("\u{24c2}\u{fe0f}".into()));
     s.handle(now(0), account(2));
     assert_eq!(s.projection(vec![]).layout, Some(Layout::default()));
     s.handle(now(0), account(1));
@@ -217,7 +218,7 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
     assert_eq!(s.settings().shortcuts, Shortcuts::default());
     let l = s.projection(vec![]).layout.unwrap();
     assert!(l.ignored_senders.contains("peer"));
-    assert_eq!(l.recent_emoji.len(), 1);
+    assert_eq!(l.recent_emoji.len(), 2);
 }
 
 #[test]
