@@ -155,7 +155,16 @@ key(0x22); state("PageDown"); shot("next-channel")
 key(0x2D); key(0x1B); state("Insert then Escape")
 key(0x2E, 1.5); state("Delete hides"); shot("hidden"); key(0x2E, 1.5); state("Delete shows"); shot("shown-again")
 key(0x2D); L, T, R, B = rect(overlay_window()); drag((L + 330, T + 12), (L + 430, T + 72)); state("dragged"); shot("dragged")
-L, T, R, B = rect(overlay_window()); move(L + 330, T + 12); u.mouse_event(2, 0, 0, 0, 0); u.mouse_event(4, 0, 0, 0, 0); time.sleep(1); drag((L + 330, T + 12), (L + 300, T + 32)); moved = rect(overlay_window()); say("a drag after a short tap moves the window:", (moved[0] - L, moved[1] - T) == (-30, 20), moved, (L, T, R, B))
+step = 30
+for hold in (0, 0.02, 0.05, 0.1, 0.15, 0.25, 0.4, 0.7):
+    L, T, R, B = rect(overlay_window()); move(L + 330, T + 12); u.mouse_event(2, 0, 0, 0, 0); time.sleep(hold); u.mouse_event(4, 0, 0, 0, 0); time.sleep(1)
+    drag((L + 330, T + 12), (L + 330 + step, T + 32 if step > 0 else T - 8)); moved = rect(overlay_window())
+    say(f"a drag after a still click of {hold} s moves the window:", moved[0] - L == step, moved, (L, T, R, B)); step = -step
+for hold in (0, 0.05, 0.15, 0.4):
+    L, T, R, B = rect(overlay_window()); double_click(L + 330, T + 12); big = rect(overlay_window())
+    move(big[0] + 330, big[1] + 20); u.mouse_event(2, 0, 0, 0, 0); time.sleep(hold); u.mouse_event(4, 0, 0, 0, 0); time.sleep(1); still = rect(overlay_window())
+    drag((big[0] + 330, big[1] + 20), (big[0] + 430, big[1] + 90)); moved = rect(overlay_window())
+    say(f"maximized, still click of {hold} s: stays", still == big, "a drag then restores", moved[2] - moved[0] == R - L, moved, big)
 L, T, R, B = rect(overlay_window()); drag((R - 2, B - 2), (R + 60, B + 40)); state("resized"); shot("resized"); L, T, R, B = rect(overlay_window()); click(R - 34, T + 12, 2); state("collapsed with the button"); shot("collapsed"); key(0x2D, 1.5); state("Insert expands"); key(0x1B); state("Escape after resize")
 note = subprocess.Popen(["notepad.exe"]); time.sleep(4); state("another app in front"); shot("other-app"); game_log("another app")
 key(0x2D); state("Insert in another app"); subprocess.run(["taskkill", "/F", "/IM", "notepad.exe"], capture_output=True)
