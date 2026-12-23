@@ -265,6 +265,9 @@ impl Chat {
             return;
         };
         if pending.queued {
+            if result == Err(Code::Busy) {
+                return;
+            }
             self.outbox.stopped = result.is_err();
             if result == Err(Code::Unwritten) {
                 return;

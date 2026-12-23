@@ -38,10 +38,10 @@ impl Link {
     }
 
     fn write(&mut self, frame: ClientFrame, operation: Option<Id>) -> Result<(), Code> {
-        let connection = self.connection.as_ref().ok_or(Code::Disconnected)?;
+        let connection = self.connection.as_ref().ok_or(Code::Unwritten)?;
         connection.write(frame).map_err(|failure| match failure {
             Failure::Overload => Code::Busy,
-            _ => Code::Disconnected,
+            _ => Code::Unwritten,
         })?;
         self.writes.push_back(operation);
         Ok(())

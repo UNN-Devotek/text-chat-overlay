@@ -189,6 +189,7 @@ describe('Panels', () => {
       s.account.canSignIn = false
     })
     expect(r2.host.textContent).toContain('Can’t read the Text Chat file.')
+    expect(r2.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
     expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Sign in')).toBe(false)
     expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
 
@@ -228,7 +229,8 @@ describe('Panels', () => {
       s.account.signInFailed = true
       s.account.choices = [{ account: { source: 'mod', id: '100' }, expiryMs: null, available: true }]
     })
-    expect(r5.host.textContent).toContain('Signed out of the overlay. Sign in to reconnect.')
+    expect(r5.host.textContent).toContain('Signed out of the overlay.')
+    expect(r5.host.textContent).not.toContain('Sign in to reconnect.')
     expect(r5.host.textContent).toContain('Choose an account below.')
     expect(r5.host.textContent).not.toContain('connects by itself')
     expect(r5.host.textContent).toContain('Sign-in failed. Try again.')
