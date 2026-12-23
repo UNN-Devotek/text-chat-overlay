@@ -1,30 +1,31 @@
-use std::time::Duration;
+use std::cell::OnceCell;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use gtk::gio::{self, DBusCallFlags, DBusConnection, prelude::*};
 use gtk::glib::{self, Variant};
 
 use crate::platform::WindowError;
 
+/// Connects at the first call.
 #[derive(Clone)]
-pub struct Bus(DBusConnection);
+pub struct Bus(OnceCell<DBusConnection>);
 
 impl Bus {
-    pub fn session() -> Result<Self, WindowError> {
-        let connection = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE)
-            .map_err(|_| WindowError::Unsupported)?;
-        connection.set_exit_on_close(false);
-        Ok(Self(connection))
+    pub fn session() -> Self {
+        Self(OnceCell::new())
     }
 
     /// The unique name of a running service. Never starts it.
-    pub fn owner(&self, service: &str, limit: Duration) -> Result<String, WindowError> {
+    pub fn owner(&self, service: &str, deadline: Instant) -> Result<String, WindowError> {
         let object = Object {
             owner: "org.freedesktop.DBus",
             path: "/org/freedesktop/DBus",
             interface: "org.freedesktop.DBus",
         };
         let arguments = Some((service,).to_variant());
-        let (owner,) = self.call(object, "GetNameOwner", arguments, limit)?;
+        let (owner,) = self.call(object, "GetNameOwner", arguments, deadline)?;
         Ok(owner)
     }
 
@@ -33,10 +34,10 @@ impl Bus {
         object: Object,
         method: &str,
         arguments: Option<Variant>,
-        limit: Duration,
+        deadline: Instant,
     ) -> Result<R, WindowError> {
         let reply = self
-            .0
+            .connection(deadline)?
             .call_sync(
                 Some(object.owner),
                 object.path,
@@ -45,12 +46,44 @@ impl Bus {
                 arguments.as_ref(),
                 None,
                 DBusCallFlags::NO_AUTO_START,
-                limit.as_millis().try_into().unwrap_or(i32::MAX),
+                remaining(deadline)?.as_millis() as i32,
                 gio::Cancellable::NONE,
             )
             .map_err(|error| window_error(&error))?;
         reply.get().ok_or(WindowError::Unsupported)
     }
+
+    fn connection(&self, deadline: Instant) -> Result<&DBusConnection, WindowError> {
+        if self.0.get().is_none() {
+            let connection = connect_until(deadline, || {
+                gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE)
+            })?;
+            let _ = self.0.set(connection);
+        }
+        self.0.get().ok_or(WindowError::Unsupported)
+    }
+}
+
+/// GDBus has no time limit for a bus that accepts the connection but never answers.
+fn connect_until(
+    deadline: Instant,
+    connect: impl FnOnce() -> Result<DBusConnection, glib::Error> + Send + 'static,
+) -> Result<DBusConnection, WindowError> {
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let connection = connect().inspect(|connection| connection.set_exit_on_close(false));
+        let _ = sender.send(connection);
+    });
+    match receiver.recv_timeout(remaining(deadline)?) {
+        Ok(connection) => connection.map_err(|_| WindowError::Unsupported),
+        Err(_) => Err(WindowError::TimedOut),
+    }
+}
+
+pub fn remaining(deadline: Instant) -> Result<Duration, WindowError> {
+    deadline
+        .checked_duration_since(Instant::now())
+        .ok_or(WindowError::TimedOut)
 }
 
 #[derive(Clone, Copy)]
@@ -75,12 +108,14 @@ fn window_error(error: &glib::Error) -> WindowError {
 #[cfg(test)]
 pub mod tests {
     use std::io::{BufRead, BufReader};
+    use std::os::unix::net::UnixListener;
     use std::process::{Child, Command, Stdio};
-    use std::sync::{Arc, mpsc};
+    use std::sync::Arc;
     use std::thread::JoinHandle;
 
     use gtk::gio::{DBusConnectionFlags, DBusInterfaceInfo, DBusNodeInfo};
 
+    use super::super::tests::Folder;
     use super::*;
 
     /// Receives a function that exports another path, then path, method and arguments.
@@ -115,7 +150,7 @@ pub mod tests {
         }
 
         pub fn client(&self) -> Bus {
-            Bus(connect(&self.address))
+            Bus(connect(&self.address).into())
         }
 
         pub fn serve(
@@ -144,9 +179,13 @@ pub mod tests {
                             path: "/org/freedesktop/DBus",
                             interface: "org.freedesktop.DBus",
                         };
-                        let limit = Duration::from_secs(5);
-                        let reply: Result<(u32,), _> =
-                            Bus(connection.clone()).call(object, "RequestName", request, limit);
+                        let deadline = Instant::now() + Duration::from_secs(5);
+                        let reply: Result<(u32,), _> = Bus(connection.clone().into()).call(
+                            object,
+                            "RequestName",
+                            request,
+                            deadline,
+                        );
                         assert_eq!(reply, Ok((1,)));
                         ready.send(main_loop.clone()).unwrap();
                         main_loop.run();
@@ -206,5 +245,17 @@ pub mod tests {
         .unwrap();
         connection.set_exit_on_close(false);
         connection
+    }
+
+    #[test]
+    fn a_silent_bus_ends_at_the_deadline() {
+        let folder = Folder::new("bus");
+        let socket = folder.0.join("socket");
+        let _silent = UnixListener::bind(&socket).unwrap();
+        let address = format!("unix:path={}", socket.display());
+        let deadline = Instant::now() + Duration::from_millis(200);
+        let result = connect_until(deadline, move || Ok(connect(&address)));
+        assert_eq!(result.err(), Some(WindowError::TimedOut));
+        assert!(Instant::now() < deadline + Duration::from_secs(2));
     }
 }

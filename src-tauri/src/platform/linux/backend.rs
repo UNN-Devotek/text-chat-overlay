@@ -10,13 +10,15 @@ const RENDERER_SWITCHES: [&str; 3] = [
     "WEBKIT_DISABLE_COMPOSITING_MODE",
 ];
 
-/// Call first in `main`, before GTK or any other thread starts. Fails with `Unsupported` without
-/// an X11 or XWayland display.
-pub fn select_backend() -> Result<Session, WindowError> {
+/// Call it before GTK starts. Fails with `Unsupported` without an X11 or XWayland display.
+///
+/// # Safety
+/// No other thread may run, because this changes the environment of the process.
+pub unsafe fn select_backend() -> Result<Session, WindowError> {
     let session = Session::read();
     let is_set = |name: &str| std::env::var_os(name).is_some_and(|value| !value.is_empty());
     for (name, value) in overrides(session, is_set, Path::new(NVIDIA_DRIVER).exists())? {
-        // SAFETY: the caller runs this before it starts another thread.
+        // SAFETY: the caller guarantees that no other thread runs.
         unsafe { std::env::set_var(name, value) };
     }
     Ok(session)

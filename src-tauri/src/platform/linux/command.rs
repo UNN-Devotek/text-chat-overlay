@@ -97,7 +97,9 @@ fn wait(child: &mut Child, deadline: Instant) -> Option<std::process::ExitStatus
 }
 
 fn kill_group(child: &mut Child) {
-    // SAFETY: the child leads its own process group and is not reaped yet, so the ID is valid.
+    // The child may have moved to another group.
+    let _ = child.kill();
+    // SAFETY: the child is not reaped yet, so no other process can use its ID for a group.
     unsafe { kill(-(child.id() as i32), SIGKILL) };
     let _ = child.wait();
 }
@@ -120,11 +122,17 @@ fn leave_bundle(command: &mut Command) {
 }
 
 fn without_bundle(value: &OsString, bundle: &Path) -> Option<OsString> {
+    if bundle.as_os_str().is_empty() {
+        return None;
+    }
     let paths: Vec<_> = std::env::split_paths(value).collect();
     let kept: Vec<_> = paths
         .iter()
         .filter(|path| !path.starts_with(bundle))
         .collect();
+    if kept.iter().all(|path| path.as_os_str().is_empty()) && kept.len() < paths.len() {
+        return Some(OsString::new());
+    }
     (kept.len() < paths.len())
         .then(|| std::env::join_paths(kept).ok())
         .flatten()
@@ -164,6 +172,18 @@ mod tests {
     }
 
     #[test]
+    fn the_time_limit_ends_a_child_that_left_its_group() {
+        let started = Instant::now();
+        let mut command = Command::new("perl");
+        command.args(["-e", "setpgrp(0, getpgrp(getppid())) or die; sleep 30"]);
+        assert_eq!(
+            run(command, Duration::from_millis(500)),
+            Err(CommandError::TimedOut)
+        );
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
     fn removes_only_bundle_paths() {
         let clean = |value: &str| without_bundle(&value.into(), Path::new("/tmp/.mount_a"));
         assert_eq!(
@@ -171,6 +191,8 @@ mod tests {
             Some("/opt/lib".into())
         );
         assert_eq!(clean("/tmp/.mount_a/usr"), Some("".into()));
+        assert_eq!(clean("/tmp/.mount_a/usr::"), Some("".into()));
         assert_eq!(clean("/usr/lib:/opt/lib"), None);
+        assert_eq!(without_bundle(&"/usr/lib".into(), Path::new("")), None);
     }
 }

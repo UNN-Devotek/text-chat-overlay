@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -16,7 +16,7 @@ use crate::platform::WindowError;
 pub const SERVICE: &str = "org.kde.KWin";
 const SOURCE: &str = include_str!("kwin_fullscreen.js");
 const SCRIPTING: &str = "org.kde.kwin.Scripting";
-const CALL_LIMIT: Duration = Duration::from_secs(3);
+const SELF_UNLOAD_LIMIT: Duration = Duration::from_millis(500);
 const UNLOAD_POLL: Duration = Duration::from_millis(50);
 
 static LOADS: AtomicU32 = AtomicU32::new(0);
@@ -30,6 +30,8 @@ pub struct KwinScript {
     bus: Bus,
     folder: PathBuf,
     loaded: RefCell<Option<Loaded>>,
+    /// A script stayed loaded, so this KWin has window constraints.
+    has_constraints: Cell<bool>,
 }
 
 impl KwinScript {
@@ -38,21 +40,23 @@ impl KwinScript {
             bus,
             folder: glib::user_runtime_dir(),
             loaded: RefCell::new(None),
+            has_constraints: Cell::new(false),
         }
     }
 
-    /// False if the script unloaded itself, because KWin has no window constraints.
-    pub fn load(&self) -> Result<bool, WindowError> {
-        let owner = self.bus.owner(SERVICE, CALL_LIMIT)?;
-        let existing = self.script_ids(&owner)?;
+    /// False if the script unloaded itself, because KWin has no window constraints or the overlay
+    /// closed.
+    pub fn load(&self, deadline: Instant) -> Result<bool, WindowError> {
+        let owner = self.bus.owner(SERVICE, deadline)?;
+        let existing = self.script_ids(&owner, deadline)?;
         let load = LOADS.fetch_add(1, Ordering::Relaxed);
         let name = format!("{WM_CLASS}-{}-{load}", std::process::id());
         let file = PrivateFile::create(self.folder.join(format!("{name}.js")), &source(&name))?;
 
         let arguments = Some((file.0.to_string_lossy().as_ref(), name.as_str()).to_variant());
-        let (id,): (i32,) =
-            self.bus
-                .call(scripting(&owner), "loadScript", arguments, CALL_LIMIT)?;
+        let (id,): (i32,) = self
+            .bus
+            .call(scripting(&owner), "loadScript", arguments, deadline)?;
         if id < 0 {
             return Err(WindowError::Denied);
         }
@@ -68,20 +72,29 @@ impl KwinScript {
                 path: &format!("/Scripting/Script{id}"),
                 interface: "org.kde.kwin.Script",
             };
-            self.bus.call::<()>(object, "run", None, CALL_LIMIT)
+            self.bus.call::<()>(object, "run", None, deadline)
         };
         drop(file);
         if let Err(error) = started {
             // The first failure is the one to report. A leftover script unloads itself.
-            let _ = self.unload(Instant::now() + CALL_LIMIT);
+            let _ = self.unload(deadline);
             return Err(error);
         }
-        // KWin deletes a script that unloads itself only after its next event loop turn.
-        thread::sleep(UNLOAD_POLL);
-        self.is_loaded()
+        if !self.has_constraints.get() {
+            // KWin deletes a script that unloads itself only after its next event loop turn.
+            let end = deadline.min(Instant::now() + SELF_UNLOAD_LIMIT);
+            while Instant::now() < end {
+                thread::sleep(UNLOAD_POLL);
+                if !self.is_loaded(deadline)? {
+                    return Ok(false);
+                }
+            }
+            self.has_constraints.set(true);
+        }
+        self.is_loaded(deadline)
     }
 
-    pub fn is_loaded(&self) -> Result<bool, WindowError> {
+    pub fn is_loaded(&self, deadline: Instant) -> Result<bool, WindowError> {
         let loaded = self.loaded.borrow();
         let Some(Loaded { owner, name }) = loaded.as_ref() else {
             return Ok(false);
@@ -89,7 +102,7 @@ impl KwinScript {
         let arguments = Some((name.as_str(),).to_variant());
         let (is_loaded,) =
             self.bus
-                .call(scripting(owner), "isScriptLoaded", arguments, CALL_LIMIT)?;
+                .call(scripting(owner), "isScriptLoaded", arguments, deadline)?;
         Ok(is_loaded)
     }
 
@@ -106,28 +119,22 @@ impl KwinScript {
 
     fn request_unload(&self, deadline: Instant) -> Result<(), WindowError> {
         if let Some(Loaded { owner, name }) = self.loaded.borrow().as_ref() {
-            let limit = deadline
-                .saturating_duration_since(Instant::now())
-                .min(CALL_LIMIT);
             let arguments = Some((name.as_str(),).to_variant());
             self.bus
-                .call::<(bool,)>(scripting(owner), "unloadScript", arguments, limit)?;
+                .call::<(bool,)>(scripting(owner), "unloadScript", arguments, deadline)?;
         }
-        while self.is_loaded()? {
-            if Instant::now() >= deadline {
-                return Err(WindowError::TimedOut);
-            }
+        while self.is_loaded(deadline)? {
             thread::sleep(UNLOAD_POLL);
         }
         Ok(())
     }
 
-    fn script_ids(&self, owner: &str) -> Result<Vec<i32>, WindowError> {
+    fn script_ids(&self, owner: &str, deadline: Instant) -> Result<Vec<i32>, WindowError> {
         let object = Object {
             interface: "org.freedesktop.DBus.Introspectable",
             ..scripting(owner)
         };
-        let (xml,): (String,) = self.bus.call(object, "Introspect", None, CALL_LIMIT)?;
+        let (xml,): (String,) = self.bus.call(object, "Introspect", None, deadline)?;
         Ok(xml
             .split("<node name=\"Script")
             .skip(1)
@@ -197,6 +204,8 @@ pub mod tests {
     pub struct Kwin {
         pub has_constraints: bool,
         pub reuses_ids: bool,
+        pub keeps_scripts: bool,
+        pub checks_before_self_unload: u32,
         pub calls: Vec<String>,
         pub scripts: Vec<String>,
         pub loads: i32,
@@ -208,6 +217,10 @@ pub mod tests {
         pub fn count(&self, method: &str) -> usize {
             self.calls.iter().filter(|call| *call == method).count()
         }
+    }
+
+    fn soon() -> Instant {
+        Instant::now() + Duration::from_secs(3)
     }
 
     pub fn serve(bus: &mut PrivateBus, kwin: Kwin) -> Arc<Mutex<Kwin>> {
@@ -234,16 +247,19 @@ pub mod tests {
                     }
                     "run" => {
                         assert_eq!(path, format!("/Scripting/Script{}", kwin.loads));
-                        if !kwin.has_constraints {
-                            kwin.scripts.clear();
-                        }
                         None
                     }
                     "reconfigure" => None,
                     _ => {
+                        if !kwin.has_constraints {
+                            match kwin.checks_before_self_unload.checked_sub(1) {
+                                Some(left) => kwin.checks_before_self_unload = left,
+                                None => kwin.scripts.clear(),
+                            }
+                        }
                         let (name,) = arguments.get::<(String,)>().unwrap();
                         let found = kwin.scripts.contains(&name);
-                        if method == "unloadScript" {
+                        if method == "unloadScript" && !kwin.keeps_scripts {
                             kwin.scripts.retain(|script| *script != name);
                         }
                         Some((found,).to_variant())
@@ -263,15 +279,28 @@ pub mod tests {
         };
         let kwin = serve(&mut bus, options);
         let script = KwinScript::new(bus.client());
-        assert_eq!(script.load(), Ok(true));
+        assert_eq!(script.load(soon()), Ok(true));
+        assert_eq!(script.is_loaded(Instant::now()), Err(WindowError::TimedOut));
         {
             let kwin = kwin.lock().unwrap();
             assert!(!std::path::Path::new(&kwin.file).exists());
             let pid = format!("overlayPid = {}", std::process::id());
             assert!(kwin.source.contains(&pid));
         }
-        assert_eq!(script.unload(Instant::now() + CALL_LIMIT), Ok(()));
+        assert_eq!(script.unload(soon()), Ok(()));
         assert!(kwin.lock().unwrap().scripts.is_empty());
+    }
+
+    #[test]
+    fn waits_for_a_late_self_unload() {
+        let mut bus = PrivateBus::new();
+        let options = Kwin {
+            checks_before_self_unload: 3,
+            ..Kwin::default()
+        };
+        serve(&mut bus, options);
+        let script = KwinScript::new(bus.client());
+        assert_eq!(script.load(soon()), Ok(false));
     }
 
     #[test]
@@ -284,7 +313,7 @@ pub mod tests {
         };
         let kwin = serve(&mut bus, options);
         let script = KwinScript::new(bus.client());
-        assert_eq!(script.load(), Err(WindowError::Denied));
+        assert_eq!(script.load(soon()), Err(WindowError::Denied));
         let kwin = kwin.lock().unwrap();
         assert_eq!(kwin.count("run"), 0);
         assert!(kwin.scripts.is_empty());
@@ -294,7 +323,7 @@ pub mod tests {
     fn a_missing_kwin_is_never_started() {
         let bus = PrivateBus::new();
         let script = KwinScript::new(bus.client());
-        assert_eq!(script.load(), Err(WindowError::NotFound));
-        assert_eq!(script.unload(Instant::now() + CALL_LIMIT), Ok(()));
+        assert_eq!(script.load(soon()), Err(WindowError::NotFound));
+        assert_eq!(script.unload(soon()), Ok(()));
     }
 }

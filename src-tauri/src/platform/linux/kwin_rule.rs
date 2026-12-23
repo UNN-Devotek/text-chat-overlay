@@ -3,11 +3,12 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
+use super::WM_CLASS;
+use super::bus::{Bus, Object, remaining};
 use super::command::{find_program, run};
 use super::kwin_script::SERVICE;
-use super::{WM_CLASS, bus};
 use crate::platform::{AppliedState, WindowError};
 
 const FILE: &str = "kwinrulesrc";
@@ -23,7 +24,7 @@ const RULE: [(&str, &str); 8] = [
     ("layerrule", "2"),
 ];
 
-type Reconfigure = Box<dyn Fn(Duration) -> Result<(), WindowError> + Send>;
+type Reconfigure = Box<dyn Fn(Instant) -> Result<(), WindowError> + Send>;
 
 /// One owned group in the user's KWin rules. The group name marks it for recovery after a crash.
 pub struct KwinRule {
@@ -34,15 +35,15 @@ pub struct KwinRule {
 }
 
 impl KwinRule {
-    pub fn new(config: PathBuf, bus: bus::Bus) -> Self {
-        let reconfigure = move |limit| {
-            let owner = bus.owner(SERVICE, limit)?;
-            let object = bus::Object {
+    pub fn new(config: PathBuf, bus: Bus) -> Self {
+        let reconfigure = move |deadline| {
+            let owner = bus.owner(SERVICE, deadline)?;
+            let object = Object {
                 owner: &owner,
                 path: "/KWin",
                 interface: "org.kde.KWin",
             };
-            bus.call(object, "reconfigure", None, limit)
+            bus.call(object, "reconfigure", None, deadline)
         };
         Self {
             config,
@@ -72,7 +73,7 @@ impl KwinRule {
                 return Err(WindowError::Denied);
             }
         }
-        (self.reconfigure)(remaining(deadline)?)?;
+        (self.reconfigure)(deadline)?;
         self.active.set(Some(wanted));
         Ok(state(wanted))
     }
@@ -168,12 +169,6 @@ fn state(elevated: bool) -> AppliedState {
     }
 }
 
-fn remaining(deadline: Instant) -> Result<Duration, WindowError> {
-    deadline
-        .checked_duration_since(Instant::now())
-        .ok_or(WindowError::TimedOut)
-}
-
 fn is_owned_header(line: &str) -> bool {
     line.trim() == format!("[{GROUP}]")
 }
@@ -201,6 +196,7 @@ fn without_owned_group(text: &str) -> String {
 mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
 
     use super::super::tests::Folder;
     use super::*;

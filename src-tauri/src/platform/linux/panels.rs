@@ -3,7 +3,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gtk::glib::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -40,19 +40,19 @@ type Modes = BTreeMap<u32, Hiding>;
 pub fn spawn_panels(
     record: PathBuf,
     report: impl Fn(Result<(), WindowError>) + Send + 'static,
-) -> Result<Reconciler<bool>, WindowError> {
+) -> Reconciler<bool> {
     let panels = Panels {
-        bus: Bus::session()?,
+        bus: Bus::session(),
         record,
     };
-    Ok(Reconciler::spawn(RETRY_DELAYS, move |step| {
+    Reconciler::spawn(RETRY_DELAYS, move |step| {
         let result = match step {
             Step::Apply { target: true, .. } => panels.hide(),
             Step::Apply { target: false, .. } | Step::CleanUp => panels.restore(),
         };
         report(result);
         result.is_ok()
-    }))
+    })
 }
 
 struct Panels {
@@ -109,7 +109,8 @@ print('failed=' + failed.join(','))"
     }
 
     fn evaluate(&self, script: &str) -> Result<String, WindowError> {
-        let owner = self.bus.owner(SERVICE, TIME_LIMIT)?;
+        let deadline = Instant::now() + TIME_LIMIT;
+        let owner = self.bus.owner(SERVICE, deadline)?;
         let object = Object {
             owner: &owner,
             path: "/PlasmaShell",
@@ -118,7 +119,7 @@ print('failed=' + failed.join(','))"
         let arguments = Some((script,).to_variant());
         let (output,) = self
             .bus
-            .call(object, "evaluateScript", arguments, TIME_LIMIT)?;
+            .call(object, "evaluateScript", arguments, deadline)?;
         Ok(output)
     }
 

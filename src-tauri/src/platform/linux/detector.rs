@@ -15,11 +15,15 @@ const ESRCH: i32 = 3;
 
 pub struct ProcfsDetector {
     root: PathBuf,
+    max_bytes: u64,
 }
 
 impl ProcfsDetector {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            max_bytes: MAX_PASS_BYTES,
+        }
     }
 }
 
@@ -35,7 +39,7 @@ impl GameDetector for ProcfsDetector {
         let mut games = Vec::new();
         let mut launchers = Vec::new();
         let mut input_grab = None;
-        let mut budget = MAX_PASS_BYTES;
+        let mut budget = self.max_bytes;
         let mut complete = true;
         for (index, entry) in entries.enumerate() {
             if index >= MAX_ENTRIES || budget == 0 || started.elapsed() >= MAX_PASS {
@@ -53,15 +57,18 @@ impl GameDetector for ProcfsDetector {
             else {
                 continue;
             };
-            let command_line = match read_command_line(&entry.path(), user, budget) {
+            let limit = MAX_COMMAND_LINE.min(budget);
+            let command_line = match read_command_line(&entry.path(), user, limit) {
                 Ok(bytes) => bytes,
                 Err(error) => {
                     complete &= has_vanished(&error);
                     continue;
                 }
             };
-            budget -= command_line.len() as u64;
-            let arguments = complete_arguments(&command_line);
+            let length = command_line.len() as u64;
+            budget -= length;
+            complete &= length < limit || limit == MAX_COMMAND_LINE;
+            let arguments = complete_arguments(&command_line, limit);
             input_grab = stronger(input_grab, classify_input_grab(&arguments));
             match arguments
                 .iter()
@@ -89,11 +96,11 @@ impl GameDetector for ProcfsDetector {
 }
 
 /// Empty for a process of another user.
-fn read_command_line(process: &Path, user: u32, budget: u64) -> io::Result<Vec<u8>> {
+fn read_command_line(process: &Path, user: u32, limit: u64) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     if fs::metadata(process)?.uid() == user {
         File::open(process.join("cmdline"))?
-            .take(MAX_COMMAND_LINE.min(budget))
+            .take(limit)
             .read_to_end(&mut bytes)?;
     }
     Ok(bytes)
@@ -104,8 +111,8 @@ fn has_vanished(error: &io::Error) -> bool {
 }
 
 /// Drops an argument that the read limit cut off.
-fn complete_arguments(command_line: &[u8]) -> Vec<&[u8]> {
-    let cut = command_line.len() as u64 == MAX_COMMAND_LINE && !command_line.ends_with(&[0]);
+fn complete_arguments(command_line: &[u8], limit: u64) -> Vec<&[u8]> {
+    let cut = command_line.len() as u64 == limit && !command_line.ends_with(&[0]);
     let mut arguments: Vec<_> = command_line.split(|byte| *byte == 0).collect();
     if cut || command_line.ends_with(&[0]) {
         arguments.pop();
@@ -217,6 +224,15 @@ mod tests {
         let padding = "x".repeat(MAX_COMMAND_LINE as usize - 1 - GAME.len());
         procfs.process(50, &[&padding, "Fallout76.exeXYZ"]);
         assert_eq!(procfs.sample(), Ok(GameSample::default()));
+    }
+
+    #[test]
+    fn a_command_line_that_the_pass_limit_cut_off_is_unknown() {
+        let procfs = Procfs::new("pass-limit");
+        procfs.process(51, &["editor", "Fallout76.exeXYZ"]);
+        let mut detector = ProcfsDetector::new(&procfs.0);
+        detector.max_bytes = "editor\0Fallout76.exe".len() as u64;
+        assert_eq!(detector.sample(), Err(DetectionError::Incomplete));
     }
 
     #[test]

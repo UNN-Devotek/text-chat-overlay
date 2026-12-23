@@ -56,17 +56,19 @@ fn new_window(x: i32, width: i32) -> gtk::ApplicationWindow {
 
 fn new_game() -> gtk::ApplicationWindow {
     let game = new_window(500, 300);
-    game.connect_realize(|game| {
-        gdk::property_change(
-            &game.window().unwrap(),
-            &gdk::Atom::intern("WM_CLASS"),
-            &gdk::Atom::intern("STRING"),
-            8,
-            gdk::PropMode::Replace,
-            gdk::ChangeData::UChars(b"steam_app_1151340\0steam_app_1151340\0"),
-        );
-    });
+    game.connect_realize(|game| change_class(game, "steam_app_1151340"));
     game
+}
+
+fn change_class(window: &gtk::ApplicationWindow, class: &str) {
+    gdk::property_change(
+        &window.window().unwrap(),
+        &gdk::Atom::intern("WM_CLASS"),
+        &gdk::Atom::intern("STRING"),
+        8,
+        gdk::PropMode::Replace,
+        gdk::ChangeData::UChars(format!("{class}\0{class}\0").as_bytes()),
+    );
 }
 
 fn takes_input_at(window: &gtk::ApplicationWindow, x: i32, y: i32) -> bool {
@@ -130,6 +132,11 @@ fn follows_the_window_contract_on_x11() {
     owner(Owner::Game);
     assert_eq!(overlay.game_rect().unwrap().x, 500);
     assert_eq!(overlay.mapping(), None);
+    for class in ["", "(null)"] {
+        change_class(&game, class);
+        assert_eq!(overlay.foreground(), Ok(Owner::Unidentified));
+    }
+    change_class(&game, "steam_app_1151340");
 
     overlay.set_topmost(true).unwrap();
     overlay.show_passive().unwrap();
@@ -166,11 +173,17 @@ fn follows_the_window_contract_on_x11() {
     overlay.apply(InputSurface::Whole).unwrap();
     assert!(takes_input_at(&gtk_window, 250, 250));
 
+    overlay.restore().unwrap();
+    assert_eq!(overlay.mapping(), Some(2));
     overlay.minimize().unwrap();
     run_events(SETTLE);
+    overlay.restore().unwrap();
     overlay.show_passive().unwrap();
+    overlay.set_topmost(true).unwrap();
     run_events(SETTLE);
     assert_eq!(overlay.foreground(), Ok(Owner::Game));
+    assert_eq!(overlay.mapping(), Some(3));
+    assert_eq!(overlay.live_mapping().get(), overlay.mapping());
     assert!(!is_minimized(&gtk_window));
     assert_eq!(gtk_window.position(), (140, 130));
     assert!(takes_input_at(&gtk_window, 250, 250));

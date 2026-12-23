@@ -7,7 +7,9 @@ use gtk::gdk::{self, ModifierType, WindowState};
 use gtk::glib::{self, ControlFlow, Propagation};
 use gtk::prelude::*;
 
+use super::foreground::owner;
 use super::session::{Desktop, Session};
+use super::stacking::LiveMapping;
 use super::x11::X11;
 use super::{WM_CLASS, is_game_class};
 use crate::platform::{InputSurface, OverlayWindow, Owner, PhysicalRect, Target, WindowError};
@@ -28,6 +30,7 @@ struct Presence {
     raises_periodically: bool,
     topmost: Cell<bool>,
     maps: Cell<u32>,
+    live: LiveMapping,
     timer: RefCell<Option<glib::SourceId>>,
 }
 
@@ -47,6 +50,7 @@ impl X11Window {
             raises_periodically: session.desktop != Desktop::KwinWayland,
             topmost: Cell::new(false),
             maps: Cell::new(0),
+            live: LiveMapping::default(),
             timer: RefCell::new(None),
         });
         presence.follow(&window);
@@ -67,6 +71,11 @@ impl X11Window {
         self.window.is_mapped().then(|| self.presence.maps.get())
     }
 
+    /// Follows `mapping` for `spawn_stacking`.
+    pub fn live_mapping(&self) -> LiveMapping {
+        self.presence.live.clone()
+    }
+
     /// Reads the active window without a helper. Use it to verify an activation.
     pub fn foreground(&self) -> Result<Owner, WindowError> {
         let Some(active) = self.x11.active_window()? else {
@@ -75,11 +84,8 @@ impl X11Window {
         if active == self.x11_window()?.xid() {
             return Ok(Owner::Overlay);
         }
-        Ok(match self.x11.class(active) {
-            None => Owner::Unidentified,
-            Some(class) if is_game_class(&class) => Owner::Game,
-            Some(_) => Owner::Other,
-        })
+        let class = self.x11.class(active).unwrap_or_default();
+        Ok(owner(&class))
     }
 
     /// Root coordinates, the same space as the overlay position. `NotFound` means that the output
@@ -128,8 +134,11 @@ impl OverlayWindow for X11Window {
     }
 
     fn restore(&self) -> Result<(), WindowError> {
-        self.window.deiconify();
-        Ok(())
+        if is_minimized(&self.window) {
+            self.show_passive()
+        } else {
+            Ok(())
+        }
     }
 
     fn toggle_maximize(&self) -> Result<(), WindowError> {
@@ -188,6 +197,7 @@ impl Presence {
         window.connect_map(move |window| {
             if let Some(presence) = presence.upgrade() {
                 presence.maps.set(presence.maps.get().wrapping_add(1));
+                presence.live.set(Some(presence.maps.get()));
                 presence.raise(window);
                 presence.start_timer(window);
             }
@@ -195,6 +205,7 @@ impl Presence {
         let presence = Rc::downgrade(self);
         window.connect_unmap(move |_| {
             if let Some(presence) = presence.upgrade() {
+                presence.live.set(None);
                 presence.stop_timer();
             }
         });

@@ -12,6 +12,7 @@ pub enum Desktop {
 pub struct Session {
     pub desktop: Desktop,
     pub wayland: bool,
+    /// False in a session nested in Plasma.
     pub plasma: bool,
 }
 
@@ -27,7 +28,7 @@ impl Session {
             name => name,
         };
         let is_desktop = |name| desktop_name.split(':').any(|part| part == name);
-        let plasma = is_desktop("kde") || is_desktop("plasma");
+        let kde = is_desktop("kde") || is_desktop("plasma");
         let wayland =
             value("XDG_SESSION_TYPE") == "wayland" || !value("WAYLAND_DISPLAY").is_empty();
         let desktop = if is_desktop("gamescope") || !value("GAMESCOPE_WAYLAND_DISPLAY").is_empty() {
@@ -36,7 +37,7 @@ impl Session {
             Desktop::Hyprland
         } else if !wayland {
             Desktop::X11
-        } else if plasma {
+        } else if kde {
             Desktop::KwinWayland
         } else {
             Desktop::OtherWayland
@@ -44,7 +45,7 @@ impl Session {
         Self {
             desktop,
             wayland,
-            plasma,
+            plasma: kde && matches!(desktop, Desktop::KwinWayland | Desktop::X11),
         }
     }
 }
@@ -53,12 +54,25 @@ impl Session {
 mod tests {
     use super::*;
 
-    fn desktop(variables: &[(&str, &str)]) -> Desktop {
+    fn session(variables: &[(&str, &str)]) -> Session {
         Session::from_variables(|name| {
             let found = variables.iter().find(|(key, _)| *key == name)?;
             Some(found.1.to_owned())
         })
-        .desktop
+    }
+
+    fn desktop(variables: &[(&str, &str)]) -> Desktop {
+        session(variables).desktop
+    }
+
+    #[test]
+    fn a_session_nested_in_plasma_has_no_panels() {
+        let kde = ("XDG_CURRENT_DESKTOP", "KDE");
+        let wayland = ("WAYLAND_DISPLAY", "wayland-0");
+        assert!(session(&[kde]).plasma);
+        assert!(session(&[kde, wayland]).plasma);
+        assert!(!session(&[kde, wayland, ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0")]).plasma);
+        assert!(!session(&[kde, wayland, ("HYPRLAND_INSTANCE_SIGNATURE", "abc")]).plasma);
     }
 
     #[test]
