@@ -14,7 +14,7 @@ Paths in this table refer to the [reference repository](#references) unless pref
 | BRG-002 | Windows discovery | Running install, Steam libraries and ZFE fallbacks | Check the same roots in Rust | Adapted | cross-platform-overlay/local-bridge-paths.js discoverBridgePaths |
 | BRG-003 | Proton discovery | Process metadata, Steam manifests and matching prefixes | Preserve discovery bounds and precedence | Parity | cross-platform-overlay/local-bridge-paths.js steamLibraries |
 | BRG-004 | ZFE support | Scoped storage and fallback locations | Read the same locations under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx save |
-| BRG-005 | xScal support | Named or registered mod storage | Read the same location under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx xscal |
+| BRG-005 | xScal support | Named or registered mod storage | Use named storage with xScal 0.2.17 or later | Adapted | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx xscal |
 | BRG-006 | Startup and recovery | Waits for advancing files | Require liveness. Retry empty discovery | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
 | BRG-007 | Multiple providers | Selection clears | Report conflict. Select neither | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
 | BRG-008 | Loading and HUD rebuild | Briefly retain prior evidence | Keep live evidence during holding and the bounded HUD handoff | Parity | cross-platform-overlay/local-bridge-files.js ExportCursor |
@@ -53,7 +53,7 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 | List | Source | Evidence |
 | --- | --- | --- |
 | `server` | `MapMenuData`, then `PlayerListData`, then `PublicTeamsData` | Used by the reference mod |
-| `party` | `PartyMenuList`, otherwise the team in `PublicTeamsData` that contains the player | The reference mod parses both. Their meaning as the party is **Unverified** |
+| `party` | `PartyMenuList` | Its meaning as the party is **Unverified** |
 | `nearby` | `VoiceChatAreaData` | The reference mod parses it. Its range and its dependence on voice chat settings are **Unverified** |
 
 The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
@@ -63,7 +63,7 @@ The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-br
 - Observe the sources every two seconds and on HUD events. Export a list only while its own data is younger than 30 seconds, otherwise null.
 - The game publishes a list only when it changes. Apply the reference rule for quiet worlds (`continueEvidence`) to each exported list, so that an unchanged list does not expire while the player stays in the world.
 - Write at most once per second. Write a change of world, state, own name, `server` or `party` at once. Write a change of only `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
-- Keep the lists in state `holding` during loading screens. Write state `inactive` in the main menu.
+- During loading or empty-roster recovery, pin the last settled observation. If it is still fresh and unsaved, publish it once as `active` before writing `holding`. Increase its age without changing the lists or observation sequence. If the larger age or counter makes a holding write exceed the size limit, skip that write. Write `inactive` when it expires or the player enters the main menu.
 
 ## Discovery and bounded reads
 
@@ -100,7 +100,7 @@ The mod passes one JSON document to provider storage. Writer and reader cap it a
 | observationAgeMs | finite number 0–60000 | Age of the oldest list in the document |
 | state | active, holding or inactive | Settled fresh sample, pinned transition or loss of evidence |
 | ownName | string 0–64 | Name of the local player in the roster, otherwise the account name of the HUD. Nonblank while active |
-| server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. Null means that no fresh data exists. `server` is never null while active |
+| server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. A clean empty read gives `[]`. Null means missing, failed, expired or omitted for size. `server` is never null while active |
 
 ### Cursor rules
 

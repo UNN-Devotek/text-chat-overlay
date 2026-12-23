@@ -1,0 +1,29 @@
+TextChatServerBridge 1.0.0
+
+Only sending on Local, Party and Server needs this mod. It writes your name,
+player names from the HUD and session timing to a file. The file stays on
+your computer. The overlay sends names and world context to the chat service
+to choose who receives messages.
+
+Install
+Close Fallout 76. Install HUDModLoader 72 or later and exactly one script
+extender. Use xScal 0.2.17 or later or ZFE with zfe-storage-v1.
+
+1. Extract the ZIP for your overlay channel. Copy Data/TextChatServerBridge.ba2
+   into the game's Data folder.
+2. Add this line once to Data/hudmodloader.ini
+TextChatServerBridge
+3. In Fallout76Custom.ini, find sResourceArchive2List under [Archive].
+   Append TextChatServerBridge.ba2 with a comma. Keep HUDModLoader.ba2
+   and all other entries.
+4. Start the overlay and enter a world.
+
+Update
+Close the game and replace the BA2. Check that both entries still appear once.
+
+Remove
+Close the game. Delete TextChatServerBridge.ba2 and remove only its entries
+from both files. You may also delete the export for your channel (dev or prod).
+xScal uses Data/modsdata/textchatserverbridge-CHANNEL.json.
+ZFE uses TextChatServerBridge/CHANNEL-state.json under ZFE/Storage in Data,
+My Games/Fallout 76 or Local AppData.
