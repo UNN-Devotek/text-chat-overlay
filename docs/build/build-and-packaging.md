@@ -45,7 +45,7 @@ Use `build.beforeBuildCommand` for the locked frontend build and `build.frontend
 
 | Channel | Rust host selection | Identity and distribution |
 | --- | --- | --- |
-| Prod | `wss://relay.fo76.chat`, compiled in per the [API contract](../api/backend-api-spec.md). | `chat.fo76.textoverlay`, `Text Chat Overlay`, `text-chat-overlay`. Public stable versions only. |
+| Prod | `wss://relay.fo76.chat`, compiled in per the [API contract](../api/backend-api-spec.md). | Identifier `text-chat-overlay` without a domain, name `Text Chat Overlay`, package `text-chat-overlay`. Public stable versions only. |
 | Dev | Not set. | Append `.dev`, ` Dev` and `-dev`. Use a separate [token file](../auth/auth-and-token-storage.md#locate-the-file). Use `X.Y.Z-dev.YYYYMMDDhhmmss` UTC. Internal use only. Never published. |
 
 The first public release is 1.0.0 for the overlay and for the bridge mod.
@@ -118,10 +118,6 @@ On Steam Deck use the native AppImage in Desktop Mode. It has no [test system](.
 6. **Package** only after both platforms pass. Validate ZIP paths, expected files, payload hashes and absence of personal data. Generate SHA256SUMS.txt for raw files, scripts and archives. Upload all files to a draft GitHub release of the source repository. GitHub renames files with spaces, so read the final names back before writing and uploading the index. Attach the signing, launch and scan receipts. Verify sizes and hashes. [Publishing](publishing.md) covers everything after the draft.
 
 Scripts read the index from the `releases/latest/download/` path. The index must map version and platform to artifact URL, size and SHA-256. Only user-invoked scripts read it. Do not call the old release API, register releases with chat, install an updater plugin, generate updater feeds or poll for updates. Set `bundle.createUpdaterArtifacts` to false.
-
-## Open questions
-
-[Author requests](../api/author-requests.md) holds OQ-BLD-01 with the default that applies until the author answers.
 
 ## References
 

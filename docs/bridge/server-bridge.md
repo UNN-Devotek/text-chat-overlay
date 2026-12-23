@@ -2,7 +2,7 @@
 
 The optional bridge mod enables sending on Local (0), Party (4) and Server (7). It writes server, party and nearby player names to a file. The overlay forwards them to the relay, which selects recipients. Sign-in and all other channels work without the mod.
 
-The player can edit the file, so the names cannot prove membership. Never describe these channels as private. A message sent just after a world change may still reach the previous world.
+The player can edit the file, so the names cannot prove identity or membership. Never describe these channels as private. A message sent just after a world change may still reach the previous world.
 
 ## Feature inventory
 
@@ -163,7 +163,10 @@ Both frames are proposals outside the current [API](../api/backend-api-spec.md).
 
 ## Relay requirements
 
-1. Keep one context per authenticated connection. Compare `name` with the registered name of the account, trimmed and ignoring case. Reject a different name with `channels` empty and an Alert that names both.
+1. Keep one context per authenticated connection. Compare `name` with the registered name of the account, trimmed and ignoring case. The in-game name wins.
+   - If the names differ, register `name` for the account and tell the player in an Alert. The account keeps it without the bridge, and the player can no longer enter another name.
+   - If another account holds `name` as an entered name, that account loses it and must enter a new one.
+   - If another account received `name` from the game, change neither account. Answer with `channels` empty and an Alert that the name is taken.
 2. Compare listed names in the same way. Two players match on a list only if each names the other in that list. A one-sided entry never creates a match.
 3. Server and Party reach every player connected through matches on `server` or `party`. Local reaches only the direct matches of the sender on `nearby`.
 4. Expire a context 30 seconds after its observation, subtracting `ageMs` at receipt. Clear it on null or disconnect and replace it on a new world. A name missing from a new `server` or `party` list may keep an existing match for up to 10 seconds, but not beyond the expiry.
@@ -179,7 +182,9 @@ Both frames are proposals outside the current [API](../api/backend-api-spec.md).
 | Two live paths or an inactive write from the sole provider | Clear selection and count |
 | Holding, repeated reads or HUD replacement | Preserve only the remaining deadline and enforce the handoff cap |
 | Two players who list each other on a list | Both can send on its channel and receive the other's messages |
-| One-sided entry or a name that differs from the account | No match and no delivery |
+| One-sided entry | No match and no delivery |
+| Bridge name differs from the entered name | The account takes the bridge name, then matches under it |
+| Bridge name that another account received from the game | Both accounts keep their names. No match and no delivery |
 | A near B, B near C, A not near C | A message from A on Local reaches B but not C |
 | Party members in different worlds | Party works. Server and Local do not connect them |
 | `party` or `nearby` is null | Only Party or Local is unavailable |

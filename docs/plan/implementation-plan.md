@@ -135,7 +135,7 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 - The [publishing pipeline](../build/publishing.md) passes its check with the real Nexus file IDs and posts a test announcement to a private channel.
 - Publication waits for Phase 7.
 
-**Risk.** The application identifier must be final before signing and upgrade tests (OQ-BLD-01). A wrong identifier can affect another edition's data.
+**Risk.** The application identifier must be final before signing and upgrade tests. A wrong identifier can affect another edition's data.
 
 ## Phase 7 — Performance and parity acceptance
 
