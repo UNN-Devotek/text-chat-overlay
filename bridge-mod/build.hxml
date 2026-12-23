@@ -1,0 +1,4 @@
+--main TextChatServerBridge
+--swf TextChatServerBridge.swf
+--swf-version 32
+-D haxeJSON
