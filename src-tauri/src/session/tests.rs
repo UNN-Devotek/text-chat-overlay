@@ -252,6 +252,8 @@ fn an_exchange_hands_its_socket_to_the_new_account() {
         [Effect::Authenticate(Id(1), ClientFrame::SignIn { .. })]
     ));
     s.handle(now(2), socket(1, written()));
+    assert!(s.handle(now(2), socket(1, connected())).is_empty());
+    assert_eq!(s.can_send(), None, "chat must wait for the new account");
     let accepted = Wire::Frame(ServerFrame::SignedIn(credential("new")));
     assert!(matches!(
         s.handle(now(3), socket(1, accepted)).as_slice(),

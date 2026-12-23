@@ -159,7 +159,10 @@ impl Session {
                 ErrorCode::Unsupported => Code::UnsupportedMessage,
                 ErrorCode::Other => Code::Unavailable,
             })),
-            ServerFrame::Connected { playback } if self.phase == Phase::Authenticating => {
+            ServerFrame::Connected { playback }
+                if self.phase == Phase::Authenticating
+                    && !matches!(self.sign_in, Some(SignIn::Sent(_))) =>
+            {
                 self.phase = Phase::Connected;
                 self.connected_once = true;
                 self.deadline = None;
