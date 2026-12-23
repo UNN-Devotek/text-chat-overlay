@@ -1,0 +1,26 @@
+Text Chat Overlay
+
+Choose one format. On Steam Deck use AppImage in Desktop Mode.
+
+AppImage
+Save the AppImage in a permanent folder. In Properties > Permissions,
+allow execution and double-click it. Without FUSE, run it in a terminal
+with --appimage-extract-and-run after the filename.
+Quit from the tray and replace the file to update or delete it to remove.
+For the command-line installation, use uninstall.sh instead.
+
+Debian or Ubuntu
+In the download folder, run sudo apt install ./filename.deb with the
+actual filename in quotes. Repeat to update. Launch Text Chat Overlay
+from Applications. To remove it, turn off Start at login in the tray,
+quit and run sudo apt remove text-chat-overlay (text-chat-overlay-dev
+for Dev).
+
+On KWin before 6.5, if the overlay stays behind the game, open System
+Settings > Window Management > Window Rules > Import and choose
+text-chat-overlay-keepabove.kwinrule. Remove an imported rule there.
+
+Only sending on Local, Party and Server requires the optional bridge.
+Follow INSTALL.txt in the bridge archive. Install HUDModLoader 72 or
+later and exactly one of xScal 0.2.17 or later or the latest ZFE.
+Add TextChatServerBridge once to Data/hudmodloader.ini.

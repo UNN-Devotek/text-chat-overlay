@@ -1,0 +1,181 @@
+name: Publish
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (X.Y.Z)
+        required: true
+        type: string
+      dry_run:
+        description: Check only
+        default: true
+        type: boolean
+      skip_windows:
+        description: Skip Windows uploads to Nexus Mods
+        default: false
+        type: boolean
+      silent:
+        description: Suppress Discord notification
+        default: false
+        type: boolean
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+  PUBLISH_DRY_RUN: ${{ inputs.dry_run }}
+  NEXUS_SKIP_WINDOWS: ${{ inputs.skip_windows }}
+  DISCORD_SILENT: ${{ inputs.silent }}
+  NEXUS_GAME_DOMAIN: ${{ vars.NEXUS_GAME_DOMAIN }}
+  NEXUS_MOD_ID: ${{ vars.NEXUS_MOD_ID }}
+  NEXUS_MOD_FILE_ID_WINDOWS: ${{ vars.NEXUS_MOD_FILE_ID_WINDOWS }}
+  NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: ${{ vars.NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE }}
+  NEXUS_MOD_FILE_ID_LINUX: ${{ vars.NEXUS_MOD_FILE_ID_LINUX }}
+  NEXUS_MOD_FILE_ID_LINUX_DEB: ${{ vars.NEXUS_MOD_FILE_ID_LINUX_DEB }}
+  DISCORD_RELEASE_ROLE_ID: ${{ vars.DISCORD_RELEASE_ROLE_ID }}
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write
+    outputs:
+      snapshot: ${{ steps.check.outputs.snapshot }}
+      artifact: ${{ steps.stage.outputs.artifact-id }}
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - id: check
+        run: node packaging/publish/check.ts stage
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+          DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+      - id: stage
+        if: ${{ !inputs.dry_run }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verified-${{ github.run_attempt }}
+          path: verified/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  nexus:
+    needs: check
+    permissions:
+      contents: write
+    if: ${{ !inputs.dry_run }}
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.check.outputs.artifact }}
+          merge-multiple: true
+          path: verified
+      - id: plan
+        run: node packaging/publish/nexus.ts
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+      - name: Verify release snapshot before Nexus uploads
+        run: node packaging/publish/check.ts recheck "$SNAPSHOT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ fromJSON(needs.check.outputs.snapshot) }}
+      - name: Upload windows-setup
+        if: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUS_API_KEY }}
+          file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
+          filename: verified/nexus-windows-setup.zip
+          display_name: Text Chat Overlay Setup ${{ inputs.version }} (Windows)-Nexus
+          category: main
+          version: ${{ inputs.version }}
+          description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].description }}
+          archive_existing_version: 'false'
+      - name: Upload windows-portable
+        if: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUS_API_KEY }}
+          file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
+          filename: verified/nexus-windows-portable.zip
+          display_name: Text Chat Overlay Portable ${{ inputs.version }} (Windows)-Nexus
+          category: main
+          version: ${{ inputs.version }}
+          description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].description }}
+          archive_existing_version: 'false'
+      - name: Upload linux-appimage
+        if: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUS_API_KEY }}
+          file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
+          filename: verified/nexus-linux-appimage.zip
+          display_name: Text Chat Overlay ${{ inputs.version }} (Linux AppImage)-Nexus
+          category: main
+          version: ${{ inputs.version }}
+          description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].description }}
+          archive_existing_version: 'true'
+      - name: Upload linux-deb
+        if: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUS_API_KEY }}
+          file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
+          filename: verified/nexus-linux-deb.zip
+          display_name: Text Chat Overlay ${{ inputs.version }} (Linux .deb)-Nexus
+          category: main
+          version: ${{ inputs.version }}
+          description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].description }}
+          archive_existing_version: 'true'
+
+  github:
+    needs: [check, nexus]
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - *checkout
+      - *node
+      - id: publish
+        run: node packaging/publish/check.ts publish "$SNAPSHOT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ fromJSON(needs.check.outputs.snapshot) }}
+
+  discord:
+    needs: github
+    if: needs.github.outputs.published == 'true'
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *node
+      - run: node packaging/publish/discord.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}

@@ -1,0 +1,14 @@
+{
+  "build": {
+    "features": ["loopback-relay", "perf-probes"],
+    "beforeBuildCommand": "vite build --mode perf-probes"
+  },
+  "app": {
+    "security": {
+      "capabilities": [
+        "overlay",
+        { "identifier": "local-performance", "windows": ["overlay"], "permissions": ["allow-probe"] }
+      ]
+    }
+  }
+}

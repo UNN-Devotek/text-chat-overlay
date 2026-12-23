@@ -1,7 +1,14 @@
-#[cfg(feature = "desktop")]
-pub mod native;
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+mod linux;
 #[cfg(test)]
 mod tests;
+#[cfg(all(feature = "desktop", windows))]
+mod windows;
+
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+pub use linux::Adapter;
+#[cfg(all(feature = "desktop", windows))]
+pub use windows::Adapter;
 
 use crate::settings::bindings;
 pub use crate::settings::bindings::{normalize, validate};
@@ -42,9 +49,12 @@ pub enum Event {
     Reload(Box<Shortcuts>),
     Binding(BindingOp),
     Completed(u64, Result<(), Code>),
-    Input { generation: u64, pressed: bool },
+    Pressed(u64),
     Shutdown,
 }
+
+#[cfg(feature = "desktop")]
+type Dispatch = std::sync::Arc<dyn Fn(Event) + Send + Sync>;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -59,7 +69,6 @@ pub enum Effect {
 struct Grab {
     generation: u64,
     key: String,
-    held: bool,
 }
 
 pub struct Manager {
@@ -218,22 +227,13 @@ impl Manager {
                     return vec![Effect::Finished(Err(error))];
                 }
             }
-            Event::Input {
-                generation,
-                pressed,
-            } => {
-                let Some((&action, grab)) = self
-                    .active
-                    .iter_mut()
-                    .find(|(_, g)| g.generation == generation)
+            Event::Pressed(generation) => {
+                let Some((&action, grab)) =
+                    self.active.iter().find(|(_, g)| g.generation == generation)
                 else {
                     return effects;
                 };
-                if std::mem::replace(&mut grab.held, pressed) || !pressed {
-                    return effects;
-                }
-                let key = grab.key.clone();
-                if self.desired().get(&action) == Some(&key)
+                if self.desired().get(&action) == Some(&grab.key)
                     && self.flight.as_ref().is_none_or(|op| op.action != action)
                     && self.last.get(&action).is_none_or(|time| {
                         now.mono.saturating_sub(*time) >= Duration::from_millis(250)
@@ -324,7 +324,6 @@ impl Manager {
                 Grab {
                     key: op.key,
                     generation: op.generation,
-                    held: false,
                 },
             );
         } else {

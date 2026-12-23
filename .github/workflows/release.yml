@@ -1,0 +1,177 @@
+name: Prepare draft
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+env:
+  NEXUS_GAME_DOMAIN: ${{ vars.NEXUS_GAME_DOMAIN }}
+  NEXUS_MOD_ID: ${{ vars.NEXUS_MOD_ID }}
+
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+      SIGNING_TIMESTAMP_URL: ${{ vars.SIGNING_TIMESTAMP_URL }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: ./packaging/release/prepare.ps1
+      - run: npm ci --ignore-scripts
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: az account get-access-token --scope https://codesigning.azure.net/.default --output none
+      - run: npm run package -- --prod
+      - run: ./packaging/release/sign.ps1 (Resolve-Path 'artifacts/*Portable*.exe').Path
+      - &upload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: prod-${{ runner.os }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 75
+    steps:
+      - *checkout
+      - *node
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb
+      - run: npm ci
+      - run: npm run package -- --prod
+        env:
+          NO_STRIP: 'true'
+      - *upload
+
+  windows-smoke:
+    needs: sign
+    runs-on: windows-2025
+    timeout-minutes: 15
+    outputs:
+      hashes: ${{ steps.verify.outputs.hashes }}
+    steps:
+      - *checkout
+      - *node
+      - &windows
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: prod-Windows
+          path: artifacts
+      - id: verify
+        env:
+          SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
+        run: |
+          $before = node packaging/release/files.mjs
+          ./packaging/release/windows.ps1
+          if (!$before -or $before -ne (node packaging/release/files.mjs)) { throw 'Windows files changed' }
+          "hashes=$before" >> $env:GITHUB_OUTPUT
+
+  linux-smoke:
+    needs: linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    outputs:
+      hashes: ${{ steps.verify.outputs.hashes }}
+    steps:
+      - *checkout
+      - *node
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libfuse2 xvfb xauth dbus binutils
+      - &linux
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: prod-Linux
+          path: artifacts
+      - id: verify
+        run: |
+          depends=$(dpkg-deb -f artifacts/*.deb Depends)
+          for package in libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1; do
+            echo "$depends" | tr ',|' '\n' | awk '{print $1}' | grep -Fx "$package"
+          done
+          before=$(node packaging/release/files.mjs)
+          xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py
+          test "$before" = "$(node packaging/release/files.mjs)"
+          echo "hashes=$before" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: [windows-smoke, linux-smoke]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    outputs:
+      hashes: ${{ steps.scan.outputs.hashes }}
+    steps:
+      - *checkout
+      - *node
+      - *windows
+      - id: scan
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          hashes=$(node packaging/release/scan.mjs)
+          echo "hashes=$hashes" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: [windows-smoke, linux-smoke, scan]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - *node
+      - *windows
+      - *linux
+      - name: Install Haxe
+        run: |
+          curl -fsSLo haxe.tar.gz https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz
+          echo 'a156b3d039daa572f1f9329870ee753e3c39b7514fe8c818069323579659acca  haxe.tar.gz' | sha256sum -c
+          mkdir "$RUNNER_TEMP/haxe"
+          tar -xzf haxe.tar.gz -C "$RUNNER_TEMP/haxe" --strip-components=1
+          echo "$RUNNER_TEMP/haxe" >> "$GITHUB_PATH"
+          echo "HAXE_STD_PATH=$RUNNER_TEMP/haxe/std" >> "$GITHUB_ENV"
+      - run: |
+          (cd bridge-mod && python3 package.py)
+          cp bridge-mod/*-prod.zip artifacts/
+          npm ci --ignore-scripts
+          node packaging/notices.mjs
+          node packaging/archives/build.mjs artifacts archives
+          python3 packaging/release/archives.py
+      - name: Create and verify draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING: ${{ needs.windows-smoke.outputs.hashes }}
+          WINDOWS_LAUNCH: ${{ needs.windows-smoke.outputs.hashes }}
+          LINUX_LAUNCH: ${{ needs.linux-smoke.outputs.hashes }}
+          SCAN: ${{ needs.scan.outputs.hashes }}
+        run: node packaging/release/draft.mjs

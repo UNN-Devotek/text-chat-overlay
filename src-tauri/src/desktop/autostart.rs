@@ -48,17 +48,36 @@ pub fn detect(_app: &tauri::AppHandle) -> Package {
     }
 }
 
+/// The path of an AppImage is its file, not the mount that the process runs from.
+#[cfg(feature = "desktop")]
+fn entry(app: &tauri::AppHandle) -> Option<auto_launch::AutoLaunch> {
+    #[cfg(target_os = "linux")]
+    let image = tauri::Manager::env(app).appimage;
+    #[cfg(windows)]
+    let image: Option<std::ffi::OsString> = None;
+    let path = match image {
+        Some(image) => image.into(),
+        None => std::env::current_exe().ok()?,
+    };
+    auto_launch::AutoLaunchBuilder::new()
+        .set_app_name(&app.package_info().name)
+        .set_app_path(path.to_str()?)
+        // An elevated run must not register the app for every user of the PC.
+        .set_windows_enable_mode(auto_launch::WindowsEnableMode::CurrentUser)
+        .build()
+        .ok()
+}
+
 #[cfg(feature = "desktop")]
 pub fn reconcile(
     app: &tauri::AppHandle,
     saved: Option<bool>,
 ) -> Result<Option<bool>, crate::ipc::types::Code> {
     use crate::ipc::types::Code;
-    use tauri_plugin_autostart::ManagerExt;
     let Some(enabled) = detect(app).desired(saved) else {
         return Ok(None);
     };
-    let login = app.autolaunch();
+    let login = entry(app).ok_or(Code::Native)?;
     if enabled {
         login.enable().map_err(|_| Code::Native)?;
     } else if login.is_enabled().map_err(|_| Code::Native)? {

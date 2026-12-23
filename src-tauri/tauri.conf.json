@@ -37,7 +37,7 @@
       "icons/dev/256x256.png", "icons/dev/icon.ico"
     ],
     "windows": {
-      "nsis": { "installMode": "currentUser" },
+      "nsis": { "installMode": "currentUser", "installerHooks": "../packaging/windows/hooks.nsh" },
       "webviewInstallMode": { "type": "embedBootstrapper" }
     }
   }

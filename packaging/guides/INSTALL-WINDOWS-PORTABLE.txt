@@ -1,0 +1,12 @@
+Text Chat Overlay
+
+Extract the entire folder somewhere you can write. Run the Portable EXE.
+Install Microsoft Edge WebView2 Evergreen from Microsoft if prompted.
+Keep TCOData beside the EXE. It holds your settings and sign-in data.
+Quit from the tray and replace just the EXE to update. Delete the folder
+to remove the app and its local data. Never share your TCOData folder.
+
+Only sending on Local, Party and Server requires the optional bridge.
+Follow INSTALL.txt in the bridge archive. Install HUDModLoader 72 or
+later and exactly one of xScal 0.2.17 or later or the latest ZFE.
+Add TextChatServerBridge once to Data/hudmodloader.ini.

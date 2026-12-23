@@ -90,23 +90,11 @@ fn stale_grab_is_released_before_restoring_after_capture() {
     m.handle(now(1), Event::Completed(release.generation, Ok(())));
     let new = operation(&m.handle(now(2), Event::Binding(BindingOp::Cancel)));
     m.handle(now(2), Event::Completed(new.generation, Ok(())));
-    let press = |generation, pressed| Event::Input {
-        generation,
-        pressed,
-    };
-    assert!(m.handle(now(3), press(op.generation, true)).is_empty());
-    assert_eq!(
-        m.handle(now(3), press(new.generation, true)),
-        [Effect::Fire(FOCUS)]
-    );
-    assert!(m.handle(now(500), press(new.generation, true)).is_empty());
-    m.handle(now(501), press(new.generation, false));
-    assert_eq!(
-        m.handle(now(502), press(new.generation, true)),
-        [Effect::Fire(FOCUS)]
-    );
-    m.handle(now(503), press(new.generation, false));
-    assert!(m.handle(now(504), press(new.generation, true)).is_empty());
+    let mut press = |ms, generation| m.handle(now(ms), Event::Pressed(generation));
+    assert!(press(3, op.generation).is_empty());
+    assert_eq!(press(3, new.generation), [Effect::Fire(FOCUS)]);
+    assert!(press(252, new.generation).is_empty());
+    assert_eq!(press(253, new.generation), [Effect::Fire(FOCUS)]);
 }
 
 #[test]

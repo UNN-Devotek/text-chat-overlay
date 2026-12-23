@@ -11,7 +11,7 @@ The main-thread coordinator owns application state and native handles. `dispatch
 
 - Dispatch commands and Windows shortcut callbacks directly. Workers and X11 shortcuts use `run_on_main_thread`.
 - Windows main thread owns the shortcut manager.
-- On Linux one `desktop` worker owns the manager. Register and report one key at a time because each X11 request can block for 50 ms.
+- On Linux one `shortcuts` thread waits for key presses on its own X11 connection. Workers register one key at a time.
 
 - Workers parse and handle files, helpers and sockets. Serialize writes per file. Use one nonoverlapping sampler.
 - One transport task handles control frames through authentication and playback. Preserve receive and write-result order.
@@ -268,8 +268,8 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [tauri-runtime 2.13.1](https://docs.rs/crate/tauri-runtime/2.13.1) | Edge names for the native resize gesture. Tauri does not reexport them. |
 | [tauri-build 2.8.1](https://docs.rs/crate/tauri-build/2.8.1) | Build script, isolation assets and command permissions |
 | [tauri-plugin-single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5) | Register first for launch recovery |
-| [tauri-plugin-autostart 2.7.0](https://docs.rs/crate/tauri-plugin-autostart/2.7.0) | Windows and Linux login registration |
-| [global-hotkey 0.8.0](https://docs.rs/crate/global-hotkey/0.8.0) | Scoped global key registration and press events. The Tauri plugin is not used, because its batch calls can deadlock with a key press on Linux. |
+| [auto-launch 0.6.1](https://docs.rs/crate/auto-launch/0.6.1) | Windows and Linux login registration. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. |
+| [global-hotkey 0.8.0](https://docs.rs/crate/global-hotkey/0.8.0) | Global key registration on Windows. It is not used on Linux, because it ignores the next press after a lost key release. |
 | [tauri-plugin-notification 2.8.1](https://docs.rs/crate/tauri-plugin-notification/2.8.1) | Setup and cursor notices |
 | [tauri-plugin-dialog 2.9.0](https://docs.rs/crate/tauri-plugin-dialog/2.9.0) | Native picker for the installation folder |
 | [tauri-plugin-opener 2.7.3](https://docs.rs/crate/tauri-plugin-opener/2.7.3) | Open the fixed log folder and validated external links |
@@ -290,6 +290,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [gtk 0.19.0](https://docs.rs/crate/gtk/0.19.0) | GTK 3, GDK input shaping and window class on the UI thread, D-Bus calls to KWin |
 | [gdkx11 0.19.0](https://docs.rs/crate/gdkx11/0.19.0) | Resolve the GTK top-level XID |
 | [x11-dl 2.21.0](https://docs.rs/crate/x11-dl/2.21.0) | X11 activation requests |
+| [x11rb 0.13.2](https://docs.rs/crate/x11rb/0.13.2) | Global key grabs on Linux |
 | [webkit2gtk 3.1.0](https://docs.rs/crate/webkit2gtk/3.1.0) | Transparent webview events, renderer recovery and the Linux editing menu |
 | [webview2-com 0.39.1](https://docs.rs/crate/webview2-com/0.39.1) | Renderer recovery and the Windows editing menu |
 
@@ -318,7 +319,7 @@ Verify denied labels, redaction, large snapshots and reload during playback in b
 
 ## References
 
-- [Webview focus](https://docs.rs/tauri/2.13.1/tauri/webview/struct.Webview.html#method.set_focus), [Rust rename](https://doc.rust-lang.org/std/fs/fn.rename.html) and [autostart source](https://docs.rs/crate/tauri-plugin-autostart/2.7.0/source/src/lib.rs)
+- [Webview focus](https://docs.rs/tauri/2.13.1/tauri/webview/struct.Webview.html#method.set_focus), [Rust rename](https://doc.rust-lang.org/std/fs/fn.rename.html) and [login registration modes](https://docs.rs/auto-launch/0.6.1/auto_launch/enum.WindowsEnableMode.html)
 - [Tauri process model](https://v2.tauri.app/concept/process-model/), [async runtime](https://docs.rs/tauri/2.13.1/tauri/async_runtime/), [main thread](https://docs.rs/tauri/2.13.1/tauri/struct.AppHandle.html#method.run_on_main_thread) and [window builder](https://docs.rs/tauri/2.13.1/tauri/webview/struct.WebviewWindowBuilder.html)
 - [Application manifest](https://docs.rs/tauri-build/2.8.1/tauri_build/struct.AppManifest.html), [permission generator](https://docs.rs/crate/tauri-utils/2.11.1/source/src/acl/build.rs), [capabilities](https://v2.tauri.app/security/capabilities/), [permissions](https://v2.tauri.app/security/permissions/), [channels](https://v2.tauri.app/develop/calling-frontend/#channels) and [channel fetch implementation](https://docs.rs/tauri/2.13.1/src/tauri/ipc/channel.rs.html)
 - [Isolation](https://v2.tauri.app/concept/inter-process-communication/isolation/), [CSP](https://v2.tauri.app/security/csp/), [security configuration](https://v2.tauri.app/reference/config/#securityconfig), [opener builder](https://docs.rs/tauri-plugin-opener/2.7.3/tauri_plugin_opener/struct.Builder.html), [single instance source](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5/source/src/platform_impl/windows.rs)

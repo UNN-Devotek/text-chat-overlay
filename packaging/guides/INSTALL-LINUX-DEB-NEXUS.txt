@@ -1,0 +1,19 @@
+Text Chat Overlay
+
+Use Manual Download on Nexus Mods and extract the ZIP.
+
+Debian or Ubuntu
+In the download folder, run sudo apt install ./filename.deb with the
+actual filename in quotes. Repeat to update. Launch Text Chat Overlay
+from Applications. To remove it, turn off Start at login in the tray,
+quit and run sudo apt remove text-chat-overlay.
+
+On KWin before 6.5, if the overlay stays behind the game, open System
+Settings > Window Management > Window Rules > Import and choose
+text-chat-overlay-keepabove.kwinrule. Remove an imported rule there.
+The package installs the rule in /usr/share/text-chat-overlay/.
+
+Only sending on Local, Party and Server requires the optional bridge.
+Follow INSTALL.txt in the bridge archive. Install HUDModLoader 72 or
+later and exactly one of xScal 0.2.17 or later or the latest ZFE.
+Add TextChatServerBridge once to Data/hudmodloader.ini.
