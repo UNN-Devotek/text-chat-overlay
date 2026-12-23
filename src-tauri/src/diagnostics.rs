@@ -14,6 +14,7 @@ use std::{
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 
 struct Logger {
+    version: String,
     forced: bool,
     file: Mutex<Sink>,
 }
@@ -23,8 +24,13 @@ struct Sink {
     writes: u8,
 }
 
-pub fn install(log_directory: &Path, debug: bool) -> Result<(), log::SetLoggerError> {
+pub fn install(
+    log_directory: &Path,
+    version: String,
+    debug: bool,
+) -> Result<(), log::SetLoggerError> {
     let logger = LOGGER.get_or_init(|| Logger {
+        version,
         forced: ["TCO_DEBUG", "TCO_VERBOSE"]
             .iter()
             .filter_map(env::var_os)
@@ -117,7 +123,7 @@ impl Log for Logger {
             timestamp(time.as_millis() as u64),
             record.level(),
             fields.0,
-            env!("CARGO_PKG_VERSION"),
+            self.version,
             env::consts::OS
         );
         let _ = io::stderr().write_all(line.as_bytes());
@@ -203,6 +209,7 @@ mod tests {
         let path = dir.join("main.log");
         fs::File::create(&path).unwrap().set_len(2_097_153).unwrap();
         let logger = Logger {
+            version: String::from("1.0.0"),
             forced: true,
             file: Mutex::new(Sink {
                 path: path.clone(),

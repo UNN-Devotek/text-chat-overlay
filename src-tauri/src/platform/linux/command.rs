@@ -41,6 +41,26 @@ pub fn run_silently(command: Command, limit: Duration) -> Result<(), CommandErro
     execute(command, Stdio::null(), limit).map(|_| ())
 }
 
+/// Hands an address or a folder to the program that the desktop has for it.
+pub fn open(target: &str) -> Result<(), CommandError> {
+    for (launcher, verb) in [("xdg-open", None), ("gio", Some("open"))] {
+        let mut command = Command::new(launcher);
+        command.args(verb).arg(target);
+        leave_bundle(&mut command);
+        let started = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn();
+        if let Ok(mut child) = started {
+            thread::spawn(move || child.wait());
+            return Ok(());
+        }
+    }
+    Err(CommandError::NotStarted)
+}
+
 /// Kills the whole process group at the time limit.
 fn execute(mut command: Command, stdout: Stdio, limit: Duration) -> Result<Vec<u8>, CommandError> {
     let deadline = Instant::now() + limit;

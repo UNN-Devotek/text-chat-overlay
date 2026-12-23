@@ -132,9 +132,9 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 | SET-086 | userRole | Controls tray eligibility. | No role contract. | Dropped | O/main.js startRelay |
 | SET-087 | avatarUrl | Profile fallback. | No avatar contract. | Dropped | O/main.js startRelay |
 | SET-088 | External key editor | External edits reload automatically. | Single settings.json. Support offline edits on next start. No second writable source. | Adapted | O/main.js parseKeybindsCfg |
-| SET-089 | Escape | M fixed local key. Clears capture, dismisses popup or exits focused composer. | Handle innermost first. Never grab globally. | Parity | O/src/main.tsx shouldExitTextEntryOnEscape |
+| SET-089 | Escape | M fixed local key. Clears capture, dismisses popup or exits focused composer. | Handle innermost first. Without an open panel, any focused control blurs and focus returns to the game. Never grab globally. | Parity | O/src/main.tsx shouldExitTextEntryOnEscape |
 | SET-090 | Collapse shortcut | No dedicated accelerator. Idle delay controls collapse. | Keep distinct from Delete and full manual hide. | Parity | O/src/shell.ts setCollapsed |
-| SET-099 | Recent emoji · fcm-recent-emojis | L JSON string list, initially empty. Keeps 16 distinct tokens across launches. | Persist native selections per account. Apply [picker rules](../chat/chat-functionality.md#emoji-and-media) on load and change. | Adapted | C/EmojiPicker.tsx RECENT_EMOJI_STORAGE_KEY, saveRecentEmojiTokens |
+| SET-099 | Recent emoji · fcm-recent-emojis | L JSON string list, initially empty. Keeps 16 distinct tokens across launches. | Persist native selections and the emoji of sent messages per account. Apply [picker rules](../chat/chat-functionality.md#emoji-and-media) on load and change. | Adapted | C/EmojiPicker.tsx RECENT_EMOJI_STORAGE_KEY, saveRecentEmojiTokens |
 
 ## Onboarding
 
@@ -160,14 +160,14 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 - Layout, tab context and overflow menus share one account layout. Use [channel IDs](../chat/chat-functionality.md#channel-model).
 - The first incoming row on 0, 4 or 7 or the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) reveals the corresponding tab.
 - A preference cannot grant access or make Alert sendable. Keep unavailable choices dormant per [chat functionality](../chat/chat-functionality.md). Visibility controls presentation only. No command may transmit layout or color settings.
-- Apply order and visibility without reconnecting. Reveal explicitly selected defaults. Reapply Server when available.
+- Apply order and visibility without reconnecting. Reveal explicitly selected defaults. Reapply Server [when it becomes available](../chat/chat-functionality.md#default-channel).
 - When hiding the default, choose visible Global, then first visible, then combined feed with layout access.
 
 ## Keyboard contract
 
 Windows and Linux share defaults. Each action or preset accepts one accelerator or an empty string. See SET-025 for slot defaults. All start without coordinates.
 
-Collapse has no separate key. Delete is manual hide, Insert restores and expands. Return focus to the game after sending per [CHAT-042](../chat/chat-functionality.md#composition-and-feed). Bare Escape in focused text entry must blur and return focus through the send path.
+Collapse has no separate key. Delete is manual hide, Insert restores and expands. Return focus to the game after sending per [CHAT-042](../chat/chat-functionality.md#composition-and-feed). Bare Escape in focused text entry must blur and return focus through the send path. Home opens Settings, or closes Settings that are on screen. Settings reopen on the last section of the session.
 
 ### Capture and conflicts
 
@@ -185,7 +185,7 @@ Rust must own all registrations, through `global-hotkey` on Windows and `x11rb` 
 | Context | Required behavior |
 | --- | --- |
 | Game foreground | Register nonempty actions and saved preset accelerators. Manual hide must leave summon actions usable. |
-| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. An editor, menu or picker keeps Home, End, the arrows, Tab, Return, Backspace and Delete with any modifier. A menu or picker also keeps PageUp and PageDown. |
+| Overlay focused | Keep eligible commands except bare printable characters. Include Space during text input. An editor, menu or picker keeps the arrows, Tab, Return and Backspace with any modifier. A menu or picker also keeps Home, End, Delete, PageUp and PageDown. |
 | Another application foreground | Release all grabs. With no tray, keep only focus and toggle where supported, matching Electron recovery. Warn if these intercept input outside the game. |
 | Capture, rebind, reset, shutdown | Release suspended or obsolete grabs before replacement. On shutdown unregister all owned shortcuts. Recompute after focus, game, tray or configuration changes. Skip unchanged sets. |
 | No working summon route | Keep setup accessible. Restore on a second launch or tray Show. Do not strand the user behind a hidden window. |

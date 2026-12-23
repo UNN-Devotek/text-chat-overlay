@@ -162,7 +162,7 @@ async fn browse(attempt: Id, page: &'static str, poster: Poster) {
     let secrets = Secrets::from_random(rand::random(), rand::random());
     let listener = Listener::bind().await.ok();
     let opened = match &listener {
-        Some(listener) => open(secrets.url(page, listener.port()), &poster).await,
+        Some(listener) => open(secrets.url(page, listener.port())).await,
         None => false,
     };
     poster.post(Event::Account(account::Event::BrowserOpened {
@@ -178,9 +178,8 @@ async fn browse(attempt: Id, page: &'static str, poster: Poster) {
     }
 }
 
-async fn open(address: String, poster: &Poster) -> bool {
-    let app = poster.0.clone();
-    let open = move || Destination::new(&address).and_then(|page| page.open(&app));
+async fn open(address: String) -> bool {
+    let open = move || Destination::new(&address).and_then(Destination::open);
     matches!(async_runtime::spawn_blocking(open).await, Ok(Ok(())))
 }
 

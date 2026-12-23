@@ -56,7 +56,11 @@ pub(in crate::app) fn detector() -> impl GameDetector {
 }
 
 pub(in crate::app) fn foreground_sampler(session: Session) -> Option<impl ForegroundSampler> {
-    HelperSampler::new(session)
+    let sampler = HelperSampler::new(session);
+    if sampler.is_none() {
+        log::warn!("active window unknown: kdotool, xdotool or hyprctl is not installed");
+    }
+    sampler
 }
 
 pub(in crate::app) struct Surface {

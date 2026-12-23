@@ -3,7 +3,7 @@ pub mod backend;
 #[cfg(feature = "desktop")]
 mod bus;
 #[cfg(feature = "desktop")]
-mod command;
+pub mod command;
 #[cfg(feature = "desktop")]
 pub mod cursor_lock;
 pub mod detector;

@@ -193,7 +193,7 @@ Grant the single [overlay window](../overlay/window-and-rendering.md) and its we
 
 - [Protocol specification](../api/backend-api-spec.md) and [reference discovery implementation](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/cross-platform-overlay/local-bridge-paths.js)
 - Tauri 2 [capabilities](https://v2.tauri.app/security/capabilities/), [permissions](https://v2.tauri.app/security/permissions/), [security configuration](https://docs.rs/tauri-utils/latest/tauri_utils/config/struct.SecurityConfig.html), [isolation](https://v2.tauri.app/concept/inter-process-communication/isolation/) and [CSP](https://v2.tauri.app/security/csp/)
-- Tauri [window builder](https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindowBuilder.html) and [opener](https://v2.tauri.app/plugin/opener/)
+- Tauri [window builder](https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindowBuilder.html)
 - [OAuth for native apps](https://www.rfc-editor.org/rfc/rfc8252.html), [PKCE](https://www.rfc-editor.org/rfc/rfc7636.html) and [CryptProtectData](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
 - [OS keyring](https://docs.rs/keyring/latest/keyring/) and [Tauri Stronghold](https://v2.tauri.app/plugin/stronghold/)
 - [secrecy 0.10.3](https://docs.rs/secrecy/0.10.3/secrecy/), [serde_json](https://docs.rs/serde_json/latest/serde_json/), [Rust filesystem operations](https://doc.rust-lang.org/std/fs/) and [rename](https://doc.rust-lang.org/std/fs/fn.rename.html)
