@@ -21,7 +21,7 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     time::Duration,
 };
-use whispers::{Evidence, OwnNames};
+use whispers::OwnNames;
 
 pub enum Event {
     Account {
@@ -300,7 +300,7 @@ impl Chat {
                         }
                     }
                     self.bridge = true;
-                    if self.learn_name(&own, Evidence::Certain, &mut effects) {
+                    if self.learn_name(&own, &mut effects) {
                         effects.insert(0, Effect::Snapshot);
                     }
                     if socket.is_some() {

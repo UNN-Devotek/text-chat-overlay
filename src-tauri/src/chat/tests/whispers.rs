@@ -7,6 +7,12 @@ fn whisper(sender: &str, target: &str, text: &str) -> IncomingMessage {
         ..msg(Dm, text)
     }
 }
+fn own(text: &str) -> Event {
+    live(IncomingMessage {
+        sender: "Me".into(),
+        ..msg(Global, text)
+    })
+}
 fn game_name(name: &str) -> Event {
     Event::Bridge {
         socket: None,
@@ -44,7 +50,7 @@ fn a_whisper_belongs_to_the_other_player() {
 
 #[test]
 fn whispers_sent_elsewhere_are_corrected_once_the_name_is_known() {
-    for named in [game_name("me"), live(msg(Global, "hello"))] {
+    for named in [game_name("me"), own("again")] {
         let mut c = account();
         c.handle(now(0), Event::Game(true));
         c.handle(now(0), connect(1, vec![whisper("Me", "Friend", "old")]));
@@ -53,16 +59,9 @@ fn whispers_sent_elsewhere_are_corrected_once_the_name_is_known() {
         assert_eq!(peers(&c), ["Me", "Friend", "Me"]);
         assert_eq!(c.last_peer.as_deref(), Some("Me"));
         send(&mut c, 3, "hello");
-        let named = match named {
-            Event::Live { socket, message } => Event::Live {
-                socket,
-                message: IncomingMessage {
-                    sender: "Me".into(),
-                    ..message
-                },
-            },
-            event => event,
-        };
+        c.handle(now(3), own("hello"));
+        assert_eq!(peers(&c), ["Me", "Friend", "Me"]);
+        send(&mut c, 3, "again");
         let effects = c.handle(now(3), named);
         assert!(matches!(effects[0], Effect::Snapshot));
         assert_eq!(peers(&c), ["Friend"; 3]);
@@ -102,13 +101,10 @@ fn the_same_public_text_of_another_player_does_not_hide_whispers() {
     c.handle(now(0), connect(1, vec![]));
     send(&mut c, 1, "gg");
     c.handle(now(2), live(msg(Global, "gg")));
-    assert!(c.is_own("Peer"));
-    send(&mut c, 3, "/w Friend hi");
-    c.handle(now(4), live(whisper("Me", "Friend", "hi")));
-    c.handle(now(5), live(whisper("Peer", "Me", "hey")));
-    send(&mut c, 6, "gg");
-    c.handle(now(7), live(msg(Global, "gg")));
-    assert_eq!(peers(&c), ["Friend", "Peer"]);
+    c.handle(now(3), live(whisper("Peer", "Me", "hey")));
+    send(&mut c, 4, "gg");
+    c.handle(now(5), own("gg"));
+    assert_eq!(peers(&c), ["Peer"]);
     assert_eq!(c.section().unread.len(), 1);
 }
 
@@ -125,4 +121,17 @@ fn an_ignored_player_is_no_reply_peer_after_a_correction() {
     c.handle(now(3), live(whisper("Pest", "Me", "buy")));
     c.handle(now(4), game_name("Me"));
     assert_eq!(c.last_peer.as_deref(), Some("Friend"));
+}
+
+#[test]
+fn the_first_own_message_does_not_mention_its_sender() {
+    let mut c = account();
+    c.handle(now(0), settings(Layout::default()));
+    c.handle(now(0), connect(1, vec![]));
+    send(&mut c, 1, "fix");
+    c.handle(now(1), select(View::Channel { id: Trade }));
+    c.handle(now(2), own("fix"));
+    assert!(c.section().mentions.is_empty());
+    c.handle(now(3), live(msg(Global, "fix")));
+    assert_eq!(c.section().mentions.len(), 1);
 }

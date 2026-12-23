@@ -117,13 +117,9 @@ impl Chat {
             let spans = format::spans(&msg.message);
             let text = format::plain(&spans);
             let target = msg.whisper_target;
-            if !playback && self.is_echo(msg.channel, &text, target.as_deref()) {
-                let evidence = if msg.channel == Dm {
-                    Evidence::Certain
-                } else {
-                    Evidence::Likely
-                };
-                corrected |= self.learn_name(&msg.sender, evidence, effects);
+            let echo = !playback && self.is_echo(msg.channel, &text, target.as_deref());
+            if echo && (msg.channel == Dm || self.own_names.is_repeated(&msg.sender)) {
+                corrected |= self.learn_name(&msg.sender, effects);
             }
             let peer = (msg.channel == Dm).then(|| self.peer(&msg.sender, target.as_deref()));
             let tag = format::tag(msg.tag);
@@ -156,7 +152,8 @@ impl Chat {
                 self.reveal(msg.channel);
             }
             if !playback {
-                self.attention(time, &mut entry, effects);
+                let own = echo || self.is_own(&entry.row.sender);
+                self.attention(time, own, &mut entry, effects);
             }
             stored += entry.raw.len();
             self.rows.push_back(entry);
@@ -184,7 +181,13 @@ impl Chat {
             effects.insert(0, update(UpdateBody::Feed { remove, append }));
         }
     }
-    fn attention(&mut self, time: Duration, entry: &mut Entry, effects: &mut Vec<Effect>) {
+    fn attention(
+        &mut self,
+        time: Duration,
+        own: bool,
+        entry: &mut Entry,
+        effects: &mut Vec<Effect>,
+    ) {
         let row = &entry.row;
         if self.ignored(row) || !self.visible(row.channel) {
             return;
@@ -205,10 +208,10 @@ impl Chat {
             }
             entry.unread = peer == &row.sender
                 && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
-                && !self.is_own(&row.sender);
+                && !own;
             return;
         }
-        if self.is_own(&row.sender) {
+        if own {
             return;
         }
         entry.dot = self.dots && self.view != (View::Channel { id: row.channel });
