@@ -129,6 +129,25 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  relay:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    defaults:
+      run:
+        working-directory: tests/relay
+    steps:
+      - *checkout
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: tests/relay
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
   bridge:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
