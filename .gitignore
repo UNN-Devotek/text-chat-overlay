@@ -1,2 +1,8 @@
 .env
 docs/api/source/chat_mod_api_protocol.md
+node_modules/
+dist/
+artifacts/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/

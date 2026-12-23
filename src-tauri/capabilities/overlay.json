@@ -1,0 +1,6 @@
+{
+  "identifier": "overlay",
+  "windows": ["overlay"],
+  "webviews": ["overlay"],
+  "permissions": []
+}
