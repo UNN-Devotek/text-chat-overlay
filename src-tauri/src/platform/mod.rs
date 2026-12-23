@@ -81,6 +81,8 @@ pub trait OverlayWindow {
     fn restore(&self) -> Result<(), WindowError>;
     fn toggle_maximize(&self) -> Result<(), WindowError>;
     fn set_topmost(&self, enabled: bool) -> Result<(), WindowError>;
+    /// False while manual click-through is on, so that a click or Alt+Tab cannot take focus.
+    fn set_focusable(&self, enabled: bool) -> Result<(), WindowError>;
     /// Returns after the request. Later foreground samples show the result.
     fn activate(&self, target: Target) -> Result<(), WindowError>;
     fn apply(&self, surface: InputSurface) -> Result<(), WindowError>;

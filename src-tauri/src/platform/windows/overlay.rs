@@ -60,6 +60,7 @@ pub(super) struct State {
     pub(super) last_reload: Cell<Option<Instant>>,
     moving: Cell<bool>,
     topmost: Cell<bool>,
+    focusable: Cell<bool>,
     presented: Cell<bool>,
     foreground_hook: RefCell<Option<ForegroundHook>>,
     regions: RefCell<Vec<PhysicalRect>>,
@@ -82,6 +83,7 @@ impl WindowsOverlay {
             last_reload: Cell::new(None),
             moving: Cell::new(false),
             topmost: Cell::new(false),
+            focusable: Cell::new(true),
             presented: Cell::new(false),
             foreground_hook: RefCell::new(None),
             regions: RefCell::new(Vec::new()),
@@ -116,7 +118,7 @@ impl OverlayWindow for WindowsOverlay {
                     true => window.unminimize(),
                     false => Ok(()),
                 });
-            window.set_focusable(true).and(shown)
+            window.set_focusable(state.focusable.get()).and(shown)
         })?;
         if !state.is_presented() {
             return Err(last_error());
@@ -158,6 +160,11 @@ impl OverlayWindow for WindowsOverlay {
         self.0.topmost.set(enabled);
         self.0.change(|window| window.set_always_on_top(enabled))?;
         self.0.raise()
+    }
+
+    fn set_focusable(&self, enabled: bool) -> Result<(), WindowError> {
+        self.0.focusable.set(enabled);
+        self.0.change(|window| window.set_focusable(enabled))
     }
 
     fn activate(&self, target: Target) -> Result<(), WindowError> {
@@ -332,8 +339,9 @@ impl State {
             return Ok(());
         }
         self.change(|window| {
-            let written = window.set_focusable(false);
-            window.set_focusable(true).and(written)
+            let focusable = self.focusable.get();
+            let written = window.set_focusable(!focusable);
+            window.set_focusable(focusable).and(written)
         })?;
         match self.is_ignored() == ignored {
             true => Ok(()),
