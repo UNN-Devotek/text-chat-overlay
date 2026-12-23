@@ -1,4 +1,7 @@
-use log::{LevelFilter, Log, Metadata, Record};
+use log::{
+    LevelFilter, Log, Metadata, Record,
+    kv::{Error, Key, Value, VisitSource},
+};
 use std::{
     env,
     fs::{self, OpenOptions},
@@ -104,13 +107,16 @@ impl Log for Logger {
             }
             (None, None) => "redacted",
         };
+        let mut fields = Fields(String::new());
+        let _ = record.key_values().visit(&mut fields);
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
         let line = format!(
-            "{} {} {component} {event} {} {}\n",
+            "{} {} {component} {event}{} {} {}\n",
             timestamp(time.as_millis() as u64),
             record.level(),
+            fields.0,
             env!("CARGO_PKG_VERSION"),
             env::consts::OS
         );
@@ -121,6 +127,22 @@ impl Log for Logger {
     }
 
     fn flush(&self) {}
+}
+
+/// Values with these names never carry secrets, names or paths.
+struct Fields(String);
+
+impl<'kvs> VisitSource<'kvs> for Fields {
+    fn visit_pair(&mut self, key: Key<'kvs>, value: Value<'kvs>) -> Result<(), Error> {
+        let is_allowed = matches!(
+            key.as_str(),
+            "error" | "kind" | "owner" | "phase" | "running" | "runtime" | "source" | "window"
+        );
+        if is_allowed {
+            self.0.push_str(&format!(" {key}={value}"));
+        }
+        Ok(())
+    }
 }
 
 impl Sink {
@@ -210,13 +232,14 @@ mod tests {
                 .target("text_chat_overlay::desktop")
                 .level(log::Level::Warn)
                 .args(format_args!("tray unavailable"))
+                .key_values(&[("error", "Denied"), ("token", token.as_str())])
                 .build(),
         );
         log::set_max_level(old);
         let content = fs::read_to_string(&path).unwrap();
         assert_eq!(content.lines().count(), 3);
         assert_eq!(content.matches("redacted line=123").count(), 2);
-        assert!(content.contains("desktop tray unavailable"));
+        assert!(content.contains("desktop tray unavailable error=Denied "));
         assert!(!content.contains(&token) && !content.contains(&renewed));
         assert!(path.with_extension("log.1").exists());
         fs::remove_dir_all(dir).unwrap();
