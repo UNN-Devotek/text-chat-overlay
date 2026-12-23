@@ -100,7 +100,7 @@ pub enum Effect {
         max: Option<(u32, u32)>,
     },
     Place(PhysicalRect),
-    Begin(Edge, GestureMode),
+    Begin(GestureMode),
     Persist(Bounds),
     Observe,
     Readback(Id),

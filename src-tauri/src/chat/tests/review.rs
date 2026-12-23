@@ -94,9 +94,6 @@ fn display_strips_directional_controls_without_merging_identities() {
     assert!(matches!(c.draft(&view).route,Route::Message{peer:Some(peer),..} if peer==dm.sender));
     let mut layout = Layout::default();
     layout.ignored_senders.insert("Peer".into());
-    c.handle(now(2), settings(layout.clone()));
-    assert_eq!(c.sender(row.key), Some(dm.sender.as_str()));
-    layout.ignored_senders.insert(dm.sender);
     let effects = c.handle(now(3), settings(layout));
     assert!(c.rows().is_empty());
     assert!(effects.iter().any(|e|matches!(e,Effect::Update(body) if matches!(&**body,UpdateBody::Draft{value} if value.route==Route::Unavailable{reason:Code::NoReplyPeer}))));

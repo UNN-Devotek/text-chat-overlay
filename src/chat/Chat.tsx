@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useProjection, useStore } from '../ipc/store'
-import type { Id, Submission, View } from '../ipc/types'
+import type { Id, Submission } from '../ipc/types'
 import { HeaderControls } from '../shell/HeaderControls'
 import { focusComposer } from '../shell/useComposerFocus'
 import { useShell } from '../shell/surface'
-import { jumpTarget, mentionCounts } from './attention'
-import { channelView, layoutOf, mainTab, rowsOf, visibleTabs } from './channels'
+import { channelView, mainTab } from './channels'
 import './chat.css'
 import './composer.css'
 import { Composer, type ComposerHandle } from './Composer'
@@ -20,18 +19,8 @@ import { playPings } from './sound'
 import { SubTabs } from './SubTabs'
 import { useNavigation, useView, type Navigate } from './useNavigation'
 
-/** Offers mentions of other channels only. */
-function JumpToMention({ view, navigate }: { view: View, navigate: Navigate }) {
-  const { mentions, revealed } = useProjection(({ state }) => state.chat)
-  const rows = useProjection(projection => projection.rows)
-  const layout = useProjection(({ state }) => layoutOf(state))
-  const target = useMemo(() => {
-    if (!mentions.length) return null
-    const shown = new Set(rowsOf(rows, view, layout, revealed).map(({ key }) => key))
-    const elsewhere = mentions.filter(key => !shown.has(key))
-    const visible = rows.filter(({ channel }) => !layout.hidden.includes(channel))
-    return jumpTarget(mentionCounts(visible, elsewhere), visibleTabs(layout, revealed))
-  }, [mentions, revealed, rows, view, layout])
+function JumpToMention({ navigate }: { navigate: Navigate }) {
+  const target = useProjection(({ state }) => state.chat.jump)
   if (!target) return null
   return <button type="button" className="jump button" onClick={() => navigate.jump(target)}>Jump to mention</button>
 }
@@ -82,7 +71,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
           <Feed key={`${generation} ${JSON.stringify(view)}`} view={view} actions={actions} center={center} onCentered={() => setCenter(null)} />
         </>}
         <div className="lower">
-          <JumpToMention view={view} navigate={navigate} />
+          <JumpToMention navigate={navigate} />
           {notice}
           {(view.kind === 'channel' || view.kind === 'whisper') && (
             <Composer ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />

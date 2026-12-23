@@ -6,6 +6,7 @@ export const NAMES: Record<number, string> = {
 export const CLAN = 5
 const GLOBAL = 1
 const ALERT = 2
+const SERVER = 7
 /** The relay needs the server bridge for these channels. */
 export const BRIDGED = [0, 4, 7]
 const DEFAULT_ORDER = [GLOBAL, 3, 6, ...BRIDGED]
@@ -82,7 +83,12 @@ export function rowsOf(rows: Row[], view: View, layout: LayoutEdit, revealed: nu
   const shown = new Set<number>([...visibleTabs(layout, revealed), ALERT])
   if (!layout.hidden.includes(CLAN)) shown.add(CLAN)
   if (view.kind === 'channel') shown.add(GLOBAL)
-  return rows.filter(row => shown.has(row.channel))
+  const feed = rows.filter(row => shown.has(row.channel))
+  // Played back server chat may not reach further back than the other channels.
+  const others = feed.filter(row => row.channel !== SERVER)
+  if (!others.length) return feed
+  const oldest = Math.min(...others.map(row => Number(row.timestamp)))
+  return feed.filter(row => row.channel !== SERVER || !row.playback || Number(row.timestamp) >= oldest)
 }
 
 /** Why a game channel cannot send, or null when it can. */
