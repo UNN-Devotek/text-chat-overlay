@@ -73,26 +73,23 @@ impl Account {
         }
     }
 
-    /// Call only without an unfinished save, because the exchange closes the connection that
-    /// owns the old credential.
-    pub(super) fn start_exchange(&mut self, out: &mut Vec<Effect>) {
-        self.sign_in = match self.sign_in.take() {
-            Some(SignIn {
-                attempt,
-                stage: Stage::Returned(grant),
-            }) => {
+    /// Call only without an unfinished save, because it belongs to the previous account.
+    pub(super) fn continue_sign_in(&mut self, out: &mut Vec<Effect>) {
+        let Some(SignIn { attempt, stage }) = self.sign_in.take() else {
+            return;
+        };
+        let stage = match stage {
+            Stage::Accepted(credential) => return self.signed_in(credential, out),
+            Stage::Returned(grant) => {
                 out.push(Effect::Exchange { attempt, grant });
-                Some(SignIn {
-                    attempt,
-                    stage: Stage::Exchanging,
-                })
+                Stage::Exchanging
             }
             unchanged => unchanged,
         };
+        self.sign_in = Some(SignIn { attempt, stage });
     }
 
-    pub(super) fn signed_in(&mut self, credential: Credential, out: &mut Vec<Effect>) {
-        self.sign_in = None;
+    fn signed_in(&mut self, credential: Credential, out: &mut Vec<Effect>) {
         self.signed_out = false;
         let account = AccountRef {
             source: Source::Service,
@@ -102,6 +99,8 @@ impl Account {
             self.switch(Some(account), true, out);
         }
         self.rejection = None;
+        // The session waits for the credential even if it is the same one.
+        self.offered = None;
         self.hold(credential);
         self.disk.delete_due = false;
         self.disk.save_credential();
@@ -114,9 +113,16 @@ impl Account {
             .is_some_and(|sign_in| sign_in.attempt == attempt)
     }
 
+    pub(super) fn accepted(&mut self) -> Option<&mut Credential> {
+        match &mut self.sign_in.as_mut()?.stage {
+            Stage::Accepted(credential) => Some(credential),
+            _ => None,
+        }
+    }
+
     pub(super) fn is_exchanging(&self) -> bool {
         self.sign_in
             .as_ref()
-            .is_some_and(|sign_in| matches!(sign_in.stage, Stage::Exchanging))
+            .is_some_and(|sign_in| matches!(sign_in.stage, Stage::Exchanging | Stage::Accepted(_)))
     }
 }

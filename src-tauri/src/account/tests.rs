@@ -377,8 +377,6 @@ fn a_selected_mod_account_without_a_file_is_unreadable() {
 fn sign_in_switches_on_its_own_connection() {
     let mut harness = Harness::with_mod_account();
     let attempt = harness.exchange();
-    let late = harness.renew(42, "token-new");
-    assert!(late.is_empty());
     let effects = harness.send(Event::SignedIn {
         attempt,
         credential: pair(7, "token-other"),
@@ -406,6 +404,56 @@ fn the_exchange_waits_for_a_running_save() {
     assert!(returned.is_empty());
     let saved = harness.finish_save(&save, SaveOutcome::Saved);
     assert!(matches!(saved.last(), Some(Effect::Exchange { .. })));
+}
+
+#[test]
+fn a_renewal_during_the_exchange_is_saved_first() {
+    let mut harness = Harness::with_mod_account();
+    let attempt = harness.exchange();
+    let save = harness.renew(42, "token-new");
+    assert!(matches!(job(&save).unwrap().place, SavePlace::Mod { .. }));
+    harness.send(Event::ExchangeFailed { attempt });
+    harness.finish_save(&save, SaveOutcome::Saved);
+    let held = harness.account.usable().unwrap();
+    assert!(held.same_pair(&pair(42, "token-new")));
+
+    let attempt = harness.exchange();
+    let save = harness.renew(42, "token-newer");
+    let waiting = harness.send(Event::SignedIn {
+        attempt,
+        credential: pair(7, "token-other"),
+    });
+    assert!(waiting.is_empty(), "{waiting:?}");
+    assert!(
+        harness
+            .send(Event::CredentialNeeded)
+            .iter()
+            .all(|effect| !matches!(effect, Effect::Credential { .. }))
+    );
+    assert!(harness.renew(7, "token-last").is_empty());
+    assert!(harness.send(Event::Quit).is_empty());
+    let saved = harness.finish_save(&save, SaveOutcome::Saved);
+    assert_eq!(switched(&saved), Some(true));
+    let last = job(&saved).unwrap();
+    assert!(matches!(last.place, SavePlace::Service));
+    assert!(last.credential.same_pair(&pair(7, "token-last")));
+    let quiet = harness.finish_save(&saved, SaveOutcome::Saved);
+    assert!(matches!(quiet.last(), Some(Effect::Quiesced)));
+}
+
+#[test]
+fn a_sign_in_waits_for_the_running_save() {
+    let mut harness = Harness::with_mod_account();
+    let attempt = harness.exchange();
+    let save = harness.renew(42, "token-new");
+    let credential = pair(7, "token-other");
+    harness.send(Event::SignedIn {
+        attempt,
+        credential,
+    });
+    let saved = harness.finish_save(&save, SaveOutcome::Saved);
+    assert_eq!(switched(&saved), Some(true));
+    assert_eq!(offered(&saved), Some(Some("token-other")));
 }
 
 #[test]
@@ -467,6 +515,24 @@ fn sign_out_deletes_only_the_service_credential() {
     let projection = harness.account.projection(true);
     assert_eq!(projection.status, AccountStatus::SignedOut);
     assert!(projection.choices.is_empty());
+}
+
+#[test]
+fn a_read_that_ends_after_sign_out_brings_nothing_back() {
+    let setup = Setup {
+        active_account: Some(account(Source::Service, 7)),
+        ..Setup::default()
+    };
+    let mut harness = Harness::new(&setup);
+    let read = harness.send(Event::Started);
+    let effects = harness.op(AccountOp::SignOut);
+    let tag = tag_of(&effects, |effect| match effect {
+        Effect::DeleteService { tag } => Some(*tag),
+        _ => None,
+    });
+    harness.finish_read(&read, Some(pair(7, "token-old")), None);
+    harness.send(Event::ServiceDeleted { tag, deleted: true });
+    assert!(harness.account.projection(true).choices.is_empty());
 }
 
 #[test]

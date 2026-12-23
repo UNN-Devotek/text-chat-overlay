@@ -12,7 +12,7 @@ use crate::{
     ipc::types::{AccountOp, Code},
     relay::wire::AuthErrorCode,
     settings::model::AccountRef,
-    storage::installations::Installation,
+    storage::{files::FileError, installations::Installation},
 };
 
 /// An entry of the token file. A malformed one has no credential.
@@ -47,6 +47,10 @@ impl Ticket {
 
     pub fn is_current(&self) -> bool {
         self.latest.load(Ordering::SeqCst) == self.number
+    }
+
+    pub fn check(&self) -> Result<(), FileError> {
+        self.is_current().then_some(()).ok_or(FileError::Superseded)
     }
 }
 
@@ -133,6 +137,8 @@ pub enum Event {
         attempt: Id,
         grant: Option<Grant>,
     },
+    /// Hold further output of this connection until `Effect::Credential`, which can wait for a
+    /// save, or `Effect::StopSignIn`.
     SignedIn {
         attempt: Id,
         credential: Credential,

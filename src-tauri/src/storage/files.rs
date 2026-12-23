@@ -53,7 +53,7 @@ pub fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, FileError> {
 
 /// Replaces the file, or the target of a link, in one step. The folder must exist.
 pub fn replace(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
-    Staged::write(path, bytes)?.commit(|| true)
+    Staged::write(path, bytes)?.commit(|| Ok(()))
 }
 
 /// A complete private copy beside the file it will replace. Dropping it removes the copy.
@@ -90,13 +90,12 @@ impl Staged {
         Ok(staged)
     }
 
-    /// `current` is asked immediately before each attempt. Can block for 500 ms on Windows.
-    pub fn commit(self, current: impl Fn() -> bool) -> Result<(), FileError> {
+    /// `check` runs immediately before each attempt and its error ends the commit. Can block
+    /// for 500 ms on Windows.
+    pub fn commit(self, check: impl Fn() -> Result<(), FileError>) -> Result<(), FileError> {
         let mut delays = [50, 150, 300].into_iter();
         loop {
-            if !current() {
-                return Err(FileError::Superseded);
-            }
+            check()?;
             let Err(error) = fs::rename(&self.temp, &self.target) else {
                 break;
             };
@@ -109,8 +108,10 @@ impl Staged {
         }
         // The replacement is already visible and some file systems cannot sync a folder.
         #[cfg(target_os = "linux")]
-        if let Some(folder) = self.target.parent() {
-            let _ = fs::File::open(folder).and_then(|folder| folder.sync_all());
+        if let Some(folder) = self.target.parent()
+            && let Err(error) = fs::File::open(folder).and_then(|folder| folder.sync_all())
+        {
+            log::warn!("folder not synced: {:?}", error.kind());
         }
         Ok(())
     }
@@ -151,6 +152,9 @@ pub fn remove_stale(path: &Path) -> Result<(), FileError> {
 fn resolve(path: &Path) -> Result<PathBuf, FileError> {
     match fs::canonicalize(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            if fs::symlink_metadata(path).is_ok_and(|found| found.is_symlink()) {
+                return Err(FileError::NotRegular);
+            }
             let folder = path.parent().ok_or(FileError::NotRegular)?;
             let name = path.file_name().ok_or(FileError::NotRegular)?;
             Ok(fs::canonicalize(folder)?.join(name))
@@ -233,7 +237,10 @@ mod tests {
         let dir = TestDir::new();
         let file = dir.write("a", "old");
         let staged = Staged::write(&file, b"new").unwrap();
-        assert_eq!(staged.commit(|| false), Err(FileError::Superseded));
+        assert_eq!(
+            staged.commit(|| Err(FileError::Superseded)),
+            Err(FileError::Superseded)
+        );
 
         let mut permissions = fs::metadata(&file).unwrap().permissions();
         permissions.set_readonly(true);
@@ -265,6 +272,10 @@ mod tests {
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600
         );
+
+        fs::remove_file(&file).unwrap();
+        assert_eq!(replace(&link, b"new"), Err(FileError::NotRegular));
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
     }
 
     #[test]

@@ -63,6 +63,6 @@ pub fn write(path: &Path, credential: &Credential, ticket: &Ticket) -> Result<()
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).map_err(FileError::from)?;
     }
-    Staged::write(path, &sealed)?.commit(|| ticket.is_current())?;
+    Staged::write(path, &sealed)?.commit(|| ticket.check())?;
     Ok(())
 }

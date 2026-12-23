@@ -8,7 +8,7 @@ mod token_file;
 use std::{path::Path, thread, time::Duration};
 
 use super::{
-    files::{FileError, remove_stale},
+    files::{FileError, Staged, remove_stale},
     installations::TokenFileError,
 };
 use crate::account::{Reading, SaveJob, SaveOutcome, SavePlace};
@@ -41,7 +41,7 @@ pub fn read(service: Option<&Path>, game: Option<&Path>) -> Reading {
     }
 }
 
-/// Can block for 3500 ms.
+/// Can block for 7000 ms.
 pub fn save(service: &Path, job: &SaveJob) -> SaveOutcome {
     match &job.place {
         SavePlace::Service => match service::write(service, &job.credential, &job.ticket) {
@@ -67,6 +67,7 @@ pub fn save(service: &Path, job: &SaveJob) -> SaveOutcome {
             },
             &job.ticket,
             &mut thread::sleep,
+            &mut Staged::write,
         ),
     }
 }
@@ -106,4 +107,5 @@ fn report<T>(source: &str, result: Result<T, StoreError>) -> Option<T> {
     }
 }
 
+type Stage<'a> = &'a mut dyn FnMut(&Path, &[u8]) -> Result<Staged, FileError>;
 type Pause<'a> = &'a mut dyn FnMut(Duration);
