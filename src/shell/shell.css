@@ -63,7 +63,7 @@ body {
   border: 1px solid color-mix(in srgb, var(--tco-accent) 25%, transparent);
   background: var(--chrome);
   color: var(--text);
-  font: 14px/18px var(--tco-font);
+  font: var(--tco-chat-size)/var(--tco-chat-line) var(--tco-font);
   text-shadow: var(--halo);
 }
 

@@ -20,6 +20,9 @@ export const EMPTY_LAYOUT: LayoutEdit = { orders: {}, hidden: [], defaultKey: nu
 export const editable = ({ orders, hidden, defaultKey, colors }: LayoutEdit): LayoutEdit =>
   ({ orders, hidden, defaultKey, colors })
 
+/** Until Rust has resolved the route of a draft. */
+export const limitOf = (id: number) => BRIDGED.includes(id) ? 500 : id === CLAN || id === 8 ? 1000 : 300
+
 export const channelView = (id: number) => ({ kind: 'channel', id }) as View
 export const isGlobal = (view: View) => view.kind === 'channel' && view.id === GLOBAL
 

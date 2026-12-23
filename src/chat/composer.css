@@ -2,9 +2,16 @@
   position: relative;
   flex: none;
 }
-.jump {
+.button.jump {
   display: block;
-  margin: 2px auto 4px;
+  margin: 2px auto;
+  padding: 1px 10px;
+  border-color: color-mix(in srgb, var(--tco-accent) 80%, transparent);
+  border-radius: 4px;
+  background: var(--opaque);
+  font-size: calc(var(--tco-chat-size) - 1px);
+  letter-spacing: 0.04em;
+  line-height: 14px;
 }
 .read-only {
   margin: 0;
@@ -39,7 +46,7 @@
   outline: none;
   background: none;
   color: var(--text);
-  line-height: 18px;
+  line-height: var(--tco-chat-line);
   overflow-wrap: anywhere;
   resize: none;
 }

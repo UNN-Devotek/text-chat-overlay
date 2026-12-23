@@ -54,6 +54,8 @@ export function useTabDrag(tabs: number[], onMove: (source: number, target: numb
       },
       onPointerMove(event: PointerEvent<HTMLElement>) {
         const current = drag.current
+        // The release can happen outside the window before the drag captures the pointer.
+        if (current && !(event.buttons & 1)) return cancel()
         if (!current || (!current.moved && Math.abs(event.clientX - current.x) < THRESHOLD)) return
         if (!current.moved) event.currentTarget.setPointerCapture(event.pointerId)
         current.moved = true

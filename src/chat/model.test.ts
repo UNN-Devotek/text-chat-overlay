@@ -3,9 +3,10 @@ import { rows, state } from '../ipc/fixtures'
 import type { Row } from '../ipc/types'
 import { EMPTY_LAYOUT, blockedReason, hideTab, moveTab, rowsOf, visibleTabs } from './channels'
 import { readable } from './contrast'
+import { emojisIn } from './emoji'
 import { createHeights, mountedRange, shiftedStart } from './feedWindow'
 import { suggest } from './suggestions'
-import { searchThreads, threads } from './whispers'
+import { isOwnWhisper, searchThreads, threads } from './whispers'
 
 const row = (key: number, change: Partial<Row> = {}): Row => ({
   ...rows[0], key: String(key), channel: 1, sender: 'Player B', peer: null,
@@ -84,4 +85,13 @@ test('whispers form one thread per name, and a search reads every message', () =
     ['Player B', 1, 'You: text 3'], ['Player C', 1, 'Player C: text 2'],
   ])
   expect(searchThreads(found, all, 'TEXT 1').map(({ peer }) => peer)).toEqual(['Player B'])
+})
+
+test('a sent message gives its emoji once and in order', () => {
+  expect(emojisIn('go \u{1F600} now \u{1F44D}\u{1F600} 100')).toEqual(['\u{1F600}', '\u{1F44D}'])
+})
+
+test('a peer with directional controls is not mistaken for the player', () => {
+  expect(isOwnWhisper(row(1, { channel: 8, sender: 'Peer', peer: '\u202ePeer' }))).toBe(false)
+  expect(isOwnWhisper(row(2, { channel: 8, sender: 'Me', peer: 'Peer' }))).toBe(true)
 })

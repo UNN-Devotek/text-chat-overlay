@@ -1,6 +1,12 @@
 import type { Id, Row } from '../ipc/types'
 import { oneLine } from './text'
 
+const DIRECTIONAL = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
+
+/** A peer keeps the directional controls that Rust removes from the sender. */
+export const isOwnWhisper = ({ sender, peer }: Row) =>
+  peer !== null && sender !== peer.replace(DIRECTIONAL, '')
+
 export type Thread = { peer: string, last: Row, unread: number, preview: string }
 
 /** One thread per exact name, newest first. */
@@ -11,7 +17,7 @@ export function threads(rows: Row[], unread: Id[]): Thread[] {
     if (row.channel !== 8 || !row.peer) continue
     const { peer } = row
     const count = (byPeer.get(peer)?.unread ?? 0) + (keys.has(row.key) ? 1 : 0)
-    const preview = `${row.sender === peer ? peer : 'You'}: ${oneLine(row)}`
+    const preview = `${isOwnWhisper(row) ? 'You' : peer}: ${oneLine(row)}`
     byPeer.delete(peer)
     byPeer.set(peer, { peer, last: row, unread: count, preview })
   }

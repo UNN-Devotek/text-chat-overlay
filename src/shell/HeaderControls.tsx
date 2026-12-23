@@ -52,7 +52,7 @@ export function HeaderControls() {
   const surface = (kind: 'hide' | 'minimize' | 'quit') => () => store.call('surface', { kind } satisfies SurfaceOp).catch(report)
   return (
     <div className="header-controls" data-no-drag="">
-      {!connected && queued > 0 && <span className="queued">{queued} queued</span>}
+      {queued > 0 && <span className="queued">{queued} queued</span>}
       <Status />
       <button ref={arrow} type="button" className="header-button header-icon" title="Overlay actions"
         aria-label="Overlay actions" aria-haspopup="menu" aria-expanded={at !== null}

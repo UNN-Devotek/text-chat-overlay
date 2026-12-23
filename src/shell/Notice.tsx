@@ -8,18 +8,20 @@ import { accountText, messageOf } from './messages'
 import { useShell } from './surface'
 
 const TOAST_MS = 3500
+const CLICK_THROUGH_MS = 1500
 
-export type Toast = { text: string }
+export type Toast = { text: string, duration: number }
+type Notify = (text: string, duration?: number) => void
 
 /** One replaceable toast. The newest text wins. */
 export function useToast() {
   const [toast, setToast] = useState<Toast | null>(null)
   useEffect(() => {
     if (!toast) return
-    const timer = setTimeout(() => setToast(null), TOAST_MS)
+    const timer = setTimeout(() => setToast(null), toast.duration)
     return () => clearTimeout(timer)
   }, [toast])
-  const [notify] = useState(() => (text: string) => setToast({ text }))
+  const [notify] = useState((): Notify => (text, duration = TOAST_MS) => setToast({ text, duration }))
   return { toast, notify }
 }
 
@@ -50,14 +52,14 @@ export function useAlertNotices(notify: (text: string) => void) {
   }, [store, notify])
 }
 
-export function useClickThroughNotice(notify: (text: string) => void) {
+export function useClickThroughNotice(notify: Notify) {
   const store = useStore()
   useEffect(() => {
     const manual = () => store.get()?.state.window.pointer === 'manual'
     let last = manual()
     return store.watch(() => {
       const next = manual()
-      if (next !== last) notify(next ? 'Click-through on.' : 'Click-through off.')
+      if (next !== last) notify(next ? 'Click-through on.' : 'Click-through off.', CLICK_THROUGH_MS)
       last = next
     })
   }, [store, notify])

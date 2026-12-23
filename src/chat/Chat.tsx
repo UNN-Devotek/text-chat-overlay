@@ -43,7 +43,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
   useEffect(() => store.onAction(action => { if (action.kind === 'center') setCenter(action.key) }), [store])
 
   const actions = useMemo<RowActions>(() => ({
-    openChannel: id => navigate.select(id === 8 ? { kind: 'inbox' } : channelView(id)),
+    openChannel: id => navigate.select(channelView(id)),
     mention: readOnly ? null : name => composer.current?.mention(name),
     openLink: (key, span) => void store.call('open_link', { kind: 'chat', key, span }).catch(report),
     menu: (row, x, y) => setMenu({ row, x, y }),
@@ -61,7 +61,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
       <MainTabs view={view} navigate={navigate} controls={<HeaderControls />} />
       {mainTab(view) !== 'pm' && <SubTabs view={view} navigate={navigate} />}
       <div className="collapsible chat">
-        {view.kind === 'inbox' ? <Inbox navigate={navigate} /> : <>
+        {view.kind === 'inbox' ? <Inbox onOpen={whisper} /> : <>
           {view.kind === 'whisper' && (
             <header className="conversation">
               <button type="button" onClick={() => navigate.select({ kind: 'inbox' })}>&lt; BACK TO INBOX</button>

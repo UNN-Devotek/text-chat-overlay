@@ -15,14 +15,18 @@ const TABS: readonly { id: TabId, label: string }[] = [
   { id: 'appearance', label: 'Appearance' },
 ]
 
+let lastTab: TabId = 'identity'
+
 export function SettingsPanel() {
   const store = useStore()
   const version = useProjection(({ state }) => state.build.version)
   const problem = useProjection(({ state }) => state.preferences.problem)
-  const [tab, setTab] = useState<TabId>('identity')
+  const [tab, setTab] = useState(lastTab)
   const [confirmReset, setConfirmReset] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const edits = useEdits(setError)
+
+  const selectTab = (id: TabId) => setTab(lastTab = id)
 
   async function close() {
     setError(null)
@@ -68,12 +72,12 @@ export function SettingsPanel() {
             aria-selected={tab === item.id}
             tabIndex={tab === item.id ? 0 : -1}
             className={tab === item.id ? 'tco-navbtn active' : 'tco-navbtn'}
-            onClick={() => setTab(item.id)}
+            onClick={() => selectTab(item.id)}
             onKeyDown={e => {
               if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                 e.preventDefault()
                 const next = (index + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length
-                setTab(TABS[next].id)
+                selectTab(TABS[next].id)
                 ;(e.currentTarget.parentElement!.children[next] as HTMLElement).focus()
               }
             }}
