@@ -8,6 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 def write_entry(archive, name, data):
     entry = ZipInfo(name)
     entry.create_system = 0
+    entry.external_attr = 0x20
     archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
 
 

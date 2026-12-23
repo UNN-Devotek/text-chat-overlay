@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import lock from '../package-lock.json' with { type: 'json' }
 
 const components = new Map()
@@ -29,8 +29,6 @@ for (const [dir, pkg] of Object.entries(lock.packages)) {
 }
 
 const groups = new Map()
-const examples = new Map()
-const missing = []
 function include(label, text) {
   if (!groups.has(text)) groups.set(text, new Set())
   groups.get(text).add(label)
@@ -40,28 +38,45 @@ function read(path) {
   return readFileSync(path, 'utf8').replaceAll('\r\n', '\n').trim()
 }
 
-for (const { name, version, license, dir, license_file } of components.values()) {
-  if (!license?.trim()) throw new Error(`Missing license for ${name} ${version}`)
-  const label = `${name} ${version} (${license})`
-  const files = readdirSync(dir, { withFileTypes: true })
-    .filter(file => file.isFile() && /^(licen[cs]e|copying|unlicense)([._-]|$)/i.test(file.name))
-    .map(file => join(dir, file.name))
-  if (license_file) files.push(join(dir, license_file))
-  const texts = files.sort().map(read).filter(Boolean)
-  if (!texts.length) missing.push({ label, license })
-  else {
-    for (const text of texts) include(label, text)
-    examples.set(license, { name, texts })
+function* noticesIn(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (!/^(tests?|examples?|bench(es)?|node_modules)$/i.test(entry.name)) yield* noticesIn(path)
+    } else if (entry.isFile() && /^(licen[cs]e|copying|unlicense|copyright|notice)([._-]|$)/i.test(entry.name)
+        && !/\.spdx$/i.test(entry.name)) {
+      yield path
+    }
   }
 }
 
-for (const { label, license } of missing) {
-  const example = examples.get(license)
-  if (!example) throw new Error(`Missing license text for ${label}`)
-  for (const text of example.texts) include(`${label} — license text from ${example.name}`, text)
+const mit = read('packaging/archives/licenses/MIT.txt')
+for (const { name, version, license, dir, license_file, authors, repository } of components.values()) {
+  if (!license?.trim()) throw new Error(`Missing license for ${name} ${version}`)
+  const label = `${name} ${version} (${license})`
+  const files = new Set(noticesIn(dir))
+  if (license_file) files.add(join(dir, license_file))
+  let licensed = false
+  for (const path of files) {
+    const text = read(path)
+    if (!text) continue
+    include(label, text)
+    if (dirname(path) === dir && !/^(copyright|notice)/i.test(basename(path))) licensed = true
+  }
+  if (!licensed) {
+    const text = ['MIT', 'Apache-2.0 OR MIT'].includes(license) ? mit
+      : read(`packaging/archives/licenses/${license}.txt`)
+    include(`${label}\nAuthors: ${authors?.join(', ') || 'unspecified'}\nRepository: ${repository || 'unspecified'}`, text)
+  }
 }
-const snapshot = createHash('sha256').update(read('src/chat/emoji.json')).digest('hex')
+
+include('Haxe standard library (MIT)\nCopyright (C)2005-2019 Haxe Foundation', mit)
+const snapshot = createHash('sha256').update(readFileSync('src/chat/emoji.json')).digest('hex')
 include(`Missive emoji data, snapshot SHA-256 ${snapshot} (MIT)`, read('src/chat/emoji.LICENSE'))
+const separator = '\n\n=== END OF THIRD-PARTY NOTICE ===\n\n'
+for (const text of groups.keys()) {
+  if (text.includes(separator.trim())) throw new Error('Ambiguous notice separator')
+}
 const notices = [...groups].map(([text, labels]) => [...labels].sort().join('\n') + '\n\n' + text)
 mkdirSync('packaging/generated', { recursive: true })
-writeFileSync('packaging/generated/THIRD-PARTY-NOTICES.txt', notices.sort().join('\n\n---\n\n') + '\n')
+writeFileSync('packaging/generated/THIRD-PARTY-NOTICES.txt', notices.sort().join(separator) + '\n')

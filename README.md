@@ -26,8 +26,9 @@ for window stacking and session requirements.
 
 ## First start
 
-Open the overlay and choose an existing in-game Text Chat account or select **Sign in**
-when available. Complete Discord sign-in in your browser and return to the overlay.
+Prod currently signs in only through the token file of the in-game Text Chat mod.
+Browser sign-in and sending on Local, Party and Server in Prod await backend support.
+In Dev, select **Sign in** to open the configured Dev page in your browser.
 Review the server bridge step, choose your chat keys and select **Finish**.
 
 Only sending messages on Local, Party and Server requires the optional bridge mod.
@@ -53,7 +54,8 @@ npm run package
 ```
 
 Dev packages go to `artifacts/`. Configure the [Dev addresses](docs/build/build-and-packaging.md#build-variables)
-for the [mock relay](docs/api/mock-relay.md) before packaging. Dev builds hide browser sign-in
+before packaging. A packaged Dev build requires a relay certificate trusted by the system.
+For local tests with the [mock relay](docs/api/mock-relay.md), use `--features loopback-relay`. Dev builds hide browser sign-in
 when the sign-in URL is empty. See the [build guide](docs/build/build-and-packaging.md)
 for production packaging and the [documentation index](docs/README.md) for other topics.
 

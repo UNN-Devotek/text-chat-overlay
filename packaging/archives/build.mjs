@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { resolve, join } from 'node:path'
 import process from 'node:process'
 import prod from '../../src-tauri/tauri.prod.conf.json' with { type: 'json' }
 
@@ -21,6 +21,9 @@ const image = raw(/\.AppImage$/i, `${product}-${version}.AppImage`)
 const deb = raw(/\.deb$/i, `${product}-${version}.deb`)
 const bridge = `TextChatServerBridge-${version}-prod.zip`
 const bridgeFiles = raw(/^TextChatServerBridge-.*\.zip$/i, bridge)
+execFileSync('python3', ['-B', '-c',
+  'import sys, package; package.validate_zip(sys.argv[1], "prod")', resolve(bridgeFiles[bridge]),
+], { cwd: join(import.meta.dirname, '../../bridge-mod') })
 const rule = 'text-chat-overlay-keepabove.kwinrule'
 const linux = { ...image, [rule]: join('packaging/linux', rule) }
 
