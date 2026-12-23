@@ -105,7 +105,7 @@ export function Menu({ items, onClose, ...popup }: Omit<Props, 'layer' | 'role' 
           <button key={label} type="button" role="menuitem" className="menu-item" disabled={disabled} onClick={() => {
             if (!keepOpen) {
               onClose()
-              if (popup.opener instanceof HTMLElement) popup.opener.focus()
+              if (popup.opener instanceof HTMLElement) popup.opener.focus({ preventScroll: true })
             }
             run()
           }}>{label}</button>

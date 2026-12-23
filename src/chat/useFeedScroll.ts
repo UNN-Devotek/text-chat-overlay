@@ -99,6 +99,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     }
     const feed = ref.current!
     const row = feed.querySelector<HTMLElement>(`[data-key="${center}"]`)!
+    // The effect above has asked for the rows at the old position.
+    read(start)
     scrollTo(feed, row.offsetTop - (feed.clientHeight - row.offsetHeight) / 2)
     record(feed)
     onCentered()
@@ -194,6 +196,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     feed.addEventListener('pointerdown', press)
     addEventListener('pointerup', release)
     addEventListener('pointercancel', release)
+    // WebKit sends no pointerup after a drag of a link or of selected text.
+    addEventListener('dragend', release)
 
     let timers: ReturnType<typeof setTimeout>[] = []
     const unsubscribe = store.onAction(({ kind }) => {
@@ -212,6 +216,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       feed.removeEventListener('pointerdown', press)
       removeEventListener('pointerup', release)
       removeEventListener('pointercancel', release)
+      removeEventListener('dragend', release)
     }
   }, [ref, store, heights, read, record, cover, scrollTo, hold, settle, measure])
 

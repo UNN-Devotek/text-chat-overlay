@@ -212,16 +212,17 @@ test('the place of the player holds after a jump and after a long scroll while t
     Array.from({ length: 1000 }, (_, i) => ({ ...template, key: String(1000 + i) })), fake.rows().map(({ key }) => key)))
   const evict = () => act(async () => fake.feed([], [fake.rows()[0].key]))
 
-  await act(async () => fake.set('chat', { jump: '1950' }))
+  await act(async () => fake.set('chat', { jump: '1200' }))
   await act(async () => screen.getByRole('button', { name: 'Jump to mention' }).click())
-  expect(feed.scrollTop).toBe(950 * height - 190)
+  expect(feed.querySelector('[data-key="1200"]')).not.toBeNull()
+  expect(feed.scrollTop).toBe(200 * height - 190)
   await evict()
-  expect(feed.scrollTop).toBe(949 * height - 190)
+  expect(feed.scrollTop).toBe(199 * height - 190)
 
-  feed.scrollTop = 200 * height
+  feed.scrollTop = 800 * height
   await act(async () => { fireEvent.scroll(feed) })
   await evict()
-  expect(feed.scrollTop).toBe(199 * height)
+  expect(feed.scrollTop).toBe(799 * height)
 })
 
 test('a new font size keeps the row that the player reads', async () => {
