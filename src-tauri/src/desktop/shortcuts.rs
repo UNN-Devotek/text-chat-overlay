@@ -1,16 +1,15 @@
-mod accelerator;
 #[cfg(feature = "desktop")]
 pub mod native;
 #[cfg(test)]
 mod tests;
 
+use crate::settings::bindings;
+pub use crate::settings::bindings::{normalize, validate};
 use crate::{
     ids::Now,
     ipc::types::{Binding, BindingOp, Code, Fault, Key, KeyStatus},
     settings::model::{Action, BindingTarget, Shortcuts},
 };
-use accelerator::bindings;
-pub use accelerator::{normalize, validate};
 use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,
@@ -123,15 +122,13 @@ impl Manager {
     }
 
     pub fn keys(&self) -> Vec<Key> {
-        let mut seen = BTreeSet::new();
-        bindings(&self.settings)
-            .map(|(action, raw)| {
-                let parsed = normalize(raw);
+        bindings::checked(&self.settings)
+            .map(|(action, parsed, duplicate)| {
                 let valid = parsed.is_ok();
                 let keybind = parsed.unwrap_or_default();
                 let status = if !valid {
                     KeyStatus::Unavailable
-                } else if !keybind.is_empty() && !seen.insert(keybind.clone()) {
+                } else if duplicate.is_some() {
                     KeyStatus::Conflicting
                 } else if let Some(error) = self.failed.get(&action) {
                     if *error == Code::Conflict {
@@ -254,17 +251,11 @@ impl Manager {
                 if self.capture.is_some_and(|action| action != binding.action) {
                     return Err(Code::Stale.into());
                 }
-                binding.keybind = validate(&self.settings, &binding)?;
-                let previous = self.settings.clone();
-                match binding.action {
-                    BindingTarget::Action(a) => {
-                        self.settings.keybinds.insert(a, binding.keybind.clone());
-                    }
-                    BindingTarget::Preset(i @ 1..=8) => {
-                        self.settings.presets[usize::from(i - 1)].keybind = binding.keybind.clone()
-                    }
-                    _ => return Err(Code::Invalid.into()),
-                }
+                let mut next = bindings::plan(&self.settings, vec![binding.clone()])?;
+                binding.keybind = bindings::key_mut(&mut next, binding.action)
+                    .ok_or(Code::Invalid)?
+                    .clone();
+                let previous = std::mem::replace(&mut self.settings, next);
                 self.edit = Some((binding, previous));
                 self.capture = None;
             }
