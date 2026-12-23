@@ -193,6 +193,9 @@
 .layout-row > :first-child {
   flex: 1;
 }
+.layout-dialog select {
+  color-scheme: dark;
+}
 .layout-dialog select, .color-input {
   padding: 2px 4px;
   border: 1px solid var(--line);

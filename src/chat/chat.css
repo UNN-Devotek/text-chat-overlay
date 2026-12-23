@@ -229,10 +229,12 @@ button.chip:hover {
 .mention, .link {
   color: var(--accent);
   font-weight: bold;
+  unicode-bidi: isolate;
 }
 .link {
   cursor: pointer;
-  text-decoration: underline;
+  /* WebKitGTK draws a translucent underline in the wrong place. */
+  text-decoration: underline var(--tco-accent);
 }
 .empty {
   margin: 0;
