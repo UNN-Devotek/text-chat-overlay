@@ -170,7 +170,7 @@ impl Reader {
                         && ["width", "height"].iter().all(|k| {
                             rect[k]
                                 .as_u64()
-                                .is_some_and(|n| n > 0 && n <= u32::MAX.into())
+                                .is_some_and(|n| n > 0 && n <= u64::from(u32::MAX))
                         }))
                     .then_some(b),
                 );
@@ -266,7 +266,7 @@ pub(super) fn decode(root: &Value) -> Result<(Settings, Option<Code>, bool), Cod
         None => 0,
         Some(v) => v.as_u64().ok_or(Code::Corrupt)?,
     };
-    if version > SCHEMA_VERSION.into() {
+    if version > u64::from(SCHEMA_VERSION) {
         return Err(Code::Incompatible);
     }
     // Version zero lacks the stamp. Missing keys receive the v1 defaults once.

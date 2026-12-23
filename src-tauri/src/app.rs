@@ -4,7 +4,7 @@ use crate::{
     ids::Id,
     ipc::{
         commands,
-        request::{Reply, Request},
+        request::Request,
     },
 };
 
