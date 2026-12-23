@@ -203,3 +203,26 @@ fn disconnect_retains_cursor_and_rate_limited_clear_precedes_replacement() {
         }]
     ));
 }
+
+#[test]
+fn discovery_deduplicates_aliases_before_the_first_export() {
+    let dir = TestDir::new();
+    std::fs::create_dir_all(dir.0.join("Data/modsdata")).unwrap();
+    std::fs::create_dir_all(dir.0.join("Data/ZFE")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(dir.0.join("Data"), dir.0.join("data")).unwrap();
+    let install = Installation {
+        root: dir.0.clone(),
+        library: None,
+        running: true,
+    };
+    let paths = discover(
+        &[install],
+        Fallback::Windows {
+            documents: None,
+            local: Some(&dir.0.join("data")),
+        },
+    );
+    assert_eq!(paths.len(), 2);
+    assert!(paths.iter().all(|c| !c.path.exists()));
+}
