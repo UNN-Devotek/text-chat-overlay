@@ -49,12 +49,7 @@ impl Shortcuts {
 }
 #[derive(Debug)]
 pub enum Event {
-    Start {
-        setup: bool,
-        credential: bool,
-        tray: bool,
-    },
-    Credential(bool),
+    Start { setup: bool, tray: bool },
     Setup(bool),
     TrayAvailable(bool),
     SecondLaunch,
@@ -98,12 +93,12 @@ pub struct Lifecycle {
     host: Host,
     phase: Phase,
     intent: Intent,
-    second: bool,
-    hidden: bool,
+    pending_second_launch: bool,
+    user_hidden: bool,
     running: bool,
-    streak: u8,
-    focused: bool,
-    miss: bool,
+    presence_streak: u8,
+    game_focused: bool,
+    pending_focus_loss: bool,
     detection: bool,
     shared: Option<bool>,
     owner: Option<Owner>,
@@ -111,7 +106,6 @@ pub struct Lifecycle {
     status: Status,
     context: InputContext,
     tray: bool,
-    credential: bool,
     grace: Option<Duration>,
     notify: Option<Duration>,
 }
@@ -121,12 +115,12 @@ impl Lifecycle {
             host,
             phase: Phase::Starting,
             intent: Intent::Hidden,
-            second: false,
-            hidden: false,
+            pending_second_launch: false,
+            user_hidden: false,
             running: false,
-            streak: 0,
-            focused: false,
-            miss: false,
+            presence_streak: 0,
+            game_focused: false,
+            pending_focus_loss: false,
             detection: false,
             shared: None,
             owner: None,
@@ -134,7 +128,6 @@ impl Lifecycle {
             status: Status::default(),
             context: InputContext::Normal,
             tray: false,
-            credential: false,
             grace: None,
             notify: None,
         }
@@ -146,7 +139,7 @@ impl Lifecycle {
         self.intent
     }
     pub fn user_hidden(&self) -> bool {
-        self.hidden
+        self.user_hidden
     }
     pub fn running(&self) -> bool {
         self.running
@@ -159,7 +152,6 @@ impl Lifecycle {
     }
     pub fn demand(&self) -> bool {
         self.phase != Phase::Quitting
-            && self.credential
             && (self.running || self.status.visible || self.grace.is_some())
     }
     fn gated(&self) -> bool {
@@ -167,14 +159,14 @@ impl Lifecycle {
     }
     fn eligible(&self) -> bool {
         if self.gated() {
-            self.focused
+            self.game_focused
         } else {
             self.running || self.phase == Phase::Setup
         }
     }
-    fn pointer_game_front(&self) -> bool {
+    fn game_owns_pointer(&self) -> bool {
         match self.host {
-            Host::Windows => self.game_front(),
+            Host::Windows => self.game_shortcuts_available(),
             Host::Linux => {
                 self.running
                     && (!self.detection
@@ -182,10 +174,10 @@ impl Lifecycle {
             }
         }
     }
-    fn game_front(&self) -> bool {
+    fn game_shortcuts_available(&self) -> bool {
         match self.host {
             Host::Windows => self.owner == Some(Owner::Game),
-            Host::Linux => self.running && (!self.detection || self.focused),
+            Host::Linux => self.running && (!self.detection || self.game_focused),
         }
     }
     pub fn shortcuts(&self) -> Shortcuts {
@@ -196,7 +188,7 @@ impl Lifecycle {
         }
         if self.status.focused {
             Shortcuts::Overlay(self.context)
-        } else if self.game_front() {
+        } else if self.game_shortcuts_available() {
             Shortcuts::Game
         } else if !self.tray {
             Shortcuts::Summon
@@ -211,8 +203,7 @@ impl Lifecycle {
         }
         let demand = self.demand();
         let keys = self.shortcuts();
-        let front = self.pointer_game_front();
-        let gate = self.gated();
+        let front = self.game_owns_pointer();
         let phase = self.phase;
         let running = self.running;
         let eligible = self.eligible();
@@ -220,79 +211,66 @@ impl Lifecycle {
         if matches!(event, Event::Quit) {
             return self.quit(demand);
         }
-        if self.phase == Phase::Starting {
-            match event {
-                Event::SecondLaunch => self.second = true,
-                Event::Start {
-                    setup,
-                    credential,
-                    tray,
-                } => {
-                    self.tray = tray;
-                    self.credential = credential;
-                    self.set_phase(setup, &mut out);
-                    if self.second {
-                        self.recover(Show::Active, &mut out)
-                    } else {
-                        self.automatic(&mut out)
-                    }
+        match event {
+            Event::Start { setup, tray } if phase == Phase::Starting => {
+                self.tray = tray;
+                self.set_phase(setup, &mut out);
+                if self.pending_second_launch {
+                    self.recover(Show::Active, &mut out)
+                } else {
+                    self.automatic(&mut out)
                 }
-                _ => {}
             }
-        } else {
-            match event {
-                Event::Start { .. } => {}
-                Event::Credential(ok) => self.credential = ok,
-                Event::Setup(setup) if setup != (self.phase == Phase::Setup) => {
-                    self.set_phase(setup, &mut out);
-                    self.automatic(&mut out);
-                    if !setup {
-                        out.push(SetupComplete {
-                            running: self.running,
-                        })
-                    }
-                }
-                Event::TrayAvailable(ok) => self.tray = ok,
-                Event::Context(context) => self.context = context,
-                Event::Game(sample) => self.presence(sample, &mut out),
-                Event::Foreground(owner) => self.foreground(now.mono, owner.ok()),
-                Event::Detection(active) => {
-                    self.detection = active;
-                    self.miss = false;
-                    if !active {
-                        self.focused = false
-                    }
-                }
-                Event::SharedOutput(value) => self.shared = value,
-                Event::Window(status) => {
-                    if status.visible {
-                        self.grace = None
-                    } else if self.status.visible {
-                        self.grace = Some(now.mono + Duration::from_secs(20))
-                    }
-                    self.status = status;
-                }
-                Event::Deadline => {
-                    if self.grace.is_some_and(|t| t <= now.mono) {
-                        self.grace = None
-                    }
-                    if self.stale.is_some_and(|t| t <= now.mono) {
-                        self.stale = None;
-                        self.owner = None
-                    }
-                }
-                other => self.command(now.mono, other, &mut out),
-            }
-            if phase == self.phase
-                && running == self.running
-                && (gate != self.gated() || eligible != self.eligible())
-            {
+            Event::Start { .. } => {}
+            Event::SecondLaunch if phase == Phase::Starting => self.pending_second_launch = true,
+            Event::Setup(_) if phase == Phase::Starting => {}
+            Event::Setup(setup) if setup != (self.phase == Phase::Setup) => {
+                self.set_phase(setup, &mut out);
                 self.automatic(&mut out);
+                if !setup {
+                    out.push(SetupComplete {
+                        running: self.running,
+                    })
+                }
             }
+            Event::TrayAvailable(ok) => self.tray = ok,
+            Event::Context(context) => self.context = context,
+            Event::Game(sample) => self.presence(sample, &mut out),
+            Event::Foreground(owner) => self.foreground(now.mono, owner.ok()),
+            Event::Detection(active) if active != self.detection => {
+                self.detection = active;
+                self.seed_focus();
+            }
+            Event::SharedOutput(value) => self.shared = value,
+            Event::Window(status) => {
+                if status.visible {
+                    self.grace = None
+                } else if self.status.visible {
+                    self.grace = Some(now.mono + Duration::from_secs(20))
+                }
+                self.status = status;
+            }
+            Event::Deadline => {
+                if self.grace.is_some_and(|t| t <= now.mono) {
+                    self.grace = None
+                }
+                if self.stale.is_some_and(|t| t <= now.mono) {
+                    self.stale = None;
+                    self.owner = None
+                }
+            }
+            other if phase != Phase::Starting => self.command(now.mono, other, &mut out),
+            _ => {}
         }
-        if front != self.pointer_game_front() {
+        if phase != Phase::Starting
+            && phase == self.phase
+            && (running != self.running || eligible != self.eligible())
+        {
+            self.automatic(&mut out);
+        }
+        if front != self.game_owns_pointer() {
             out.push(Window(crate::window::Event::GameForeground(
-                self.pointer_game_front(),
+                self.game_owns_pointer(),
             )))
         }
         if keys != self.shortcuts() {
@@ -329,9 +307,16 @@ impl Lifecycle {
         ]);
         out
     }
+    fn seed_focus(&mut self) {
+        self.pending_focus_loss = false;
+        self.game_focused = self.host == Host::Linux
+            && self.running
+            && self.detection
+            && (self.status.focused || self.owner.is_some_and(|owner| owner != Owner::Other));
+    }
     fn foreground(&mut self, now: Duration, owner: Option<Owner>) {
         let Some(owner) = owner else {
-            self.miss = false;
+            self.pending_focus_loss = false;
             return;
         };
         self.owner = Some(owner);
@@ -341,35 +326,33 @@ impl Lifecycle {
         }
         if self.running && self.detection {
             let positive = owner != Owner::Other || self.status.focused;
-            if positive || self.miss {
-                self.focused = positive
+            if positive || self.pending_focus_loss {
+                self.game_focused = positive
             }
-            self.miss = !positive;
+            self.pending_focus_loss = !positive;
         }
     }
     fn presence(&mut self, sample: Result<GameSample, DetectionError>, out: &mut Vec<Effect>) {
         let found = sample.map(|s| !s.pids.is_empty()).ok();
         if found != Some(!self.running) {
-            self.streak = 0;
+            self.presence_streak = 0;
             return;
         }
-        self.streak += 1;
-        if self.streak < if self.running { 3 } else { 2 } {
+        self.presence_streak += 1;
+        if self.presence_streak < if self.running { 3 } else { 2 } {
             return;
         }
-        self.streak = 0;
+        self.presence_streak = 0;
         self.running = !self.running;
-        self.shared = None;
-        self.focused = false;
-        self.miss = false;
+        self.seed_focus();
         if self.running {
-            self.hidden = false
+            self.user_hidden = false
         } else {
+            self.shared = None;
             self.owner = None;
             self.stale = None
         }
         out.push(Effect::Window(Window::Running(self.running)));
         out.push(Effect::GameChanged(self.running));
-        self.automatic(out);
     }
 }

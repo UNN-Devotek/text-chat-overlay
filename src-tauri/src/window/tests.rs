@@ -1,4 +1,5 @@
 use super::*;
+mod native;
 fn at(ms: u64) -> Now {
     Now {
         mono: Duration::from_millis(ms),
@@ -318,10 +319,11 @@ fn output_reconciliation_withdraws_stale_probes_and_ambiguous_intersections() {
         w.handle(at(3), result(w.probe)),
         [Effect::SharedOutput(Some(true)), Effect::Reconcile(true)]
     );
-    assert!(
-        w.handle(at(4), Event::Probe)
-            .contains(&Effect::Reconcile(false))
-    );
+    assert!(matches!(
+        w.handle(at(4), Event::Probe)[..],
+        [Effect::Reconcile(false), Effect::Probe(_)]
+    ));
+    assert_eq!(w.handle(at(5), result(w.probe)), [Effect::Reconcile(true)]);
     assert_eq!(
         geometry::shared(
             &w.monitors,

@@ -89,7 +89,6 @@ impl Window {
         if self.repair.is_some_and(|t| t <= now) {
             self.repair = None;
             self.limits(e);
-            self.observed = None;
             self.bounds.height = self.strip;
             e.push(Effect::Place(self.placement()));
             self.invalidate(e)
