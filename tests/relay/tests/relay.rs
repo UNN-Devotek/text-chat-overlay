@@ -159,11 +159,14 @@ async fn whisper_and_commands_are_private() {
 }
 
 async fn http(r: &MockRelay, uri: &str, body: Option<&str>) -> String {
+    forwarded_http(r, uri, body, "").await
+}
+async fn forwarded_http(r: &MockRelay, uri: &str, body: Option<&str>, extra: &str) -> String {
     let mut s = TcpStream::connect(r.addr).await.unwrap();
     let method = if body.is_some() { "POST" } else { "GET" };
     let body = body.unwrap_or_default();
     let req = format!(
-        "{method} {uri} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "{method} {uri} HTTP/1.1\r\nHost: localhost\r\n{extra}Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     s.write_all(req.as_bytes()).await.unwrap();
@@ -503,4 +506,41 @@ async fn timeout_closes_without_rejecting_credentials() {
         timeout(Duration::from_secs(2), ws.next()).await.unwrap(),
         Some(Ok(Message::Close(_)))
     ));
+}
+
+#[tokio::test]
+async fn pending_pool_is_separate() {
+    let mut cfg = config();
+    cfg.max_connections = 2;
+    let relay = MockRelay::start(cfg).await.unwrap();
+    let mut active = player(&relay, "A").await;
+    let mut pending = socket(&relay).await;
+    let Err(tokio_tungstenite::tungstenite::Error::Http(response)) =
+        connect_async(request(&relay)).await
+    else {
+        panic!("expected full pending pool")
+    };
+    assert_eq!(response.status(), 503);
+    barrier(&mut active).await;
+    pending.close(None).await.unwrap();
+    assert!(matches!(pending.next().await, Some(Ok(Message::Close(_)))));
+    let mut second = player(&relay, "B").await;
+    barrier(&mut second).await;
+    let _pending = socket(&relay).await;
+}
+
+#[tokio::test]
+async fn sign_in_limit_uses_last_forwarded_address() {
+    let relay = start().await;
+    let path = uri("http://127.0.0.1:4/callback");
+    for i in 0..32 {
+        let last = if i == 31 { 2 } else { 1 };
+        let header = format!("X-Forwarded-For: 192.0.2.{i}, 198.51.100.{last}\r\n");
+        let response = forwarded_http(&relay, &path, Some("action=signin"), &header).await;
+        assert!(response.starts_with(if i == 30 {
+            "HTTP/1.1 429"
+        } else {
+            "HTTP/1.1 403"
+        }))
+    }
 }

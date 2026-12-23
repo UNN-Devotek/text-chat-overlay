@@ -73,6 +73,8 @@ pub async fn page(Query(q): Query<Request>) -> Result<Response, StatusCode> {
 pub async fn submit(
     State(s): State<Shared>,
     Query(q): Query<Request>,
+    axum::Extension(peer): axum::Extension<std::net::IpAddr>,
+    headers: axum::http::HeaderMap,
     Form(f): Form<Entry>,
 ) -> Result<Response, StatusCode> {
     q.validate()?;
@@ -80,7 +82,17 @@ pub async fn submit(
         return Ok(q.redirect("error", "access_denied"));
     }
     let mut hub = s.hub.lock().await;
-    if !hub.attempts.allow(30) {
+    let address = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .next_back()
+        .and_then(|value| value.to_str().ok()?.rsplit(',').next()?.trim().parse().ok())
+        .unwrap_or(peer);
+    hub.attempts
+        .retain(|_, rate| rate.start.elapsed() < Duration::from_secs(10));
+    if (hub.attempts.len() >= 1024 && !hub.attempts.contains_key(&address))
+        || !hub.attempts.entry(address).or_default().allow(30)
+    {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
     if !equal(&s.config.access_code, &f.access_code.unwrap_or_default()) {

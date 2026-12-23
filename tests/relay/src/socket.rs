@@ -7,7 +7,7 @@ use axum::extract::ws::WebSocket;
 use futures_util::SinkExt;
 use serde_json::{Value, json};
 use tokio::{
-    sync::mpsc,
+    sync::{OwnedSemaphorePermit, mpsc},
     time::{Duration, Instant, sleep_until, timeout},
 };
 
@@ -17,28 +17,54 @@ async fn write(ws: &mut WebSocket, msg: Message) -> bool {
         Ok(Ok(()))
     )
 }
+enum AuthFailure {
+    Closed,
+    Full,
+    Rejected(&'static str),
+}
+
 async fn authenticate(
     ws: &mut WebSocket,
     s: &Shared,
     id: u64,
     tx: mpsc::Sender<Output>,
-) -> Result<(), &'static str> {
+) -> Result<OwnedSemaphorePermit, AuthFailure> {
     let v: Value = loop {
-        let frame = ws.recv().await.and_then(Result::ok).ok_or("invalid")?;
+        let frame = ws
+            .recv()
+            .await
+            .and_then(Result::ok)
+            .ok_or(AuthFailure::Closed)?;
         let _observed = s.frames.send((id, frame.clone()));
         match frame {
-            Message::Text(text) => break serde_json::from_str(&text).map_err(|_| "invalid")?,
+            Message::Text(text) => {
+                break serde_json::from_str(&text).map_err(|_| AuthFailure::Rejected("invalid"))?;
+            }
             Message::Ping(_) | Message::Pong(_) => continue,
             Message::Close(_) => {
                 let _flush = timeout(Duration::from_secs(2), ws.flush()).await;
-                return Err("closed");
+                return Err(AuthFailure::Closed);
             }
-            _ => return Err("invalid"),
+            _ => return Err(AuthFailure::Rejected("invalid")),
         }
     };
     let mut hub = s.hub.lock().await;
-    let t = hub.auth.login(&s.config, &v)?;
-    let name = hub.auth.accounts.get(&t.id).ok_or("invalid")?.name.clone();
+    let active = s
+        .slots
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| AuthFailure::Full)?;
+    let t = hub
+        .auth
+        .login(&s.config, &v)
+        .map_err(AuthFailure::Rejected)?;
+    let name = hub
+        .auth
+        .accounts
+        .get(&t.id)
+        .ok_or(AuthFailure::Rejected("invalid"))?
+        .name
+        .clone();
     let mut client = Client {
         account: t.id,
         name,
@@ -62,9 +88,9 @@ async fn authenticate(
     hub.clients.insert(id, client);
     hub.matches.clear(id);
     hub.refresh(s.config.simulate_peers);
-    Ok(())
+    Ok(active)
 }
-pub async fn run(mut ws: WebSocket, s: Shared, id: u64) {
+pub async fn run(mut ws: WebSocket, s: Shared, id: u64, pending: OwnedSemaphorePermit) {
     let (tx, mut rx) = mpsc::channel(128);
     let mut stop = s.stop.clone();
     let start = Instant::now();
@@ -72,22 +98,22 @@ pub async fn run(mut ws: WebSocket, s: Shared, id: u64) {
         _ = stop.changed() => return,
         result = timeout(Duration::from_secs(15), authenticate(&mut ws, &s, id, tx)) => result
     };
-    let Ok(auth) = result else {
-        write(&mut ws, Message::Close(None)).await;
-        return;
-    };
-    if let Err(code) = auth {
-        if code == "closed" {
+    let _active = match result {
+        Ok(Ok(slot)) => slot,
+        Ok(Err(AuthFailure::Closed)) => return,
+        failure => {
+            if let Ok(Err(AuthFailure::Rejected(code))) = failure {
+                write(
+                    &mut ws,
+                    Message::Text(json!({"type":"authError","code":code}).to_string().into()),
+                )
+                .await;
+            }
+            write(&mut ws, Message::Close(None)).await;
             return;
         }
-        write(
-            &mut ws,
-            Message::Text(json!({"type":"authError","code":code}).to_string().into()),
-        )
-        .await;
-        write(&mut ws, Message::Close(None)).await;
-        return;
-    }
+    };
+    drop(pending);
     let cfg = &s.config;
     let deadline = start + Duration::from_secs(cfg.session_s);
     let mut ping = start + Duration::from_secs(cfg.ping_s);

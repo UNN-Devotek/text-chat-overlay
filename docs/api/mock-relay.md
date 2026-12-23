@@ -22,7 +22,10 @@ await `shutdown` to wait for the listener to close.
 Build with `docker build -t mock-relay tests/relay`. The non-root container listens on
 `0.0.0.0:8080`. Supply secrets at runtime through a protected environment file.
 Terminate TLS at the reverse proxy and forward WebSocket upgrades. Keep the plaintext
-port private. The built-in `mock-relay healthcheck` probes HTTP on the container.
+port private. The proxy must set the final `X-Forwarded-For` entry to the client IP
+and should limit requests per client. Without a valid final address the relay uses
+the socket peer. HTTP headers have a five-second deadline and the full request
+has a 15-second deadline. The built-in `mock-relay healthcheck` probes HTTP on the container.
 SIGTERM stops acceptance and drains connections for up to three seconds.
 
 For local TLS, set both TLS variables. The files `ca.pem`, `localhost.pem` and
@@ -44,7 +47,7 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
 | TCO_MOCK_SESSION_S | 3600 | Connection lifetime in seconds |
 | TCO_MOCK_PING_S | 30 | WebSocket Ping interval in seconds |
 | TCO_MOCK_HISTORY | 50 | Playback rows per shared channel, 0–1000 |
-| TCO_MOCK_MAX_CONNECTIONS | 50 | Concurrent WebSockets, 1–256 |
+| TCO_MOCK_MAX_CONNECTIONS | 50 | Authenticated WebSockets, 1–256 |
 | TCO_MOCK_RATE_PER_10S | 20 | Text messages per connection per ten seconds, 1–10000 |
 | TCO_MOCK_BOT_INTERVAL_S | 0 | Seconds between synthetic posts, zero disables posts and whisper replies |
 | TCO_MOCK_SIMULATE_PEERS | false | Simulate the first name on each list unless already online |
@@ -52,9 +55,11 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
 ## Test behavior and limits
 
 - Submit the player name and access code on `/signin`. Only S256 and the exact
-  `http://127.0.0.1:<port>/callback` return address are accepted. The global limit
-  is 30 attempts per ten seconds. Each code permits one exchange within 60 seconds.
+  `http://127.0.0.1:<port>/callback` return address are accepted. Each IP gets
+  30 attempts per ten seconds across up to 1024 tracked IPs. Each code permits one exchange within 60 seconds.
   Cancel returns `error=access_denied` and the original state.
+- Pending WebSockets have a separate pool of one quarter of the authenticated limit,
+  rounded up and capped at 16.
 - The first application frame must authenticate within 15 seconds. IDs derive from
   trimmed, lowercased names. Unexpired signed tokens survive restarts with the same
   key. Name claims, history and pending codes live in memory. The server holds up

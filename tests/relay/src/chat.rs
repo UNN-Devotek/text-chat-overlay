@@ -60,7 +60,7 @@ impl Client {
 pub struct Hub {
     pub early_frames: bool,
     pub auth: Auth,
-    pub attempts: Rate,
+    pub attempts: HashMap<std::net::IpAddr, Rate>,
     pub next: u64,
     pub failure: Option<(usize, StatusCode, u64)>,
     pub clients: HashMap<u64, Client>,

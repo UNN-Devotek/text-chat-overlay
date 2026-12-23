@@ -54,6 +54,7 @@ struct Server {
     config: Config,
     hub: Mutex<Hub>,
     slots: Arc<Semaphore>,
+    pending: Arc<Semaphore>,
     frames: broadcast::Sender<(u64, Message)>,
     stop: watch::Receiver<bool>,
 }
@@ -78,6 +79,7 @@ impl MockRelay {
         let addr = listener.local_addr()?;
         let (stop, rx) = watch::channel(false);
         let server = Arc::new(Server {
+            pending: Arc::new(Semaphore::new(config.max_connections.div_ceil(4).min(16))),
             slots: Arc::new(Semaphore::new(config.max_connections)),
             config,
             hub: Mutex::default(),
@@ -101,11 +103,11 @@ impl MockRelay {
                     _ = stop.changed() => break,
                     _ = tick.tick() => s.hub.lock().await.tick(&s.config),
                     Some(_) = jobs.join_next() => {},
-                    Ok((stream, _)) = listener.accept() => {
+                    Ok((stream, peer)) = listener.accept() => {
                         if jobs.len() >= s.config.max_connections + 16 {
                             continue;
                         }
-                        let app = app.clone();
+                        let app = app.clone().layer(axum::Extension(peer.ip()));
                         let tls = tls.clone();
                         jobs.spawn(timeout(Duration::from_secs(15), async move {
                             if let Some(tls) = tls {
@@ -159,6 +161,8 @@ impl MockRelay {
 }
 async fn serve<T: AsyncRead + AsyncWrite + Unpin + Send + 'static>(io: T, app: Router) {
     let _connection = hyper::server::conn::http1::Builder::new()
+        .timer(hyper_util::rt::TokioTimer::new())
+        .header_read_timeout(Duration::from_secs(5))
         .keep_alive(false)
         .max_buf_size(16384)
         .serve_connection(TokioIo::new(io), TowerToHyperService::new(app))
@@ -185,7 +189,7 @@ async fn upgrade(
         *n -= 1;
         return (*status, [(header::RETRY_AFTER, retry.to_string())]).into_response();
     }
-    let Ok(slot) = s.slots.clone().try_acquire_owned() else {
+    let Ok(slot) = s.pending.clone().try_acquire_owned() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     hub.next += 1;
@@ -193,8 +197,5 @@ async fn upgrade(
     drop(hub);
     ws.max_frame_size(16384)
         .max_message_size(16384)
-        .on_upgrade(move |ws| async move {
-            socket::run(ws, s, id).await;
-            drop(slot)
-        })
+        .on_upgrade(move |ws| async move { socket::run(ws, s, id, slot).await })
 }
