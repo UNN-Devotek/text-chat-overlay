@@ -581,14 +581,14 @@ fn the_folder_of_the_running_game_is_remembered() {
     for running in [true, false] {
         let mut harness = Harness::new(&setup);
         let started = harness.send(Event::Started);
-        let (tag, known) = started
+        let (tag, last) = started
             .iter()
             .find_map(|effect| match effect {
-                Effect::Discover { tag, known } => Some((*tag, known.clone())),
+                Effect::Discover { tag, last, .. } => Some((*tag, last.clone())),
                 _ => None,
             })
             .unwrap();
-        assert_eq!(known, setup.last_game_directory);
+        assert_eq!(last, setup.last_game_directory);
         let other = Installation {
             running,
             ..game(store)
@@ -657,4 +657,39 @@ fn the_page_address_follows_pkce() {
             .expose_secret(),
         "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
     );
+}
+
+#[test]
+fn a_running_game_replaces_the_folder_of_a_rejected_account() {
+    let (old, new) = ("/library/steamapps/common/Fallout76", "/games/Fallout76");
+    let running = Installation {
+        running: true,
+        ..game(new)
+    };
+    let mut harness = Harness::with_mod_account();
+    for (rejected, root) in [(false, old), (true, new)] {
+        if rejected {
+            harness.send(Event::Rejected {
+                generation: harness.account.generation(),
+                credential: pair(42, "token-old"),
+                code: AuthErrorCode::Expired,
+            });
+        }
+        let search = |effects: &[Effect]| {
+            tag_of(effects, |effect| match effect {
+                Effect::Discover { tag, .. } => Some(*tag),
+                _ => None,
+            })
+        };
+        let before = search(&harness.op(AccountOp::Discover));
+        let tag = search(&harness.send(Event::GameChanged { running: true }));
+        assert_ne!(before, tag);
+        for (tag, found) in [(before, vec![]), (tag, vec![game(old), running.clone()])] {
+            harness.send(Event::Discovered {
+                tag,
+                installations: found,
+            });
+        }
+        assert_eq!(harness.account.root, Some(root.into()));
+    }
 }

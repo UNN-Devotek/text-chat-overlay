@@ -175,6 +175,8 @@ impl Account {
             Event::GameChanged { running } => {
                 self.game_running = running;
                 if running {
+                    // A search that started before the game does not see it.
+                    self.discovery = None;
                     self.discover(&mut out);
                 }
             }

@@ -35,11 +35,12 @@ impl App {
 
     fn account_effect(&mut self, effect: Effect) {
         match effect {
-            Effect::Discover { tag, known } => {
+            Effect::Discover { tag, chosen, last } => {
                 let game = self.game.clone();
                 self.poster.work(move || {
                     let roots = Roots {
-                        known,
+                        chosen,
+                        last,
                         steam: installations::steam_roots(),
                     };
                     let installations = installations::discover(Some(&game), &roots);
