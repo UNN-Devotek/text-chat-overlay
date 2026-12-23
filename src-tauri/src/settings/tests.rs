@@ -36,7 +36,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     }).to_string());
     let mut store = load(&dir.0, 0);
     let s = store.settings();
-    assert_eq!(store.problem, Some(Code::Warning));
+    assert_eq!(store.projection(vec![]).problem, Some(Code::Warning));
     assert_eq!(
         s.appearance,
         Appearance {
@@ -57,8 +57,11 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     assert!(s.shortcuts.presets[0].bounds.is_none());
     assert!(s.shortcuts.presets[0].keybind.is_empty());
     assert_eq!(s.shortcuts.presets[2].keybind, "Shift+F3");
-    let (_, write) = save(store.handle(now(0), Event::Tick));
+    let (id, write) = save(store.handle(now(0), Event::Tick));
     write.save(&dir.0).unwrap();
+    store.handle(now(1), Event::Written(id, Ok(())));
+    assert_eq!(store.projection(vec![]).problem, Some(Code::Warning));
+    assert_eq!(store.settled(now(1).mono), Some(Ok(())));
     let root: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     assert_eq!(root["schemaVersion"], 1);
     assert_eq!(root["appearance"]["future"], 17);
@@ -74,9 +77,15 @@ fn quarantine_precedes_replacement_and_newer_schema_blocks_all_saves() {
     let path = dir.write("settings.json", "{");
     let old = dir.write("settings.corrupt-1.json", "first");
     let mut store = load(&dir.0, 1);
-    assert_eq!(store.problem, Some(Code::Corrupt));
-    let (_, write) = save(store.handle(now(0), Event::Tick));
+    assert_eq!(store.projection(vec![]).problem, Some(Code::Corrupt));
+    let (id, _) = save(store.handle(now(0), Event::Tick));
+    store.handle(now(1), Event::Written(id, Err(Code::Storage)));
+    assert_eq!(store.projection(vec![]).problem, Some(Code::Storage));
+    let (retry, write) = save(store.handle(now(2), Event::Flush));
     write.save(&dir.0).unwrap();
+    store.handle(now(3), Event::Written(retry, Ok(())));
+    assert_eq!(store.projection(vec![]).problem, Some(Code::Corrupt));
+    assert_eq!(store.settled(now(3).mono), Some(Ok(())));
     assert_eq!(fs::read_to_string(old).unwrap(), "first");
     assert_eq!(
         fs::read_to_string(dir.0.join("settings.corrupt-2.json")).unwrap(),
@@ -84,7 +93,8 @@ fn quarantine_precedes_replacement_and_newer_schema_blocks_all_saves() {
     );
     fs::write(&path, r#"{"schemaVersion":2}"#).unwrap();
     let mut store = load(&dir.0, 1);
-    assert_eq!(store.problem, Some(Code::Incompatible));
+    assert_eq!(store.projection(vec![]).problem, Some(Code::Incompatible));
+    assert_eq!(store.settled(Duration::ZERO), Some(Err(Code::Incompatible)));
     for event in [
         edit(Change::ShowHints(false)),
         Event::Flush,
@@ -105,7 +115,10 @@ fn coalesce_latest_edit_serialize_and_retry_only_unsaved_changes() {
         assert!(s.handle(now(ms), edit(Change::FontSize(size))).is_empty());
     }
     assert!(s.handle(now(599), Event::Tick).is_empty());
+    assert_eq!(s.settled(now(599).mono), Some(Ok(())));
+    assert_eq!(s.settled(now(600).mono), None);
     let (first, _) = save(s.handle(now(600), Event::Tick));
+    assert_eq!(s.settled(now(610).mono), None);
     let desktop = Desktop {
         debug_logging: true,
         ..Desktop::default()
@@ -118,9 +131,11 @@ fn coalesce_latest_edit_serialize_and_retry_only_unsaved_changes() {
     assert!(s.projection(vec![]).dirty);
     s.handle(now(650), Event::Written(second, Err(Code::Storage)));
     assert!(s.projection(vec![]).dirty);
+    assert_eq!(s.settled(now(650).mono), Some(Err(Code::Storage)));
     let (retry, _) = save(s.handle(now(660), Event::Preference(PreferenceOp::RetrySave)));
     s.handle(now(670), Event::Written(retry, Ok(())));
     assert!(!s.projection(vec![]).dirty);
+    assert_eq!(s.settled(now(670).mono), Some(Ok(())));
     assert!(s.handle(now(680), Event::Flush).is_empty());
 }
 

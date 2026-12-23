@@ -96,7 +96,7 @@ pub fn load(profile: &Path, unix_ms: i64) -> Store {
             if path.symlink_metadata().is_ok_and(|m| m.is_file()) && quarantine(&path, unix_ms) =>
         {
             Store {
-                problem: Some(Code::Corrupt),
+                load_notice: Some(Code::Corrupt),
                 saved: None,
                 due: Some(std::time::Duration::ZERO),
                 ..Store::default()

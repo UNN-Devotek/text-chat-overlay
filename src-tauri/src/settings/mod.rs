@@ -40,7 +40,8 @@ pub struct Store {
     original: Arc<Value>,
     generation: Id,
     due: Option<Duration>,
-    problem: Option<Code>,
+    load_notice: Option<Code>,
+    write_error: Option<Code>,
     blocked: bool,
 }
 
@@ -62,7 +63,8 @@ impl Store {
             original: Arc::new(original),
             generation: Id(0),
             due: migrate.then_some(Duration::ZERO),
-            problem,
+            load_notice: problem,
+            write_error: None,
             blocked: false,
         }
     }
@@ -70,7 +72,7 @@ impl Store {
     fn blocked(code: Code) -> Self {
         Self {
             blocked: true,
-            problem: Some(code),
+            load_notice: Some(code),
             ..Self::default()
         }
     }
@@ -87,6 +89,23 @@ impl Store {
         }
     }
 
+    /// Continuous edits do not hold up commands until their debounce deadline.
+    pub fn settled(&self, now: Duration) -> Option<Result<(), Code>> {
+        if self.writing.is_some() || self.due.is_some_and(|deadline| deadline <= now) {
+            return None;
+        }
+        if self.blocked {
+            return Some(Err(self.load_notice.unwrap_or(Code::ReadOnly)));
+        }
+        if self.due.is_none()
+            && self.saved.as_ref() != Some(&self.current)
+            && let Some(code) = self.write_error
+        {
+            return Some(Err(code));
+        }
+        Some(Ok(()))
+    }
+
     pub fn projection(&self, keys: Vec<Key>) -> Preferences {
         let s = self.settings();
         Preferences {
@@ -101,7 +120,7 @@ impl Store {
             presets: s.shortcuts.presets.to_vec(),
             keys,
             dirty: self.writing.is_some() || self.saved.as_ref() != Some(&self.current),
-            problem: self.problem,
+            problem: self.write_error.or(self.load_notice),
         }
     }
 
@@ -117,10 +136,10 @@ impl Store {
                 match result {
                     Ok(()) => {
                         self.saved = Some(written);
-                        self.problem = None;
+                        self.write_error = None;
                     }
                     Err(code) => {
-                        self.problem = Some(code);
+                        self.write_error = Some(code);
                         self.due = None;
                         return vec![];
                     }
@@ -137,7 +156,7 @@ impl Store {
             }
             _ if self.blocked => {
                 return vec![Effect::Rejected(
-                    self.problem.unwrap_or(Code::ReadOnly).into(),
+                    self.load_notice.unwrap_or(Code::ReadOnly).into(),
                 )];
             }
             Event::Flush | Event::Preference(PreferenceOp::RetrySave) => self.due = Some(now.mono),
@@ -165,6 +184,7 @@ impl Store {
         }
         self.due = None;
         if self.saved.as_ref() == Some(&self.current) {
+            self.write_error = None;
             return vec![];
         }
         self.generation.0 += 1;
