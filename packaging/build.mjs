@@ -5,6 +5,7 @@ import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
 import './icons.mjs'
 
+execFileSync(process.execPath, ['packaging/notices.mjs'], { stdio: 'inherit' })
 if (existsSync('.env')) process.loadEnvFile()
 
 const production = process.argv.includes('--prod')
@@ -12,6 +13,27 @@ const windows = process.platform === 'win32'
 const stamp = process.env.TCO_STAMP ?? new Date().toISOString().replace(/\D/g, '').slice(0, 14)
 const config = production ? prod : { ...dev, version: `${prod.version}-dev.${stamp}` }
 const { productName, version, mainBinaryName } = config
+
+const notices = 'THIRD-PARTY-NOTICES.txt'
+const guide = 'INSTALL-LINUX.txt'
+const rule = 'text-chat-overlay-keepabove.kwinrule'
+if (windows) {
+  config.bundle.resources = {
+    '../packaging/guides/INSTALL-WINDOWS.txt': 'INSTALL-WINDOWS.txt',
+    [`../packaging/generated/${notices}`]: notices,
+  }
+} else {
+  const share = `/usr/share/${mainBinaryName}`
+  const files = {
+    [`${share}/${rule}`]: `../packaging/linux/${rule}`,
+    [`/usr/share/doc/${mainBinaryName}/${guide}`]: `../packaging/guides/${guide}`,
+    [`/usr/share/doc/${mainBinaryName}/${notices}`]: `../packaging/generated/${notices}`,
+  }
+  config.bundle.linux = {
+    appimage: { files },
+    deb: { files },
+  }
+}
 
 const args = ['build', '--config', JSON.stringify(config)]
 if (production) args.push('--features', 'prod')
