@@ -123,8 +123,6 @@ body {
   background: var(--opaque);
   color: var(--tco-text);
   font: 14px/18px var(--tco-font);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
 }
 .status-popup {
   padding: 8px;

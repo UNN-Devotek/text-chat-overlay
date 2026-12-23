@@ -222,6 +222,8 @@
 
 .tco-input-num {
   width: 82px;
+  margin-left: 6px;
+  color-scheme: dark;
 }
 
 .tco-range {
