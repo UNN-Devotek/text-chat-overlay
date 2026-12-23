@@ -123,8 +123,6 @@ body {
   background: var(--opaque);
   color: var(--tco-text);
   font: 14px/18px var(--tco-font);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
 }
 .status-popup {
   padding: 8px;
@@ -185,16 +183,20 @@ body {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.notice-toast {
+.toast-place {
   position: absolute;
-  z-index: 5;
-  bottom: calc(100% + 6px);
+  top: -6px;
+}
+.notice-toast {
+  position: fixed;
+  z-index: 101;
   left: 50%;
   width: max-content;
   max-width: calc(100% - 16px);
   transform: translateX(-50%);
   border: 1px solid var(--tco-accent);
   background: var(--opaque);
+  font-family: var(--tco-font);
   pointer-events: none;
 }
 .hints {

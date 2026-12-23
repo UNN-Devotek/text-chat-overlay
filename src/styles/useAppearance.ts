@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { useProjection } from '../ipc/store'
 import type { Appearance } from '../ipc/types'
 import './tokens.css'
@@ -33,5 +33,6 @@ export function applyAppearance(appearance: Appearance): void {
 
 export function useAppearance(): void {
   const appearance = useProjection(({ state }) => state.preferences.appearance)
-  useEffect(() => applyAppearance(appearance), [appearance])
+  // Effects of the components may measure the new font.
+  useLayoutEffect(() => applyAppearance(appearance), [appearance])
 }

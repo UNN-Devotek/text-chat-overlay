@@ -162,10 +162,6 @@
   flex-direction: column;
   min-height: 0;
 }
-.feed, .threads, .picker-grid, .suggestions, .composer textarea {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tco-accent) 25%, transparent) transparent;
-}
 /* The outer 6 px resize the window, so a scrollbar there could not be dragged. */
 .feed, .threads {
   margin-right: 6px;

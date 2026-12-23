@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { isGlobal } from '../chat/channels'
 import { oneLine } from '../chat/text'
 import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
 import { useExpiryWarning } from './expiry'
+import { chatZoom, visualRect } from './geometry'
 import { accountText, messageOf } from './messages'
 import { useShell } from './surface'
 
@@ -89,10 +91,24 @@ function usePersistent(): { text: string, action?: string, run?: () => Promise<n
   return expiry ? { text: expiry } : null
 }
 
+/** Popups cover the chat, so the toast is drawn above both. */
+function ToastBox({ text }: { text: string }) {
+  const place = useRef<HTMLSpanElement>(null)
+  const [style, setStyle] = useState({})
+  useLayoutEffect(() => {
+    const zoom = chatZoom()
+    setStyle({ zoom, bottom: (innerHeight - visualRect(place.current!).top) / zoom })
+  }, [text])
+  return <>
+    <span ref={place} className="toast-place" />
+    {createPortal(<div className="notice notice-toast" role="status" style={style}>{text}</div>, document.body)}
+  </>
+}
+
 export function Notice({ toast }: { toast: Toast | null }) {
   const { report } = useShell()
   const persistent = usePersistent()
-  if (toast) return <div className="notice notice-toast" role="status">{toast.text}</div>
+  if (toast) return <ToastBox text={toast.text} />
   if (!persistent) return null
   const { text, action, run } = persistent
   return (

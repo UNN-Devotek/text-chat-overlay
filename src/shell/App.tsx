@@ -52,6 +52,11 @@ const keepNativeMenu = (event: MouseEvent) => {
   if (!isEditable(event.target as Element)) event.preventDefault()
 }
 
+/** The browser has one edit history for all fields of the page. */
+const keepOtherFields = (event: InputEvent) => {
+  if (event.inputType.startsWith('history') && event.target !== document.activeElement) event.preventDefault()
+}
+
 export function App() {
   const store = useStore()
   const { toast, notify } = useToast()
@@ -78,7 +83,11 @@ export function App() {
   useEffect(() => store.onAction(({ kind }) => { if (kind === 'remeasure') surface.resend() }), [store, surface])
   useEffect(() => {
     document.addEventListener('contextmenu', keepNativeMenu)
-    return () => document.removeEventListener('contextmenu', keepNativeMenu)
+    document.addEventListener('beforeinput', keepOtherFields)
+    return () => {
+      document.removeEventListener('contextmenu', keepNativeMenu)
+      document.removeEventListener('beforeinput', keepOtherFields)
+    }
   }, [])
 
   return (
