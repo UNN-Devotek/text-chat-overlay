@@ -34,9 +34,6 @@ pub fn configure(
     if wayland {
         use_discrete_scrolling(webview);
     }
-    if let Some(settings) = WebViewExt::settings(webview) {
-        webkit2gtk::SettingsExt::set_enable_write_console_messages_to_stdout(&settings, true);
-    }
     leave_edges_to_the_page(webview);
     install_editing_menu(webview);
     recover_renderer(webview, on_exit);

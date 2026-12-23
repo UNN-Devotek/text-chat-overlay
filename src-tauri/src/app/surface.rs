@@ -247,16 +247,6 @@ impl App {
                     .set_position(PhysicalPosition::new(rect.x, rect.y))
                     .and_then(|()| window.set_size(PhysicalSize::new(rect.width, rect.height)));
                 report(placed);
-                #[cfg(target_os = "linux")]
-                if std::env::var_os("TRIAL_FIX").is_some() {
-                    use gtk::prelude::WidgetExt;
-                    if let Ok(gtk_window) = window.gtk_window() {
-                        gtk::glib::timeout_add_local_once(Duration::from_millis(150), move || {
-                            eprintln!("TRACE redraw");
-                            gtk_window.queue_draw();
-                        });
-                    }
-                }
             }
             Effect::Begin(mode) => self.begin_gesture(mode),
             Effect::Persist(bounds) => {

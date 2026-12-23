@@ -23,7 +23,6 @@ export async function startGesture(store: Store, event: PointerEvent, edge: Edge
   const send = (gesture: Gesture) => store.call('gesture', gesture).catch(() => null)
 
   function flush() {
-    console.log('trial flush', Math.round(performance.now()), dx, dy)
     cancelAnimationFrame(frame)
     frame = 0
     if (!captured || (!dx && !dy)) return
@@ -42,7 +41,6 @@ export async function startGesture(store: Store, event: PointerEvent, edge: Edge
   active = true
   target.setPointerCapture(pointerId)
   target.addEventListener('pointermove', move => {
-    console.log('trial move', Math.round(performance.now()), Math.round(move.timeStamp), move.screenX, move.screenY)
     dx += move.screenX - screenX
     dy += move.screenY - screenY
     screenX = move.screenX
