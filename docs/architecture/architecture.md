@@ -160,7 +160,7 @@ type PreferenceOp = {kind: "edit", change: Change}
 
 - Recheck offered accounts and zero-based root indices. Slots run from 1 through 8.
 - Commit setup bindings together. Require explicit warning acceptance. Only conflicts set fault owner.
-- Suspend grabs through capture until completion, cancellation, blur or reload.
+- Suspend grabs through capture until completion, cancellation, blur or a page reload.
 
 ```ts
 type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
@@ -202,7 +202,8 @@ type State = {
     portable: boolean, profiling: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "signedOut", canSignIn: boolean, refreshUnsaved: boolean, onboarded: boolean}
+      | "invalid" | "signedOut", canSignIn: boolean, signInFailed: boolean,
+    refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}
   window: {running: boolean, visible: boolean, focused: boolean,
@@ -267,7 +268,7 @@ Commit the resolved lockfile and verify feature compatibility during Phase 0. Us
 | [tauri 2.13.1](https://docs.rs/crate/tauri/2.13.1) | Desktop event loop, webview, tray-icon, menus, isolation and IPC |
 | [tauri-build 2.8.1](https://docs.rs/crate/tauri-build/2.8.1) | Build script, isolation assets and command permissions |
 | [tauri-plugin-single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5) | Register first for launch recovery |
-| [auto-launch 0.6.1](https://docs.rs/crate/auto-launch/0.6.1) | Windows and Linux login registration. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. |
+| [auto-launch 0.6.1](https://docs.rs/crate/auto-launch/0.6.1) | Windows login registration. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. |
 | [global-hotkey 0.8.0](https://docs.rs/crate/global-hotkey/0.8.0) | Global key registration on Windows. It is not used on Linux, because it ignores the next press after a lost key release. |
 | [tauri-plugin-notification 2.8.1](https://docs.rs/crate/tauri-plugin-notification/2.8.1) | Setup and cursor notices |
 | [tauri-plugin-dialog 2.9.0](https://docs.rs/crate/tauri-plugin-dialog/2.9.0) | Native picker for the installation folder |

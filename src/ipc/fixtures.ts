@@ -126,7 +126,7 @@ export const state: State = {
     choices: [{ account: { source: 'service', id: '42' }, expiryMs: '1900000000000', available: true },
       { account: { source: 'mod', id: '43' }, expiryMs: null, available: false }],
     selected: { source: 'service', id: '42' }, status: 'ready', canSignIn: true,
-    refreshUnsaved: false, onboarded: true,
+    signInFailed: false, refreshUnsaved: false, onboarded: true,
   },
   session: { phase: 'connected', problem: null },
   window: {

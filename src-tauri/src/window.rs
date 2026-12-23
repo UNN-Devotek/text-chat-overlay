@@ -44,6 +44,7 @@ struct Activation {
 struct Drag {
     edge: Edge,
     mode: GestureMode,
+    origin: Bounds,
     start: Bounds,
     dx: f64,
     dy: f64,
@@ -57,8 +58,9 @@ pub struct Window {
     observed: Option<PhysicalRect>,
     settling: Option<(PhysicalRect, Duration)>,
     saved: Bounds,
-    /// The ordinary bounds and their monitor while the present displays cannot hold them.
-    home: Option<(Bounds, Monitor)>,
+    /// The ordinary bounds while the present displays cannot hold them. The monitor of bounds
+    /// from the settings is unknown.
+    home: Option<(Bounds, Option<Monitor>)>,
     modal_restore: Option<Bounds>,
     temporary: bool,
     status: Status,
@@ -103,7 +105,8 @@ impl Window {
             (Some(x), Some(y)) => geometry::nearest(&monitors, x, y, false),
             _ => monitors[0],
         };
-        let bounds = monitor.fit(bounds, 280);
+        let wanted = bounds;
+        let bounds = monitor.fit(wanted, 280);
         Some(Self {
             host,
             monitors,
@@ -112,7 +115,7 @@ impl Window {
             observed: None,
             settling: None,
             saved: bounds,
-            home: None,
+            home: (wanted.x.is_some() && wanted != bounds).then_some((wanted, None)),
             modal_restore: None,
             temporary: false,
             status: Status::default(),

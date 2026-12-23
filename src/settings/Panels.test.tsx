@@ -205,6 +205,7 @@ describe('Panels', () => {
     })
     expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
     expect(r3.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
+    expect(r3.host.textContent).toContain('The overlay then connects by itself.')
     expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
     // Numeric ordering: ID 20 appears before ID 100, and unavailable choice is disabled
     const text = r3.host.textContent ?? ''
@@ -223,8 +224,14 @@ describe('Panels', () => {
       s.window.panel = 'account'
       s.account.status = 'signedOut'
       s.account.selected = null
+      s.account.canSignIn = false
+      s.account.signInFailed = true
+      s.account.choices = [{ account: { source: 'mod', id: '100' }, expiryMs: null, available: true }]
     })
     expect(r5.host.textContent).toContain('Signed out of the overlay. Sign in to reconnect.')
+    expect(r5.host.textContent).toContain('Choose an account below.')
+    expect(r5.host.textContent).not.toContain('connects by itself')
+    expect(r5.host.textContent).toContain('Sign-in failed. Try again.')
   })
 
   test('setup wizard gates step 1 on usable account and submits bindings on finish', async () => {

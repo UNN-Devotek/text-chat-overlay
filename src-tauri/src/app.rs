@@ -17,7 +17,7 @@ mod surface;
 
 use std::{
     cell::RefCell,
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -199,6 +199,8 @@ struct App {
     shortcut_scope: Scope,
     /// The bindings that the shortcut manager knows.
     shared_shortcuts: Shortcuts,
+    /// Taken keys that the player already knows about.
+    reported_keys: HashSet<String>,
     sign_in: account::SignIn,
     chat_settings: chat::Applied,
     bridge_view: bridge::View,
@@ -230,6 +232,7 @@ impl App {
         match event {
             Event::Started => self.start(),
             Event::Resumed => {
+                self.chat(crate::chat::Event::Resumed);
                 self.event(Event::Account(crate::account::Event::Resumed));
                 self.session(crate::session::Event::Resumed);
             }

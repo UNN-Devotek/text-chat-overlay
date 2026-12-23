@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { AccountOp, Choice, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
-import { codeMessage, formatFault } from './faults'
+import { codeMessage, formatFault, isFault } from './faults'
 
 function compareNumericId(a: string, b: string): number {
   try {
@@ -87,7 +87,9 @@ export function FolderControls() {
     try {
       await store.call('account', op)
     } catch (err) {
-      setError(formatFault(err))
+      setError(op.kind === 'pickFolder' && isFault(err) && err.code === 'invalid'
+        ? 'Choose the folder that contains Fallout76.exe or Project76_GamePass.exe.'
+        : formatFault(err))
     } finally {
       setBusy(false)
     }
@@ -171,6 +173,9 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
   }
 
   const orderedChoices = sortChoices(account.choices)
+  // The overlay chooses an account by itself only when there is no other choice.
+  const mustChoose = orderedChoices.some(choice => choice.available)
+    && (account.status === 'none' || account.status === 'signedOut')
   const expiryWarning = useExpiryWarning()
   const canSignOut = account.selected !== null
     || (account.status !== 'none' && account.status !== 'signedOut')
@@ -225,8 +230,17 @@ export function AccountSection({ showFolder = true }: { showFolder?: boolean }) 
         </div>
       )}
 
-      {!account.canSignIn && ['none', 'expired', 'invalid', 'signedOut'].includes(account.status) && (
-        <p className="tco-note">Sign in with the Text Chat mod in the game. The overlay then connects by itself.</p>
+      {account.signInFailed && (
+        <div className="tco-inline-err" role="alert">{codeMessage('signInFailed')}</div>
+      )}
+
+      {mustChoose && <p className="tco-note">Choose an account below.</p>}
+      {!mustChoose && !account.canSignIn && ['none', 'expired', 'invalid', 'signedOut'].includes(account.status) && (
+        <p className="tco-note">
+          Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
+            ? 'Then choose the account here.'
+            : 'The overlay then connects by itself.'}
+        </p>
       )}
 
       <div className="tco-inline-actions tco-row">

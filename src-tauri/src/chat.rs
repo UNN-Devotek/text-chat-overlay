@@ -43,6 +43,8 @@ pub enum Event {
     Lost {
         socket: Id,
     },
+    /// The computer slept. Send it before the connection ends.
+    Resumed,
     Game(bool),
     Bridge {
         socket: Option<Id>,
@@ -105,6 +107,7 @@ pub struct Chat {
     socket: Option<Id>,
     latest_socket: Option<Id>,
     offline: Option<Duration>,
+    slept: bool,
     game: bool,
     server: bool,
     own_name: Option<String>,
@@ -138,6 +141,7 @@ impl Default for Chat {
             socket: None,
             latest_socket: None,
             offline: None,
+            slept: false,
             game: false,
             server: false,
             own_name: None,
@@ -220,13 +224,13 @@ impl Chat {
             return vec![Effect::Edited(Ok(self.resolve(view, text).0))];
         }
         if matches!(event, Event::Tick) && self.outbox.len() == 0 {
-            self.expire(now.mono);
+            self.expire(now);
             return vec![];
         }
         let before = self.section();
         let mut effects = Vec::new();
         let time = now.mono;
-        self.expire(time);
+        self.expire(now);
         match event {
             Event::Settings {
                 layout,
@@ -246,11 +250,11 @@ impl Chat {
             {
                 self.socket = Some(socket);
                 self.latest_socket = Some(socket);
-                if self
+                let offline = self
                     .offline
                     .take()
-                    .is_some_and(|start| time.saturating_sub(start) > Duration::from_secs(30))
-                {
+                    .is_some_and(|start| time.saturating_sub(start) > Duration::from_secs(30));
+                if std::mem::take(&mut self.slept) || offline {
                     effects.push(notice(Code::MissedMessages));
                 }
                 self.receive(time, playback, true, &mut effects);
@@ -265,6 +269,7 @@ impl Chat {
                 self.sendable.clear();
                 self.disconnect(&mut effects);
             }
+            Event::Resumed => self.slept = self.socket.is_some() || self.offline.is_some(),
             Event::Game(running) => {
                 self.game = running;
                 if !running {
@@ -302,7 +307,7 @@ impl Chat {
             Event::Cycle { backward } => self.cycle(backward),
             Event::Global => self.select(self.fallback()),
             Event::LastPublic => self.select(self.public.clone()),
-            Event::Submit(input) => self.submit(time, input, &mut effects),
+            Event::Submit(input) => self.submit(now, input, &mut effects),
             Event::Completed { operation, result } => {
                 self.complete(time, operation, result, &mut effects)
             }

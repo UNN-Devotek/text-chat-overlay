@@ -145,6 +145,15 @@ if os.environ.get("TRIAL_PART") == "collapse":
         key("Home", 2); height("Home expands", *panel); shot("settings"); time.sleep(8); height("settings keep it open", *panel); key("Escape", 1.5); key("Insert"); key("Escape")
     time.sleep(9); height("collapsed before a drag", *strip); before = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); move(1200, 760); time.sleep(1); now = corner(); say("drag of the strip:", before, "->", now); height("the game gets a drag over the strip", *strip); key("Insert", 1.5); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); moved("a drag after Insert", (L, T, R, B), (100, 60, 100, 60))
     say("WRONG count:", bad); overlay.terminate(); time.sleep(2); say("saved window:", json.dumps(json.loads((PROFILE / "settings.json").read_text()).get("window"))); game.kill(); relay.kill(); sys.exit()
+if os.environ.get("TRIAL_PART") == "maximize":
+    def size(label, want):
+        global bad; L, T, R, B = corner(); ok = abs(R - L - want[0]) <= 6 and abs(B - T - want[1]) <= 6; bad += not ok; say("  ok  " if ok else "  WRONG", label, (L, T, R, B), "wanted size", want)
+    key("Insert"); L, T, R, B = corner(); normal = (R - L, B - T); screen = tuple(map(int, run("xdotool", "getdisplaygeometry").split()))
+    move(L + 330, T + 12)
+    for _ in range(2): inp.button(True); time.sleep(0.05); inp.button(False); time.sleep(0.12)
+    time.sleep(2); size("a double click maximizes", screen); shot("maximized"); key("Home", 2); state("settings on the maximized window"); shot("maximized-settings"); key("Escape", 2); state("settings closed on the maximized window")
+    key("Insert", 1.5); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 112)); size("a drag restores the size", normal); shot("dragged-from-maximized"); key("Escape"); expect("Escape", GAMEWIN, True)
+    say("WRONG count:", bad); overlay.terminate(); time.sleep(2); say("saved window:", json.dumps(json.loads((PROFILE / "settings.json").read_text()).get("window"))); game.kill(); relay.kill(); sys.exit()
 rounds("pointer in the corner")
 L, T, R, B = corner(); move((L + R) // 2, (T + B) // 2); rounds("pointer over the overlay")
 key("Insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); expect("Enter", GAMEWIN, True); shot("sent"); game_log("everything so far")

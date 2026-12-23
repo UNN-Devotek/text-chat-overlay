@@ -5,7 +5,7 @@ use tauri::{LogicalSize, PhysicalPosition, PhysicalSize, Webview};
 use super::{App, Event, native};
 use crate::{
     account, bridge, chat,
-    desktop::notifications::Notice,
+    desktop::{notifications::Notice, shortcuts},
     ids::Id,
     ipc::types::{Code, Gesture, GestureMode, UiAction},
     lifecycle::{self, Effect as Life},
@@ -245,6 +245,9 @@ impl App {
             }
             Effect::Place(rect) => {
                 report(self.surface.arrange(|window| {
+                    if window.is_maximized()? {
+                        window.unmaximize()?;
+                    }
                     // A move to a monitor with another scale resizes the window, so the size comes last.
                     window.set_position(PhysicalPosition::new(rect.x, rect.y))?;
                     window.set_size(PhysicalSize::new(rect.width, rect.height))
@@ -388,6 +391,7 @@ impl App {
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
             native::Event::RendererExited => {
                 log::error!("webview_failure");
+                self.shortcuts(shortcuts::Event::PageExited);
                 self.window(window::Event::RendererExited);
             }
             native::Event::BrowserExited => {

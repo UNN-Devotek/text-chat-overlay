@@ -27,6 +27,7 @@ impl Account {
                 .filter(|_| self.held.is_some() || status == AccountStatus::Unreadable),
             status,
             can_sign_in: self.sign_in_page.is_some(),
+            sign_in_failed: self.sign_in_failed,
             refresh_unsaved: self.disk.save == Save::Failed,
             onboarded,
         }

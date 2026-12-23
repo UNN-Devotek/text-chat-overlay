@@ -193,11 +193,67 @@ fn bounds_return_with_their_display() {
     let effects = w.handle(at(1), Event::Monitors(vec![small]));
     assert_eq!(w.current_bounds().width, 800);
     assert!(effects.contains(&Effect::Persist(ordinary)));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    w.handle(at(1), Event::Gesture(Gesture::End));
+    assert_eq!(w.expanded_bounds(), ordinary);
     w.handle(
         at(2),
         Event::Monitors(vec![monitor(0, 1.), monitor(-1920, 1.5)]),
     );
     assert_eq!(w.current_bounds(), ordinary);
+}
+#[test]
+fn a_start_without_the_display_keeps_its_bounds() {
+    let ordinary = Bounds {
+        x: Some(-1900),
+        y: Some(20),
+        width: 1000,
+        height: 600,
+    };
+    let mut w = Window::new(Host::Windows, vec![monitor(0, 1.)], ordinary).unwrap();
+    assert_eq!(w.current_bounds().x, Some(0));
+    assert_eq!(w.expanded_bounds(), ordinary);
+    let both = vec![monitor(0, 1.), monitor(-1920, 1.5)];
+    w.handle(at(0), Event::Monitors(both));
+    assert_eq!(w.current_bounds(), ordinary);
+}
+#[test]
+fn a_placement_of_a_minimized_window_is_repeated_after_the_restore() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    w.handle(
+        at(1),
+        Event::Confirm(Status {
+            visible: true,
+            minimized: true,
+            focused: false,
+        }),
+    );
+    w.handle(at(2), Event::Panel(Panel::Settings));
+    let placed = w.placement();
+    assert_eq!((placed.width, placed.height), (560, 720));
+    let effects = w.handle(at(3), visible(true));
+    assert!(effects.contains(&Effect::Place(placed)));
+}
+#[test]
+fn a_captured_drag_of_a_maximized_window_is_saved() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    let ordinary = w.expanded_bounds();
+    let maximized = Event::Observed {
+        rect: monitor(0, 1.).physical,
+        maximized_or_snapped: true,
+    };
+    w.handle(at(1), maximized);
+    w.handle(at(2), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    w.handle(at(3), Event::Gesture(Gesture::Move { dx: 40., dy: 30. }));
+    w.handle(at(4), Event::Gesture(Gesture::End));
+    let moved = Bounds {
+        x: Some(40),
+        y: Some(30),
+        ..ordinary
+    };
+    assert_eq!((w.bounds, w.expanded_bounds()), (moved, moved));
 }
 #[test]
 fn a_drag_of_a_maximized_window_restores_its_size() {

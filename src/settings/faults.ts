@@ -52,7 +52,7 @@ const CODE_MESSAGES: Record<Code, string> = {
   transport: 'Connection failed. Check your network and try again.',
   certificate: 'Secure connection failed.',
   protocol: 'Unexpected response from the chat server.',
-  unsupportedMessage: 'Unsupported server message.',
+  unsupportedMessage: 'The relay does not support that action.',
   readOnly: 'File is read-only. Check file permissions and retry.',
   corrupt: 'Saved settings were corrupted and reset to defaults.',
   incompatible: 'Saved settings use a newer format and cannot be overwritten.',

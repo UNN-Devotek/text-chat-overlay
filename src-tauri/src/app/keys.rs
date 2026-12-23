@@ -7,7 +7,7 @@ use crate::{
     desktop::shortcuts::{self, Adapter, Availability, Effect, Foreground, Manager},
     ipc::{
         request::Reply,
-        types::{BindingOp, Code, InputContext},
+        types::{BindingOp, Code, InputContext, UiAction},
     },
     lifecycle::{self, Shortcuts as Scope},
     settings::{
@@ -99,12 +99,34 @@ impl App {
                     waiting.finish(self, result);
                 }
             }
-            // The page shows the status of each key.
-            Effect::Failed(..) => log::warn!("shortcut registration failed"),
+            Effect::Failed(target, code) => {
+                log::warn!("shortcut registration failed");
+                if code == Code::Conflict {
+                    self.report_taken_key(target);
+                }
+            }
             Effect::Idle => {
                 eprintln!("TRACE {} keys idle", crate::trace());
                 self.shortcuts_idle()
             }
+        }
+    }
+
+    /// Once per key, because every change of the foreground registers the keys again. A binding
+    /// command reports its own failure.
+    fn report_taken_key(&mut self, target: BindingTarget) {
+        let keys = self.shortcuts.keys();
+        let Some(key) = keys.into_iter().find(|key| key.action == target) else {
+            return;
+        };
+        if self.waiting.binding.is_none()
+            && self.stream.is_open()
+            && self.reported_keys.insert(key.keybind.clone())
+        {
+            self.act(UiAction::Notice {
+                code: Code::Conflict,
+                verb: Some(key.keybind),
+            });
         }
     }
 

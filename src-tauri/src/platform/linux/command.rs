@@ -46,7 +46,7 @@ pub fn open(target: &str) -> Result<(), CommandError> {
     for (launcher, verb) in [("xdg-open", None), ("gio", Some("open"))] {
         let mut command = Command::new(launcher);
         command.args(verb).arg(target);
-        leave_bundle(&mut command);
+        restore_environment(&mut command);
         let started = command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -64,7 +64,7 @@ pub fn open(target: &str) -> Result<(), CommandError> {
 /// Kills the whole process group at the time limit.
 fn execute(mut command: Command, stdout: Stdio, limit: Duration) -> Result<Vec<u8>, CommandError> {
     let deadline = Instant::now() + limit;
-    leave_bundle(&mut command);
+    restore_environment(&mut command);
     let mut child = command
         .stdin(Stdio::null())
         .stdout(stdout)
@@ -124,13 +124,24 @@ fn kill_group(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// An AppImage points library and interpreter paths at its own mount, which breaks host programs.
-fn leave_bundle(command: &mut Command) {
+/// Host programs get neither the display settings of the overlay nor the paths and the theme of
+/// its AppImage.
+fn restore_environment(command: &mut Command) {
+    for (name, value) in super::backend::replaced() {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
     let Some(bundle) = std::env::var_os("APPDIR").map(PathBuf::from) else {
         return;
     };
     for (name, value) in std::env::vars_os() {
         if name == "APPDIR" {
+            continue;
+        }
+        if name == "GTK_THEME" {
+            command.env_remove(name);
             continue;
         }
         match without_bundle(&value, &bundle) {

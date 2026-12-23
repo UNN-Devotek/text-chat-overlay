@@ -21,8 +21,8 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | CHAT-009 | Keyboard navigation | Next/previous wrap through visible views. | Cycle configured available children, Clan chat and PM. Keep last public selection separate. | Adapted | `C/channelNavigation.ts` · `nextConversation` |
 | CHAT-010 | Direct navigation | Shortcuts open Fallout or Guild. | Select Global or fallback and Clan respectively. | Adapted | `C/ChatOverlay.tsx` · `openGuildChat` |
 | CHAT-011 | Channel colors | Colored labels and shortcut drafts. | Use local channel colors for row labels, the theme accent for sub-tabs and the theme foreground for messages. | Adapted | `C/ChatOverlay.tsx` · `inputRelayColor` |
-| CHAT-012 | Raids | Dedicated Raids with /r and /raid. | Relay excludes Raids. Suggest Global or Event. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
-| CHAT-013 | Infests | Dedicated Infests with /i. | Relay excludes Infests. Suggest Event. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
+| CHAT-012 | Raids | Dedicated Raids with /r and /raid. | Relay excludes Raids. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
+| CHAT-013 | Infests | Dedicated Infests with /i. | Relay excludes Infests. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
 | CHAT-014 | Server transcript | Session rooms. General limits replay to the loaded non-server span. | Keep transcript and replay rule on 7. Never invent room labels. Clear at game session end. | Adapted | `C/bridgeFeed.ts` · `bridgeReplayRowsInMainFeed` |
 | CHAT-015 | Server sending | /s requires live binding. | Send on 7 under the [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule). Keep the draft while unavailable. | Adapted | `C/bridgeFeed.ts` · `bridgeSendPayload` |
 | CHAT-016 | Local proximity | No proximity tab. | Send on 0 to nearby players under the bridge send rule. | Adapted | `C/bridgeFeed.ts` · `readBridgeState` |
@@ -249,10 +249,10 @@ Expand these shortcuts to `<event> event on this server.` on channel 6. Forward 
 | /pp | Project Paradise | /pte | The Path to Enlightenment |
 | /rr | Radiation Rumble | /rs | Riding Shotgun |
 | /sa | Seismic Activity | /sas | Safe and Sound |
-| /sbq | Scorched Earth | /sos, /sts | Surface to Air |
-| /ss | Sinkhole Solutions | /tol | Tunnel of Love |
-| /tt | Tea Time | /tym | Test Your Metal |
-| /uf | Uranium Fever | | |
+| /sbq | Scorched Earth | /sos | Swarm of Suitors |
+| /ss | Sinkhole Solutions | /sts | Surface to Air |
+| /tol | Tunnel of Love | /tt | Tea Time |
+| /tym | Test Your Metal | /uf | Uranium Fever |
 
 ## Send lifecycle
 
@@ -265,7 +265,7 @@ Expand these shortcuts to `<event> event on this server.` on channel 6. Forward 
 ### Offline queue
 
 - While disconnected accept only ordinary plain text for channels 1, 3 and 6. Keep commands, shortcuts and all other channels as drafts.
-- Hold at most 50 entries in memory. Drop the oldest first and discard entries older than five minutes.
+- Hold at most 50 entries in memory. Drop the oldest first and discard entries older than five minutes, including time asleep.
 - Clear the queue on sign-out or account switch.
 
 After `connected`, drain in order at one message per second. Until the queue is empty, append new queueable messages to it. Remove each entry when its write returns. Stop on a failed write and retain only definitely unwritten entries. Restore an entry of uncertain delivery to its original empty composer. Never requeue written messages.
@@ -276,7 +276,7 @@ Process `connected.oldMsgs` in supplied order before live arrivals. Drop a playb
 
 Append every live occurrence in socket order. Reject stale sockets. Use one increasing local sequence per account and one stored row across views. Resume with the greatest accepted timestamp under the [cursor contract](../api/backend-api-spec.md#playback-cursor). Playback must never ping, restore the window, increment badges or advance quick reply.
 
-Display Alert as a system row even when `sender` is empty. Disable ignore and reply for it. Keep local notices outside history. Use one replaceable toast for 3.5 seconds. Only authentication failure persists. Warn about missed messages on recovery only after more than 30 seconds offline.
+Display Alert as a system row even when `sender` is empty. Disable ignore and reply for it. Keep local notices outside history. Use one replaceable toast for 3.5 seconds. Only authentication failure persists. Warn about missed messages on recovery only after a sleep of the computer or more than 30 seconds offline.
 
 ### Whispers
 

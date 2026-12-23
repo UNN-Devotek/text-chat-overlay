@@ -34,6 +34,7 @@ impl Window {
     fn place(&mut self, b: Bounds, e: &mut Vec<Effect>) {
         let resized = self.bounds.width != b.width || self.bounds.height != b.height;
         self.observed = None;
+        self.temporary = false;
         self.bounds = b;
         e.push(Effect::Place(self.placement()));
         if resized {
@@ -120,14 +121,26 @@ impl Window {
             return;
         }
         self.end_gesture(now, e);
-        let (ordinary, monitor) = self.home.unwrap_or((self.saved, self.monitor));
-        let origin = monitor.physical_bounds(ordinary);
-        let destination = geometry::nearest(&self.monitors, origin.x, origin.y, true);
-        let position = destination.bounds(origin);
-        let wanted = Bounds {
-            x: position.x,
-            y: position.y,
-            ..ordinary
+        let (ordinary, monitor) = self.home.unwrap_or((self.saved, Some(self.monitor)));
+        let (wanted, destination) = match monitor {
+            Some(monitor) => {
+                let origin = monitor.physical_bounds(ordinary);
+                let destination = geometry::nearest(&self.monitors, origin.x, origin.y, true);
+                let position = destination.bounds(origin);
+                let wanted = Bounds {
+                    x: position.x,
+                    y: position.y,
+                    ..ordinary
+                };
+                (wanted, destination)
+            }
+            None => {
+                let (x, y) = (
+                    ordinary.x.unwrap_or_default(),
+                    ordinary.y.unwrap_or_default(),
+                );
+                (ordinary, geometry::nearest(&self.monitors, x, y, false))
+            }
         };
         self.restore_on(now, wanted, destination, e);
         self.home = (self.saved != wanted).then_some((ordinary, monitor));
@@ -362,6 +375,7 @@ impl Window {
                 self.drag = Some(Drag {
                     edge,
                     mode,
+                    origin: self.bounds,
                     start: Bounds {
                         width: size.width,
                         height: size.height,
@@ -401,20 +415,23 @@ impl Window {
         let Some(drag) = self.drag.take() else { return };
         if self.temporary {
             self.invalidate(e);
-        } else if drag.mode == GestureMode::Native {
-            let b = Bounds {
-                width: drag.start.width,
-                height: drag.start.height,
-                ..self.bounds
-            };
-            self.commit_geometry(now, b, true, e)
-        } else if drag.edge != Edge::Drag {
-            self.commit_geometry(now, self.bounds, false, e)
+        } else if self.bounds != drag.origin {
+            match drag.mode {
+                GestureMode::Native => {
+                    let b = Bounds {
+                        width: drag.start.width,
+                        height: drag.start.height,
+                        ..self.bounds
+                    };
+                    self.commit_geometry(now, b, true, e)
+                }
+                GestureMode::Captured if drag.edge == Edge::Drag => self.save_soon(now),
+                GestureMode::Captured => self.commit_geometry(now, self.bounds, false, e),
+            }
         }
         if self.status.visible && !self.status.minimized {
             e.push(Effect::Topmost(true))
         }
-        self.save_soon(now);
         self.refresh_output(e)
     }
     fn save_soon(&mut self, now: Duration) {

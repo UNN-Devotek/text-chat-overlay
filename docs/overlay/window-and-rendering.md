@@ -68,7 +68,7 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 
 - After platform initialization create the window hidden. Map after layout acknowledgement and input setup.
 - Keep html, body, root and webview transparent from first paint. Only panels paint backgrounds at WIN-035 alpha.
-- Reset temporary constraints on reload. Suppress the menu bar and deny new windows.
+- Reset temporary constraints on reload. Suppress the menu bar and deny new windows. Disable the browser keys of WebView2, such as print, find and reload.
 
 | Platform | Required setup | Evidence and failure handling |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 
 ### Linux
 
-- Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Unless user-set, set GDK_BACKEND=x11 before GTK or other threads. Preserve desktop and session identity.
+- Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Set GDK_BACKEND=x11 before GTK or other threads, also over a value of the user. Start other programs with the original value. Preserve desktop and session identity.
 - Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Never use Tauri window focus or cursor-ignore calls on Linux.
 - For either activation send `_NET_ACTIVE_WINDOW` to root with source 2 and current X server timestamp. Verify target XID via root property within 500 ms.
 
@@ -171,7 +171,7 @@ Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native r
 | Desktop | Required behavior |
 | --- | --- |
 | KWin Wayland | Run the [fullscreen script](#kwin-fullscreen-script). If KWin has no window constraints, use the [window rule](#kwin-window-rule). |
-| Hyprland | Read hyprctl clients -j. Require matching class and PID, unique hexadecimal address, floating client and known pin state. On mismatch use `hyprctl dispatch pin address:ADDRESS` with hyprlang or `hl.dsp.window.pin` with Lua (arguments **Unverified**). Limit calls to 2 s. Verify client and state or stop and show the manual window rule. |
+| Hyprland | Read hyprctl clients -j. Require matching class and PID, unique hexadecimal address, floating client and known pin state. On mismatch use `hyprctl dispatch pin address:ADDRESS`. If the pin does not change, use `hl.dsp.window.pin({ action = "enable", window = "address:ADDRESS" })`, or `"disable"` to unpin, for a Lua configuration. Limit calls to 2 s. Verify client and state or stop and show the manual window rule. |
 | X11 | Use ordinary keep-above, workspace request and heartbeat. Validate compositor and input-shape availability. No KWin Wayland edits. |
 | GNOME Wayland and others | No managed elevation. The reference suggests PROTON_NO_WM_DECORATION=1 %command% outside KDE. Effect is **Unverified**. Do not change launch options automatically. |
 | Gamescope | Steam Deck game mode and any nested Gamescope session are unsupported. Steam Deck Desktop Mode is supported but untested. |

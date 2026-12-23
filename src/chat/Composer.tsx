@@ -51,6 +51,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const layout = useProjection(({ state }) => layoutOf(state))
   const running = useProjection(({ state }) => state.window)
   const bridge = useProjection(({ state }) => state.bridge)
+  const session = useProjection(({ state }) => state.session)
   const signedIn = useProjection(({ state }) => state.account.selected !== null)
   const palette = usePalette()
   const input = useRef<HTMLTextAreaElement>(null)
@@ -68,7 +69,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const limit = entry?.route ? entry.route.limit ?? Infinity : limitOf(home)
   const used = entry?.route?.text === text ? entry.route.used : [...text].length
   const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel
-  const blocked = blockedReason(attempted, { window: running, bridge })
+  const blocked = blockedReason(attempted, { window: running, bridge, session })
 
   // Undo must never bring back the text of another conversation.
   useLayoutEffect(() => {

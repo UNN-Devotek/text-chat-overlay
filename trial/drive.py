@@ -88,6 +88,10 @@ def type_text(text):
 def move(x, y, pause=0.6): u.SetCursorPos(x, y); u.mouse_event(1, 0, 0, 0, 0); time.sleep(pause)
 def click(x, y, pause=1.0):
     move(x, y); u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.05); u.mouse_event(4, 0, 0, 0, 0); time.sleep(pause)
+def double_click(x, y):
+    move(x, y)
+    for _ in range(2): u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.05); u.mouse_event(4, 0, 0, 0, 0); time.sleep(0.12)
+    time.sleep(2)
 def drag(a, b):
     move(*a); u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.2)
     for i in range(1, 11):
@@ -155,9 +159,11 @@ L, T, R, B = rect(overlay_window()); drag((R - 2, B - 2), (R + 60, B + 40)); sta
 note = subprocess.Popen(["notepad.exe"]); time.sleep(4); state("another app in front"); shot("other-app"); game_log("another app")
 key(0x2D); state("Insert in another app"); subprocess.run(["taskkill", "/F", "/IM", "notepad.exe"], capture_output=True)
 time.sleep(1); click(*out); time.sleep(1); state("back in the game")
-key(0x2D, 1.5); L, T, R, B = rect(overlay_window()); click(L + 330, T + 12, 0.1); click(L + 330, T + 12, 2); state("maximized"); shot("maximized")
+key(0x2D, 1.5); L, T, R, B = rect(overlay_window()); double_click(L + 330, T + 12); state("maximized"); shot("maximized")
 key(0x24, 1.5); state("settings on the maximized window"); key(0x1B, 1.5); state("settings closed on the maximized window")
-drag((330, 12), (430, 112)); state("dragged from maximized"); key(0x1B); state("Escape after maximized")
+key(0x2D, 1.5); L, T, R, B = rect(overlay_window()); drag((L + 330, T + 12), (L + 430, T + 112)); state("dragged from maximized"); shot("dragged-from-maximized"); key(0x1B); state("Escape after maximized")
+key(0x2D, 1.5); before = rect(overlay_window()); u.ShowWindow(overlay_window(), 6); time.sleep(1.5); state("minimized"); key(0x2D, 2); state("Insert after minimize"); say("same place after minimize and Insert:", rect(overlay_window()) == before); key(0x1B)
+u.ShowWindow(overlay_window(), 6); time.sleep(1.5); key(0x24, 2); state("Home after minimize"); shot("home-after-minimize"); key(0x1B, 1.5); state("settings closed after minimize"); say("same place after minimize, Home and Escape:", rect(overlay_window()) == before)
 for turn in (1, 2):
     before = tail_log().read_text(errors="replace").count("page ready"); start = time.time()
     subprocess.run(["powershell", "-c", "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -like '*--type=renderer*' -and $_.CommandLine -like '*text-chat-overlay*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"])

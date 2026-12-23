@@ -90,12 +90,18 @@ export function SettingsPanel() {
       <div className="tco-body" role="tabpanel">
         {problem && (
           <div className="tco-inline-warn" role="alert">
-            <p>{codeMessage(problem)}</p>
-            <div className="tco-inline-actions">
-              <button type="button" className="tco-btn tco-btn-sm" onClick={() => void retrySave()}>
-                Retry save
-              </button>
-            </div>
+            <p>
+              {problem === 'warning'
+                ? 'Some saved settings were invalid. Their defaults are in use.'
+                : codeMessage(problem)}
+            </p>
+            {problem !== 'warning' && (
+              <div className="tco-inline-actions">
+                <button type="button" className="tco-btn tco-btn-sm" onClick={() => void retrySave()}>
+                  Retry save
+                </button>
+              </div>
+            )}
           </div>
         )}
 

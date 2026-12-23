@@ -271,6 +271,30 @@ fn queue_is_bounded_paced_and_only_unwritten_retries() {
 }
 
 #[test]
+fn a_sleep_drops_old_messages_and_warns_after_the_connection() {
+    let mut c = account();
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(10), Event::Lost { socket: Id(1) });
+    c.handle(now(11), submit(&c, "old"));
+    let woken = |seconds| Now {
+        unix_ms: 3_600_000,
+        ..now(seconds)
+    };
+    c.handle(woken(12), Event::Resumed);
+    assert_eq!(c.section().queued, 0);
+    let connected = c.handle(woken(13), connect(2, vec![]));
+    assert!(has_notice(&connected, Code::MissedMessages));
+
+    c.handle(woken(14), Event::Resumed);
+    c.handle(woken(14), Event::Lost { socket: Id(2) });
+    let connected = c.handle(woken(15), connect(3, vec![]));
+    assert!(has_notice(&connected, Code::MissedMessages));
+    c.handle(woken(16), Event::Lost { socket: Id(3) });
+    let connected = c.handle(woken(17), connect(4, vec![]));
+    assert!(!has_notice(&connected, Code::MissedMessages));
+}
+
+#[test]
 fn delivery_keeps_newer_draft_and_matches_decoded_echo() {
     let mut c = account();
     c.handle(now(0), connect(1, vec![]));

@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use super::WM_CLASS;
-use super::command::{find_program, run, run_silently};
+use super::command::{CommandError, find_program, run, run_silently};
 use crate::platform::{AppliedState, OutputStacking, WindowError};
 
 const TIME_LIMIT: Duration = Duration::from_secs(2);
@@ -41,6 +41,31 @@ impl HyprlandPin {
         let clients = run(command, TIME_LIMIT)?;
         find_overlay(&clients, self.pid)
     }
+
+    /// Versions with a Lua configuration refuse the first form, and older ones the second.
+    fn pin(&self, address: &str, wanted: bool) -> Result<(), WindowError> {
+        let action = if wanted { "enable" } else { "disable" };
+        let toggle = format!("pin address:{address}");
+        let lua = format!(
+            r#"hl.dsp.window.pin({{ action = "{action}", window = "address:{address}" }})"#
+        );
+        for dispatcher in [toggle, lua] {
+            let mut command = Command::new(&self.program);
+            command.args(["dispatch", &dispatcher]);
+            match run_silently(command, TIME_LIMIT) {
+                Ok(()) | Err(CommandError::Exit(_)) => {}
+                Err(error) => return Err(error.into()),
+            }
+            let changed = self.overlay()?;
+            if changed.address != address {
+                break;
+            }
+            if changed.pinned == Some(wanted) {
+                return Ok(());
+            }
+        }
+        Err(WindowError::Denied)
+    }
 }
 
 impl OutputStacking for HyprlandPin {
@@ -53,13 +78,7 @@ impl OutputStacking for HyprlandPin {
             if wanted && !(client.floating && client.xwayland) {
                 return Err(WindowError::Denied);
             }
-            let mut command = Command::new(&self.program);
-            command.args(["dispatch", "pin", &format!("address:{}", client.address)]);
-            run_silently(command, TIME_LIMIT)?;
-            let changed = self.overlay()?;
-            if changed.address != client.address || changed.pinned != Some(wanted) {
-                return Err(WindowError::Denied);
-            }
+            self.pin(&client.address, wanted)?;
         }
         Ok(if wanted {
             AppliedState::Elevated
@@ -94,16 +113,14 @@ mod tests {
     use super::super::tests::Folder;
     use super::*;
 
-    /// Toggles the pin like the compositor. `works` false leaves the state unchanged.
-    fn compositor(folder: &Folder, floating: bool, works: bool) -> HyprlandPin {
+    /// Changes the pin like the compositor, but only for the dispatcher that `accepted` begins.
+    fn compositor(folder: &Folder, floating: bool, accepted: &str) -> HyprlandPin {
         let state = folder.0.join("pinned");
         std::fs::write(&state, "false").unwrap();
         let state = state.display();
-        let toggle = if works {
-            format!("[ $(cat {state}) = true ] && echo false > {state} || echo true > {state}")
-        } else {
-            "true".into()
-        };
+        let toggle = format!(
+            r#"case "$2" in '{accepted}'*) [ $(cat {state}) = true ] && echo false > {state} || echo true > {state} ;; esac"#
+        );
         let log = folder.0.join("log");
         let body = format!(
             r#"if [ "$1" = dispatch ]; then echo "$*" >> {log}; {toggle}; exit 0; fi
@@ -119,7 +136,7 @@ echo '[{{"class":"other","pid":7}},{{"address":"0xa1","class":"text-chat-overlay
     #[test]
     fn pins_once_and_unpins() {
         let folder = Folder::new("hyprland");
-        let pin = compositor(&folder, true, true);
+        let pin = compositor(&folder, true, "pin ");
         assert_eq!(pin.reconcile(true), Ok(AppliedState::Elevated));
         assert_eq!(pin.reconcile(true), Ok(AppliedState::Elevated));
         assert_eq!(pin.reconcile(false), Ok(AppliedState::Ordinary));
@@ -128,12 +145,23 @@ echo '[{{"class":"other","pid":7}},{{"address":"0xa1","class":"text-chat-overlay
     }
 
     #[test]
+    fn pins_with_a_lua_configuration() {
+        let folder = Folder::new("hyprland-lua");
+        let pin = compositor(&folder, true, "hl.");
+        assert_eq!(pin.reconcile(true), Ok(AppliedState::Elevated));
+        assert_eq!(pin.reconcile(false), Ok(AppliedState::Ordinary));
+        let log = std::fs::read_to_string(folder.0.join("log")).unwrap();
+        let last = r#"dispatch hl.dsp.window.pin({ action = "disable", window = "address:0xa1" })"#;
+        assert_eq!(log.lines().last(), Some(last));
+    }
+
+    #[test]
     fn reports_a_tiled_window_and_an_ineffective_dispatcher() {
         let folder = Folder::new("hyprland-denied");
-        let tiled = compositor(&folder, false, true);
+        let tiled = compositor(&folder, false, "pin ");
         assert_eq!(tiled.reconcile(true), Err(WindowError::Denied));
         assert!(!folder.0.join("log").exists());
-        let ineffective = compositor(&folder, true, false);
+        let ineffective = compositor(&folder, true, "other");
         assert_eq!(ineffective.reconcile(true), Err(WindowError::Denied));
     }
 

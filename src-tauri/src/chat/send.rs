@@ -1,14 +1,21 @@
 use super::*;
 
+const MAX_AGE: Duration = Duration::from_secs(300);
+
 struct Queued {
-    at: Duration,
+    at: Now,
     draft: Draft,
     message: OutgoingMessage,
 }
 impl Queued {
     fn expiry(&self) -> Duration {
         // A message exactly five minutes old is still eligible.
-        self.at + Duration::from_secs(300) + Duration::from_nanos(1)
+        self.at.mono + MAX_AGE + Duration::from_nanos(1)
+    }
+    /// `mono` stops on Linux while the computer sleeps, so the wall clock counts too.
+    fn is_expired(&self, now: Now) -> bool {
+        now.mono >= self.expiry()
+            || now.unix_ms.saturating_sub(self.at.unix_ms) > MAX_AGE.as_millis() as i64
     }
 }
 struct Pending {
@@ -81,23 +88,20 @@ impl Chat {
             Some(Code::GameNotRunning)
         } else if self.own_name.is_none() {
             Some(Code::NoBridge)
+        } else if self.socket.is_none() {
+            Some(Code::Offline)
         } else if !self.sendable.contains(&channel) {
             Some(Code::NoGameRoute)
         } else {
             None
         }
     }
-    pub(super) fn submit(&mut self, time: Duration, input: Submit, effects: &mut Vec<Effect>) {
-        if let Err(reason) = self.start(time, input, effects) {
+    pub(super) fn submit(&mut self, now: Now, input: Submit, effects: &mut Vec<Effect>) {
+        if let Err(reason) = self.start(now, input, effects) {
             effects.push(Effect::Submitted(Err(reason)));
         }
     }
-    fn start(
-        &mut self,
-        time: Duration,
-        input: Submit,
-        effects: &mut Vec<Effect>,
-    ) -> Result<(), Code> {
+    fn start(&mut self, now: Now, input: Submit, effects: &mut Vec<Effect>) -> Result<(), Code> {
         if !self.active {
             return Err(Code::Denied);
         }
@@ -176,7 +180,7 @@ impl Chat {
                     }
                     self.clear(&draft, effects);
                     self.outbox.queue.push_back(Queued {
-                        at: time,
+                        at: now,
                         draft,
                         message: outgoing,
                     });
@@ -204,19 +208,19 @@ impl Chat {
         });
         Ok(())
     }
-    pub(super) fn expire(&mut self, time: Duration) {
+    pub(super) fn expire(&mut self, now: Now) {
         if self
             .outbox
             .echo
             .as_ref()
-            .is_some_and(|e| time.saturating_sub(e.at) >= Duration::from_secs(10))
+            .is_some_and(|e| now.mono.saturating_sub(e.at) >= Duration::from_secs(10))
         {
             self.outbox.echo = None;
         }
         let mut pending = self.outbox.flushing();
         self.outbox
             .queue
-            .retain(|q| std::mem::take(&mut pending) || time < q.expiry());
+            .retain(|q| std::mem::take(&mut pending) || !q.is_expired(now));
     }
     pub(super) fn flush(&mut self, time: Duration, effects: &mut Vec<Effect>) {
         if self.outbox.pending.is_some() || self.outbox.stopped || time < self.outbox.next {

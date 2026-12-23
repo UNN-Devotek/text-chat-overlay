@@ -30,7 +30,7 @@ const MESSAGES: Record<Code, string | null> = {
   transport: 'Could not reach the relay.',
   certificate: 'The relay certificate is not valid.',
   protocol: 'The relay sent an unexpected reply.',
-  unsupportedMessage: 'The relay sent a message this version cannot show.',
+  unsupportedMessage: 'The relay does not support that action.',
   readOnly: 'This view is read-only.',
   corrupt: 'Saved data was damaged. Defaults are in use.',
   incompatible: 'Saved data comes from a newer version.',
@@ -45,7 +45,7 @@ const MESSAGES: Record<Code, string | null> = {
 
 export function messageOf(code: Code, verb: string | null = null) {
   const text = MESSAGES[code]
-  return verb ? `${text}: ${verb}` : text
+  return verb && text ? `${text.replace(/\.$/, '')}: ${verb}` : text
 }
 
 export const faultMessage = (fault: unknown) =>

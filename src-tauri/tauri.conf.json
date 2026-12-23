@@ -17,7 +17,8 @@
         "decorations": false,
         "shadow": false,
         "focus": false,
-        "devtools": false
+        "devtools": false,
+        "browserAcceleratorKeys": false
       }
     ],
     "security": {

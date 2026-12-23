@@ -48,6 +48,7 @@ pub enum Event {
     Availability(Availability),
     Reload(Box<Shortcuts>),
     Binding(BindingOp),
+    PageExited,
     Completed(u64, Result<(), Code>),
     Pressed(u64),
     Shutdown,
@@ -227,6 +228,7 @@ impl Manager {
                     return vec![Effect::Finished(Err(error))];
                 }
             }
+            Event::PageExited => self.cancel_capture(&mut effects),
             Event::Pressed(generation) => {
                 let Some((&action, grab)) =
                     self.active.iter().find(|(_, g)| g.generation == generation)
@@ -259,7 +261,6 @@ impl Manager {
 
     fn reload_settings(&mut self, settings: Shortcuts) {
         self.settings = settings;
-        self.capture = None;
         self.pending.clear();
         self.failed.clear();
     }

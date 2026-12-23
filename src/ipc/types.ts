@@ -74,7 +74,8 @@ export type State = {
     portable: boolean, profiling: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "signedOut", canSignIn: boolean, refreshUnsaved: boolean, onboarded: boolean}
+      | "invalid" | "signedOut", canSignIn: boolean, signInFailed: boolean,
+    refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}
   window: {running: boolean, visible: boolean, focused: boolean,
