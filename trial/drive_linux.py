@@ -89,7 +89,7 @@ def wait_log(text, limit=40):
         time.sleep(0.3)
     say("NOT IN LOG:", text)
 say("session", {k: os.environ.get(k) for k in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE")}, run("kwin_wayland", "--version"))
-env = dict(os.environ, TCO_MOCK_ACCESS_CODE="trial-access-code", TCO_MOCK_TOKEN_KEY=KEY, TCO_MOCK_BOT_INTERVAL_S="4", TCO_MOCK_SIMULATE_PEERS="true",
+env = dict(os.environ, TCO_MOCK_ACCESS_CODE="trial-access-code", TCO_MOCK_TOKEN_KEY=KEY, TCO_MOCK_BOT_INTERVAL_S="0" if os.environ.get("TRIAL_PART") == "collapse" else "4", TCO_MOCK_SIMULATE_PEERS="true",
            TCO_MOCK_TLS_CERT=str(ROOT / "tests/relay/tls/localhost.pem"), TCO_MOCK_TLS_KEY=str(ROOT / "tests/relay/tls/localhost.key"))
 relay_exe = next(p for p in (ROOT / "tests/relay/target/debug").glob("*relay*") if p.is_file() and os.access(p, os.X_OK) and p.suffix == "")
 relay = subprocess.Popen([relay_exe], env=env, stdout=open(OUT / "relay.log", "w"), stderr=subprocess.STDOUT); time.sleep(1)
@@ -97,7 +97,7 @@ token_file = GAME / "Data/modsdata/textchat-dev.json"; token_file.parent.mkdir(p
 number, token, expiry = mint("TrialDweller", 200)
 token_file.write_text(json.dumps({"tokens": {str(number): {"token": token, "expiresAt": expiry, "note": "kept"}, "7": {"token": "other", "expiresAt": 5}}, "other": [1, 2]}))
 PROFILE.mkdir(parents=True, exist_ok=True)
-(PROFILE / "settings.json").write_text(json.dumps({"schemaVersion": 1, "setup": {"gameDirectory": str(GAME), "activeAccount": {"source": "mod", "id": str(number)}, "onboarded": True, "signedOut": False}}))
+(PROFILE / "settings.json").write_text(json.dumps({"schemaVersion": 1, "setup": {"gameDirectory": str(GAME), "activeAccount": {"source": "mod", "id": str(number)}, "onboarded": True, "signedOut": False}, **({"window": {"fadeWhenIdle": True, "autoHideMode": "subtabs", "idleCollapseSeconds": 5}} if os.environ.get("TRIAL_PART") == "collapse" else {})}))
 exe = ROOT / "src-tauri/target/debug/text-chat-overlay"
 overlay = subprocess.Popen([exe], stderr=open(OUT / "stderr.log", "w")); wait_log("page ready"); time.sleep(1)
 state("started without a game"); shot("no-game")
@@ -133,6 +133,18 @@ if os.environ.get("TRIAL_PART") == "resize":
         attempt("own corner handle", ("r", -9, "b", -9), (60, 40)); attempt("built-in corner", ("r", -2, "b", -2), (40, 30))
         attempt("own left handle", ("l", 5, "m", 0), (-30, 0)); attempt("built-in left edge", ("l", 1, "m", 0), (-20, 0))
     shot("resized"); say("WRONG count:", bad); overlay.terminate(); time.sleep(2); game.kill(); relay.kill(); sys.exit()
+def height(label, low, high):
+    global bad; L, T, R, B = corner(); ok = low <= B - T <= high; bad += not ok; say("  ok  " if ok else "  WRONG", label, "height", B - T, "at", (L, T), "width", R - L)
+if os.environ.get("TRIAL_PART") == "collapse":
+    move(1200, 760); L, T, R, B = corner(); full = B - T; near = (full - 6, full + 6); strip = (24, 160)
+    for turn in (1, 2):
+        time.sleep(9); height(f"idle {turn} collapses", *strip); shot("collapsed"); game_log("idle")
+        move(L + 200, T + 12, 1.5); height("hover expands", *near); move(1200, 760); time.sleep(9); height("idle collapses", *strip)
+        key("Insert", 1.5); height("Insert expands", *near); expect("Insert", OVERLAY, True); time.sleep(8); height("the composer keeps it open", *near)
+        key("Escape"); expect("Escape", GAMEWIN, True); time.sleep(9); height("idle collapses after Escape", *strip)
+        key("Home", 2); height("Home expands", *near); shot("settings"); time.sleep(8); height("settings keep it open", *near); key("Escape", 1.5); key("Insert"); key("Escape")
+    time.sleep(9); height("collapsed before a drag", *strip); before = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); move(1200, 760); time.sleep(1); now = corner(); say("drag of the strip:", before, "->", now); height("a drag expands", *near)
+    say("WRONG count:", bad); overlay.terminate(); time.sleep(2); say("saved window:", json.dumps(json.loads((PROFILE / "settings.json").read_text()).get("window"))); game.kill(); relay.kill(); sys.exit()
 rounds("pointer in the corner")
 L, T, R, B = corner(); move((L + R) // 2, (T + B) // 2); rounds("pointer over the overlay")
 key("Insert"); type_text("hello from linux"); shot("typed"); key("Return", 2); expect("Enter", GAMEWIN, True); shot("sent"); game_log("everything so far")
@@ -142,7 +154,7 @@ click(*out); game_log("click in the game"); click((L + R) // 2, (T + B) // 2); g
 say("## drag"); key("Insert"); L, T, R, B = corner(); drag((L + 330, T + 12), (L + 430, T + 72)); moved("drag", (L, T, R, B), (100, 60, 100, 60)); state("dragged"); shot("dragged")
 say("## resize"); L, T, R, B = corner(); drag((R - 2, B - 2), (R + 60, B + 40)); moved("resize at the corner", (L, T, R, B), (0, 0, 62, 42)); state("resized"); shot("resized")
 L, T, R, B = corner(); drag((L + 1, (T + B) // 2), (L - 49, (T + B) // 2)); moved("resize at the left", (L, T, R, B), (-50, 0, 0, 0)); state("resized at the left"); shot("resized-left")
-say("## collapse"); L, T, R, B = corner(); move(R - 34, T + 12); shot("header"); click(R - 34, T + 12, 2); state("collapse button"); shot("collapsed"); key("Insert", 1.5); state("Insert expands"); key("Escape"); expect("Escape after resize", GAMEWIN, True)
+key("Escape"); expect("Escape after resize", GAMEWIN, True)
 other = subprocess.Popen([sys.executable, "-c", "import tkinter as t; r=t.Tk(className='other'); r.title('Other'); r.geometry('500x400+600+300'); r.mainloop()"]); time.sleep(3)
 run("xdotool", "search", "--name", "^Other$", "windowactivate"); time.sleep(3); expect("another app in front", "Other", False); other.kill(); time.sleep(0.6)
 say("## back in the game"); key("Insert", 1.0); expect("Insert right after the return", OVERLAY, True); key("Escape"); expect("Escape", GAMEWIN, True)
