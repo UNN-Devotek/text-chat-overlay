@@ -82,11 +82,11 @@ State must include
 - presentation (Hidden, Inactive, Active), collapsed, userHidden
 - committed gameRunning and gameFocused, pending candidates and counts
 - focus capability, same-output result (yes, no, unknown)
-- credential availability, last confirmed surface visibility and optional hide deadline.
+- last confirmed surface visibility and optional hide deadline.
 
 Initially use Starting, Hidden, unknown output, false flags, zero counts and no deadline. Collapse changes window geometry only. Explicit hide is session-local.
 
-Apply the first matching rule for each event. Automatic reevaluation runs only on a change of phase, committed presence, focus eligibility or committed focus. Repeated identical samples must leave manual recovery intact.
+Apply the first matching rule for each event. Automatic reevaluation runs only on a change of phase, committed presence, focus eligibility or committed focus. Repeated identical samples must leave manual recovery intact. During an output probe, retain the last confirmed output for visibility and withdraw special stacking.
 
 | Priority | Event or condition | Transition and effects |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ Rust uses confirmed window events and committed presence.
 - First hide starts 20000 ms grace. Repeated hides never extend it.
 - Clear effective visibility only on matching expiry while still hidden.
 
-Demand requires usable credentials, no shutdown and either effective visibility or gameRunning.
+Lifecycle requests a socket while the game runs or the window is effectively visible, until shutdown. The session checks credential availability before connecting.
 
 - On demand, open one connection. Keep healthy connections. Retry only under the [API contract](../api/backend-api-spec.md).
 - When demand ends, cancel retries and close. Invalid credentials and Quit bypass grace.

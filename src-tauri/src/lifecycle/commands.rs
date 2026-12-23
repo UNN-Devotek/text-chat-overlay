@@ -3,7 +3,7 @@ use super::*;
 impl Lifecycle {
     pub(super) fn set_phase(&mut self, setup: bool, out: &mut Vec<Effect>) {
         self.phase = if setup {
-            self.hidden = false;
+            self.user_hidden = false;
             Phase::Setup
         } else {
             Phase::Ready
@@ -23,20 +23,20 @@ impl Lifecycle {
         out.push(Effect::Window(Window::Show(show)))
     }
     pub(super) fn recover(&mut self, show: Show, out: &mut Vec<Effect>) {
-        self.hidden = false;
+        self.user_hidden = false;
         self.show(show, out)
     }
     fn hide(&mut self, explicit: bool, out: &mut Vec<Effect>) {
-        self.hidden |= explicit;
+        self.user_hidden |= explicit;
         self.intent = Intent::Hidden;
         out.push(Effect::Window(Window::Hide { explicit }))
     }
     pub(super) fn automatic(&mut self, out: &mut Vec<Effect>) {
-        if self.hidden || !self.eligible() {
+        if self.user_hidden || !self.eligible() {
             if self.status.visible || self.intent != Intent::Hidden {
                 self.hide(false, out)
             }
-        } else if !self.status.visible || self.status.minimized {
+        } else if self.intent == Intent::Hidden || !self.status.visible || self.status.minimized {
             self.show(Show::Passive, out)
         }
     }

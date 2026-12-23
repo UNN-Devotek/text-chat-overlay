@@ -6,11 +6,7 @@ fn at(ms: u64) -> Now {
     }
 }
 fn start(setup: bool) -> Event {
-    Event::Start {
-        setup,
-        credential: true,
-        tray: true,
-    }
+    Event::Start { setup, tray: true }
 }
 fn game(on: bool) -> Event {
     Event::Game(Ok(GameSample {
@@ -154,11 +150,115 @@ fn quit_during_grace_is_terminal() {
         l.handle(at(0), event);
     }
     let effects = l.handle(at(1), Event::Quit);
-    assert_eq!(effects.first(), Some(&Effect::SaveExpandedAndFlush));
-    assert_eq!(effects.last(), Some(&Effect::DisposeTray));
-    assert!(effects.contains(&Effect::SocketDemand(false)));
+    assert_eq!(
+        effects,
+        [
+            Effect::SaveExpandedAndFlush,
+            Effect::Window(Window::Shutdown),
+            Effect::StopWorkers,
+            Effect::Shortcuts(Shortcuts::Off),
+            Effect::ReleaseHooks,
+            Effect::SocketDemand(false),
+            Effect::RestorePanelsAndPin,
+            Effect::RemoveStacking {
+                budget: Duration::from_secs(5)
+            },
+            Effect::FlushDiagnostics,
+            Effect::DisposeTray
+        ]
+    );
     assert_eq!(l.next_deadline(), None);
     for event in [game(true), Event::Deadline, Event::Quit] {
         assert!(l.handle(at(30000), event).is_empty())
     }
+}
+
+#[test]
+fn startup_records_samples_without_showing_until_ready() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [
+        Event::TrayAvailable(true),
+        Event::Context(InputContext::Capture),
+        Event::Detection(true),
+        game(true),
+        game(true),
+        Event::SharedOutput(Some(true)),
+        Event::Foreground(Ok(Owner::Other)),
+    ] {
+        assert!(
+            !l.handle(at(0), event)
+                .iter()
+                .any(|e| matches!(e, Effect::Window(Window::Show(_))))
+        );
+    }
+    assert!(l.tray() && l.running() && l.demand());
+    l.handle(at(1), start(false));
+    assert_eq!(l.intent(), Intent::Hidden);
+    assert!(
+        l.handle(at(2), Event::Foreground(Ok(Owner::Game)))
+            .contains(&Effect::Window(Window::Show(Show::Passive)))
+    );
+    assert_eq!(l.shortcuts(), Shortcuts::Off);
+}
+#[test]
+fn known_game_owner_prevents_flash_on_launch_or_detection_ready() {
+    for late in [true, false] {
+        let mut l = Lifecycle::new(Host::Linux);
+        for event in [
+            start(false),
+            Event::Detection(!late),
+            Event::Foreground(Ok(Owner::Game)),
+            game(true),
+            game(true),
+            visible(true),
+            Event::SharedOutput(Some(true)),
+            Event::Detection(true),
+        ] {
+            assert!(
+                !l.handle(at(0), event)
+                    .contains(&Effect::Window(Window::Hide { explicit: false }))
+            );
+        }
+        assert_eq!(l.intent(), Intent::Inactive);
+    }
+}
+#[test]
+fn restored_focus_reverses_an_unconfirmed_hide() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [
+        start(false),
+        Event::Detection(true),
+        game(true),
+        game(true),
+        visible(true),
+        Event::SharedOutput(Some(true)),
+    ] {
+        l.handle(at(0), event);
+    }
+    assert_eq!(l.intent(), Intent::Hidden);
+    assert!(
+        l.handle(at(1), Event::Foreground(Ok(Owner::Game)))
+            .contains(&Effect::Window(Window::Show(Show::Passive)))
+    );
+    l.handle(at(2), visible(false));
+    assert_eq!(l.intent(), Intent::Inactive);
+}
+#[test]
+fn unchanged_eligibility_does_not_restore_minimized_chat() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [
+        start(false),
+        Event::Detection(true),
+        Event::Foreground(Ok(Owner::Game)),
+        game(true),
+        game(true),
+        Event::Window(Status {
+            visible: true,
+            minimized: true,
+            focused: false,
+        }),
+    ] {
+        l.handle(at(0), event);
+    }
+    assert!(l.handle(at(1), Event::SharedOutput(Some(true))).is_empty());
 }
