@@ -193,7 +193,7 @@ Rust must own all registrations through `global-hotkey` 0.8.0, on the threads na
 Apply [lifecycle](../overlay/game-lifecycle.md) rules. Use Windows foreground process or stabilized Linux game focus. Fall back to game presence without detection or on unreadable Linux foreground. Ignore overlayOnly for settings, cycling and presets.
 
 - **Windows** uses RegisterHotKey. Treat a registered key as swallowed from ordinary game keyboard input while held by the overlay. Never promise pass-through. F12 is reserved for the debugger. **Unverified** whether each game input mode also observes raw events. Test with actual game focus before release.
-- **X11** uses passive root-window grabs. A conflicting grab may fail. Under XWayland these grabs apply to the X server receiving the events. Delivery depends on compositor routing and the game sharing that X server. **Unverified** across compositors and exclusive grabs.
+- **X11** uses passive root-window grabs. Each grabbed key sends the focused window a focus loss and a focus gain. Read the input focus of the X server instead of these events. A conflicting grab may fail. Under XWayland these grabs apply to the X server receiving the events. Delivery depends on compositor routing and the game sharing that X server. **Unverified** across compositors and exclusive grabs.
 - **Native Wayland** is not supported (WIN-042). Without XWayland show global actions as unavailable. Do not claim that an XWayland registration controls native clients.
 
 ### Migration precedence

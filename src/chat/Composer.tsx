@@ -1,5 +1,5 @@
 import {
-  useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref,
+  useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref,
 } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import type { Submission, View } from '../ipc/types'
@@ -84,6 +84,13 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
     }
     fitHeight(element)
   }, [text, view])
+
+  // A hidden window has no width, and each width wraps the text differently.
+  useEffect(() => {
+    const fit = () => fitHeight(input.current!)
+    addEventListener('resize', fit)
+    return () => removeEventListener('resize', fit)
+  }, [])
 
   function refreshSuggestion(element: HTMLTextAreaElement) {
     const caret = element.selectionStart

@@ -74,6 +74,10 @@ impl Surface {
         &self.overlay
     }
 
+    pub(in crate::app) fn is_focused(&self) -> bool {
+        self.overlay.has_input_focus().unwrap_or(false)
+    }
+
     pub(in crate::app) fn foreground(&mut self) -> Result<Owner, WindowError> {
         self.overlay.foreground()
     }

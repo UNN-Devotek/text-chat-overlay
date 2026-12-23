@@ -359,7 +359,7 @@ impl App {
         let window = &self.surface.window;
         self.set_status(Status {
             visible: window.is_visible().unwrap_or(false),
-            focused: window.is_focused().unwrap_or(false),
+            focused: self.surface.is_focused(),
             minimized: window.is_minimized().unwrap_or(false),
         });
     }

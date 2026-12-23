@@ -76,6 +76,10 @@ impl X11Window {
         self.presence.live.clone()
     }
 
+    pub fn has_input_focus(&self) -> Result<bool, WindowError> {
+        self.x11.has_input_focus(self.x11_window()?.xid())
+    }
+
     /// Reads the active window without a helper. Use it to verify an activation.
     pub fn foreground(&self) -> Result<Owner, WindowError> {
         let Some(active) = self.x11.active_window()? else {

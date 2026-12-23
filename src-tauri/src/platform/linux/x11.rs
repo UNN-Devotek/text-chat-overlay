@@ -88,6 +88,33 @@ impl X11 {
         Ok(windows.first().copied().filter(|window| *window != 0))
     }
 
+    /// Unlike the focus events, this ignores the grab of a global shortcut.
+    pub fn has_input_focus(&self, window: xlib::Window) -> Result<bool, WindowError> {
+        // SAFETY: all pointers refer to live local values, and the child list is freed.
+        self.trap(|| unsafe {
+            let (mut focused, mut revert) = (0, 0);
+            (self.xlib.XGetInputFocus)(self.connection, &mut focused, &mut revert);
+            if focused == window || focused <= xlib::PointerRoot as xlib::Window {
+                return focused == window;
+            }
+            // GTK gives the focus to a child of its window.
+            let (mut root, mut parent, mut count) = (0, 0, 0);
+            let mut children = ptr::null_mut();
+            (self.xlib.XQueryTree)(
+                self.connection,
+                focused,
+                &mut root,
+                &mut parent,
+                &mut children,
+                &mut count,
+            );
+            if !children.is_null() {
+                (self.xlib.XFree)(children.cast());
+            }
+            parent == window
+        })
+    }
+
     /// The largest managed window whose class matches.
     pub fn find_window(
         &self,
