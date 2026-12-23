@@ -170,7 +170,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 **Protocol.** Relay → client. Confirm successful authentication and supply limited playback.
 
 ```json
-{"type":"connected","oldMsgs":[{"type":"message","timestamp":1800000000001,"tag":null,"tag_color":null,"color":null,"sender":"PlayerA","channel":1,"message":"Hello","whisper_target":null,"has_mention":false}]}
+{"type":"connected","oldMsgs":[{"type":"message","timestamp":1800000000001,"tag":null,"tagColor":null,"color":null,"sender":"PlayerA","channel":1,"message":"Hello","whisperTarget":null,"hasMention":false}]}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
@@ -209,14 +209,14 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `token` | string | Yes | No | Opaque | Account implicit in connection |
 | `expires_at` | integer | Yes | No | Epoch ms | Maps to file `expiresAt` |
 
-**Client.** Accept `newAuthToken` any time after sending `auth` on the current socket, including before `connected`. Require a nonempty token and a nonnegative integer `expires_at` regardless of the local clock. Ignore malformed or unsolicited renewals. Rust must immediately adopt the pair and [save the replacement](../auth/auth-and-token-storage.md#refresh-transaction). Renewal neither confirms authentication nor requires a reconnect.
+**Client.** Accept `newAuthToken` any time after sending `auth` on the current socket, including before `connected`. Require a nonempty token and a nonnegative integer `expires_at` regardless of the local clock. Accept `expiresAt` for `expires_at` (OQ-API-27). Ignore malformed or unsolicited renewals. Rust must immediately adopt the pair and [save the replacement](../auth/auth-and-token-storage.md#refresh-transaction). Renewal neither confirms authentication nor requires a reconnect.
 
 ### message send
 
 **Protocol.** Client → relay. Submit chat or a slash command. The relay routes chat back to eligible recipients including its sender.
 
 ```json
-{"type":"message","channel":8,"message":"Ready?","whisper_target":"PlayerB"}
+{"type":"message","channel":8,"message":"Ready?","whisperTarget":"PlayerB"}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
@@ -224,7 +224,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `type` | string | Yes | No | `message` | Outgoing shape |
 | `channel` | integer | Yes | No | 0–8 | Subject to channel rules |
 | `message` | string | Yes | No | Channel limit | Includes command text |
-| `whisper_target` | string | Yes | Yes | DM only | Client sends a nonempty recipient name for 8 and null otherwise |
+| `whisperTarget` | string | Yes | Yes | DM only | Client sends a nonempty recipient name for 8 and null otherwise |
 
 **Client.** Validate state, channel, length and recipient before writing. Never insert a sent chat row locally. Display the relay's received version, including any truncation. A completed write establishes no delivery guarantee.
 
@@ -233,7 +233,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 **Protocol.** Relay → client. Deliver live chat, sender echoes and entries in `connected.oldMsgs`.
 
 ```json
-{"type":"message","timestamp":1800000000100,"tag":null,"tag_color":null,"color":null,"sender":"PlayerA","channel":8,"message":"Ready?","whisper_target":"PlayerB","has_mention":false}
+{"type":"message","timestamp":1800000000100,"tag":null,"tagColor":null,"color":null,"sender":"PlayerA","channel":8,"message":"Ready?","whisperTarget":"PlayerB","hasMention":false}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
@@ -241,15 +241,15 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `type` | string | Yes | No | `message` | Incoming shape |
 | `timestamp` | integer | Yes | No | Epoch ms | No uniqueness guarantee |
 | `tag` | string | No | Yes | Flair | Client treats omission as null |
-| `tag_color` | string | No | Yes | Hex color | Client treats omission as null |
+| `tagColor` | string | No | Yes | Hex color | Client treats omission as null |
 | `color` | string | No | Yes | Hex color | Client treats omission as null |
 | `sender` | string | Yes | No | Sender name | No player ID supplied |
 | `channel` | integer | Yes | No | 0–8 | See channel table |
 | `message` | string | Yes | No | May contain HTML | May include mention markup |
-| `whisper_target` | string | No | Yes | DM only | Recipient, both on the sender’s echo and on the recipient’s copy. Client treats omission as null |
-| `has_mention` | boolean | No | No | Mentions receiving user | Independent of markup. Client treats omission as false |
+| `whisperTarget` | string | No | Yes | DM only | Recipient, both on the sender’s echo and on the recipient’s copy. Client treats omission as null |
+| `hasMention` | boolean | No | No | Mentions receiving user | Independent of markup. Client treats omission as false |
 
-**Client.** Accept `tagColor`, `whipserTarget` and `hasMention` for `tag_color`, `whisper_target` and `has_mention` (OQ-API-27). Treat empty optional text as null. Accept playback rows without `type`. Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
+**Client.** Accept `whipserTarget` for `whisperTarget` (OQ-API-27). Treat empty optional text as null. Accept playback rows without `type`. Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
 
 ## Channels and limits
 

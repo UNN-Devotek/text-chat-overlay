@@ -74,13 +74,13 @@ pub struct Hub {
 }
 fn row(channel: u8, sender: &str, text: &str) -> Value {
     json!({
-        "type": "message", "timestamp": now(), "tag": null, "tag_color": null,
+        "type": "message", "timestamp": now(), "tag": null, "tagColor": null,
         "color": null, "sender": sender, "channel": channel, "message": text,
-        "whisper_target": null, "has_mention": false
+        "whisperTarget": null, "hasMention": false
     })
 }
 fn personalize(mut frame: Value, name: &str) -> Value {
-    frame["has_mention"] = Value::Bool(frame["message"].as_str().is_some_and(|text| {
+    frame["hasMention"] = Value::Bool(frame["message"].as_str().is_some_and(|text| {
         let mention = format!("@{}", normalize_name(name));
         let lower = text.to_lowercase();
         lower.match_indices(&mention).any(|(offset, _)| {
@@ -94,7 +94,7 @@ fn personalize(mut frame: Value, name: &str) -> Value {
 }
 fn whisper(sender: &str, target: &str, text: &str) -> Value {
     let mut frame = row(8, sender, text);
-    frame["whisper_target"] = json!(target);
+    frame["whisperTarget"] = json!(target);
     frame
 }
 impl Hub {
@@ -156,7 +156,7 @@ impl Hub {
         self.bot += 1;
         let mut frame = row(channel, "RelayBot", &text);
         frame["tag"] = json!("Test");
-        frame["tag_color"] = json!("#ffcc00");
+        frame["tagColor"] = json!("#ffcc00");
         frame["color"] = json!("66ccff");
         self.broadcast(channel, frame, config.history)
     }
@@ -184,7 +184,7 @@ impl Hub {
         let (Some(channel), Some(text), Some(target)) = (
             frame["channel"].as_u64().and_then(|n| u8::try_from(n).ok()),
             frame["message"].as_str(),
-            frame.get("whisper_target"),
+            frame.get("whisperTarget"),
         ) else {
             return;
         };

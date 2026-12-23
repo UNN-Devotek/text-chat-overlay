@@ -41,7 +41,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | --- | --- | --- | --- | --- | --- |
 | CHAT-025 | Typing | Scope signals every 2 s, peers expire after 4100 ms. Collapsed display off. | Requires scoped typing send and peer notifications with sender, expiry and stop semantics. | Follow-up | `C/ChatOverlay.tsx` · `sendTyping` |
 | CHAT-026 | Unread dots | Optional 6 px pulse on unselected sub-tabs, on by default. General leaves sibling dots intact. | Keep selection rules. Clear all on disable. Draw static dots. | Parity | `C/serverModeration.ts` · `shouldMarkChannelUnread` |
-| CHAT-027 | Mention recognition | Aliases and Discord mentions highlight rows. | Use has_mention for personal matches. Ordinary @tokens remain visual only. | Adapted | `C/ChatOverlay.tsx` · `messageTriggersNotify` |
+| CHAT-027 | Mention recognition | Aliases and Discord mentions highlight rows. | Use hasMention for personal matches. Ordinary @tokens remain visual only. | Adapted | `C/ChatOverlay.tsx` · `messageTriggersNotify` |
 | CHAT-028 | Keywords | Removable chips, empty by default. Case-insensitive prefix at word start. | Match decoded visible text using rules below. | Parity | `C/ChatOverlay.tsx` · `contentMatchesKeyword` |
 | CHAT-029 | Notification sound | Bundled notify.wav, opt-in, volume 0.5, 3000 ms minimum gap. | Copy the file. Reuse one player, clamp 0–1 and restart on eligible ping. Chat must survive audio errors. | Parity | `C/ChatOverlay.tsx` · `playNotifySound` |
 | CHAT-030 | Auto-appear | Even an active-channel match expands and restores a hidden overlay if allowed. | Mark activity, clear manual hide when lifecycle permits and show without focus or channel change. | Parity | `O/main.js` · `overlay:show-for-mention` |
@@ -77,7 +77,7 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 | CHAT-055 | Scroll following | Instant bottom pin on load and switch, 80 px proximity, reader intent survives resize, images and reveal. | Keep follow intent, anchor prepends, cancel pending pins on explicit upward movement or jump. | Parity | `C/observeScrollIntent.ts` · `observeScrollIntent` |
 | CHAT-056 | Timestamps | Off, local 12h default or 24h, hours and minutes, omit invalid. | Show local time at 0.82 em between channel chip and identity, using epoch milliseconds. | Adapted | `C/ChatOverlay.tsx` · `formatMessageTimestamp` |
 | CHAT-057 | Wrapping | Identity stays together, body wraps to left edge of row. | Keep inline flow, break long tokens and preserve line breaks. | Parity | `C/ChatOverlay.tsx` · `normalFeedRows` |
-| CHAT-058 | Name and tag | Resolved name, guild chip and cosmetic tag precede body. | Use sender, tag, tag_color and color only. Flair grants no permissions. | Adapted | `C/ChatOverlay.tsx` · `normalFeedRows` |
+| CHAT-058 | Name and tag | Resolved name, guild chip and cosmetic tag precede body. | Use sender, tag, tagColor and color only. Flair grants no permissions. | Adapted | `C/ChatOverlay.tsx` · `normalFeedRows` |
 | CHAT-059 | Identity updates | Name and cosmetic updates repaint prior messages. | Requires stable sender ids and authorized identity-change events with replacement display fields. | Follow-up | `C/ChatOverlay.tsx` · `knownDisplayNames` |
 | CHAT-060 | Supporter stars | Colored Overseer and supporter stars. | FCM-only supporter cosmetics. | Dropped | `C/supporterBadge.ts` · `supporterStarColor` |
 | CHAT-061 | Name motion | Optional name effects pause offscreen. | FCM-only supporter cosmetics. | Dropped | `C/observeNameMotion.ts` · `observeNameMotion` |
@@ -259,7 +259,7 @@ Expand these shortcuts to `<event> event on this server.` on channel 6. Forward 
 1. Resolve the account, route, peer and final body. Ignore empty input.
 2. Count Unicode scalar values without normalization. Show used and allowed counts, amber from `ceil(limit × 200 / 255)`, red from `ceil(limit × 241 / 255)`. Allow correction of overlong text. Disable submission above the limit and show the excess. Do not truncate pasted text or split a token.
 3. Rust must check the account, connection, destination, recipient and final length before writing. Use the table above for both counter and validation. Ignore `config` until CHAT-131 is defined.
-4. Write one `message` with `whisper_target` set to the peer for channel 8 and null otherwise. Never insert a local echo. Clear only the submitted draft after writing or queueing. Otherwise keep it and show “Not sent”. For a forwarded command show “Sent command to server” and the verb only after writing.
+4. Write one `message` with `whisperTarget` set to the peer for channel 8 and null otherwise. Never insert a local echo. Clear only the submitted draft after writing or queueing. Otherwise keep it and show “Not sent”. For a forwarded command show “Sent command to server” and the verb only after writing.
 5. Remember the last written chat message for 10 seconds. Clear it silently on a row with the same channel and decoded text or on timeout. If the socket closes first, show “Delivery unconfirmed. Check chat before sending again.” Restore the text only to its original empty composer. A match does not prove delivery.
 
 ### Offline queue
@@ -280,7 +280,7 @@ Display Alert as a system row even when `sender` is empty. Disable ignore and re
 
 ### Whispers
 
-`sender` wrote the whisper and `whisper_target` receives it. If the sender is this player, the peer is the target and the row starts with “to {peer}:”. Otherwise the peer is the sender and the row starts with “{peer}:”.
+`sender` wrote the whisper and `whisperTarget` receives it. If the sender is this player, the peer is the target and the row starts with “to {peer}:”. Otherwise the peer is the sender and the row starts with “{peer}:”.
 
 The relay does not tell players their own name (OQ-CHAT-02). Take it from the bridge or from the sender of an echo: a live row that repeats the channel, text and target of the last sent message. Another player can send the same public text, so a public echo gives the name only if the previous public echo has the same sender. The name in the game can differ from the name on the relay. Keep both. If sender and target are two own names, the sender of the last proven echo is the name of this account. Without one treat the whisper as received. Compare names trimmed and ignoring case. Ignore an own name that is neither sender nor target of a whisper. Without an own name treat a whisper as received. Correct the stored whispers when the name becomes known.
 
@@ -290,7 +290,7 @@ Keep peers with different spelling separate. Never expose whisper text in public
 
 - Apply the local ignore list before feed projection, search, badges, sound and auto-appear. Match the trimmed sender name as the feed shows it, without directional controls. Explain that a rename bypasses this filter and namesakes can be hidden. Preserve system notices. A name cannot prove ownership or authority.
 - For eligible live chat, skip known self, ignored, hidden and stale rows. Distinguish sender identity from matching a pending body. With unknown identity, trust the viewer-specific mention flag and allow keyword matches with possible self matches. DMs use their own unread counts. Alert does not trigger keyword notifications.
-- Accent visible `@[A-Za-z0-9_.-]{2,32}` tokens. Use a 2 px accent left border and 7% accent fill once when `has_mention` is true or a keyword matches. Trim and lowercase each keyword and lowercase decoded text. Require at least two characters and start of text or a preceding character outside ASCII letters and digits. No trailing boundary is required. A keyword of `fix` matches `fixer` and fails on `prefix`.
+- Accent visible `@[A-Za-z0-9_.-]{2,32}` tokens. Use a 2 px accent left border and 7% accent fill once when `hasMention` is true or a keyword matches. Trim and lowercase each keyword and lowercase decoded text. Require at least two characters and start of text or a preceding character outside ASCII letters and digits. No trailing boundary is required. A keyword of `fix` matches `fixer` and fails on `prefix`.
 - A selected sub-tab never gains a dot even when hidden in the tray. Clear its dot on selection. The combined view covers its projected rows for mention counts only. An eligible in-view match can still sound and restore the window. Apply the sound cooldown globally across views.
 - A badge opens its channel. The central action chooses the main tab with most unseen mentions, then its highest-count child, breaking ties by display order. Capture the target before clearing counts. Center the oldest undismissed match, then cycle chronologically. Stop bottom following and discard dismissal keys on eviction.
 
@@ -320,7 +320,7 @@ All sender, tag and status fields are literal text. For example, `<b>A &amp; B</
 
 Links must parse as absolute HTTP or HTTPS with a host, without credentials or control characters. Display hostname without leading `www.`, append a path indicator for path, query or fragment, cap the label at 32 characters including ellipsis and show the full destination on hover. Revalidate in Rust before opening externally. Never navigate the chat window.
 
-Use six hexadecimal RGB digits with optional leading `#` for `color` and `tag_color`. Apply independently to sender and optional nonempty tag. Omit missing flair. Reject arbitrary CSS.
+Use six hexadecimal RGB digits with optional leading `#` for `color` and `tagColor`. Apply independently to sender and optional nonempty tag. Omit missing flair. Reject arbitrary CSS.
 
 All foregrounds, including channel preferences, require relative luminance contrast of at least 4.5 to 1 against the nominal opaque chat background. Try the configured color, theme foreground, then the higher-contrast black or white. Keep the dark text outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
 

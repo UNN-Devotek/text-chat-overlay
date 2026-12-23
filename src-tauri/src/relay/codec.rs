@@ -37,7 +37,7 @@ pub(super) fn encode(frame: &ClientFrame) -> String {
             "type": "message",
             "channel": m.channel,
             "message": m.message,
-            "whisper_target": m.whisper_target
+            "whisperTarget": m.whisper_target
         }),
         ClientFrame::GameContext(context) => json!({
             "type": "gameContext",
@@ -76,13 +76,8 @@ fn optional(v: &Value) -> Option<Option<String>> {
     }
 }
 
-// The live relay spells these fields differently from the protocol description.
-const TAG_COLOR: [&str; 2] = ["tag_color", "tagColor"];
-const WHISPER_TARGET: [&str; 2] = ["whisper_target", "whipserTarget"];
-const HAS_MENTION: [&str; 2] = ["has_mention", "hasMention"];
-
-fn either<'a>(row: &'a Value, [described, live]: [&str; 2]) -> &'a Value {
-    row.get(described).unwrap_or(&row[live])
+fn either<'a>(frame: &'a Value, [first, second]: [&str; 2]) -> &'a Value {
+    frame.get(first).unwrap_or(&frame[second])
 }
 
 /// Bytes of all texts of a row, far above every channel limit. Parsing time grows with the square.
@@ -93,7 +88,9 @@ fn row(v: &Value) -> Option<IncomingMessage> {
     if v.get("type").is_some_and(|kind| kind != "message") {
         return None;
     }
-    let [tag_color, whisper_target] = [TAG_COLOR, WHISPER_TARGET].map(|keys| either(v, keys));
+    let tag_color = &v["tagColor"];
+    // The live relay sends the misspelled name, the in-game mod reads the correct one.
+    let whisper_target = either(v, ["whisperTarget", "whipserTarget"]);
     let texts = [
         &v["sender"],
         &v["message"],
@@ -125,7 +122,7 @@ fn row(v: &Value) -> Option<IncomingMessage> {
         } else {
             None
         },
-        has_mention: match either(v, HAS_MENTION) {
+        has_mention: match &v["hasMention"] {
             Value::Null => false,
             flag => flag.as_bool()?,
         },
@@ -151,7 +148,7 @@ pub(super) fn decode(text: &str) -> Option<ServerFrame> {
         }),
         kind @ ("newAuthToken" | "signedIn") => {
             let token = v["token"].as_str()?;
-            let expires_ms = integer(&v["expires_at"])?;
+            let expires_ms = integer(either(&v, ["expiresAt", "expires_at"]))?;
             if token.is_empty() || expires_ms < 0 {
                 return None;
             }
@@ -185,7 +182,7 @@ mod tests {
             ("channel", json!(9)),
             ("timestamp", json!("2")),
             ("timestamp", json!(1.5)),
-            ("has_mention", json!("true")),
+            ("hasMention", json!("true")),
             ("type", json!("future")),
             ("sender", json!(false)),
         ] {
@@ -212,19 +209,21 @@ mod tests {
     }
     #[test]
     fn rows_of_the_live_relay_are_accepted() {
-        let row = json!({
-            "timestamp": 1.0, "tag": "", "tagColor": "", "color": "#ffffff", "sender": "PlayerB",
-            "channel": 8, "message": "Hi", "old": false, "whipserTarget": "PlayerA", "hasMention": true
-        });
-        let Some(ServerFrame::Connected { playback }) =
-            decode(&json!({"type": "connected", "oldMsgs": [row]}).to_string())
-        else {
-            panic!()
-        };
-        let row = &playback[0];
-        assert_eq!((&row.tag, &row.tag_color), (&None, &None));
-        assert_eq!(row.whisper_target.as_deref(), Some("PlayerA"));
-        assert!(row.has_mention);
+        for target in ["whisperTarget", "whipserTarget"] {
+            let row = json!({
+                "timestamp": 1.0, "tag": "", "tagColor": "", "color": "#ffffff", "sender": "PlayerB",
+                "channel": 8, "message": "Hi", "old": false, target: "PlayerA", "hasMention": true
+            });
+            let Some(ServerFrame::Connected { playback }) =
+                decode(&json!({"type": "connected", "oldMsgs": [row]}).to_string())
+            else {
+                panic!()
+            };
+            let row = &playback[0];
+            assert_eq!((&row.tag, &row.tag_color), (&None, &None));
+            assert_eq!(row.whisper_target.as_deref(), Some("PlayerA"));
+            assert!(row.has_mention);
+        }
     }
     #[test]
     fn secrets_stay_out_of_debug_and_expiry_stays_off_wire() {
@@ -244,9 +243,12 @@ mod tests {
         let v: Value = serde_json::from_str(&encode(&auth)).unwrap();
         assert_eq!((&v["id"], &v["name"]), (&json!("-42"), &json!("PlayerA")));
         assert_eq!(v.as_object().unwrap().len(), 4);
-        assert!(
-            decode(r#"{"type":"newAuthToken","token":"x","expires_at":9223372036854775808}"#)
-                .is_none()
-        );
+        for key in ["expiresAt", "expires_at"] {
+            let renewal = |expiry: u64| {
+                decode(&json!({"type": "newAuthToken", "token": "x", key: expiry}).to_string())
+            };
+            assert!(renewal(1).is_some());
+            assert!(renewal(9_223_372_036_854_775_808).is_none());
+        }
     }
 }

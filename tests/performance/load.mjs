@@ -61,7 +61,7 @@ try {
       }
       const sender = sequence++ % 20
       const message = ('TCO-' + String(sequence).padStart(6, '0')).padEnd(64, 'x')
-      const body = JSON.stringify({ type: 'message', channel: 1, whisper_target: null, message })
+      const body = JSON.stringify({ type: 'message', channel: 1, whisperTarget: null, message })
       if (target === 'export') console.log(JSON.stringify({ second: offset, sender, message }))
       if (target === 'mock') {
         expected.add(message)
