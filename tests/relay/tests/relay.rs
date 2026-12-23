@@ -319,6 +319,7 @@ async fn game_name_wins_and_conflicts() {
     assert_eq!(recv(&mut a).await["channel"], 2);
     state(&mut a, "one", &[]).await;
     assert_eq!(recv(&mut old).await["channel"], 2);
+    assert_eq!(recv(&mut old).await["code"], "invalid");
     context(&mut b, "taken", "two", json!([null, null, ["Taken"]]), 0).await;
     assert_eq!(recv(&mut b).await["channel"], 2);
     state(&mut b, "two", &[]).await;
@@ -543,4 +544,53 @@ async fn sign_in_limit_uses_last_forwarded_address() {
             "HTTP/1.1 403"
         }))
     }
+}
+
+#[tokio::test]
+async fn bridge_rename_sign_in_and_restart() {
+    let relay = start().await;
+    let mut first = player(&relay, "Entered").await;
+    let mut other = player(&relay, "Entered").await;
+    context(&mut other, "Entered", "old", json!([null, null, []]), 0).await;
+    state(&mut other, "old", &[]).await;
+    context(&mut first, "Game", "new", json!([null, null, []]), 0).await;
+    assert_eq!(recv(&mut first).await["channel"], 2);
+    state(&mut first, "new", &[]).await;
+    assert_eq!(recv(&mut other).await["channel"], 2);
+    state(&mut other, "old", &[]).await;
+    let path = uri("http://127.0.0.1:4/callback");
+    let form = |name: &str| format!("name={name}&access_code={}&action=signin", "a".repeat(12));
+    assert!(
+        http(&relay, &path, Some(&form("Entered")))
+            .await
+            .starts_with("HTTP/1.1 409")
+    );
+    let response = http(&relay, &path, Some(&form("game"))).await;
+    let code = response
+        .split_once("?code=")
+        .unwrap()
+        .1
+        .split_once('&')
+        .unwrap()
+        .0;
+    let mut ws = socket(&relay).await;
+    send(
+        &mut ws,
+        json!({"type":"signIn","code":code,"code_verifier":"x".repeat(43)}),
+    )
+    .await;
+    let signed = recv(&mut ws).await;
+    assert_eq!(signed["id"], relay.mint("Entered", false).id);
+    relay.shutdown().await.unwrap();
+    let relay = start().await;
+    let mut restored = socket(&relay).await;
+    send(
+        &mut restored,
+        json!({"type":"auth","id":signed["id"],"token":signed["token"]}),
+    )
+    .await;
+    assert_eq!(recv(&mut restored).await["type"], "connected");
+    let mut challenger = player(&relay, "Other").await;
+    context(&mut challenger, "Game", "other", json!([null, null, []]), 0).await;
+    assert_eq!(recv(&mut challenger).await["message"], "Game name is taken");
 }

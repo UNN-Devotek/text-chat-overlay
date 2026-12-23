@@ -54,26 +54,26 @@ async fn authenticate(
         .clone()
         .try_acquire_owned()
         .map_err(|_| AuthFailure::Full)?;
-    let t = hub
-        .auth
-        .login(&s.config, &v)
+    let login = hub
+        .login(id, &s.config, &v)
         .map_err(AuthFailure::Rejected)?;
-    let name = hub
+    let account = hub
         .auth
         .accounts
-        .get(&t.id)
-        .ok_or(AuthFailure::Rejected("invalid"))?
-        .name
-        .clone();
+        .get(&login.id)
+        .ok_or(AuthFailure::Rejected("invalid"))?;
     let mut client = Client {
-        account: t.id,
-        name,
+        account: login.id,
+        name: account.name.clone(),
+        game: account.game,
         tx: Some(tx),
         silent: Instant::now(),
-        expiry: t.expires_at,
+        expiry: login.expires_at,
     };
-    if v["type"] == "signIn" {
-        client.send(json!({"type":"signedIn","token":t.token,"id":t.id,"expires_at":t.expires_at}))
+    if let Some(token) = login.issued {
+        client.send(
+            json!({"type":"signedIn","token":token,"id":login.id,"expires_at":login.expires_at}),
+        )
     }
     let early = std::mem::take(&mut hub.early_frames);
     if early {

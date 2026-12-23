@@ -17,6 +17,7 @@ pub enum Output {
 }
 pub struct Client {
     pub account: u64,
+    pub game: bool,
     pub name: String,
     pub tx: Option<mpsc::Sender<Output>>,
     pub silent: Instant,
@@ -50,6 +51,7 @@ impl Client {
         let token = c.issue(
             self.account,
             &self.name,
+            self.game,
             (now() + c.token_ttl_s * 1000).max(self.expiry + 1),
         );
         self.expiry = token.expires_at;
@@ -153,12 +155,11 @@ impl Hub {
         self.broadcast(ch, v, c.history)
     }
     pub fn handle(&mut self, id: u64, v: Value, c: &Config) {
-        if !self.clients.get(&id).is_some_and(|p| {
-            self.auth
-                .accounts
-                .get(&p.account)
-                .is_some_and(|a| !a.name.is_empty())
-        }) {
+        if !self
+            .clients
+            .get(&id)
+            .is_some_and(|client| self.auth.accounts.contains_key(&client.account))
+        {
             return;
         }
         self.refresh(c.simulate_peers);

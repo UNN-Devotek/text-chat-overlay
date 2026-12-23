@@ -62,7 +62,11 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
   rounded up and capped at 16.
 - The first application frame must authenticate within 15 seconds. IDs derive from
   trimmed, lowercased names. Unexpired signed tokens survive restarts with the same
-  key. Name claims, history and pending codes live in memory. The server holds up
+  key. Sign-in uses the current registered name and preserves the account ID.
+  A retired name returns HTTP 409. Displaced sessions receive an Alert and
+  `authError invalid` before closure. Tokens issued after a bridge claim restore
+  game-name priority. Older tokens carry only the state at issuance.
+  History and pending codes live in memory. The server holds up
   to 4096 accounts and 256 pending codes.
 - Incoming frames and reassembled messages are limited to 16 KiB. The relay drops
   excess traffic and overlong chat. A full 128-item output queue or a write taking

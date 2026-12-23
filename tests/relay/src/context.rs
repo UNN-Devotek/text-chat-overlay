@@ -225,43 +225,54 @@ impl Hub {
         self.matches.dirty = true;
         self.refresh(simulate);
     }
-    fn claim(&mut self, id: u64, account: u64, name: &str) -> bool {
-        let target = norm(name);
-        let conflict = self
-            .auth
-            .accounts
-            .iter()
-            .find(|(k, a)| **k != account && norm(&a.name) == target)
-            .map(|(&key, a)| (key, a.game));
-        if let Some((key, game)) = conflict {
-            if game {
+    pub fn displace(&mut self, account: u64) {
+        self.auth.accounts.remove(&account);
+        self.auth.displaced.insert(account);
+        for (&connection, client) in &mut self.clients {
+            if client.account == account {
+                client.silent = Instant::now();
+                client.alert("Name claimed by a game account. Sign in with a new name.");
+                client.send(json!({"type":"authError","code":"invalid"}));
+                client.close(1008);
+                self.matches.clear(connection);
+            }
+        }
+    }
+    pub fn claim(&mut self, id: u64, account: u64, name: &str) -> bool {
+        if let Some(owner) = self.auth.owner(name)
+            && owner != account
+        {
+            if self.auth.accounts[&owner].game {
                 self.alert(id, "Game name is taken");
                 return false;
             }
-            if let Some(a) = self.auth.accounts.get_mut(&key) {
-                a.name.clear()
-            }
-            for (&other, c) in &mut self.clients {
-                if c.account == key {
-                    c.silent = Instant::now();
-                    c.alert("Name claimed by a game account. Sign in with a new name.");
-                    c.close(1008);
-                    self.matches.clear(other);
-                }
-            }
+            self.displace(owner);
         }
-        if let Some(a) = self.auth.accounts.get_mut(&account) {
-            a.game = true;
-            if norm(&a.name) != target {
-                a.name = name.to_owned();
-                for (&other, c) in &mut self.clients {
-                    if c.account == account {
-                        c.name = name.to_owned();
-                        c.alert(&format!("Game name registered: {name}"));
-                        self.matches.clear(other);
-                    }
-                }
+        let Some(registered) = self.auth.accounts.get_mut(&account) else {
+            return false;
+        };
+        registered.game = true;
+        let renamed = norm(&registered.name) != norm(name);
+        if renamed {
+            registered.name = name.to_owned();
+        }
+        for (&connection, client) in &mut self.clients {
+            if client.account != account {
+                continue;
             }
+            client.game = true;
+            if !renamed {
+                continue;
+            }
+            client.name = name.to_owned();
+            client.alert(&format!("Game name registered: {name}"));
+            if connection != id
+                && let Some(previous) = self.matches.contexts.get(&connection)
+            {
+                client
+                    .send(json!({"type":"gameContextState","world":previous.world,"channels":[]}));
+            }
+            self.matches.clear(connection);
         }
         true
     }

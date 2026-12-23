@@ -102,6 +102,9 @@ pub async fn submit(
     if !valid(&name) {
         return Err(StatusCode::BAD_REQUEST);
     }
+    if hub.auth.sign_in_id(&name).is_none() {
+        return Err(StatusCode::CONFLICT);
+    }
     let now = Instant::now();
     let grants = &mut hub.auth.grants;
     grants.retain(|_, g| g.until > now);
