@@ -1,10 +1,10 @@
 import { appendFileSync } from 'node:fs'
 
-type Job = 'check' | 'nexus' | 'github' | 'discord' | 'all'
+type Job = 'check' | 'nexus' | 'github' | 'discord'
 
 export class PublishError extends Error {}
 
-export function config(job: Job = 'all', env = process.env) {
+export function config(job: Job, env = process.env) {
   const invalid = new Set<string>()
   function read(name: string, pattern: RegExp, required = true, fallback = '') {
     const value = env[name] || fallback
@@ -38,12 +38,15 @@ export function config(job: Job = 'all', env = process.env) {
     token: read('GITHUB_TOKEN', key, github),
     apiKey: read('NEXUS_API_KEY', key, nexus),
   }
-  read('VT_API_KEY', key, job === 'all')
   if (invalid.size) throw new PublishError('Missing or invalid variables: ' + [...invalid].join(', '))
   return settings
 }
 
 export type Settings = ReturnType<typeof config>
+
+export function request(url: string, options: RequestInit) {
+  return fetch(url, { ...options, signal: AbortSignal.timeout(60_000) })
+}
 
 export function output(name: string, value: unknown) {
   if (process.env.GITHUB_OUTPUT) {

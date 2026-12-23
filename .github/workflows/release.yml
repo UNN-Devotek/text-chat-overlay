@@ -40,12 +40,13 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: ./packaging/release/prepare.ps1
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: az account get-access-token --scope https://codesigning.azure.net/.default --output none
       - run: npm run package -- --prod
       - run: ./packaging/release/sign.ps1 (Resolve-Path 'artifacts/*Portable*.exe').Path
       - &upload
@@ -63,8 +64,7 @@ jobs:
     steps:
       - *checkout
       - *node
-      - &packages
-        run: |
+      - run: |
           sudo apt-get update -qq
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb
       - run: npm ci
@@ -105,7 +105,9 @@ jobs:
     steps:
       - *checkout
       - *node
-      - *packages
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libfuse2 xvfb xauth dbus binutils
       - &linux
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -113,6 +115,10 @@ jobs:
           path: artifacts
       - id: verify
         run: |
+          depends=$(dpkg-deb -f artifacts/*.deb Depends)
+          for package in libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1; do
+            echo "$depends" | tr ',|' '\n' | awk '{print $1}' | grep -Fx "$package"
+          done
           before=$(node packaging/release/files.mjs)
           xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py
           test "$before" = "$(node packaging/release/files.mjs)"

@@ -35,7 +35,7 @@ test('release ZIPs contain only the expected payload and reproducible checksums'
     mkdirSync(join(cwd, dir), { recursive: true })
     writeFileSync(join(cwd, dir, name), name)
   }
-  for (const file of [setup, exe, image, deb, bridge, 'credential.dat']) fixture('raw', file)
+  for (const file of [setup, exe, image, deb, 'credential.dat']) fixture('raw', file)
   for (const file of Object.values(expected).flat().concat('INSTALL-WINDOWS-PORTABLE.txt')) {
     if (file.startsWith('INSTALL-')) fixture('packaging/guides', file)
   }
@@ -43,6 +43,12 @@ test('release ZIPs contain only the expected payload and reproducible checksums'
   fixture('packaging/generated', notices)
   const build = () => execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), 'raw', 'out'],
     { cwd, stdio: 'pipe', timeout: 15000 })
+  const makeBridge = channel => execFileSync('python3', [
+    '-B', join(import.meta.dirname, 'fixture.py'), join(cwd, 'raw', bridge), channel,
+  ], { timeout: 5000 })
+  makeBridge('dev')
+  assert.throws(build, /Unexpected bridge channel/)
+  makeBridge('prod')
   build()
   const outputs = () => Object.keys(expected).map(name => readFileSync(join(cwd, 'out', name + '.zip')))
   const first = outputs()

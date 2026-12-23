@@ -14,12 +14,12 @@ Source paths refer to the [reference repository](https://github.com/UNN-Devotek/
 
 ## Pipeline
 
-Start `.github/workflows/publish.yml` manually with the release version. Only one run may be active. Each job requires the previous job to succeed.
+Start `.github/workflows/publish.yml` manually from `main` with the release version. Only one run may be active. Each job requires the previous job to succeed.
 
 | Job | Work | Result |
 | --- | --- | --- |
 | `check` | Validate variables. Check every draft file’s size and SHA-256 against the index. Require signing, launch and scan receipts. Check Nexus file groups and webhook without changes. | Verified files and missing Nexus uploads. Dry runs print the plan and stop. |
-| `nexus` | Upload missing archives sequentially. | New file versions |
+| `nexus` | Compare the release snapshot again before uploading missing archives sequentially. | New file versions |
 | `github` | Publish the draft as the latest release. Skip if already public. | `published=true` only if this run published it |
 | `discord` | Post the announcement if this run published the release. | Message ID in the job log |
 
@@ -40,7 +40,7 @@ Store these as secrets of the GitHub environment `release`. `VT_API_KEY` is a re
 | `NEXUS_API_KEY` | Personal API key of the account that owns the Nexus page. Use the account of the reference overlay | `check`, `nexus` |
 | `DISCORD_RELEASE_WEBHOOK_URL` | `https://discord.com/api/webhooks/<id>/<token>` of the updates channel of the reference project | `check`, `discord` |
 | `VT_API_KEY` | VirusTotal API key | Scan in the [release gates](build-and-packaging.md#ci-and-release-gates) |
-| `GITHUB_TOKEN` | Supplied by GitHub Actions | `check`, `github`, `discord` |
+| `GITHUB_TOKEN` | Supplied by GitHub Actions | `check`, snapshot comparison in `nexus`, `github`, `discord` |
 
 ### Settings
 
@@ -91,9 +91,9 @@ The workflow form supplies these values as environment variables.
 
 A file group exists only after a manual upload. For the first release,
 
-1. Create a hidden page. Manually upload one archive with a description per group.
+1. Create a hidden page. Manually upload one placeholder archive at version `0.0.1` with a description per group.
 2. Copy group IDs from Advanced on the Files tab. Set the variables before building final Prod packages because they include the page address.
-3. Make the page visible after release approval.
+3. Make the page visible after release approval. A person must archive the placeholders after publication.
 
 The upload action and the v3 upload API are beta versions. Check the action's release notes before changing the pinned version.
 
@@ -111,7 +111,7 @@ The upload action and the v3 upload API are beta versions. Check the action's re
 
 - Take the download addresses from the `browser_download_url` values of the published release.
 - The check validates the webhook with `GET`, which posts nothing.
-- Post once with `wait=true` and require a message ID. Retry up to five times after status 429, waiting `retry_after`, or after a 5xx status. Do not retry when the connection fails after sending, because the message may exist. A person then checks the channel.
+- Post once with `wait=true` and require a message ID. Retry up to five times after status 429, waiting up to 30 seconds for `retry_after`. Use exponential backoff for a missing delay or a 5xx status. Do not retry when the connection fails after sending, because the message may exist. A person then checks the channel.
 
 ## Support and privacy
 
@@ -124,9 +124,9 @@ The Electron overlay stops 30 days after the first public release. On release da
 
 ## Security
 
-- Require approval of the project owner for the `release` environment. On the GitHub Free plan this rule and environment secrets work only while the repository is public.
+- Before the first run, create the `release` environment, restrict deployments to `main` and require the project owner as a reviewer. GitHub creates a missing environment without protection. On the GitHub Free plan this rule and environment secrets work only while the repository is public.
 - Pass each secret only to the step that uses it. The webhook address is a credential. Never write a secret to a log, artifact, command argument or release file.
-- Set workflow permissions to `contents: read`. Only `check` and `github` receive `contents: write`.
+- Set workflow permissions to `contents: read`. Only `check`, `nexus` and `github` receive `contents: write`. In `nexus`, pass `GITHUB_TOKEN` only to the snapshot comparison step.
 - Pin every third-party action to a full commit hash.
 
 ## References
