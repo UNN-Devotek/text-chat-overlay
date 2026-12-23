@@ -33,9 +33,7 @@ impl State {
             }
             Action::AutoClickThrough => {
                 self.automatic = !self.automatic;
-                if !self.automatic {
-                    self.click_through = false;
-                }
+                self.click_through = false;
             }
             Action::PanelHide => self.panel_hide = !self.panel_hide,
             Action::Debug => self.debug = !self.debug,
@@ -230,12 +228,13 @@ pub use native::*;
 mod tests {
     use super::*;
     #[test]
-    fn leaving_auto_by_checkbox_restores_interaction() {
+    fn automatic_and_always_are_exclusive() {
         let mut state = State {
-            automatic: true,
             click_through: true,
             ..State::default()
         };
+        state.toggle(Action::AutoClickThrough);
+        assert!(state.automatic && !state.click_through);
         state.toggle(Action::AutoClickThrough);
         assert!(!state.automatic && !state.click_through);
         state.toggle(Action::AutoClickThrough);

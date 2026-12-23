@@ -136,7 +136,7 @@ impl Reader {
             return default.to_owned();
         };
         self.valid(text.as_str().and_then(bindings::canonical))
-            .unwrap_or_default()
+            .unwrap_or_else(|| default.to_owned())
     }
 
     fn shortcuts(&mut self, v: &Value) -> Shortcuts {
