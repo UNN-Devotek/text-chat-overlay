@@ -16,10 +16,9 @@ async fn next(rx: &mut mpsc::Receiver<Output>) -> Event {
     output.event
 }
 
-#[tokio::test]
-async fn tls_rejection_auth_ping_echo_and_close() {
+async fn relay(ip: [u8; 4]) -> (MockRelay, Option<String>) {
     let mut config = Config::new("a".repeat(16), "b".repeat(32));
-    config.bind.set_port(0);
+    config.bind = (ip, 0).into();
     config.simulate_peers = true;
     config.tls = Some((
         "../tests/relay/tls/localhost.pem".into(),
@@ -27,17 +26,15 @@ async fn tls_rejection_auth_ping_echo_and_close() {
     ));
     let relay = MockRelay::start(config).await.unwrap();
     let url = Some(format!("wss://{}", relay.addr));
-    relay
-        .fail_handshakes(1, StatusCode::TOO_MANY_REQUESTS, 8)
-        .await;
-    let (_handle, mut events, task) = Connection::start(Id(7), url.clone());
-    tokio::spawn(task);
-    assert!(
-        matches!(next(&mut events).await,Event::Closed(Failure::Http{status:429,retry_after:Some(d)}) if d==Duration::from_secs(8))
-    );
-    let mut observed = relay.observe();
+    (relay, url)
+}
+
+async fn authenticated(
+    relay: &MockRelay,
+    url: Option<String>,
+) -> (Connection, mpsc::Receiver<Output>) {
     let (handle, mut events, task) = Connection::start(Id(7), url);
-    let job = tokio::spawn(task);
+    tokio::spawn(task);
     assert!(matches!(next(&mut events).await, Event::Opened));
     let t = relay.mint("Alpha", false);
     handle
@@ -62,6 +59,104 @@ async fn tls_rejection_auth_ping_echo_and_close() {
         next(&mut events).await,
         Event::Frame(ServerFrame::Config)
     ));
+    (handle, events)
+}
+
+#[tokio::test]
+async fn a_renewal_survives_a_full_queue() {
+    let (relay, url) = relay([127, 0, 0, 1]).await;
+    let mut observed = relay.observe();
+    let (_handle, mut events) = authenticated(&relay, url).await;
+    let (id, _) = observed.recv().await.unwrap();
+    let row = r#"{"type":"message","timestamp":1,"sender":"A","message":"a","channel":1}"#;
+    let renewal = r#"{"type":"newAuthToken","token":"next","expires_at":1}"#;
+    for text in std::iter::repeat_n(row, 128).chain([renewal]) {
+        assert!(relay.push(id, MockMessage::text(text)).await);
+    }
+    // The mock relay sees the end of the connection only after the queue ran full.
+    timeout(Duration::from_secs(4), async {
+        while relay.push(id, MockMessage::Ping(vec![].into())).await {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    for _ in 0..128 {
+        assert!(matches!(
+            next(&mut events).await,
+            Event::Frame(ServerFrame::Message(_))
+        ));
+    }
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Frame(ServerFrame::NewAuthToken { .. })
+    ));
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Closed(Failure::Overload)
+    ));
+    relay.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn closing_reports_frames_that_were_never_sent() {
+    let (relay, url) = relay([127, 0, 0, 1]).await;
+    let (handle, mut events) = authenticated(&relay, url).await;
+    handle.write(ClientFrame::GameContext(None)).unwrap();
+    handle.close();
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Write(WriteResult::Unwritten)
+    ));
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Closed(Failure::Local)
+    ));
+    relay.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_certificate_for_another_name_is_refused() {
+    let (relay, url) = relay([127, 0, 0, 2]).await;
+    let (_handle, mut events, task) = Connection::start(Id(7), url);
+    tokio::spawn(task);
+    assert!(matches!(
+        next(&mut events).await,
+        Event::Closed(Failure::Certificate)
+    ));
+    relay.shutdown().await.unwrap();
+}
+
+#[test]
+fn only_an_untrusted_certificate_stops_retries() {
+    let tls = |error| classify(Error::Io(std::io::Error::other(error)));
+    assert_eq!(
+        tls(rustls::Error::AlertReceived(
+            rustls::AlertDescription::InternalError
+        )),
+        Failure::Io
+    );
+    assert_eq!(
+        tls(rustls::Error::InvalidCertificate(
+            rustls::CertificateError::UnknownIssuer
+        )),
+        Failure::Certificate
+    );
+}
+
+#[tokio::test]
+async fn tls_rejection_auth_ping_echo_and_close() {
+    let (relay, url) = relay([127, 0, 0, 1]).await;
+    relay
+        .fail_handshakes(1, StatusCode::TOO_MANY_REQUESTS, 8)
+        .await;
+    let (_handle, mut events, task) = Connection::start(Id(7), url.clone());
+    tokio::spawn(task);
+    assert!(
+        matches!(next(&mut events).await,Event::Closed(Failure::Http{status:429,retry_after:Some(d)}) if d==Duration::from_secs(8))
+    );
+    let mut observed = relay.observe();
+    let (handle, mut events) = authenticated(&relay, url).await;
     let (id, _) = observed.recv().await.unwrap();
     for bytes in [vec![], vec![255, 0, 1]] {
         assert!(
@@ -111,7 +206,6 @@ async fn tls_rejection_auth_ping_echo_and_close() {
         next(&mut events).await,
         Event::Closed(Failure::Local)
     ));
-    job.await.unwrap();
     let (handle, mut events, task) =
         Connection::start(Id(7), Some(format!("wss://{}", relay.addr)));
     let job = tokio::spawn(task);

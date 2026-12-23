@@ -11,7 +11,7 @@ use crate::{
         wire::{AuthErrorCode, ClientFrame, IncomingMessage, OutgoingMessage},
     },
 };
-use secrecy::ExposeSecret;
+use secrecy::{ExposeSecret, SecretString};
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -21,11 +21,12 @@ pub enum Event {
     Account {
         generation: Id,
         credential: Option<Credential>,
+        /// The new account owns the connection that just signed in.
+        keep_socket: bool,
     },
-    Visible(bool),
-    GameRunning(bool),
-    /// Suspend normal demand for the browser code exchange.
-    Exchanging(bool),
+    Demand(bool),
+    /// Trades the browser code on a new connection. `None` cancels.
+    Exchange(Option<Exchange>),
     Shutdown,
     Retry,
     /// Random samples are independent uniform 32-bit integers.
@@ -36,10 +37,19 @@ pub enum Event {
         output: Output,
         random: u32,
     },
-    Overloaded {
-        generation: Id,
-        random: u32,
-    },
+}
+
+pub struct Exchange {
+    pub attempt: Id,
+    pub code: SecretString,
+    pub code_verifier: SecretString,
+}
+
+enum SignIn {
+    Waiting(Exchange),
+    Sent(Id),
+    /// Until the new account arrives.
+    Accepted,
 }
 
 #[derive(Debug)]
@@ -49,6 +59,14 @@ pub enum Effect {
     Authenticate(Id, ClientFrame),
     Rejected(Id, Credential, AuthErrorCode),
     Renew(Id, Credential),
+    /// Answer with `Event::Account` before the next socket output.
+    SignedIn {
+        attempt: Id,
+        credential: Credential,
+    },
+    ExchangeFailed {
+        attempt: Id,
+    },
     Playback(Vec<IncomingMessage>),
     Live(IncomingMessage),
     Context {
@@ -61,14 +79,13 @@ pub enum Effect {
 pub struct Session {
     account: Id,
     credential: Option<Credential>,
-    sent: Option<Credential>,
+    /// Credential of the connection and the account generation that owns it.
+    sent: Option<(Id, Credential)>,
     auth_written: bool,
     rejected: Option<Credential>,
     cursor: Option<i64>,
-    visible: bool,
-    hide_at: Option<Duration>,
-    running: bool,
-    exchanging: bool,
+    demand: bool,
+    sign_in: Option<SignIn>,
     shutdown: bool,
     generation: Id,
     active: bool,
@@ -80,7 +97,6 @@ pub struct Session {
     retry_after: Duration,
     failures: u8,
     slow_at: Option<Duration>,
-    offline: Option<Duration>,
     connected_once: bool,
 }
 
@@ -93,10 +109,8 @@ impl Default for Session {
             auth_written: false,
             rejected: None,
             cursor: None,
-            visible: false,
-            hide_at: None,
-            running: false,
-            exchanging: false,
+            demand: false,
+            sign_in: None,
             shutdown: false,
             generation: Id(0),
             active: false,
@@ -112,7 +126,6 @@ impl Default for Session {
             retry_after: Duration::ZERO,
             failures: 0,
             slow_at: None,
-            offline: None,
             connected_once: false,
         }
     }
@@ -128,10 +141,7 @@ impl Session {
 
     /// Re-arm a single monotonic timer after each dispatch.
     pub fn next_deadline(&self) -> Option<Duration> {
-        [self.hide_at, self.deadline, self.slow_at]
-            .into_iter()
-            .flatten()
-            .min()
+        [self.deadline, self.slow_at].into_iter().flatten().min()
     }
 
     pub fn can_send(&self) -> Option<Id> {
@@ -167,40 +177,46 @@ impl Session {
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
         let mut effects = Vec::new();
         let at = now.mono;
-        if self.shutdown {
+        if self.shutdown && !matches!(event, Event::Socket { .. }) {
             return effects;
         }
         match event {
             Event::Account {
                 generation,
                 credential,
+                keep_socket,
             } => {
                 if generation < self.account {
                     return effects;
                 }
                 if self.account != generation {
-                    self.stop(&mut effects);
+                    if !keep_socket {
+                        self.stop(&mut effects);
+                    } else if let Some((owner, _)) = &mut self.sent {
+                        *owner = generation;
+                    }
                     self.account = generation;
                     self.cursor = None;
                     self.rejected = None;
+                    self.permanent = None;
                     self.connected_once = false;
-                    self.offline = None;
+                }
+                if matches!(self.sign_in, Some(SignIn::Accepted)) {
+                    self.sign_in = None;
                 }
                 self.credential = credential;
             }
-            Event::Visible(value) => {
-                if value {
-                    self.hide_at = None;
-                } else if self.visible {
-                    self.hide_at = Some(at + Duration::from_secs(20));
+            Event::Demand(value) => self.demand = value,
+            Event::Exchange(exchange) => {
+                if exchange.is_some() || self.sign_in.is_some() {
+                    self.stop(&mut effects);
                 }
-                self.visible = value;
+                self.sign_in = exchange.map(SignIn::Waiting);
             }
-            Event::GameRunning(value) => self.running = value,
-            Event::Exchanging(value) => self.exchanging = value,
             Event::Shutdown => {
                 self.shutdown = true;
-                self.hide_at = None;
+                self.demand = false;
+                self.sign_in = None;
                 self.credential = None;
                 self.rejected = None;
                 self.cursor = None;
@@ -210,34 +226,23 @@ impl Session {
                 if output.generation != self.generation || !self.active {
                     return effects;
                 }
-                if let transport::Event::Closed(reason) = output.event {
-                    self.active = false;
-                    self.sent = None;
-                    if !self.closing {
-                        self.failure(at, reason, random);
+                match output.event {
+                    transport::Event::Closed(reason) => {
+                        self.active = false;
+                        self.sent = None;
+                        if !std::mem::take(&mut self.closing) {
+                            self.failure(at, reason, random, &mut effects);
+                        }
                     }
-                    self.closing = false;
-                } else if !self.closing {
-                    if self.deadline.is_some_and(|end| at >= end) {
+                    event if self.closing => self.late(event, &mut effects),
+                    _ if self.deadline.is_some_and(|end| at >= end) => {
                         self.close(&mut effects);
-                        self.failure(at, Failure::Io, random);
-                    } else {
-                        self.socket(at, output.event, &mut effects);
+                        self.failure(at, Failure::Io, random, &mut effects);
                     }
+                    event => self.socket(at, event, &mut effects),
                 }
             }
-            Event::Overloaded {
-                generation: id,
-                random,
-            } if self.active && !self.closing && id == self.generation => {
-                self.close(&mut effects);
-                self.failure(at, Failure::Overload, random);
-            }
-            Event::Overloaded { .. } => return effects,
             Event::Tick { random } => {
-                if self.hide_at.is_some_and(|end| at >= end) {
-                    self.hide_at = None;
-                }
                 if self.slow_at.is_some_and(|end| at >= end) {
                     self.slow_at = None;
                     self.problem = Some(Code::SlowSignIn);
@@ -246,7 +251,7 @@ impl Session {
                     self.deadline = None;
                     if self.phase != Phase::Backoff {
                         self.close(&mut effects);
-                        self.failure(at, Failure::Io, random);
+                        self.failure(at, Failure::Io, random, &mut effects);
                     }
                 }
             }
@@ -258,7 +263,6 @@ impl Session {
     fn close(&mut self, out: &mut Vec<Effect>) {
         if self.active && !self.closing {
             self.closing = true;
-            self.sent = None;
             out.push(Effect::Close(self.generation));
         }
     }
@@ -273,31 +277,12 @@ impl Session {
     }
 
     fn reconcile(&mut self, at: Duration, out: &mut Vec<Effect>) {
-        if self.phase == Phase::Connected && (!self.wanted() || self.credential.is_none()) {
-            self.offline = Some(at);
-        }
-        if !self.wanted() || crate::config::RELAY_URL.is_none() {
+        if crate::config::RELAY_URL.is_none() {
             self.stop(out);
-            if crate::config::RELAY_URL.is_none() {
-                self.phase = Phase::Unconfigured;
-            }
+            self.phase = Phase::Unconfigured;
             return;
         }
-        let rejected = self
-            .rejected
-            .as_ref()
-            .zip(self.credential.as_ref())
-            .is_some_and(|(a, b)| {
-                a.id == b.id && a.token.expose_secret() == b.token.expose_secret()
-            });
-        if self.credential.is_none() || rejected {
-            self.stop(out);
-            self.phase = Phase::ReauthenticationRequired;
-            return;
-        }
-        if let Some(problem) = self.permanent {
-            self.stop(out);
-            self.problem = Some(problem);
+        if self.sign_in.is_none() && !self.may_connect(out) {
             return;
         }
         if self.active || self.deadline.is_some() {
@@ -323,9 +308,26 @@ impl Session {
         out.push(Effect::Open(self.generation));
     }
 
-    fn wanted(&self) -> bool {
-        !self.shutdown
-            && !self.exchanging
-            && (self.visible || self.hide_at.is_some() || self.running)
+    fn may_connect(&mut self, out: &mut Vec<Effect>) -> bool {
+        let rejected = self
+            .rejected
+            .as_ref()
+            .zip(self.credential.as_ref())
+            .is_some_and(|(a, b)| {
+                a.id == b.id && a.token.expose_secret() == b.token.expose_secret()
+            });
+        let (phase, problem) = if !self.demand {
+            (Phase::Stopped, None)
+        } else if self.credential.is_none() || rejected {
+            (Phase::ReauthenticationRequired, None)
+        } else if self.permanent.is_some() {
+            (Phase::Stopped, self.permanent)
+        } else {
+            return true;
+        };
+        self.stop(out);
+        self.phase = phase;
+        self.problem = problem;
+        false
     }
 }

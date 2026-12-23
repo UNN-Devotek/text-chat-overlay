@@ -5,23 +5,44 @@ use crate::relay::{
 };
 
 impl Session {
-    pub(super) fn failure(&mut self, at: Duration, reason: Failure, random: u32) {
-        if self.phase == Phase::Connected {
-            self.offline = Some(at);
+    /// Ends an unfinished exchange. The previous account then connects again.
+    fn fail_sign_in(&mut self, out: &mut Vec<Effect>) -> bool {
+        let attempt = match self.sign_in.take() {
+            Some(SignIn::Waiting(exchange)) => exchange.attempt,
+            Some(SignIn::Sent(attempt)) => attempt,
+            Some(SignIn::Accepted) | None => return false,
+        };
+        self.stop(out);
+        out.push(Effect::ExchangeFailed { attempt });
+        true
+    }
+
+    pub(super) fn failure(
+        &mut self,
+        at: Duration,
+        reason: Failure,
+        random: u32,
+        out: &mut Vec<Effect>,
+    ) {
+        if let Failure::Http {
+            status: 408 | 429 | 500..=599,
+            retry_after: Some(delay),
+        } = reason
+        {
+            self.retry_after = at.saturating_add(delay);
+        }
+        if self.fail_sign_in(out) {
+            return;
         }
         let terminal = match reason {
-            Failure::Http {
-                status: status @ (408 | 429 | 500..=599),
-                retry_after,
-            } => {
-                if let Some(delay) = retry_after {
-                    self.retry_after = at.saturating_add(delay);
-                }
-                if status == 429 {
-                    self.problem = Some(Code::RateLimited);
-                }
+            Failure::Http { status: 429, .. } => {
+                self.problem = Some(Code::RateLimited);
                 None
             }
+            Failure::Http {
+                status: 408 | 500..=599,
+                ..
+            } => None,
             Failure::Http { .. } | Failure::Configuration => Some(Code::Transport),
             Failure::Certificate => Some(Code::Certificate),
             Failure::Protocol | Failure::Remote(Some(1002 | 1003 | 1007..=1010)) => {
@@ -43,19 +64,24 @@ impl Session {
     pub(super) fn socket(&mut self, at: Duration, event: transport::Event, out: &mut Vec<Effect>) {
         match event {
             transport::Event::Opened if self.phase == Phase::Connecting => {
-                let Some(credential) = self.credential.clone() else {
-                    return;
-                };
-                self.sent = Some(credential.clone());
-                self.phase = Phase::Authenticating;
-                self.deadline = Some(at + TIMEOUT);
-                out.push(Effect::Authenticate(
-                    self.generation,
+                let frame = if let Some(SignIn::Waiting(exchange)) = self.sign_in.take() {
+                    self.sign_in = Some(SignIn::Sent(exchange.attempt));
+                    ClientFrame::SignIn {
+                        code: exchange.code,
+                        code_verifier: exchange.code_verifier,
+                    }
+                } else if let Some(credential) = self.credential.clone() {
+                    self.sent = Some((self.account, credential.clone()));
                     ClientFrame::Auth {
                         credential,
                         last_msg_got: self.cursor,
-                    },
-                ));
+                    }
+                } else {
+                    return;
+                };
+                self.phase = Phase::Authenticating;
+                self.deadline = Some(at + TIMEOUT);
+                out.push(Effect::Authenticate(self.generation, frame));
             }
             transport::Event::Write(WriteResult::Written)
                 if self.phase == Phase::Authenticating =>
@@ -65,33 +91,68 @@ impl Session {
             transport::Event::Write(WriteResult::TooLarge)
                 if self.phase == Phase::Authenticating =>
             {
-                self.permanent = Some(Code::Transport);
+                if !self.fail_sign_in(out) {
+                    self.permanent = Some(Code::Transport);
+                }
             }
             transport::Event::Frame(frame)
                 if self.auth_written
                     && matches!(self.phase, Phase::Authenticating | Phase::Connected) =>
             {
-                self.frame(at, frame, out)
+                self.frame(frame, out)
             }
             _ => {}
         }
     }
 
-    fn frame(&mut self, at: Duration, frame: ServerFrame, out: &mut Vec<Effect>) {
+    /// A changed or rejected credential stays true after the decision to close.
+    pub(super) fn late(&mut self, event: transport::Event, out: &mut Vec<Effect>) {
+        match event {
+            transport::Event::Frame(ServerFrame::AuthError(code)) => self.reject(code, out),
+            transport::Event::Frame(ServerFrame::NewAuthToken { token, expires_ms }) => {
+                self.renew(token, expires_ms, out)
+            }
+            _ => {}
+        }
+    }
+
+    fn reject(&mut self, code: AuthErrorCode, out: &mut Vec<Effect>) {
+        if let Some((owner, sent)) = self.sent.take() {
+            if owner == self.account {
+                self.rejected = Some(sent.clone());
+            }
+            out.push(Effect::Rejected(owner, sent, code));
+        }
+    }
+
+    fn renew(&mut self, token: SecretString, expires_ms: i64, out: &mut Vec<Effect>) {
+        if let Some((owner, sent)) = &mut self.sent {
+            sent.token = token;
+            sent.expires_ms = expires_ms;
+            if *owner == self.account && !self.shutdown {
+                self.credential = Some(sent.clone());
+            }
+            out.push(Effect::Renew(*owner, sent.clone()));
+        }
+    }
+
+    fn frame(&mut self, frame: ServerFrame, out: &mut Vec<Effect>) {
         match frame {
             ServerFrame::AuthError(code) => {
-                if let Some(sent) = self.sent.take() {
-                    self.rejected = Some(sent.clone());
-                    out.push(Effect::Rejected(self.account, sent, code));
+                if !self.fail_sign_in(out) {
+                    self.reject(code, out);
+                    self.stop(out);
                 }
-                self.stop(out);
             }
-            ServerFrame::NewAuthToken { token, expires_ms } => {
-                if let Some(sent) = &mut self.sent {
-                    sent.token = token;
-                    sent.expires_ms = expires_ms;
-                    self.credential = Some(sent.clone());
-                    out.push(Effect::Renew(self.account, sent.clone()));
+            ServerFrame::NewAuthToken { token, expires_ms } => self.renew(token, expires_ms, out),
+            ServerFrame::SignedIn(credential) => {
+                if let Some(SignIn::Sent(attempt)) = self.sign_in {
+                    self.sign_in = Some(SignIn::Accepted);
+                    self.sent = Some((self.account, credential.clone()));
+                    out.push(Effect::SignedIn {
+                        attempt,
+                        credential,
+                    });
                 }
             }
             ServerFrame::Error(code) => out.push(Effect::Notice(match code {
@@ -107,13 +168,6 @@ impl Session {
                 self.failures = 0;
                 self.cursor = self.cursor.max(playback.iter().map(|m| m.timestamp).max());
                 out.push(Effect::Playback(playback));
-                if self
-                    .offline
-                    .take()
-                    .is_some_and(|since| at.saturating_sub(since) > Duration::from_secs(30))
-                {
-                    out.push(Effect::Notice(Code::MissedMessages));
-                }
             }
             ServerFrame::Message(row) if self.phase == Phase::Connected => {
                 self.cursor = self.cursor.max(Some(row.timestamp));

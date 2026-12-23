@@ -13,15 +13,32 @@ fn now(ms: u64) -> Now {
         unix_ms: 0,
     }
 }
+fn credential(token: &str) -> Credential {
+    Credential {
+        id: PlayerId(7),
+        token: token.into(),
+        expires_ms: 0,
+    }
+}
 fn account(generation: u64, token: &str) -> Event {
     Event::Account {
         generation: Id(generation),
-        credential: Some(Credential {
-            id: PlayerId(7),
-            token: token.into(),
-            expires_ms: 0,
-        }),
+        credential: Some(credential(token)),
+        keep_socket: false,
     }
+}
+fn exchange(attempt: u64) -> Event {
+    Event::Exchange(Some(Exchange {
+        attempt: Id(attempt),
+        code: "code".into(),
+        code_verifier: "verifier".into(),
+    }))
+}
+fn renewal(token: &str) -> Wire {
+    Wire::Frame(ServerFrame::NewAuthToken {
+        token: token.into(),
+        expires_ms: 1,
+    })
 }
 fn socket(id: u64, event: Wire) -> Event {
     Event::Socket {
@@ -39,9 +56,17 @@ fn start() -> Session {
     let mut s = Session::default();
     assert!(s.handle(now(0), account(1, "a")).is_empty());
     assert!(matches!(
-        s.handle(now(0), Event::Visible(true)).as_slice(),
+        s.handle(now(0), Event::Demand(true)).as_slice(),
         [Effect::Open(Id(1))]
     ));
+    s
+}
+fn online() -> Session {
+    let mut s = start();
+    s.handle(now(0), socket(1, Wire::Opened));
+    s.handle(now(1), socket(1, written()));
+    s.handle(now(2), socket(1, connected()));
+    assert_eq!(s.can_send(), Some(Id(1)));
     s
 }
 fn connected() -> Wire {
@@ -80,12 +105,8 @@ fn auth_and_playback_precede_chat_and_resume_with_maximum() {
     assert!(s.handle(now(1), socket(1, connected())).is_empty());
     assert!(s.can_send().is_none());
     s.handle(now(2), socket(1, written()));
-    let renewal = Wire::Frame(ServerFrame::NewAuthToken {
-        token: "b".into(),
-        expires_ms: 1,
-    });
     assert!(matches!(
-        s.handle(now(2), socket(1, renewal)).as_slice(),
+        s.handle(now(2), socket(1, renewal("b"))).as_slice(),
         [Effect::Renew(Id(1), _)]
     ));
     let playback = Wire::Frame(ServerFrame::Connected {
@@ -152,33 +173,30 @@ fn timeout_and_shutdown_never_overlap_connections() {
         s.handle(now(31002), Event::Shutdown).as_slice(),
         [Effect::Close(Id(2))]
     ));
-    assert!(s.handle(now(31003), Event::GameRunning(true)).is_empty());
+    assert!(s.handle(now(31003), Event::Demand(true)).is_empty());
+    assert!(matches!(
+        s.handle(now(31004), socket(2, renewal("late"))).as_slice(),
+        []
+    ));
+    assert!(
+        s.handle(now(31005), socket(2, Wire::Closed(Failure::Local)))
+            .is_empty()
+    );
     assert_eq!(s.next_deadline(), None);
 }
 
 #[test]
-fn visibility_grace_and_account_switch_clear_only_the_right_state() {
-    let mut s = start();
-    s.handle(now(0), socket(1, Wire::Opened));
-    s.handle(now(1), socket(1, written()));
-    s.handle(now(2), socket(1, connected()));
-    s.handle(
-        now(3),
-        socket(1, Wire::Frame(ServerFrame::Message(row(22)))),
-    );
-    s.handle(now(4), Event::Visible(false));
-    s.handle(now(100), Event::Visible(false));
-    assert_eq!(s.next_deadline(), Some(now(20004).mono));
-    s.handle(now(101), Event::GameRunning(true));
-    assert!(s.handle(now(20004), tick()).is_empty());
-    assert_eq!(s.can_send(), Some(Id(1)));
+fn an_account_switch_forgets_the_cursor() {
+    let mut s = online();
+    let message = Wire::Frame(ServerFrame::Message(row(22)));
+    s.handle(now(3), socket(1, message));
     assert!(matches!(
-        s.handle(now(20005), account(2, "c")).as_slice(),
+        s.handle(now(4), account(2, "c")).as_slice(),
         [Effect::Close(Id(1))]
     ));
-    s.handle(now(20006), socket(1, Wire::Closed(Failure::Local)));
+    s.handle(now(5), socket(1, Wire::Closed(Failure::Local)));
     assert!(matches!(
-        s.handle(now(20007), socket(2, Wire::Opened)).as_slice(),
+        s.handle(now(6), socket(2, Wire::Opened)).as_slice(),
         [Effect::Authenticate(
             _,
             ClientFrame::Auth {
@@ -186,6 +204,119 @@ fn visibility_grace_and_account_switch_clear_only_the_right_state() {
                 ..
             }
         )]
+    ));
+}
+
+#[test]
+fn a_renewal_queued_behind_the_close_survives() {
+    let mut s = online();
+    s.handle(now(3), Event::Demand(false));
+    assert!(matches!(
+        s.handle(now(4), socket(1, renewal("b"))).as_slice(),
+        [Effect::Renew(Id(1), _)]
+    ));
+    s.handle(now(5), socket(1, Wire::Closed(Failure::Local)));
+    s.handle(now(6), Event::Demand(true));
+    assert!(
+        matches!(s.handle(now(7), socket(2, Wire::Opened)).as_slice(), [Effect::Authenticate(_, ClientFrame::Auth { credential, .. })] if credential.token.expose_secret() == "b")
+    );
+
+    s.handle(now(8), socket(2, written()));
+    s.handle(now(9), account(2, "other"));
+    assert!(matches!(
+        s.handle(now(10), socket(2, renewal("c"))).as_slice(),
+        [Effect::Renew(Id(1), _)]
+    ));
+    s.handle(now(11), socket(2, Wire::Closed(Failure::Local)));
+    assert!(
+        matches!(s.handle(now(12), socket(3, Wire::Opened)).as_slice(), [Effect::Authenticate(_, ClientFrame::Auth { credential, .. })] if credential.token.expose_secret() == "other")
+    );
+
+    s.handle(now(13), socket(3, written()));
+    s.handle(now(14), Event::Shutdown);
+    assert!(matches!(
+        s.handle(now(15), socket(3, renewal("d"))).as_slice(),
+        [Effect::Renew(Id(2), _)]
+    ));
+}
+
+#[test]
+fn an_exchange_hands_its_socket_to_the_new_account() {
+    let mut s = Session::default();
+    assert!(matches!(
+        s.handle(now(0), exchange(5)).as_slice(),
+        [Effect::Open(Id(1))]
+    ));
+    assert!(matches!(
+        s.handle(now(1), socket(1, Wire::Opened)).as_slice(),
+        [Effect::Authenticate(Id(1), ClientFrame::SignIn { .. })]
+    ));
+    s.handle(now(2), socket(1, written()));
+    let accepted = Wire::Frame(ServerFrame::SignedIn(credential("new")));
+    assert!(matches!(
+        s.handle(now(3), socket(1, accepted)).as_slice(),
+        [Effect::SignedIn { attempt: Id(5), .. }]
+    ));
+    s.handle(now(3), Event::Demand(true));
+    let adopted = Event::Account {
+        generation: Id(1),
+        credential: Some(credential("new")),
+        keep_socket: true,
+    };
+    assert!(s.handle(now(3), adopted).is_empty());
+    assert!(matches!(
+        s.handle(now(4), socket(1, renewal("newer"))).as_slice(),
+        [Effect::Renew(Id(1), _)]
+    ));
+    assert!(matches!(
+        s.handle(now(5), socket(1, connected())).as_slice(),
+        [Effect::Playback(_)]
+    ));
+    assert_eq!(s.can_send(), Some(Id(1)));
+}
+
+#[test]
+fn a_failed_exchange_returns_to_the_previous_account_once() {
+    let mut s = online();
+    assert!(matches!(
+        s.handle(now(3), exchange(5)).as_slice(),
+        [Effect::Close(Id(1))]
+    ));
+    assert!(matches!(
+        s.handle(now(4), socket(1, Wire::Closed(Failure::Local)))
+            .as_slice(),
+        [Effect::Open(Id(2))]
+    ));
+    s.handle(now(5), socket(2, Wire::Opened));
+    s.handle(now(6), socket(2, written()));
+    let refused = Wire::Frame(ServerFrame::AuthError(AuthErrorCode::Invalid));
+    assert!(matches!(
+        s.handle(now(7), socket(2, refused)).as_slice(),
+        [
+            Effect::Close(Id(2)),
+            Effect::ExchangeFailed { attempt: Id(5) }
+        ]
+    ));
+    assert!(matches!(
+        s.handle(now(8), socket(2, Wire::Closed(Failure::Io)))
+            .as_slice(),
+        [Effect::Open(Id(3))]
+    ));
+    assert!(matches!(
+        s.handle(now(9), socket(3, Wire::Opened)).as_slice(),
+        [Effect::Authenticate(_, ClientFrame::Auth { .. })]
+    ));
+
+    s.handle(now(10), exchange(6));
+    s.handle(now(11), socket(3, Wire::Closed(Failure::Local)));
+    assert!(matches!(
+        s.handle(now(12), Event::Exchange(None)).as_slice(),
+        [Effect::Close(Id(4))]
+    ));
+    assert!(matches!(
+        s.handle(now(13), socket(4, Wire::Closed(Failure::Local)))
+            .as_slice(),
+        [Effect::Open(Id(5))]
     ));
 }
 
@@ -216,7 +347,7 @@ fn rate_limit_survives_manual_retry_and_permanent_failure_stops() {
 }
 
 #[test]
-fn recovery_warns_only_after_prolonged_outage_and_resets_jitter() {
+fn jitter_doubles_up_to_its_limit_and_resets_after_recovery() {
     let mut s = start();
     s.handle(now(1), socket(1, Wire::Opened));
     s.handle(now(2), socket(1, written()));
@@ -255,7 +386,7 @@ fn recovery_warns_only_after_prolonged_outage_and_resets_jitter() {
     s.handle(at, socket(8, written()));
     assert!(matches!(
         s.handle(at, socket(8, connected())).as_slice(),
-        [Effect::Playback(_), Effect::Notice(Code::MissedMessages)]
+        [Effect::Playback(_)]
     ));
     s.handle(at, socket(8, Wire::Closed(Failure::Io)));
     assert_eq!(

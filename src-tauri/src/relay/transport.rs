@@ -120,14 +120,6 @@ struct Emitter {
     tx: mpsc::Sender<Output>,
 }
 impl Emitter {
-    fn emit(&self, event: Event) -> Result<(), Failure> {
-        self.tx
-            .try_send(Output {
-                generation: self.generation,
-                event,
-            })
-            .map_err(|_| Failure::Overload)
-    }
     async fn finish(&self, event: Event) -> bool {
         self.tx
             .send(Output {
@@ -197,11 +189,10 @@ async fn connect(url: &str, connector: Option<Connector>) -> Result<Socket, Fail
 async fn upgrade(url: Option<String>) -> Result<Socket, Failure> {
     let url = url.ok_or(Failure::Configuration)?;
     #[cfg(feature = "loopback-relay")]
-    match connect(&url, Some(test_connector()?)).await {
-        Err(Failure::Certificate) => {}
-        result => return result,
-    }
-    connect(&url, None).await
+    let connector = Some(test_connector()?);
+    #[cfg(not(feature = "loopback-relay"))]
+    let connector = None;
+    connect(&url, connector).await
 }
 
 fn classify(error: Error) -> Failure {
@@ -220,9 +211,7 @@ fn classify(error: Error) -> Failure {
             }
         }
         Error::Tls(_) => Failure::Certificate,
-        Error::Io(e) if e.get_ref().is_some_and(|e| e.is::<rustls::Error>()) => {
-            Failure::Certificate
-        }
+        Error::Io(e) if untrusted(&e) => Failure::Certificate,
         Error::Io(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::InvalidInput) => {
             Failure::Configuration
         }
@@ -235,6 +224,18 @@ fn classify(error: Error) -> Failure {
         Error::Url(_) => Failure::Configuration,
         _ => Failure::Protocol,
     }
+}
+
+fn untrusted(error: &std::io::Error) -> bool {
+    error
+        .get_ref()
+        .and_then(|e| e.downcast_ref::<rustls::Error>())
+        .is_some_and(|e| {
+            matches!(
+                e,
+                rustls::Error::InvalidCertificate(_) | rustls::Error::NoCertificatesPresented
+            )
+        })
 }
 
 enum Ready {
@@ -253,8 +254,8 @@ async fn run(
         _ = &mut *stop => return Failure::Local,
         result = upgrade(url) => match result { Ok(s) => s, Err(e) => return e },
     };
-    if let Err(e) = output.emit(Event::Opened) {
-        return e;
+    if !output.finish(Event::Opened).await {
+        return Failure::Local;
     }
     loop {
         let ready = tokio::select! {
@@ -267,54 +268,50 @@ async fn run(
                 }
             } => ready,
         };
-        match ready {
+        let event = match ready {
             Ready::Close => {
                 let _ = timeout(WRITE_TIMEOUT, socket.close(None)).await;
                 return Failure::Local;
             }
-            Ready::Incoming(incoming) => {
-                if let Err(e) = receive(&mut socket, incoming, output).await {
-                    return e;
-                }
-            }
-            Ready::Send(frame) => {
-                let text = codec::encode(&frame);
-                let result = if text.len() > 16 * 1024 {
-                    WriteResult::TooLarge
-                } else {
-                    match timeout(WRITE_TIMEOUT, socket.send(Message::text(text))).await {
-                        Ok(Ok(())) => WriteResult::Written,
-                        _ => WriteResult::Uncertain,
-                    }
-                };
-                let event = Event::Write(result);
-                if let Err(e) = output.tx.try_send(Output {
-                    generation: output.generation,
-                    event,
-                }) {
-                    drop(socket);
-                    output.finish(e.into_inner().event).await;
-                    return Failure::Overload;
-                }
-                if result == WriteResult::Uncertain {
-                    return Failure::Io;
-                }
-            }
+            Ready::Incoming(incoming) => match receive(&mut socket, incoming).await {
+                Ok(Some(frame)) => Event::Frame(frame),
+                Ok(None) => continue,
+                Err(e) => return e,
+            },
+            Ready::Send(frame) => Event::Write(send(&mut socket, &frame).await),
+        };
+        let uncertain = matches!(event, Event::Write(WriteResult::Uncertain));
+        if let Err(full) = output.tx.try_send(Output {
+            generation: output.generation,
+            event,
+        }) {
+            drop(socket);
+            output.finish(full.into_inner().event).await;
+            return Failure::Overload;
         }
+        if uncertain {
+            return Failure::Io;
+        }
+    }
+}
+
+async fn send(socket: &mut Socket, frame: &ClientFrame) -> WriteResult {
+    let text = codec::encode(frame);
+    if text.len() > 16 * 1024 {
+        return WriteResult::TooLarge;
+    }
+    match timeout(WRITE_TIMEOUT, socket.send(Message::text(text))).await {
+        Ok(Ok(())) => WriteResult::Written,
+        _ => WriteResult::Uncertain,
     }
 }
 
 async fn receive(
     socket: &mut Socket,
     incoming: Option<Result<Message, Error>>,
-    output: &Emitter,
-) -> Result<(), Failure> {
+) -> Result<Option<ServerFrame>, Failure> {
     match incoming.ok_or(Failure::Io)?.map_err(classify)? {
-        Message::Text(text) => {
-            if let Some(frame) = codec::decode(&text) {
-                output.emit(Event::Frame(frame))?;
-            }
-        }
+        Message::Text(text) => return Ok(codec::decode(&text)),
         Message::Ping(_) => timeout(WRITE_TIMEOUT, socket.flush())
             .await
             .map_err(|_| Failure::Io)?
@@ -325,7 +322,7 @@ async fn receive(
         }
         _ => {}
     }
-    Ok(())
+    Ok(None)
 }
 
 #[cfg(all(test, feature = "loopback-relay"))]
