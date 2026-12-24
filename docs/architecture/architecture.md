@@ -43,7 +43,7 @@ Only `app` wires concrete adapters. Only adapters import Tauri, platform or tran
 | `account` | Sign in, select accounts, sign out and coordinate renewal. |
 | `session` | Reduce demand, authentication, playback and retry events. |
 | `chat` | Apply [chat rules](../chat/chat-functionality.md). |
-| `bridge` | Locate exports, validate snapshots, advance the cursor and build relay contexts. |
+| `bridge` | Locate exports, validate snapshots, advance the cursor and schedule the server and player list messages. |
 | `settings` | Validate, migrate and merge edits. |
 | `lifecycle` | Derive visibility and connection demand. |
 | `window` | Compute logical bounds, input regions and transitions. |
@@ -117,9 +117,9 @@ type Code =
   | "denied" | "invalid" | "stale" | "busy" | "closing" | "disconnected"
   | "unavailable" | "storage" | "cancelled" | "conflict" | "warning" | "native"
   | "offline" | "tooLong" | "wrongTarget" | "unwritten" | "uncertain"
-  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "noGameChannels" | "gameNotRunning" | "gameRunning" | "notQueueable"
+  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "gameNotRunning" | "gameRunning" | "notQueueable"
   | "unconfigured" | "slowSignIn" | "rateLimited" | "transport" | "certificate"
-  | "protocol" | "unsupportedMessage" | "readOnly" | "corrupt" | "incompatible"
+  | "protocol" | "readOnly" | "corrupt" | "incompatible"
   | "focusDenied" | "inputGrab" | "renewed" | "sentCommand" | "deliveryUnconfirmed"
   | "missedMessages" | "signInFailed"
 type Fault = {code: Code, owner: BindingTarget | null}
@@ -203,7 +203,7 @@ Serialize edits by view and coalesce pending input. Preserve newer DOM text. Rus
 type Choice = {account: AccountRef, expiryMs: string | null, available: boolean}
 type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
-    portable: boolean, profiling: boolean, gameChannels: boolean}
+    portable: boolean, profiling: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
       | "invalid" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,

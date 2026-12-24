@@ -173,7 +173,10 @@ fn timeout_and_shutdown_never_overlap_connections() {
     s.handle(now(14001), socket(1, written()));
     s.handle(now(25000), tick());
     assert_eq!(s.projection().problem, Some(Code::SlowSignIn));
-    s.handle(now(28000), socket(1, Wire::Frame(ServerFrame::Config)));
+    s.handle(
+        now(28000),
+        socket(1, Wire::Frame(ServerFrame::Config(Default::default()))),
+    );
     assert!(matches!(
         s.handle(now(29000), tick()).as_slice(),
         [Effect::Close(_)]
@@ -499,23 +502,23 @@ fn gate_checks_final_scalars_recipients_and_bridge_routes() {
         whisper_target: None,
     };
     assert!(matches!(
-        s.message(msg(Channel::Global), &[]),
+        s.message(msg(Channel::Global), None),
         Err(Code::Disconnected)
     ));
     s.handle(now(1), socket(1, Wire::Opened));
     s.handle(now(2), socket(1, written()));
     s.handle(now(3), socket(1, connected()));
-    assert!(s.message(msg(Channel::Global), &[]).is_ok());
+    assert!(s.message(msg(Channel::Global), None).is_ok());
     let mut long = msg(Channel::Global);
     long.message.push('x');
-    assert!(matches!(s.message(long, &[]), Err(Code::TooLong)));
+    assert!(matches!(s.message(long, None), Err(Code::TooLong)));
     assert!(matches!(
-        s.message(msg(Channel::Dm), &[]),
+        s.message(msg(Channel::Dm), None),
         Err(Code::WrongTarget)
     ));
     assert!(matches!(
-        s.message(msg(Channel::Party), &[]),
+        s.message(msg(Channel::Party), None),
         Err(Code::NoGameRoute)
     ));
-    assert!(s.message(msg(Channel::Party), &[Channel::Party]).is_ok());
+    assert!(s.message(msg(Channel::Party), Some(vec![])).is_ok());
 }

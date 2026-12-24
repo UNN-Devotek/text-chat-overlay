@@ -146,7 +146,7 @@ fn install(
         host_session: session,
         account,
         session: Default::default(),
-        chat: crate::chat::Chat::new(config::RELAY_KNOWS_GAME_CONTEXT),
+        chat: crate::chat::Chat::default(),
         settings,
         lifecycle: Lifecycle::new(HOST),
         window,
@@ -184,7 +184,6 @@ fn build(app: &AppHandle) -> Build {
         platform: std::env::consts::OS.into(),
         portable: config::PORTABLE,
         profiling: cfg!(feature = "perf-probes"),
-        game_channels: config::RELAY_KNOWS_GAME_CONTEXT,
     }
 }
 

@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     account::Credential,
     ids::{Channel, PlayerId},
-    relay::wire::{AuthErrorCode, GameContext, OutgoingMessage},
+    relay::wire::{AuthErrorCode, OutgoingMessage},
 };
 use mock_relay::{Config, Message as MockMessage, MockRelay};
 use tokio::io::AsyncReadExt;
@@ -59,7 +59,7 @@ async fn authenticated(
     ));
     assert!(matches!(
         next(&mut events).await,
-        Event::Frame(ServerFrame::Config)
+        Event::Frame(ServerFrame::Config(_))
     ));
     (handle, events)
 }
@@ -104,7 +104,9 @@ async fn a_renewal_survives_a_full_queue() {
 async fn closing_reports_frames_that_were_never_sent() {
     let (relay, url) = relay([127, 0, 0, 1]).await;
     let (handle, mut events) = authenticated(&relay, url).await;
-    handle.write(ClientFrame::GameContext(None)).unwrap();
+    handle
+        .write(ClientFrame::JoinServer { server_id: 1 })
+        .unwrap();
     handle.close();
     assert!(matches!(
         next(&mut events).await,
@@ -258,11 +260,14 @@ async fn tls_rejection_auth_ping_echo_and_close() {
         assert_eq!(answer, bytes);
     }
     handle
-        .write(ClientFrame::Message(OutgoingMessage {
-            channel: Channel::Global,
-            message: "hello".into(),
-            whisper_target: None,
-        }))
+        .write(ClientFrame::Message {
+            message: OutgoingMessage {
+                channel: Channel::Global,
+                message: "hello".into(),
+                whisper_target: None,
+            },
+            players: vec![],
+        })
         .unwrap();
     assert!(matches!(
         next(&mut events).await,
@@ -271,20 +276,6 @@ async fn tls_rejection_auth_ping_echo_and_close() {
     assert!(
         matches!(next(&mut events).await,Event::Frame(ServerFrame::Message(m)) if m.message=="hello")
     );
-    handle
-        .write(ClientFrame::GameContext(Some(GameContext {
-            world: "42-7".into(),
-            age_ms: 10,
-            name: "Alpha".into(),
-            server: vec!["Beta".into()],
-            party: None,
-            nearby: None,
-        })))
-        .unwrap();
-    assert!(matches!(
-        next(&mut events).await,
-        Event::Write(WriteResult::Written)
-    ));
     handle.close();
     assert!(matches!(
         next(&mut events).await,

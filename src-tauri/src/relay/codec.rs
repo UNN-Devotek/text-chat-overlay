@@ -5,6 +5,7 @@ use crate::{
 };
 use secrecy::ExposeSecret;
 use serde_json::{Value, json};
+use std::time::Duration;
 
 pub(super) fn encode(frame: &ClientFrame) -> String {
     let value = match frame {
@@ -33,22 +34,28 @@ pub(super) fn encode(frame: &ClientFrame) -> String {
             "code": code.expose_secret(),
             "code_verifier": code_verifier.expose_secret()
         }),
-        ClientFrame::Message(m) => json!({
-            "type": "message",
-            "channel": m.channel,
-            "message": m.message,
-            "whisperTarget": m.whisper_target
+        ClientFrame::Message { message, players } => {
+            let mut frame = json!({
+                "type": "message",
+                "channel": message.channel,
+                "message": message.message,
+                "whisperTarget": message.whisper_target
+            });
+            match message.channel {
+                Channel::Local => frame["nearbyPlayers"] = json!(players),
+                Channel::Party => frame["partyMembers"] = json!(players),
+                _ => {}
+            }
+            frame
+        }
+        ClientFrame::JoinServer { server_id } => json!({
+            "type": "joinServer",
+            "serverId": server_id
         }),
-        ClientFrame::GameContext(context) => json!({
-            "type": "gameContext",
-            "context": context.as_ref().map(|c| json!({
-                "world": c.world,
-                "ageMs": c.age_ms,
-                "name": c.name,
-                "server": c.server,
-                "party": c.party,
-                "nearby": c.nearby
-            }))
+        ClientFrame::ServerList { wanted, players } => json!({
+            "type": "serverList",
+            "isWanted": wanted,
+            "players": players
         }),
     };
     value.to_string()
@@ -61,6 +68,10 @@ fn integer(v: &Value) -> Option<i64> {
         return (n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0).then_some(n as i64);
     }
     v.as_i64()
+}
+
+fn milliseconds(v: &Value) -> Option<Duration> {
+    integer(v)?.try_into().ok().map(Duration::from_millis)
 }
 
 fn channel(v: &Value) -> Option<Channel> {
@@ -136,7 +147,10 @@ pub(super) fn decode(text: &str) -> Option<ServerFrame> {
             playback: v["oldMsgs"].as_array()?.iter().filter_map(row).collect(),
         },
         "message" => ServerFrame::Message(row(&v)?),
-        "config" => ServerFrame::Config,
+        "config" => ServerFrame::Config(PlayerListSchedule {
+            period: milliseconds(&v["playerListPeriodMs"]),
+            jitter: milliseconds(&v["playerListJitterMs"]),
+        }),
         "authError" => ServerFrame::AuthError(match v["code"].as_str()? {
             "invalid" => AuthErrorCode::Invalid,
             "expired" => AuthErrorCode::Expired,
@@ -224,6 +238,58 @@ mod tests {
             assert_eq!(row.whisper_target.as_deref(), Some("PlayerA"));
             assert!(row.has_mention);
         }
+    }
+    #[test]
+    fn game_frames_use_the_names_of_the_relay() {
+        let encoded = |frame| serde_json::from_str::<Value>(&encode(&frame)).unwrap();
+        let join = ClientFrame::JoinServer {
+            server_id: u64::MAX,
+        };
+        assert_eq!(
+            encode(&join),
+            r#"{"serverId":18446744073709551615,"type":"joinServer"}"#
+        );
+        let list = ClientFrame::ServerList {
+            wanted: true,
+            players: vec!["PlayerB".into()],
+        };
+        assert_eq!(
+            encoded(list),
+            json!({"type": "serverList", "isWanted": true, "players": ["PlayerB"]})
+        );
+        for (channel, key) in [
+            (Channel::Local, Some("nearbyPlayers")),
+            (Channel::Party, Some("partyMembers")),
+            (Channel::Server, None),
+        ] {
+            let frame = encoded(ClientFrame::Message {
+                message: OutgoingMessage {
+                    channel,
+                    message: "Hi".into(),
+                    whisper_target: None,
+                },
+                players: vec!["PlayerB".into()],
+            });
+            assert_eq!(
+                frame.as_object().unwrap().len(),
+                4 + usize::from(key.is_some())
+            );
+            assert!(key.is_none_or(|key| frame[key] == json!(["PlayerB"])));
+        }
+    }
+    #[test]
+    fn a_schedule_ignores_null_and_negative_values() {
+        let Some(ServerFrame::Config(schedule)) =
+            decode(r#"{"type":"config","playerListPeriodMs":90000.0,"playerListJitterMs":-1}"#)
+        else {
+            panic!()
+        };
+        assert_eq!(schedule.period, Some(Duration::from_secs(90)));
+        assert_eq!(schedule.jitter, None);
+        assert!(matches!(
+            decode(r#"{"type":"config"}"#),
+            Some(ServerFrame::Config(schedule)) if schedule == PlayerListSchedule::default()
+        ));
     }
     #[test]
     fn secrets_stay_out_of_debug_and_expiry_stays_off_wire() {

@@ -10,7 +10,6 @@ use crate::{
         request::Reply,
         types::{BridgeMod, BridgeModOp, Code},
     },
-    relay::wire::ClientFrame,
     storage::installations::{self, Roots},
 };
 
@@ -39,7 +38,6 @@ impl App {
             self.bridge_effect(effect);
         }
         self.share_bridge();
-        self.release_held_chat();
     }
 
     fn bridge_effect(&mut self, effect: Effect) {
@@ -96,11 +94,9 @@ impl App {
                 self.bridge_view.snapshot = Some(snapshot);
             }
             Effect::Cleared => self.bridge_view.snapshot = None,
-            Effect::Context {
-                socket, context, ..
-            } => {
+            Effect::Send(socket, frame) => {
                 if self.session.can_send() == Some(socket) {
-                    self.write_context(ClientFrame::GameContext(context));
+                    self.write_place(frame);
                 }
             }
         }

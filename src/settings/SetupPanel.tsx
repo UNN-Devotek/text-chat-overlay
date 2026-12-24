@@ -14,7 +14,7 @@ export function SetupPanel() {
   const account = useProjection(({ state }) => state.account)
   const keys = useProjection(({ state }) => state.preferences.keys)
   const presets = useProjection(({ state }) => state.preferences.presets)
-  const { platform, gameChannels } = useProjection(({ state }) => state.build)
+  const platform = useProjection(({ state }) => state.build.platform)
   const tray = useProjection(({ state }) => state.window.tray)
 
   const [step, setStep] = useState<Step>(1)
@@ -108,9 +108,7 @@ export function SetupPanel() {
         {step === 2 && (
           <>
             <p className="tco-note">
-              {gameChannels
-                ? 'Only Local, Party and Server sends need the optional server bridge mod. All other channels work without it.'
-                : 'The chat service does not accept Local, Party and Server messages from the overlay yet. You can read them and skip this step.'}
+              Only Local, Party and Server sends need the optional server bridge mod. All other channels work without it.
             </p>
             <FolderControls onError={setError} />
             <BridgeModSection onError={setError} />

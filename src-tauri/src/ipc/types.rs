@@ -36,7 +36,6 @@ pub enum Code {
     NoReplyPeer,
     NoBridge,
     NoGameRoute,
-    NoGameChannels,
     GameNotRunning,
     GameRunning,
     NotQueueable,
@@ -46,7 +45,6 @@ pub enum Code {
     Transport,
     Certificate,
     Protocol,
-    UnsupportedMessage,
     ReadOnly,
     Corrupt,
     Incompatible,
@@ -456,8 +454,6 @@ pub struct Build {
     pub platform: String,
     pub portable: bool,
     pub profiling: bool,
-    /// The relay accepts chat for Local, Party and Server.
-    pub game_channels: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

@@ -136,7 +136,7 @@ Lifecycle requests a socket while the game runs or the window is effectively vis
 
 - On demand, open one connection. Keep healthy connections. Retry only under the [API contract](../api/backend-api-spec.md).
 - When demand ends, cancel retries and close. Invalid credentials and Quit bypass grace.
-- Never send presence or synthetic keepalives. Only the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) sends game context.
+- Never send presence or synthetic keepalives. Only the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) tells the relay where the player is.
 
 | Reducer test sequence | Expected result |
 | --- | --- |

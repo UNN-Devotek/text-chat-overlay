@@ -51,7 +51,7 @@ The sign-in page and both frames below are proposals for that time. Only the moc
 The address is fixed at compile time. A build without an address has no **Sign in** button and offers only accounts of the mod.
 
 1. **Sign in** creates a random `state` and a PKCE verifier from 32 random bytes each. It listens on `127.0.0.1` with a port chosen by the system and opens the page in the system browser with `redirect_uri`, `state`, `code_challenge` and `code_challenge_method=S256`.
-2. The player signs in on the page. The page of the mock relay asks for a name and the access code. The in-game name from the bridge later [replaces the name](../bridge/server-bridge.md#relay-requirements).
+2. The player signs in on the page. The page of the mock relay asks for a name and the access code.
 3. The browser returns to `http://127.0.0.1:<port>/callback` with `code` and `state`. Accept one GET request with the matching `state`, answer with a bundled static page and close the listener. The same request with `error` instead of `code` ends the sign-in as failed. Answer every other request with status 404.
 4. Close the listener after 5 minutes, on Cancel, on a second **Sign in** and on Quit.
 5. Close the connection of the current account, if any. Open a new one and send `signIn` as the first message instead of `auth`. The 15-second authentication deadline applies. Adopt and save a late renewal of the previous account. If the exchange fails, reconnect with the previous account.

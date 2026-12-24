@@ -29,6 +29,9 @@ pub struct Export {
     build: String,
     pub(super) session_id: String,
     pub(super) world_generation: String,
+    #[serde(deserialize_with = "world_id")]
+    world_id: Option<u64>,
+    wanted: bool,
     pub(super) sequence: u64,
     pub(super) observation_sequence: u64,
     pub(super) observation_age_ms: f64,
@@ -47,6 +50,18 @@ fn own_id<'de, D: Deserializer<'de>>(d: D) -> Result<Option<PlayerId>, D::Error>
         return Ok(None);
     }
     text.parse().map(Some).map_err(de::Error::custom)
+}
+
+fn world_id<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+    let text = String::deserialize(d)?;
+    if text.is_empty() {
+        return Ok(None);
+    }
+    if text.len() != 16 || !text.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err(de::Error::custom("world ID"));
+    }
+    let id = u64::from_str_radix(&text, 16).map_err(de::Error::custom)?;
+    Ok((id != 0).then_some(id))
 }
 
 fn identifier(s: &str) -> bool {
@@ -104,6 +119,8 @@ impl Export {
     pub(super) fn same_content(&self, other: &Self) -> bool {
         self.provider == other.provider
             && self.world_generation == other.world_generation
+            && self.world_id == other.world_id
+            && self.wanted == other.wanted
             && normalized(&self.own_name) == normalized(&other.own_name)
             && self.own_id == other.own_id
             && roster(&self.server) == roster(&other.server)
@@ -114,6 +131,8 @@ impl Export {
     pub(super) fn snapshot(&self, observed_at: Duration) -> Option<Snapshot> {
         Some(Snapshot {
             world: self.world_generation.clone(),
+            world_id: self.world_id,
+            wanted: self.wanted,
             own_name: self.own_name.clone(),
             own_id: self.own_id,
             server: self.server.clone()?,
@@ -121,21 +140,5 @@ impl Export {
             nearby: self.nearby.clone(),
             observed_at,
         })
-    }
-}
-
-impl Snapshot {
-    pub(super) fn same_content(&self, other: &Self) -> bool {
-        self.world == other.world
-            && normalized(&self.own_name) == normalized(&other.own_name)
-            && self.own_id == other.own_id
-            && self
-                .server
-                .iter()
-                .map(|s| normalized(s))
-                .collect::<BTreeSet<_>>()
-                == other.server.iter().map(|s| normalized(s)).collect()
-            && roster(&self.party) == roster(&other.party)
-            && roster(&self.nearby) == roster(&other.nearby)
     }
 }

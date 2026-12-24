@@ -24,7 +24,7 @@ Out of scope are the standalone HUD chat widget, the web dashboard and macOS.
 
 ## Features in the first release
 
-Items marked **pending** wait for a [backend contract](#contracts-required-for-the-first-release). Nothing has been verified at runtime yet. Only the [test systems](../plan/implementation-plan.md#test-systems) provide that evidence.
+Nothing has been verified at runtime yet. Only the [test systems](../plan/implementation-plan.md#test-systems) provide that evidence.
 
 ### Startup and accounts
 
@@ -228,10 +228,10 @@ Items marked **pending** wait for a [backend contract](#contracts-required-for-t
 | Loading and HUD handoff | BRG-008 |
 | Reader recovery, conflicts and expiry | BRG-006, BRG-007, BRG-009, BRG-010 |
 | Local bridge status | BRG-015 |
-| Server shortcut `/s` (**pending**) | CHAT-130 |
-| Server room and sending (**pending**) | BRG-011, BRG-012, CHAT-015 |
-| Party sending (**pending**) | BRG-013, CHAT-017 |
-| Local sending (**pending**) | BRG-014, CHAT-016 |
+| Server shortcut `/s` | CHAT-130 |
+| Server room and sending | BRG-011, BRG-012, CHAT-015 |
+| Party sending | BRG-013, CHAT-017 |
+| Local sending | BRG-014, CHAT-016 |
 | Session transcript | BRG-018 |
 | Game channel rows and playback | CHAT-014, BRG-016, BRG-017 |
 | Send errors and draft retention | BRG-023 |
@@ -277,21 +277,13 @@ Items marked **pending** wait for a [backend contract](#contracts-required-for-t
 | Area | Change | Rules |
 | --- | --- | --- |
 | Identity | Players register once through the in-game Text Chat mod instead of FCM. The overlay uses that account | [Authentication](../auth/auth-and-token-storage.md) |
-| Game channels | Local, Party and Server always show what the relay delivers. Sending there needs the bridge mod and a relay that accepts its lists | [Bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) |
+| Game channels | Local, Party and Server always show what the relay delivers. Sending there needs the bridge mod | [Bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) |
 | Players | Names and count come from the player's own game. No online totals | [Bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) |
 | Commands | Shortcuts, help and lookups run in the overlay. Every other slash command goes to the relay unchanged | [Chat](../chat/chat-functionality.md#command-routing) |
 | Sending | Only Global, Trade and Event queue while offline. Silence never confirms delivery | [Chat](../chat/chat-functionality.md#send-lifecycle) |
 | Receiving | Playback resumes after the last message. No older history | [Chat](../chat/chat-functionality.md#receive-lifecycle) |
 | Whispers | Threads and read counts exist only on this device | [Chat](../chat/chat-functionality.md#whispers) |
 | Safety | Ignoring works locally by sender name. Names and tags give no authority | [Chat](../chat/chat-functionality.md#attention-and-ignore-rules) |
-
-## Contracts required for the first release
-
-The [current API](../api/backend-api-spec.md) remains binding until the backend author adopts a change.
-
-| Contract | Pending IDs | Request |
-| --- | --- | --- |
-| [Game context](../bridge/server-bridge.md#proposed-relay-frame) | BRG-011, BRG-012, BRG-013, BRG-014, CHAT-015, CHAT-016, CHAT-017, CHAT-130 | OQ-BRG-03 |
 
 ## Follow-up features by change
 

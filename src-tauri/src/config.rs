@@ -6,8 +6,6 @@ pub const CHANNEL: &str = if cfg!(feature = "prod") {
     "dev"
 };
 pub const PORTABLE: bool = cfg!(feature = "portable");
-/// Only the mock relay implements the proposed frames, and only it has a sign-in page.
-pub const RELAY_KNOWS_GAME_CONTEXT: bool = SIGN_IN_URL.is_some();
 
 pub const RELAY_URL: Option<&str> = if cfg!(feature = "prod") {
     Some("wss://relay.fo76.chat")

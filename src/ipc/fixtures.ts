@@ -98,10 +98,10 @@ const codes: { [K in Code]: true } = {
   denied: true, invalid: true, stale: true, busy: true, closing: true, disconnected: true,
   unavailable: true, storage: true, cancelled: true, conflict: true, warning: true, native: true,
   offline: true, tooLong: true, wrongTarget: true, unwritten: true, uncertain: true, usage: true,
-  noReplyPeer: true, noBridge: true, noGameRoute: true, noGameChannels: true, gameNotRunning: true, gameRunning: true,
+  noReplyPeer: true, noBridge: true, noGameRoute: true, gameNotRunning: true, gameRunning: true,
   notQueueable: true,
   unconfigured: true, slowSignIn: true, rateLimited: true, transport: true, certificate: true,
-  protocol: true, unsupportedMessage: true, readOnly: true, corrupt: true, incompatible: true,
+  protocol: true, readOnly: true, corrupt: true, incompatible: true,
   focusDenied: true, inputGrab: true, renewed: true, sentCommand: true, deliveryUnconfirmed: true,
   missedMessages: true, signInFailed: true,
 }
@@ -125,7 +125,7 @@ export const results: {
 
 export const state: State = {
   build: {
-    version: '1.0.0-dev.0', channel: 'dev', platform: 'linux', portable: false, profiling: false, gameChannels: true,
+    version: '1.0.0-dev.0', channel: 'dev', platform: 'linux', portable: false, profiling: false,
   },
   account: {
     roots: ['Fallout 76 (Steam)'], selectedRoot: 'Fallout 76 (Steam)',
