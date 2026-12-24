@@ -57,8 +57,7 @@ impl App {
                     log::warn!(error:? = fault.code; "navigation not saved");
                 }
             }
-            // The page raises alerts from their rows.
-            Effect::Alert(_) | Effect::Edited(_) | Effect::InvalidNavigation => {}
+            Effect::Edited(_) | Effect::InvalidNavigation => {}
         }
     }
 

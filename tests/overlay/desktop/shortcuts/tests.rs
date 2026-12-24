@@ -25,28 +25,33 @@ fn binding(key: &str) -> Binding {
 #[test]
 fn normalizes_physical_aliases_and_checks_empty_slots() {
     assert_eq!(
-        normalize("Meta+Alt++").unwrap(),
+        bindings::normalize("Meta+Alt++").unwrap(),
         "CommandOrControl+Alt+Shift+="
     );
     assert_eq!(
-        normalize("Shift+Ctrl+ArrowUp").unwrap(),
+        bindings::normalize("Shift+Ctrl+ArrowUp").unwrap(),
         "CommandOrControl+Shift+Up"
     );
     for key in [
         "Escape", "Alt", "Ctrl+", "Dead", "F25", "Pause", "Power", "CapsLock",
     ] {
-        assert!(normalize(key).is_err());
+        assert!(bindings::normalize(key).is_err());
     }
     let settings = Shortcuts::default();
     assert_eq!(
-        validate(&settings, &binding("e")).unwrap_err().code,
+        bindings::plan(&settings, vec![binding("e")])
+            .unwrap_err()
+            .code,
         Code::Warning
     );
     assert_eq!(
-        validate(&settings, &binding("shift+f2")).unwrap_err().owner,
+        bindings::plan(&settings, vec![binding("shift+f2")])
+            .unwrap_err()
+            .owner,
         Some(BindingTarget::Preset(2))
     );
-    assert_eq!(validate(&settings, &binding("")).unwrap(), "");
+    let cleared = bindings::plan(&settings, vec![binding("")]).unwrap();
+    assert_eq!(cleared.keybinds[&Action::Focus], "");
 }
 
 fn manager() -> Manager {

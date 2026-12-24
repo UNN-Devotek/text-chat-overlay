@@ -47,10 +47,10 @@ fn presence_errors_break_streak_and_hidden_game_maintains_demand() {
         l.handle(at(22000), game(false))
             .contains(&Effect::SocketDemand(false))
     );
-    assert!(l.user_hidden());
+    assert!(l.user_hidden);
     l.handle(at(23000), game(true));
     l.handle(at(24000), game(true));
-    assert!(!l.user_hidden());
+    assert!(!l.user_hidden);
 }
 #[test]
 fn closing_setup_hides_the_overlay_until_the_next_recovery() {
@@ -127,14 +127,14 @@ fn linux_gate_requires_two_consecutive_misses_and_preserves_explicit_hide() {
     l.handle(at(2), visible(false));
     l.handle(at(3), Event::Hide);
     l.handle(at(4), Event::Mention);
-    assert!(l.user_hidden());
+    assert!(l.user_hidden);
     l.handle(at(5), Event::Foreground(Ok(Owner::Game)));
     assert_eq!(l.intent(), Intent::Hidden);
     assert_eq!(
         l.handle(at(6), Event::Mention),
         [Effect::Window(Window::Show(Show::Passive))]
     );
-    assert!(!l.user_hidden());
+    assert!(!l.user_hidden);
 }
 #[test]
 fn a_mention_wakes_a_shown_overlay_without_showing_it_again() {
@@ -160,7 +160,7 @@ fn setup_handoff_throttles_denials_but_allows_direct_recovery() {
     l.handle(at(0), visible(true));
     l.handle(at(0), Event::Setup(false));
     assert_eq!(l.intent(), Intent::Hidden);
-    assert!(!l.user_hidden());
+    assert!(!l.user_hidden);
     l.handle(at(0), visible(false));
     assert_eq!(l.handle(at(0), Event::TrayShow), [Effect::GameRequired]);
     assert!(l.handle(at(7999), Event::TrayShow).is_empty());
@@ -183,7 +183,7 @@ fn stale_windows_foreground_releases_keys_without_hiding() {
     l.handle(at(4000), Event::Deadline);
     assert_eq!(l.shortcuts(), Shortcuts::Off);
     assert_eq!(l.intent(), Intent::Active);
-    l.handle(at(4001), Event::TrayAvailable(false));
+    l.tray = false;
     assert_eq!(l.shortcuts(), Shortcuts::Summon);
 }
 #[test]
@@ -220,7 +220,6 @@ fn quit_during_grace_is_terminal() {
 fn startup_records_samples_without_showing_until_ready() {
     let mut l = Lifecycle::new(Host::Linux);
     for event in [
-        Event::TrayAvailable(true),
         Event::Context(InputContext::Capture),
         Event::Detection(true),
         game(true),
@@ -234,7 +233,7 @@ fn startup_records_samples_without_showing_until_ready() {
                 .any(|e| matches!(e, Effect::Window(Window::Show(_))))
         );
     }
-    assert!(l.tray() && l.running() && l.demand());
+    assert!(l.running() && l.demand());
     l.handle(at(1), start(false));
     assert_eq!(l.intent(), Intent::Hidden);
     assert!(

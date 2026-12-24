@@ -348,7 +348,7 @@ fn server_default_reveals_without_granting_access() {
             sendable: vec![Server],
         },
     );
-    assert_eq!(c.observed(), ["Self", "Peer"]);
+    assert_eq!(c.observed, ["Self", "Peer"]);
     assert_eq!(c.game_error(Server), None);
     c.handle(
         now(2),
@@ -359,7 +359,7 @@ fn server_default_reveals_without_granting_access() {
             sendable: vec![],
         },
     );
-    assert!(c.observed().is_empty());
+    assert!(c.observed.is_empty());
     assert_eq!(c.game_error(Server), Some(Code::NoBridge));
     c.handle(now(3), Event::Game(false));
     assert!(c.rows.is_empty());
