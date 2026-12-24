@@ -81,7 +81,7 @@ Built. An earlier build of the mod was seen with xScal: world ID, server list, S
 - The mod runs with ZFE, adds no visible element and causes no noticeable stall.
 - With both players in one world and party, near each other and then apart, each list shows the right players. `wanted` is true for a wanted player.
 - The lists stay present during a quiet five-minute wait and are right after a visit to the main menu. The channels stay available through the HUD replacement of an Expedition, a Daily Op, a Raid and a private world.
-- Two accounts exchange messages on each channel that has a reliable HUD list. Server from the Linux desktop to the laptop, Party and Local are not yet seen. A player who is not on the list receives nothing.
+- Two accounts exchange messages on each channel that has a reliable HUD list. A player who is not on the list receives nothing.
 
 Risk: Party and nearby lists depend on HUD data that a game update can change. If the game gives its HUD no reliable list, that channel stays receive-only. Players' computers supply the names, so these channels are never private.
 

@@ -53,11 +53,13 @@ test('the combined feed drops played back server chat that is older than the oth
   expect(keys(all.slice(0, 2))).toEqual(['1', '2'])
 })
 
-test('an unreadable color falls back to a readable one', () => {
-  const palette = { accent: '#c8a840', text: '#f0e6c8', background: '10 12 8' }
+test('an unreadable color keeps its hue and turns lighter or darker', () => {
+  const palette = { accent: '#c8a840', background: '10 12 8' }
   expect(readable('#4A9FE0', palette)).toBe('rgb(74 159 224)')
-  expect(readable('#202020', palette)).toBe('rgb(240 230 200)')
-  expect(readable('#202020', { ...palette, text: '#111111' })).toBe('white')
+  expect(readable(null, palette)).toBe('rgb(200 168 64)')
+  expect(readable('#2973d4', palette)).toBe('rgb(52 122 214)')
+  expect(readable('#000000', palette)).toBe('rgb(128 128 128)')
+  expect(readable('#ffffff', { ...palette, background: '255 255 255' })).toBe('rgb(115 115 115)')
 })
 
 test('the mounted window never exceeds 300 rows and always covers the viewport', () => {

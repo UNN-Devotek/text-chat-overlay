@@ -27,7 +27,13 @@ impl OwnNames {
     pub fn sent(&self, sender: &str, target: Option<&str>) -> bool {
         self.contain(sender)
             && (self.is_on_relay(sender)
-                || target.is_none_or(|target| same_name(sender, target) || !self.contain(target)))
+                || target.map_or(self.on_relay.is_none(), |target| {
+                    same_name(sender, target) || !self.contain(target)
+                }))
+    }
+    /// For a row without a target. The peer can send the same text at the same time.
+    pub fn may_have_written_to(&self, peer: &str, sender: &str) -> bool {
+        self.sent(sender, None) || self.known.is_empty() && !same_name(peer, sender)
     }
     fn is_on_relay(&self, name: &str) -> bool {
         self.on_relay
@@ -65,7 +71,12 @@ impl Chat {
         if is_echo {
             self.own_names.on_relay = Some(name.to_owned());
         }
-        let mut changed = false;
+        let count = self.rows.len();
+        let own_names = &self.own_names;
+        self.rows.retain(|Entry { row, target, .. }| {
+            row.channel != Channel::Dm || target.is_some() || !own_names.sent(&row.sender, None)
+        });
+        let mut changed = self.rows.len() != count;
         for entry in &mut self.rows {
             let row = &mut entry.row;
             let Some(old) = &row.peer else { continue };

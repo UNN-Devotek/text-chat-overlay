@@ -305,6 +305,14 @@ impl Chat {
             });
         }
     }
+    /// The peer of the last sent message if it is a whisper with this text.
+    pub(super) fn sent_to(&self, text: &str) -> Option<String> {
+        let message = &self.outbox.echo.as_ref()?.message;
+        message
+            .whisper_target
+            .clone()
+            .filter(|_| message.message == text)
+    }
     /// True once for the relay's copy of the last sent message.
     pub(super) fn is_echo(&mut self, channel: Channel, text: &str, target: Option<&str>) -> bool {
         let echo = self.outbox.echo.take_if(|Echo { message, .. }| {

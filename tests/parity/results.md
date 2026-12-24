@@ -45,7 +45,7 @@
 | CHAT-008 | Done | `src/chat/LayoutDialog.tsx` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
 | CHAT-009 | Done | `src-tauri/src/chat/views.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
 | CHAT-010 | Done | `src-tauri/src/app/chat.rs` | `attention_is_live_only_and_combined_preserves_dots` |
-| CHAT-011 | Done | `src/chat/contrast.ts` | `an unreadable color falls back to a readable one` |
+| CHAT-011 | Done | `src/chat/contrast.ts` | `an unreadable color keeps its hue and turns lighter or darker` |
 | CHAT-012 | Absent | — | — |
 | CHAT-013 | Absent | — | — |
 | CHAT-014 | Done | `src/chat/channels.ts` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |

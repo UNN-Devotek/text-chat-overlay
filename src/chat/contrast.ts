@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
 const MINIMUM = 4.5
+const STEPS = 20
 type Rgb = [number, number, number]
 
 function parse(color: string): Rgb | null {
@@ -23,18 +24,19 @@ function contrast(a: Rgb, b: Rgb): number {
   return (light + 0.05) / (dark + 0.05)
 }
 
-type Base = { accent: string, text: string, background: string }
+type Base = { accent: string, background: string }
 /** `mention` is already readable. */
 export type Palette = Base & { mention: string }
 
-/** Falls back to the theme text, then to black or white, until the color is readable. */
-export function readable(color: string | null, { accent, text, background }: Base): string {
+/** Blends the color with white or black, only as far as it needs to be readable. */
+export function readable(color: string | null, { accent, background }: Base): string {
   const back = parse(background) ?? [0, 0, 0]
-  for (const candidate of [color ?? accent, text]) {
-    const rgb = parse(candidate)
-    if (rgb && contrast(rgb, back) >= MINIMUM) return `rgb(${rgb.join(' ')})`
-  }
-  return contrast([255, 255, 255], back) >= contrast([0, 0, 0], back) ? 'white' : 'black'
+  const end: Rgb = contrast([255, 255, 255], back) >= contrast([0, 0, 0], back) ? [255, 255, 255] : [0, 0, 0]
+  const start = parse(color ?? accent) ?? end
+  let shown = start
+  for (let step = 1; contrast(shown, back) < MINIMUM && step <= STEPS; step++)
+    shown = start.map((value, i) => Math.round(value + (end[i] - value) * step / STEPS)) as Rgb
+  return `rgb(${shown.join(' ')})`
 }
 
 function watchTheme(notify: () => void) {
@@ -45,14 +47,14 @@ function watchTheme(notify: () => void) {
 
 function themeKey() {
   const style = getComputedStyle(document.documentElement)
-  return ['--tco-accent', '--tco-text', '--tco-bg', '--tco-mention'].map(name => style.getPropertyValue(name)).join('|')
+  return ['--tco-accent', '--tco-bg', '--tco-mention'].map(name => style.getPropertyValue(name)).join('|')
 }
 
 export function usePalette(): Palette {
   const theme = useSyncExternalStore(watchTheme, themeKey)
   return useMemo(() => {
-    const [accent, text, background, mention] = theme.split('|')
-    const base = { accent, text, background }
+    const [accent, background, mention] = theme.split('|')
+    const base = { accent, background }
     return { ...base, mention: readable(mention, base) }
   }, [theme])
 }

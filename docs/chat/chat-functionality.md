@@ -105,6 +105,8 @@ After a sleep of the computer or more than 30 seconds offline, a reconnect shows
 
 `sender` wrote the whisper and `whisperTarget` receives it. If the sender is this player, the peer is the target and the row starts with “to {peer}:”. Otherwise the peer is the sender and the row starts with “{peer}:”.
 
+The relay can send a whisper without a target. A live row of this player then belongs to the peer of the last sent message, if that is a whisper with the same text from the last 10 seconds. Another own whisper without a target, for example in playback, is left out, because its peer is unknown. Without an own name the sender must differ from the peer of the sent whisper.
+
 The relay does not tell players their own name ([open question](../plan/open-questions.md#questions-with-working-defaults)). The overlay takes it from the bridge or from the sender of an echo: a live row that repeats channel, text and target of the last sent message. Another player can send the same public text, so a public echo gives the name only if the previous public echo has the same sender. The name in the game can differ from the name on the relay, and the overlay keeps both. If sender and target are two own names, the sender of the last proven echo is the name of this account. Without one the whisper counts as received. Names compare trimmed and ignoring case. An own name that is neither sender nor target has no effect. Without an own name a whisper counts as received. Stored whispers are corrected when the name becomes known.
 
 Peers with different spelling stay separate. Whisper text never appears in suggestions, notices or the combined view.
@@ -180,13 +182,13 @@ enum TextColor { Mention, Rgb(Rgb) }
 
 Tag names match case-insensitively. Decoded text is never parsed again. Literal angle-bracket text stays literal. The page renders only trusted components and text nodes, in the composer too, and never injects HTML, handlers, class names, resource addresses or styles from markup. The fixed styles and validated colors above are the only exception. The directional controls U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F and U+061C are removed from text, sender and tag. All sender and status fields are literal text. The sender is the key for whispers, ignored players and own messages, so markup in a name would show and break these matches.
 
-The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Rust removes the markup with the same parser and ignores its color. A blank tag is omitted. `¬` shows as “★”, because the font of the Text Chat mod draws it as a star.
+The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Rust removes the markup with the same parser and ignores its color. A blank tag is omitted. Brackets around the whole tag are removed, because the row adds its own. `¬` shows as “★”, because the font of the Text Chat mod draws it as a star.
 
 A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whitespace, backslash, control or directional character. The label is the host without a leading `www.`, plus `/…` for a path, query or fragment, capped at 32 characters including the ellipsis. The full address shows on hover. A click, Enter or Space opens it in the browser after Rust revalidates it against a retained row that is not ignored. The chat window never navigates.
 
 `color`, `tagColor`, `msgColor` and font colors take six hexadecimal digits with an optional leading `#`. `color` applies to the sender, `tagColor` to a nonempty tag and `msgColor` to the message text, where a font color wins. Each falls back to the local default. Arbitrary CSS is never accepted.
 
-Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background. The page tries the configured color, then the theme foreground, then the higher-contrast black or white. Text keeps a dark outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
+Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background. The page blends a color below that with white, or with black on a light background, in steps of 5 % until it reaches the contrast. Text keeps a dark outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
 
 ## Emoji and media
 
