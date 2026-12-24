@@ -75,6 +75,26 @@ impl Monitor {
             height: len(b.height),
         }
     }
+    /// Cuts off what lies outside the work area.
+    pub(super) fn clip(self, b: Bounds) -> Bounds {
+        let area = self.logical(self.work);
+        let axis = |v: Option<i32>, len: u32, start: i32, space: u32| {
+            let v = v.unwrap_or(start);
+            let end = v
+                .saturating_add_unsigned(len)
+                .min(start.saturating_add_unsigned(space));
+            let v = v.max(start);
+            (Some(v), end.saturating_sub(v).max(1) as u32)
+        };
+        let (x, width) = axis(b.x, b.width, area.x, area.width);
+        let (y, height) = axis(b.y, b.height, area.y, area.height);
+        Bounds {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
     pub(super) fn fit(self, b: Bounds, min_height: u32) -> Bounds {
         let area = self.logical(self.work);
         let width = b.width.max(320).min(area.width);

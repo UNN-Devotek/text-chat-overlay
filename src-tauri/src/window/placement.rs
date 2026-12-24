@@ -371,7 +371,7 @@ impl Window {
                 self.probe = Id(0);
                 self.stacking(false, e);
                 // A drag of a maximized or snapped window restores its ordinary size.
-                let size = if self.temporary {
+                let size = if self.temporary && edge == Edge::Drag {
                     self.saved
                 } else {
                     self.bounds
@@ -413,9 +413,14 @@ impl Window {
         if self.temporary && dx.abs().max(dy.abs()) < DRAG_START {
             return;
         }
-        let b = d.bounds(dx, dy);
-        let (x, y) = (b.x.unwrap_or_default(), b.y.unwrap_or_default());
-        let m = geometry::nearest(&self.monitors, x, y, false);
+        let mut b = d.bounds(dx, dy);
+        let mut m = self.monitor;
+        if d.edge == Edge::Drag {
+            let (x, y) = (b.x.unwrap_or_default(), b.y.unwrap_or_default());
+            m = geometry::nearest(&self.monitors, x, y, false);
+        } else {
+            b = m.clip(b);
+        }
         let b = m.fit(b, 280);
         if self.monitor != m {
             self.monitor = m;

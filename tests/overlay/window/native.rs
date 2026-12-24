@@ -58,6 +58,28 @@ fn a_captured_resize_holds_the_opposite_edges_and_is_saved() {
     assert_eq!(resize(Edge::Nw, -30., -20.), (30, 40, 550, 520));
     assert_eq!(resize(Edge::W, 900., 50.), (260, 60, 320, 500));
     assert_eq!(resize(Edge::N, 50., 900.), (60, 280, 520, 280));
+    // An edge stops at the work area, also next to another monitor.
+    assert_eq!(resize(Edge::Se, 50., 900.), (60, 60, 570, 1020));
+    assert_eq!(resize(Edge::Nw, -300., -90.), (0, 0, 580, 560));
+}
+#[test]
+fn a_resize_of_a_maximized_window_starts_at_its_current_size() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    let maximized = Event::Observed {
+        rect: monitor(0, 1.).physical,
+        maximized_or_snapped: true,
+    };
+    w.handle(at(1), maximized);
+    w.handle(at(2), Event::Gesture(Gesture::Begin { edge: Edge::W }));
+    drag(&mut w, at(3), 100., 0.);
+    w.handle(at(4), Event::Gesture(Gesture::End));
+    let b = w.bounds;
+    assert_eq!(
+        (b.x, b.y, b.width, b.height),
+        (Some(100), Some(0), 1820, 1080)
+    );
+    assert_eq!(w.saved, b);
 }
 #[test]
 fn a_resize_with_an_open_panel_stays_after_it_closes() {
