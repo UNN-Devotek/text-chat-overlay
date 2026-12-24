@@ -139,6 +139,8 @@ pub struct Appearance {
     pub show_unread_dots: bool,
     pub show_timestamps: bool,
     pub timestamp_format: ClockFormat,
+    /// None follows the theme.
+    pub mention_color: Option<Rgb>,
 }
 
 impl Default for Appearance {
@@ -154,6 +156,7 @@ impl Default for Appearance {
             show_unread_dots: true,
             show_timestamps: false,
             timestamp_format: ClockFormat::H12,
+            mention_color: None,
         }
     }
 }

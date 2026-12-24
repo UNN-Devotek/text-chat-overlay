@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
+import { usePalette } from '../chat/contrast'
 import { FONT_OPTIONS, FONT_SAMPLE, THEMES } from '../styles/themes'
 import { ChannelLayout } from './ChannelLayout'
-import { SelectPopover, Slider, Toggle } from './controls'
+import { ColorInput, SelectPopover, Slider, Toggle } from './controls'
 import type { Edits, SliderKind } from './edits'
 import { formatFault, type OnError } from './faults'
 
@@ -14,6 +15,7 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
   const idleCollapseSeconds = useProjection(({ state }) => state.preferences.idleCollapseSeconds)
   const layout = useProjection(({ state }) => state.preferences.layout)
   const bounds = useProjection(({ state }) => state.window.bounds)
+  const { accent } = usePalette()
 
   const [widthText, setWidthText] = useState(String(bounds.width))
   const [heightText, setHeightText] = useState(String(bounds.height))
@@ -136,6 +138,18 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         aria-label="Font preview"
       >
         {FONT_SAMPLE}
+      </div>
+      <div className="tco-row">
+        <span className="tco-lbl">Mention color</span>
+        <div className="tco-inline-actions">
+          <ColorInput
+            label="Mention color"
+            resetLabel="Reset mention color"
+            value={appearance.mentionColor}
+            fallback={accent}
+            onChange={value => send({ kind: 'mentionColor', value })}
+          />
+        </div>
       </div>
 
       <h3 className="tco-sec">Opacity, scanlines and scale</h3>

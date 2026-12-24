@@ -21,6 +21,8 @@ export function applyAppearance(appearance: Appearance): void {
   root.style.setProperty('--tco-scanline', String(scanline))
   root.style.setProperty('--tco-font', font)
   root.toggleAttribute('data-mono', font === MONOSPACE_FONT)
+  if (appearance.mentionColor) root.style.setProperty('--tco-mention', appearance.mentionColor)
+  else root.style.removeProperty('--tco-mention')
 
   if (zoom) {
     root.dataset.chatScaled = 'true'

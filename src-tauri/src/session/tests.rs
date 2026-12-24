@@ -86,6 +86,7 @@ fn row(timestamp: i64) -> IncomingMessage {
         tag: None,
         tag_color: None,
         color: None,
+        msg_color: None,
         whisper_target: None,
         has_mention: false,
     }

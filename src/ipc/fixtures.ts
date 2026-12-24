@@ -20,6 +20,8 @@ const changes: Change[] = [
   { kind: 'showUnreadDots', value: true },
   { kind: 'showTimestamps', value: true },
   { kind: 'timestampFormat', value: '24h' },
+  { kind: 'mentionColor', value: '#4A9FE0' },
+  { kind: 'mentionColor', value: null },
   { kind: 'notifyKeywords', value: ['trade'] },
   { kind: 'notifySoundEnabled', value: true },
   { kind: 'notifySoundVolume', value: 0.25 },
@@ -145,6 +147,7 @@ export const state: State = {
       themeId: 'fo76-wasteland', fontId: 'theme', fontSize: 14, windowOpacity: 0.9, textOpacity: 0.95,
       scanlineIntensity: 0.08, showHints: true, showUnreadDots: true, showTimestamps: false,
       timestampFormat: '12h',
+      mentionColor: null,
     },
     notifications: { notifyKeywords: [], notifySoundEnabled: false, notifySoundVolume: 0.5 },
     layout: {
@@ -171,18 +174,21 @@ export const state: State = {
 export const rows: Row[] = [
   {
     key: '1', timestamp: '1800000000000', channel: 1, sender: 'Player B', tag: 'Overseer',
-    tagColor: '#4A9FE0', color: '#C8A840', peer: null, mention: false, keyword: false, playback: true,
+    tagColor: '#4A9FE0', color: '#C8A840', msgColor: null, peer: null, mention: false, keyword: false, playback: true,
     spans: [{ kind: 'text', value: 'See ' }, { kind: 'link', label: 'example.com/…', url: 'https://example.com/page' },
       { kind: 'break' }, { kind: 'text', value: 'second line' }],
   },
   {
     key: '2', timestamp: '1800000001000', channel: 6, sender: 'Player C', tag: null, tagColor: null,
-    color: null, peer: null, mention: true, keyword: true, playback: false,
-    spans: [{ kind: 'text', value: '@Player_A join us' }],
+    color: null, msgColor: '#FF6644', peer: null, mention: true, keyword: true, playback: false,
+    spans: [
+      { kind: 'text', value: '@Player_A', style: { bold: true, italic: false, underline: false, color: 'mention' } },
+      { kind: 'text', value: ' join us', style: { bold: false, italic: true, underline: true, color: { rgb: '#50C878' } } },
+    ],
   },
   {
     key: '3', timestamp: '1800000002000', channel: 8, sender: 'Player B', tag: null, tagColor: null,
-    color: null, peer: 'Player B', mention: false, keyword: false, playback: false,
+    color: null, msgColor: null, peer: 'Player B', mention: false, keyword: false, playback: false,
     spans: [{ kind: 'text', value: 'Ready?' }],
   },
 ]
