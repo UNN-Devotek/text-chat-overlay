@@ -44,7 +44,8 @@ export async function startGesture(store: Store, event: PointerEvent, edge: Edge
     frame ||= requestAnimationFrame(flush)
   }, options)
   target.addEventListener('pointerup', () => finish('end'), options)
-  target.addEventListener('lostpointercapture', () => finish('cancel'), options)
+  // A removed target loses its capture on the document.
+  document.addEventListener('lostpointercapture', () => finish('cancel'), options)
   addEventListener('blur', () => finish('cancel'), options)
 
   const mode = await send({ kind: 'begin', edge })

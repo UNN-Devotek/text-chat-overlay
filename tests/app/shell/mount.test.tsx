@@ -152,6 +152,20 @@ test('the first key press on a tab after a drag selects it', async () => {
   expect(calls('navigate')).toContainEqual({ kind: 'select', view: { kind: 'channel', id: 3 } })
 })
 
+test('a drag ends when the panel under the pointer closes', async () => {
+  await act(async () => fake.set('window', { panel: 'settings' }))
+  const head = document.querySelector<HTMLElement>('.tco-head')!
+  head.setPointerCapture = () => {}
+  vi.mocked(fake.backend.call).mockResolvedValue('captured')
+  await act(async () => { fireEvent(head, new MouseEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })) })
+  expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }])
+  await act(async () => fake.set('window', { panel: 'none' }))
+  expect(head.isConnected).toBe(false)
+  // The browser reports the lost capture of a removed element on the document.
+  await act(async () => { fireEvent(document, new MouseEvent('lostpointercapture')) })
+  expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }, { kind: 'cancel' }])
+})
+
 test('all channels send to Global and say so', async () => {
   const user = userEvent.setup()
   await act(async () => fake.set('chat', { view: { kind: 'combined' } }))
