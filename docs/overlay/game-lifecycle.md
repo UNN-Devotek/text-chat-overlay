@@ -185,7 +185,7 @@ Quit comes from the tray, the window, a Tauri exit request, a browser process ex
 2. Stop the presence and foreground workers, the bridge, timers and retries. Release shortcuts and input hooks. Close the socket.
 3. Restore owned panel changes and pinning. Unload the KWin script and remove only overlay-owned KWin rules, allowing 5000 ms in total for the KWin part.
 4. Close the account after the socket closed, so that a renewed credential is committed.
-5. Exit with code 0 once settings are saved, shortcuts are released, the account is closed and the desktop is restored. Flush the log first and dispose of the tray last.
+5. Exit with code 0 once settings are saved, shortcuts are released, the account is closed and desktop cleanup ends. Log a failed desktop restoration, flush the log and dispose of the tray last.
 
 After 12000 ms the process exits anyway and logs "closing before every step finished". When Windows ends the session, the overlay finishes any active gesture and saves bounds and settings before the exit event returns.
 
