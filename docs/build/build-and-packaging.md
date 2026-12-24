@@ -79,7 +79,7 @@ The SVG files are the source of every application, installer, tray and package i
 
 Every archive also holds:
 
-- `INSTALL.txt`, the guide of its package. `packaging/guides.mjs` joins it from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. The packages carry the same guide.
+- `INSTALL.txt`, the guide of its package. `packaging/guides.mjs` joins it from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. It uses the product and package names of the build channel. The installer and Linux packages carry the same guide.
 - `Server Bridge/`, a ready folder for a manual installation of the bridge mod. The user drags `Data` from it into the game folder and follows the `INSTALL.txt` beside it for the two list entries, which no archive can supply without replacing the player's own lists.
 - `DEV-BUILD.txt`, only in Dev, with the limits of a test build and its sign-in.
 - `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file).

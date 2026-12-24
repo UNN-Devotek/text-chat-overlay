@@ -1,9 +1,11 @@
-Text Chat Overlay for Windows, portable
+<product> for Windows, portable
 
 INSTALL
-Drag the folder with the Portable EXE to a place where you can write, for
-example your desktop. Run the EXE in it. If the overlay asks for Microsoft
-Edge WebView2, install the Evergreen Runtime from Microsoft.
+Drag the <product> Portable folder to a place where you can write, such as
+your desktop. Open the folder and run the EXE. If the overlay asks for
+Microsoft Edge WebView2, install the Evergreen Runtime from this page
+and then run the EXE again.
+https://developer.microsoft.com/microsoft-edge/webview2/
 
 The folder TCOData beside the EXE holds your settings and your sign-in. Keep
 it beside the EXE and never share it.

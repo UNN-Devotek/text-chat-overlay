@@ -162,7 +162,7 @@ The group holds `Description`, `wmclass=text-chat-overlay`, `wmclassmatch=2`, `w
 
 - Applying and removing take at most 8 s each. Changes are serialized, only the latest wanted state applies, and the file is read back. Startup removes a stale group.
 - Quit cleanup has one 5 s deadline. It removes the rule before it unloads the script, because the script also ends with the window.
-- The Linux ZIP contains the same rule as `text-chat-overlay-keepabove.kwinrule` for KWin before 6.5. The player imports it in System Settings, Window Management, Window Rules. It applies, whether or not the game runs, until the player deletes it there.
+- The AppImage ZIP includes `text-chat-overlay-keepabove.kwinrule` for KWin before 6.5. The Debian package installs it under `/usr/share/<package>/`. The player imports it in System Settings, Window Management, Window Rules. It applies, whether or not the game runs, until the player deletes it there.
 
 #### Hyprland pin
 

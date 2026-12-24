@@ -61,12 +61,14 @@ test('release ZIPs contain only the expected payload and reproducible checksums'
   assert.throws(() => build(v, 'linux'), /\.deb/)
 })
 
-test('a Dev release of one platform names its build and explains the sign-in', t => {
-  const { build, verify } = workspace(t, 'Text Chat Overlay Dev')
-  assert.throws(() => build('0.0.0-dev.1', 'all'), /Unexpected version/)
-  assert.throws(() => build(v + '-dev.3', 'mac'), /Unknown platform/)
-  build(v + '-dev.3', 'windows')
-  const archives = Object.entries(expected('Text Chat Overlay Dev', v + '-dev.3', 'dev'))
-  verify(Object.fromEntries(archives.filter(([name]) => name.includes('Windows'))
-    .map(([name, files]) => [name, [...files, 'DEV-BUILD.txt']])))
-})
+for (const platform of ['windows', 'linux']) {
+  test(`the Dev ${platform} release names its build and includes its guides`, t => {
+    const { build, verify } = workspace(t, 'Text Chat Overlay Dev')
+    assert.throws(() => build('0.0.0-dev.1', 'all'), /Unexpected version/)
+    assert.throws(() => build(v + '-dev.3', 'mac'), /Unknown platform/)
+    build(v + '-dev.3', platform)
+    const archives = Object.entries(expected('Text Chat Overlay Dev', v + '-dev.3', 'dev'))
+    verify(Object.fromEntries(archives.filter(([name]) => name.toLowerCase().includes('-' + platform + '-'))
+      .map(([name, files]) => [name, [...files, 'DEV-BUILD.txt']])))
+  })
+}

@@ -11,6 +11,7 @@ execFileSync(process.execPath, ['packaging/notices.mjs'], { stdio: 'inherit' })
 if (existsSync('.env')) process.loadEnvFile()
 
 const production = process.argv.includes('--prod')
+const channel = production ? 'prod' : 'dev'
 const windows = process.platform === 'win32'
 const config = production ? prod : dev
 const { productName, version, mainBinaryName } = config
@@ -24,14 +25,14 @@ const notices = 'THIRD-PARTY-NOTICES.txt'
 const rule = 'text-chat-overlay-keepabove.kwinrule'
 if (windows) {
   config.bundle.resources = {
-    [`../${writeGuide('windows-setup')}`]: 'INSTALL.txt',
+    [`../${writeGuide('windows-setup', channel)}`]: 'INSTALL.txt',
     [`../packaging/generated/${notices}`]: notices,
   }
 } else {
   const share = `/usr/share/${mainBinaryName}`
   const files = kind => ({
     [`${share}/${rule}`]: `../packaging/linux/${rule}`,
-    [`/usr/share/doc/${mainBinaryName}/INSTALL.txt`]: `../${writeGuide(kind)}`,
+    [`/usr/share/doc/${mainBinaryName}/INSTALL.txt`]: `../${writeGuide(kind, channel)}`,
     [`/usr/share/doc/${mainBinaryName}/${notices}`]: `../packaging/generated/${notices}`,
   })
   config.bundle.linux = {

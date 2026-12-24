@@ -21,16 +21,20 @@ Older versions crash when a world loads. Install one script extender, xScal
 The mod works with and without the in-game Text Chat mod. You need that mod
 once to register your account.
 
-1. Extract the ZIP. Drag the folder Data beside this text into the game
-   folder, where Fallout76.exe is. If asked, merge the folders.
+1. Extract the ZIP. In an overlay ZIP, open the Server Bridge folder. Drag
+   the folder Data beside this text into the game folder, where Fallout76.exe
+   or Project76_GamePass.exe is. If asked, merge the folders.
 2. Add this line once to Data/hudmodloader.ini
 TextChatServerBridge
-3. Open Fallout76Custom.ini in Documents/My Games/Fallout 76. On Linux it is
-   in the same folder of the game's Proton prefix. Under [Archive], find each
-   line that lists HUDModLoader.ba2, for example sResourceArchive2List.
+3. Open Fallout76Custom.ini in Documents/My Games/Fallout 76. In the Xbox app
+   edition open Project76Custom.ini instead. On Linux start in the Steam
+   library where Fallout 76 is installed. Open
+   steamapps/compatdata/1151340/pfx/drive_c/users/steamuser, then look in
+   Documents/My Games/Fallout 76 or My Documents/My Games/Fallout 76.
+   Under [Archive], find each line that lists HUDModLoader.ba2, for example
+   sResourceArchive2List.
    Insert TextChatServerBridge.ba2 directly after HUDModLoader.ba2, with a
    comma. Keep all other entries.
-   In the Xbox app edition the file is Project76Custom.ini.
 4. Start the overlay and enter a world.
 
 Update

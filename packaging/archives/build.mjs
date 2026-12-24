@@ -32,7 +32,7 @@ mkdirSync('archives', { recursive: true })
 for (const [kind, name] of Object.entries(packages(platform, channel))) {
   const payload = {
     [(kind === 'windows-portable' ? portable : '') + name]: join('artifacts', name),
-    'INSTALL.txt': writeGuide(kind),
+    'INSTALL.txt': writeGuide(kind, channel),
     ...extras[kind],
     ...common,
   }

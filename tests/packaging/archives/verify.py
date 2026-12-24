@@ -24,5 +24,15 @@ for name, files in expected.items():
         guide = archive.read("INSTALL.txt")
         assert all(word in guide for word in (b"INSTALL\n", b"REMOVE\n", b"HUDModLoader 72"))
         assert (b"kdotool" in guide) == ("Linux" in name)
+        dev = "-dev." in name
+        product = b"Text Chat Overlay Dev" if dev else b"Text Chat Overlay"
+        assert guide.startswith(product + b" for ")
+        if name.endswith("Linux-deb"):
+            package_id = b"text-chat-overlay-dev" if dev else b"text-chat-overlay"
+            assert f'sudo apt install "./{package}"\n'.encode() in guide
+            assert b"sudo apt remove " + package_id + b"\n" in guide
+            assert b"/usr/share/" + package_id + b"/" in guide
+        if name.endswith("Linux-AppImage"):
+            assert f'"./{package}" --appimage-extract-and-run\n'.encode() in guide
         sums = [f"{hashlib.sha256(archive.read(file)).hexdigest()}  {file}\n" for file in sorted(files)]
         assert archive.read("SHA256SUMS.txt") == "".join(sums).encode()

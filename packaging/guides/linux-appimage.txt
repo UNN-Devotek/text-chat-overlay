@@ -1,14 +1,17 @@
-Text Chat Overlay for Linux, AppImage
+<product> for Linux, AppImage
 
 INSTALL
 Move the AppImage to a permanent folder. Allow execution in its properties
-under Permissions, then open it. Without FUSE, run it in a terminal with
---appimage-extract-and-run after the file name. On Steam Deck use Desktop
-Mode.
+under Permissions, then open it. If it fails because FUSE is unavailable,
+open a terminal in the folder that holds the AppImage and run
+"./<product>-<version>.AppImage" --appimage-extract-and-run
+On Steam Deck use Desktop Mode.
 
 UPDATE
 Quit the overlay from the tray and replace the file.
 
 REMOVE
-Turn off Start at login in the tray, quit and delete the file. If install.sh
-installed the overlay, run uninstall.sh instead.
+Turn off Start at login in the tray and quit. If you moved the AppImage into
+place yourself, delete it. If you installed it with install.sh, download
+uninstall.sh from the GitHub release and run sh uninstall.sh in the folder
+where you saved it.

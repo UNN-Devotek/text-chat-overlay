@@ -1,13 +1,15 @@
-Text Chat Overlay for Debian and Ubuntu
+<product> for Debian and Ubuntu
 
 INSTALL
-Open a terminal in this folder and run
-sudo apt install ./*.deb
-Then start Text Chat Overlay from the applications menu.
+Open the .deb with your software installer if available. Otherwise use
+Open in Terminal from the extracted folder and run
+sudo apt install "./<product>-<version>.deb"
+Then start <product> from the applications menu.
 
 UPDATE
 Do the same with the newer package.
 
 REMOVE
-Turn off Start at login in the tray, quit and run
-sudo apt remove text-chat-overlay
+Turn off Start at login in the tray and quit. Remove <package> in your
+software installer or run
+sudo apt remove <package>
