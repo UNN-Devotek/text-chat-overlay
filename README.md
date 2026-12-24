@@ -8,15 +8,18 @@ Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda S
 
 ## Installation
 
-No release exists yet. The packages and commands below work once the first release is public.
-Extract ZIP files first. Choose one format.
+Only [test builds](https://github.com/UNN-Devotek/text-chat-overlay/releases) exist so far. They are named Text Chat Overlay Dev,
+use the Dev chat service and need the sign-in that `DEV-BUILD.txt` in the ZIP describes.
+The commands below work once the first release is public.
+
+Choose one format, extract its ZIP and follow `INSTALL.txt` in it.
 
 | System and format | Installation |
 | --- | --- |
 | Windows x64 setup | Run the setup EXE. Let it download WebView2 Evergreen if needed. |
-| Windows x64 portable | Install WebView2 Evergreen. Run the EXE from a writable folder. Keep `TCOData` beside it when you move or update the app. |
+| Windows x64 portable | Install WebView2 Evergreen. Drag the folder with the EXE to a place where you can write. Keep `TCOData` beside the EXE when you move or update the app. |
 | Linux x64 AppImage | Make the file executable and open it. Without FUSE, run it with `--appimage-extract-and-run`. |
-| Linux x64 Debian package | Run `sudo apt install "./Text Chat Overlay-1.0.0.deb"` in the package folder, with your actual filename. |
+| Linux x64 Debian package | Run `sudo apt install ./*.deb` in the extracted folder. |
 
 Linux needs glibc 2.35 or newer and WebKitGTK 4.1. Ubuntu 22.04 and Debian 12 are the targets.
 See [Linux desktops](docs/overlay/window-and-rendering.md#linux-desktops) for session requirements.
@@ -58,7 +61,7 @@ First install HUDModLoader 72 or later and a script extender: xScal 0.2.17 or la
 or ZFE with `zfe-storage-v1`. Close the game and select **Install server bridge mod** in the setup
 or under **Settings**, **Identity**. The overlay adds one file to the `Data` folder of the game, one entry to
 `hudmodloader.ini` and one entry to the archive list of the game's custom INI file. **Remove** undoes this.
-The [bridge guide](bridge-mod/INSTALL.txt) gives the same steps by hand.
+The folder `Server Bridge` of each ZIP holds the file and the [steps by hand](bridge-mod/INSTALL.txt).
 
 ## Building from source
 

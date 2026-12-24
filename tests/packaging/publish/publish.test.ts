@@ -8,7 +8,7 @@ import { config } from '../../../packaging/publish/config.ts'
 import { check, publish } from '../../../packaging/publish/check.ts'
 import { announce, post } from '../../../packaging/publish/discord.ts'
 import { message } from '../../../packaging/publish/message.ts'
-import { plan, platforms } from '../../../packaging/publish/nexus.ts'
+import { packages, plan } from '../../../packaging/publish/nexus.ts'
 
 const env = {
   RELEASE_VERSION: '1.0.0', GITHUB_REPOSITORY: 'owner/repo', GITHUB_TOKEN: 'fixture-github',
@@ -59,7 +59,7 @@ test('Nexus matches descriptions by game-scoped file ID when v3 omits them', asy
       res.end(JSON.stringify({ data: { versions: [{ ...current, game_scoped_id: '71', description: undefined }] } }))
     }
   })
-  assert.equal((await plan(settings, base))['linux-deb'].description, 'legacy')
+  assert.equal((await plan(settings, packages, base))['linux-deb'].description, 'legacy')
 })
 
 const current = { category: 'main', version: '0.9.0', position: '2', description: ' current ' }
@@ -68,20 +68,31 @@ test('Nexus prefers current descriptions, skips existing versions and blocks Old
   const versions = [current, { ...current, position: '3', category: 'archived', description: 'older' }]
   const base = await serve(t, (req, res) => {
     assert.equal(req.headers.apikey, settings.apiKey)
-    const group = req.url?.includes('/21/') ? [{ ...current, version: settings.version }] : versions
+    const group = req.url?.includes('/21/') ? [{ ...current, version: settings.version, description: null }] : versions
     res.end(JSON.stringify({ data: { versions: group } }))
   })
-  assert.deepEqual(await plan(settings, base), { 'linux-deb': { file_id: '22', description: ' current ' } })
+  assert.deepEqual(await plan(settings, packages, base), { 'linux-deb': { file_id: '22', description: ' current ' } })
   versions.push({ ...current, position: '4', description: 'x'.repeat(256) })
-  await assert.rejects(plan(settings, base), /oversized/)
+  await assert.rejects(plan(settings, packages, base), /oversized/)
   versions.push({ ...current, category: 'old_version' })
-  await assert.rejects(plan(settings, base), /Old files/)
+  await assert.rejects(plan(settings, packages, base), /Old files/)
 })
 
-async function fixture(t: TestContext) {
+test('Nexus validates all selected groups before making requests', async t => {
+  let requests = 0
+  const base = await serve(t, (_, res) => { requests++; res.writeHead(500).end() })
+  const windows = packages.filter(kind => kind.startsWith('windows'))
+  await assert.rejects(plan({ ...settings, skip: false }, windows, base),
+    /NEXUS_MOD_FILE_ID_WINDOWS, NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE/)
+  const duplicate = { ...settings, groups: { ...settings.groups, 'linux-deb': '21' } }
+  await assert.rejects(plan(duplicate, packages, base), /distinct file group/)
+  assert.equal(requests, 0)
+})
+
+async function fixture(t: TestContext, released: readonly string[] = packages) {
   const version = settings.version
-  const kinds = [...platforms, ...platforms.map(p => 'nexus-' + p), 'website-windows-setup',
-    'website-windows-portable', 'website-linux', 'bridge-mod', 'install-ps1', 'install-sh', 'uninstall-sh']
+  const kinds = [...released, ...released.map(kind => 'zip-' + kind),
+    'bridge-mod', 'install-ps1', 'install-sh', 'uninstall-sh']
   const files = kinds.map(kind => ({
     kind, name: kind, size: kind.length, sha256: createHash('sha256').update(kind).digest('hex'),
     url: 'https://github.com/owner/repo/releases/download/v1.0.0/' + kind,
@@ -89,16 +100,19 @@ async function fixture(t: TestContext) {
   const content: Record<string, string> = Object.fromEntries(kinds.map(k => [k, k]))
   content['index.json'] = JSON.stringify({ version, files })
   content['SHA256SUMS.txt'] = files.map(f => f.sha256 + '  ' + f.name).join('\n')
-  for (const gate of ['signing', 'launch', 'scan']) {
+  const signed = released.filter(kind => kind.startsWith('windows'))
+  for (const gate of signed.length ? ['signing', 'launch', 'scan'] : ['launch']) {
+    const required = gate === 'launch' ? released : signed
     content['receipt-' + gate + '.json'] = JSON.stringify({
-      version, files: files.slice(0, gate === 'launch' ? 4 : 2).map(f => ({ ...f, result: 'passed' })),
+      version, files: files.filter(f => required.includes(f.kind)).map(f => ({ ...f, result: 'passed' })),
     })
   }
   const assets = Object.entries(content).map(([name, bytes], id) => ({
     id, name, size: bytes.length, browser_download_url: 'untagged',
   }))
-  const release = { id: 1, assets, draft: true, prerelease: false, tag_name: 'v1.0.0', body: 'fix(chat): clear history' }
-  const state = { writes: 0, duplicate: false, patch: 'success' }
+  const release = { id: 1, assets, draft: true, prerelease: false, tag_name: 'v1.0.0',
+    target_commitish: 'a'.repeat(40), body: 'fix(chat): clear history' }
+  const state = { writes: 0, duplicate: false, patch: 'success', latest: '', tag: '', annotated: false }
   const base = await serve(t, (req, res) => {
     const path = req.url || ''
     if (req.method === 'PATCH') {
@@ -107,7 +121,8 @@ async function fixture(t: TestContext) {
       release.draft = false
       files.forEach((file, i) => { assets[i].browser_download_url = file.url })
       if (state.patch === 'lost') return void req.socket.destroy()
-      res.end(JSON.stringify(release))
+      req.on('data', body => { state.latest = JSON.parse(body).make_latest })
+      req.on('end', () => res.end(JSON.stringify(release)))
       return
     }
     if (req.method === 'POST') return void res.end('{"id":"42"}')
@@ -116,6 +131,12 @@ async function fixture(t: TestContext) {
       const asset = assets.find(a => a.id === Number(path.split('/').pop()))
       assert(asset)
       res.end(content[asset.name])
+    } else if (path.endsWith('/git/ref/tags/v1.0.0')) {
+      if (state.tag) res.end(JSON.stringify({ object: state.annotated ? { type: 'tag', sha: 'c'.repeat(40) }
+        : { type: 'commit', sha: state.tag } }))
+      else res.writeHead(404).end()
+    } else if (path.endsWith('/commits/tags/v1.0.0')) {
+      res.end(JSON.stringify({ sha: state.tag }))
     } else if (path.endsWith('/releases/1')) res.end(JSON.stringify(release))
     else if (state.duplicate && path.endsWith('page=1')) {
       res.end(JSON.stringify([release, ...Array(99).fill({ tag_name: 'other' })]))
@@ -153,10 +174,38 @@ test('dry run verifies every byte and receipt, publication skips a public releas
   assert.equal(await publish(live, snapshot, base), true)
   assert.equal(await publish(live, snapshot, base), false)
   assert.equal(state.writes, 1)
+  assert.equal(state.latest, 'true')
 })
 
+test('an existing Prod tag must point to the draft commit', async t => {
+  const { base, release, state } = await fixture(t)
+  state.tag = release.target_commitish
+  const snapshot = await check(settings, base)
+  state.annotated = true
+  assert.equal(await check(settings, base), snapshot)
+  state.tag = 'b'.repeat(40)
+  await assert.rejects(check(settings, base), /tag points to a different commit/)
+  await assert.rejects(publish(live, snapshot, base), /tag points to a different commit/)
+  assert.equal(state.writes, 0)
+})
+
+for (const platform of ['windows', 'linux']) {
+  test('a release of ' + platform + ' alone passes and does not become the latest', async t => {
+    const released = packages.filter(kind => kind.startsWith(platform))
+    const { base, state, log } = await fixture(t, released)
+    const nexus = config('check', platform === 'windows' ? {
+      ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_LINUX: '', NEXUS_MOD_FILE_ID_LINUX_DEB: '',
+      NEXUS_MOD_FILE_ID_WINDOWS: '19', NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: '20',
+    } : { ...env, NEXUS_SKIP_WINDOWS: 'false' })
+    const snapshot = await check(nexus, base)
+    assert.deepEqual(log.mock.calls[1].arguments, ['Nexus uploads:', released.join(', ')])
+    assert.equal(await publish(live, snapshot, base), true)
+    assert.equal(state.latest, 'false')
+  })
+}
+
 test('Discord cuts at a full line, restricts mentions and retries only known failures', async t => {
-  const links = Object.fromEntries(platforms.map(k => [k, 'https://example.org/' + k]))
+  const links = Object.fromEntries(packages.map(k => ['zip-' + k, 'https://example.org/' + k]))
   const payload = message(settings, '@everyone\n' + 'x'.repeat(3991), 'release', links)
   assert.equal(payload.embeds[0].description, '@everyone')
   assert.deepEqual(payload.allowed_mentions, { parse: [], roles: [] })
@@ -164,7 +213,7 @@ test('Discord cuts at a full line, restricts mentions and retries only known fai
   const silent = message({ ...settings, role, silent: true }, 'notes', 'release', links)
   assert.equal(silent.flags, 4096)
   assert.deepEqual(silent.allowed_mentions, { parse: [], roles: [role] })
-  assert.throws(() => message(settings, 'notes', 'release', { ...links, 'linux-deb': 'x'.repeat(1024) }))
+  assert.throws(() => message(settings, 'notes', 'release', { ...links, 'zip-linux-deb': 'x'.repeat(1024) }))
   let attempts = 0
   const base = await serve(t, (req, res) => {
     assert.equal(req.url, '/?wait=true')
@@ -187,6 +236,10 @@ const invalid: [string, (f: Fixture) => void, RegExp][] = [
   ['unusable notes', f => { f.release.body = 'x'.repeat(4001) }, /No complete release note/],
   ['unexpected asset', f => { f.assets.push({ ...f.assets[0], id: 50, name: 'extra' }) }, /Unexpected release assets/],
   ['missing sums', f => { f.assets.splice(f.assets.findIndex(a => a.name === 'SHA256SUMS.txt'), 1) }, /Missing release asset/],
+  ['half a platform', f => {
+    f.files.splice(f.files.findIndex(file => file.kind === 'linux-deb'), 1)
+    f.replace('index.json', JSON.stringify({ version: settings.version, files: f.files }))
+  }, /Invalid release index/],
   ['wrong index URL', f => {
     f.files[0].url += 'wrong'
     f.replace('index.json', JSON.stringify({ version: settings.version, files: f.files }))
@@ -247,7 +300,7 @@ for (const category of ['archived', 'main']) {
   test('Nexus re-upload decision for ' + category, async t => {
     const versions = [{ ...current, version: settings.version, category }]
     const base = await serve(t, (_, res) => res.end(JSON.stringify({ data: { versions } })))
-    assert.equal(Object.keys(await plan(settings, base)).length, category === 'archived' ? 2 : 0)
+    assert.equal(Object.keys(await plan(settings, packages, base)).length, category === 'archived' ? 2 : 0)
   })
 }
 

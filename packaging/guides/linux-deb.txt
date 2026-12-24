@@ -1,0 +1,15 @@
+<product> for Debian and Ubuntu
+
+INSTALL
+Open the .deb with your software installer if available. Otherwise use
+Open in Terminal from the extracted folder and run
+sudo apt install "./<product>-<version>.deb"
+Then start <product> from the applications menu.
+
+UPDATE
+Do the same with the newer package.
+
+REMOVE
+Turn off Start at login in the tray and quit. Remove <package> in your
+software installer or run
+sudo apt remove <package>

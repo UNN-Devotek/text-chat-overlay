@@ -4,26 +4,35 @@ import sys
 from pathlib import Path, PureWindowsPath
 from zipfile import ZipFile
 
-spec = json.load(sys.stdin)
-assert sorted(Path("out").iterdir()) == sorted(Path("out", name + ".zip") for name in spec["expected"])
-for name, files in spec["expected"].items():
-    prefix = name + "/" if name == spec["portable"] else ""
-    files.extend([spec["notices"], "Optional Server Bridge/" + spec["bridge"]])
-    with ZipFile(Path("out", name + ".zip")) as archive:
-        assert sorted(archive.namelist()) == sorted(prefix + f for f in files + ["SHA256SUMS.txt"])
+COMMON = ["INSTALL.txt", "Server Bridge/Data/TextChatServerBridge.ba2", "Server Bridge/INSTALL.txt",
+          "THIRD-PARTY-NOTICES.txt"]
+
+expected = json.load(sys.stdin)
+assert sorted(Path("archives").iterdir()) == sorted(Path("archives", name + ".zip") for name in expected)
+for name, files in expected.items():
+    files.extend(COMMON)
+    with ZipFile(Path("archives", name + ".zip")) as archive:
+        assert sorted(archive.namelist()) == sorted(files + ["SHA256SUMS.txt"])
         for entry in archive.infolist():
             path = PureWindowsPath(entry.filename)
             assert not path.anchor and ".." not in path.parts
             assert entry.external_attr == 0x20
             assert not entry.extra and entry.date_time == (1980, 1, 1, 0, 0, 0)
-        sums = []
-        for file in sorted(files):
-            data = archive.read(prefix + file)
-            if file == "README.txt":
-                assert spec["v"].encode() in data and b"INSTALL-WINDOWS-PORTABLE.txt" in data
-            elif file == "Optional Server Bridge/" + spec["bridge"]:
-                assert data == Path("raw", spec["bridge"]).read_bytes()
-            elif not file.startswith("TCOData/"):
-                assert data == Path(file).name.encode()
-            sums.append(f"{hashlib.sha256(data).hexdigest()}  {file}\n")
-        assert archive.read(prefix + "SHA256SUMS.txt") == "".join(sums).encode()
+        package = PureWindowsPath(files[0]).name
+        assert archive.read(files[0]) == package.encode()
+        assert archive.read("Server Bridge/Data/TextChatServerBridge.ba2")[:4] == b"BTDX"
+        guide = archive.read("INSTALL.txt")
+        assert all(word in guide for word in (b"INSTALL\n", b"REMOVE\n", b"HUDModLoader 72"))
+        assert (b"kdotool" in guide) == ("Linux" in name)
+        dev = "-dev." in name
+        product = b"Text Chat Overlay Dev" if dev else b"Text Chat Overlay"
+        assert guide.startswith(product + b" for ")
+        if name.endswith("Linux-deb"):
+            package_id = b"text-chat-overlay-dev" if dev else b"text-chat-overlay"
+            assert f'sudo apt install "./{package}"\n'.encode() in guide
+            assert b"sudo apt remove " + package_id + b"\n" in guide
+            assert b"/usr/share/" + package_id + b"/" in guide
+        if name.endswith("Linux-AppImage"):
+            assert f'"./{package}" --appimage-extract-and-run\n'.encode() in guide
+        sums = [f"{hashlib.sha256(archive.read(file)).hexdigest()}  {file}\n" for file in sorted(files)]
+        assert archive.read("SHA256SUMS.txt") == "".join(sums).encode()

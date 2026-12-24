@@ -20,7 +20,7 @@ if [ ! -L "$dir" ] && [ -f "$dir/.tco-version" ] && [ ! -L "$dir/.tco-version" ]
     done
     login="$config/autostart/Text Chat Overlay.desktop"
     if [ -f "$login" ] && grep -Fxq "Exec=\"$app\"" "$login"; then rm "$login"; fi
-    rm -f "$app" "$dir/INSTALL-LINUX.txt" "$dir/text-chat-overlay-keepabove.kwinrule" \
+    rm -f "$app" "$dir/INSTALL.txt" "$dir/text-chat-overlay-keepabove.kwinrule" \
         "$dir/text-chat-overlay.desktop" "$dir/text-chat-overlay.png" "$dir/.tco-version"
     rmdir "$dir" 2>/dev/null || :
 fi

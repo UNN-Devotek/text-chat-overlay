@@ -1,4 +1,4 @@
-name: Publish
+name: Prod release 2 - publish
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +20,7 @@ on:
         type: boolean
 
 concurrency:
-  group: publish
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -105,8 +105,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
-          filename: verified/nexus-windows-setup.zip
-          display_name: Text Chat Overlay Setup ${{ inputs.version }} (Windows)-Nexus
+          filename: verified/zip-windows-setup.zip
+          display_name: TextChatOverlay-${{ inputs.version }}-Windows-Setup
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].description }}
@@ -117,8 +117,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
-          filename: verified/nexus-windows-portable.zip
-          display_name: Text Chat Overlay Portable ${{ inputs.version }} (Windows)-Nexus
+          filename: verified/zip-windows-portable.zip
+          display_name: TextChatOverlay-${{ inputs.version }}-Windows-Portable
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].description }}
@@ -129,8 +129,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
-          filename: verified/nexus-linux-appimage.zip
-          display_name: Text Chat Overlay ${{ inputs.version }} (Linux AppImage)-Nexus
+          filename: verified/zip-linux-appimage.zip
+          display_name: TextChatOverlay-${{ inputs.version }}-Linux-AppImage
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].description }}
@@ -141,8 +141,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
-          filename: verified/nexus-linux-deb.zip
-          display_name: Text Chat Overlay ${{ inputs.version }} (Linux .deb)-Nexus
+          filename: verified/zip-linux-deb.zip
+          display_name: TextChatOverlay-${{ inputs.version }}-Linux-deb
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].description }}

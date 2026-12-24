@@ -3,7 +3,8 @@ import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { inspect } from '../../../packaging/release/inspect.mjs'
-import { index, receipt, verifyAsset } from '../../../packaging/release/metadata.mjs'
+import { packages } from '../../../packaging/release/files.mjs'
+import { index, receipt, receipts, verifyAsset } from '../../../packaging/release/metadata.mjs'
 import { passed, request } from '../../../packaging/release/scan.mjs'
 
 const sha256 = 'a'.repeat(64)
@@ -18,6 +19,15 @@ test('index preserves GitHub names, fixed key order and one record per line', ()
   assert.throws(() => receipt({ a: file }, { a: 'A' }, { a: 'wrong' }))
   assert.deepEqual(JSON.parse(receipt({ a: file }, { a: 'A' }, { a: sha256 })),
     { version, files: [{ kind: 'a', sha256, result: 'passed' }] })
+})
+
+test('a release of one platform needs only the receipts of its packages', () => {
+  const records = names => Object.fromEntries(Object.keys(names).map(kind => [kind, { sha256 }]))
+  const hashes = names => Object.fromEntries(Object.keys(names).map(kind => [kind, sha256]))
+  const [windows, linux] = [packages('windows'), packages('linux')]
+  const launched = { signing: {}, launch: hashes(linux), scan: {} }
+  assert.deepEqual(Object.keys(receipts('linux', records(linux), launched)), ['receipt-launch.json'])
+  assert.throws(() => receipts('windows', records(windows), { ...launched, launch: hashes(windows) }), /evidence/)
 })
 
 test('scan requires completed results for the exact file', () => {

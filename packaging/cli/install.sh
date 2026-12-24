@@ -135,7 +135,7 @@ for link in "$icon/text-chat-overlay.png" "$data/applications/text-chat-overlay.
         ln -s "$dir/${link##*/}" "$link"
     fi
 done
-cp "$share/doc/text-chat-overlay/INSTALL-LINUX.txt" "$dir/"
+cp "$share/doc/text-chat-overlay/INSTALL.txt" "$dir/"
 cp "$share/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/"
 cp "$share/icons/hicolor/256x256/apps/text-chat-overlay.png" "$dir/"
 cat > "$stage/text-chat-overlay.desktop" <<DESKTOP

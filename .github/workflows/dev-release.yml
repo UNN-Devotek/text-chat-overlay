@@ -1,0 +1,80 @@
+name: Dev release
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platforms in this release
+        type: choice
+        options: [all, windows, linux]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: ci
+        name: Find the successful CI run of this commit
+        run: |
+          run=$(gh run list --workflow ci.yml --branch dev --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run" ]; then echo '::error::CI has not passed for this commit of dev.'; exit 1; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: bridge-mod
+          run-id: ${{ steps.ci.outputs.run }}
+          github-token: ${{ github.token }}
+          path: artifacts
+      - if: inputs.platform != 'linux'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: dev-Windows-x64
+          run-id: ${{ steps.ci.outputs.run }}
+          github-token: ${{ github.token }}
+          path: artifacts
+      - if: inputs.platform != 'windows'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: dev-Linux-x64
+          run-id: ${{ steps.ci.outputs.run }}
+          github-token: ${{ github.token }}
+          path: artifacts
+      - run: |
+          npm ci --ignore-scripts
+          node packaging/notices.mjs
+      - name: Build the archives and publish them
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          prefix="v$version-dev."
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$prefix" --jq '.[].ref | ltrimstr("refs/tags/")')
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          last=$(jq -Rn --arg prefix "$prefix" '[inputs | select(startswith($prefix)) |
+            ltrimstr($prefix) | select(test("^[1-9][0-9]*$")) | tonumber] | max // 0' <<< "$tags"$'\n'"$releases")
+          build=$((last + 1))
+          node packaging/archives/build.mjs "$version-dev.$build" "$PLATFORM"
+          (cd archives && sha256sum -- *.zip > SHA256SUMS.txt)
+          gh release create "$prefix$build" archives/* --target "$GITHUB_SHA" --prerelease \
+            --title "Text Chat Overlay Dev $version, build $build" --notes-file packaging/release/dev-notes.md --generate-notes

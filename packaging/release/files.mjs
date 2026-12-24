@@ -2,33 +2,41 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import process from 'node:process'
-import config from '../../src-tauri/tauri.prod.conf.json' with { type: 'json' }
+import dev from '../../src-tauri/tauri.conf.json' with { type: 'json' }
+import prod from '../../src-tauri/tauri.prod.conf.json' with { type: 'json' }
 
-export const { version, productName: product } = config
+export const { version } = prod
 assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
-assert.equal(product, 'Text Chat Overlay')
-const setup = `${product} Setup ${version}`
-const portable = `${product} Portable ${version}`
-const image = `${product}-${version}.AppImage`
-const mod = readFileSync(new globalThis.URL('../../bridge-mod/package.py', import.meta.url), 'utf8')
-export const bridge = `TextChatServerBridge-${mod.match(/^VERSION = "([\d.]+)"$/m)[1]}.zip`
+assert.equal(dev.version, version)
 
-export const windows = {
-  'windows-setup': setup + '.exe',
-  'windows-portable': portable + '.exe',
+export const products = { prod: prod.productName, dev: dev.productName }
+
+/** The file names in `artifacts/`. `platform` is all, windows or linux. */
+export function packages(platform, channel = 'prod') {
+  assert(['all', 'windows', 'linux'].includes(platform), `Unknown platform: ${platform}`)
+  const product = products[channel]
+  return {
+    ...(platform !== 'linux' && {
+      'windows-setup': `${product} Setup ${version}.exe`,
+      'windows-portable': `${product} Portable ${version}.exe`,
+    }),
+    ...(platform !== 'windows' && {
+      'linux-appimage': `${product}-${version}.AppImage`,
+      'linux-deb': `${product}-${version}.deb`,
+    }),
+  }
 }
-export const linux = {
-  'linux-appimage': image,
-  'linux-deb': `${product}-${version}.deb`,
+
+const suffixes = {
+  'windows-setup': 'Windows-Setup',
+  'windows-portable': 'Windows-Portable',
+  'linux-appimage': 'Linux-AppImage',
+  'linux-deb': 'Linux-deb',
 }
-export const archives = {
-  'website-windows-setup': setup + ' (Windows).zip',
-  'website-windows-portable': portable + '.zip',
-  'website-linux': image + ' (Linux).zip',
-  'nexus-windows-setup': setup + ' (Windows)-Nexus.zip',
-  'nexus-windows-portable': portable + ' (Windows)-Nexus.zip',
-  'nexus-linux-appimage': `${product} ${version} (Linux AppImage)-Nexus.zip`,
-  'nexus-linux-deb': `${product} ${version} (Linux .deb)-Nexus.zip`,
+
+/** GitHub renames an asset with a space, so the name has none. */
+export function archive(kind, build = version) {
+  return `TextChatOverlay-${build}-${suffixes[kind]}.zip`
 }
 
 export function measure(path) {
@@ -43,6 +51,5 @@ export function hashes(names) {
 }
 
 if (import.meta.main) {
-  const files = process.platform === 'win32' ? windows : linux
-  process.stdout.write(JSON.stringify(hashes(files)))
+  process.stdout.write(JSON.stringify(hashes(packages(process.platform === 'win32' ? 'windows' : 'linux'))))
 }

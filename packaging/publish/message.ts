@@ -1,9 +1,13 @@
 import { PublishError, type Settings } from './config.ts'
-import { platforms } from './nexus.ts'
+import { packages } from './nexus.ts'
 
 export function message(settings: Settings, notes: string, url: string, links: Record<string, string>) {
-  const labels = ['Windows setup', 'Windows portable', 'AppImage', 'Debian package']
-  const downloads = platforms.map((kind, i) => '[' + labels[i] + '](' + links[kind] + ')').join('\n')
+  const labels = {
+    'windows-setup': 'Windows setup', 'windows-portable': 'Windows portable',
+    'linux-appimage': 'AppImage', 'linux-deb': 'Debian package',
+  }
+  const downloads = packages.filter(kind => links['zip-' + kind])
+    .map(kind => '[' + labels[kind] + '](' + links['zip-' + kind] + ')').join('\n')
   if (downloads.length > 1024) throw new PublishError('Download field exceeds 1024 characters')
   const text = notes.trim().replaceAll('\r\n', '\n')
   const description = text.length <= 4000 ? text : text.slice(0, Math.max(0, text.lastIndexOf('\n', 4000)))

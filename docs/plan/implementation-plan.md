@@ -89,7 +89,7 @@ Risk: Party and nearby lists depend on HUD data that a game update can change. I
 
 Built, including the publishing workflow. A Linux portable AppImage with adjacent data is not offered. Trials T6-06 and T6-12 are open.
 
-- Setup, portable, AppImage, `.deb`, every website and Nexus archive and all three command-line scripts install, start within 15 seconds, upgrade and uninstall.
+- Setup, portable, AppImage, `.deb`, every release archive and all three command-line scripts install, start within 15 seconds, upgrade and uninstall.
 - Missing FUSE works as specified. The Linux package check does not run on Debian 12 or without FUSE.
 - CI installs, starts, upgrades and removes the `.deb` on Ubuntu 22.04.
 - Prod, Dev, portable and the existing Electron overlay run side by side without sharing data.
