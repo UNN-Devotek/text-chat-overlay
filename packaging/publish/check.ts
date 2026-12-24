@@ -12,13 +12,14 @@ type Release = {
 type Entry = { kind: string, name: string, size: number, sha256: string, url: string }
 type Index = { version: string, files: Entry[] }
 
-const windows = packages.slice(0, 2)
-const linux = packages.slice(2)
+const windows = packages.filter(kind => kind.startsWith('windows-'))
+const linux = packages.filter(kind => kind.startsWith('linux-'))
 const extras = ['bridge-mod', 'install-ps1', 'install-sh', 'uninstall-sh']
 const hash = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 export async function releaseData(settings: Settings, base = 'https://api.github.com') {
-  const root = base + '/repos/' + settings.repository + '/releases'
+  const repository = base + '/repos/' + settings.repository
+  const root = repository + '/releases'
   const headers = { Authorization: 'Bearer ' + settings.token }
   async function findRelease() {
     const matches: Release[] = []
@@ -36,10 +37,20 @@ export async function releaseData(settings: Settings, base = 'https://api.github
   const release = await findRelease()
   if (release.prerelease || !release.body?.trim()) throw new PublishError('Prerelease or empty release notes')
   if (release.draft) {
-    const tag = await request(base + '/repos/' + settings.repository + '/commits/tags/' + release.tag_name, { headers })
-    if (!tag.ok && tag.status !== 404) throw new PublishError('Cannot resolve the release tag')
-    if (tag.ok && (await tag.json()).sha !== release.target_commitish) {
-      throw new PublishError('Release tag points to a different commit than the draft')
+    const ref = 'tags/' + release.tag_name
+    const tag = await request(repository + '/git/ref/' + ref, { headers })
+    if (!tag.ok && tag.status !== 404) throw new PublishError('Cannot read the release tag')
+    if (tag.ok) {
+      const { object }: { object: { type: string, sha: string } } = await tag.json()
+      let sha = object.type === 'commit' ? object.sha : undefined
+      if (object.type === 'tag') {
+        const commit = await request(repository + '/commits/' + ref, { headers })
+        if (!commit.ok) throw new PublishError('Cannot resolve the release tag to a commit')
+        sha = (await commit.json()).sha
+      }
+      if (!sha || sha !== release.target_commitish) {
+        throw new PublishError('Release tag points to a different commit than the draft')
+      }
     }
   }
   const assets = new Map(release.assets.map(a => [a.name, a]))

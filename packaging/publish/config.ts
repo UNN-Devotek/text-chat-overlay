@@ -2,6 +2,13 @@ import { appendFileSync } from 'node:fs'
 
 type Job = 'check' | 'nexus' | 'github' | 'discord'
 
+export const groupVariables = {
+  'windows-setup': 'NEXUS_MOD_FILE_ID_WINDOWS',
+  'windows-portable': 'NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE',
+  'linux-appimage': 'NEXUS_MOD_FILE_ID_LINUX',
+  'linux-deb': 'NEXUS_MOD_FILE_ID_LINUX_DEB',
+} as const
+
 export class PublishError extends Error {}
 
 export function config(job: Job, env = process.env) {
@@ -18,12 +25,8 @@ export function config(job: Job, env = process.env) {
     read(name, /^(true|false)$/, true, fallback) === 'true'
   const skip = flag('NEXUS_SKIP_WINDOWS')
   const id = /^[1-9]\d*$/
-  const groups = {
-    'windows-setup': read('NEXUS_MOD_FILE_ID_WINDOWS', id, nexus && !skip),
-    'windows-portable': read('NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE', id, nexus && !skip),
-    'linux-appimage': read('NEXUS_MOD_FILE_ID_LINUX', id, nexus),
-    'linux-deb': read('NEXUS_MOD_FILE_ID_LINUX_DEB', id, nexus),
-  }
+  const groups = Object.fromEntries(Object.entries(groupVariables).map(([kind, name]) =>
+    [kind, read(name, id, false)])) as Record<keyof typeof groupVariables, string>
   const key = /^[!-~]+$/
   const settings = {
     groups, skip,

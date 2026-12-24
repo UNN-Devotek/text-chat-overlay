@@ -49,7 +49,7 @@ Start `publish.yml` from `main` with the release version. It publishes the platf
 
 ## Environment variables
 
-Scripts read only the process environment. IDs, addresses and credentials have no defaults. An empty value is unset. Each job reports all its missing and invalid names together, before its first request. Tests use local fixtures and never contact Nexus Mods or Discord.
+Scripts read only the process environment. IDs, addresses and credentials have no defaults. An empty value is unset. Each job validates the environment before its first request. The Nexus plan checks the group IDs for the selected uploads before reading any Nexus group. Tests use local fixtures and never contact Nexus Mods or Discord.
 
 ### Credentials
 
@@ -70,10 +70,10 @@ Repository variables. The Prod build also reads the first two to compile the add
 | --- | --- | --- |
 | `NEXUS_GAME_DOMAIN` | Yes | `fallout76` |
 | `NEXUS_MOD_ID` | Yes | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
-| `NEXUS_MOD_FILE_ID_WINDOWS` | Unless Windows is skipped | File group of the setup archive |
-| `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Unless Windows is skipped | File group of the portable archive |
-| `NEXUS_MOD_FILE_ID_LINUX` | Yes | File group of the AppImage archive |
-| `NEXUS_MOD_FILE_ID_LINUX_DEB` | Yes | File group of the Debian archive |
+| `NEXUS_MOD_FILE_ID_WINDOWS` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the setup archive |
+| `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the portable archive |
+| `NEXUS_MOD_FILE_ID_LINUX` | Linux in draft | File group of the AppImage archive |
+| `NEXUS_MOD_FILE_ID_LINUX_DEB` | Linux in draft | File group of the Debian archive |
 | `DISCORD_RELEASE_ROLE_ID` | No | Role to notify, 17 to 20 digits. Without it nobody is notified |
 
 ### Run inputs
@@ -96,8 +96,8 @@ The flags accept only `true` or `false`. `GITHUB_REPOSITORY` from GitHub Actions
 Only the overlay archives of the release go to Nexus Mods. The page has no HUD archive. Windows keeps the previous version. Linux archives it.
 
 1. Read `GET https://api.nexusmods.com/v3/mod-files/{id}/versions` for every group before the first upload. Stop if a group has an `old_version` entry, because the API cannot recategorize it.
-2. Copy the description of the newest version. Prefer current versions to archived ones and ignore removed ones. If v3 omits the description, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
-3. Skip a group that already has `RELEASE_VERSION` outside the categories `archived` and `removed`.
+2. Skip a group that already has `RELEASE_VERSION` outside the categories `archived` and `removed`.
+3. For a missing upload, copy the description of the newest version. Prefer current versions to archived ones and ignore removed ones. If v3 omits the description, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
 4. Upload with [Nexus-Mods/upload-action](https://github.com/Nexus-Mods/upload-action), pinned to a full commit hash. Set the category `main` and the archive name without `.zip` as display name, because Nexus Mods appends the extension.
 5. Nexus Mods can hold a Windows file for review. Keep every approved Windows version. A person archives old ones after the review.
 6. Build ZIP files without Unix extra fields, as `zip -X` does, because other ZIP layouts from Linux failed the Nexus malware scan.

@@ -68,7 +68,7 @@ test('Nexus prefers current descriptions, skips existing versions and blocks Old
   const versions = [current, { ...current, position: '3', category: 'archived', description: 'older' }]
   const base = await serve(t, (req, res) => {
     assert.equal(req.headers.apikey, settings.apiKey)
-    const group = req.url?.includes('/21/') ? [{ ...current, version: settings.version }] : versions
+    const group = req.url?.includes('/21/') ? [{ ...current, version: settings.version, description: null }] : versions
     res.end(JSON.stringify({ data: { versions: group } }))
   })
   assert.deepEqual(await plan(settings, packages, base), { 'linux-deb': { file_id: '22', description: ' current ' } })
@@ -76,6 +76,17 @@ test('Nexus prefers current descriptions, skips existing versions and blocks Old
   await assert.rejects(plan(settings, packages, base), /oversized/)
   versions.push({ ...current, category: 'old_version' })
   await assert.rejects(plan(settings, packages, base), /Old files/)
+})
+
+test('Nexus validates all selected groups before making requests', async t => {
+  let requests = 0
+  const base = await serve(t, (_, res) => { requests++; res.writeHead(500).end() })
+  const windows = packages.filter(kind => kind.startsWith('windows'))
+  await assert.rejects(plan({ ...settings, skip: false }, windows, base),
+    /NEXUS_MOD_FILE_ID_WINDOWS, NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE/)
+  const duplicate = { ...settings, groups: { ...settings.groups, 'linux-deb': '21' } }
+  await assert.rejects(plan(duplicate, packages, base), /distinct file group/)
+  assert.equal(requests, 0)
 })
 
 async function fixture(t: TestContext, released: readonly string[] = packages) {
@@ -101,7 +112,7 @@ async function fixture(t: TestContext, released: readonly string[] = packages) {
   }))
   const release = { id: 1, assets, draft: true, prerelease: false, tag_name: 'v1.0.0',
     target_commitish: 'a'.repeat(40), body: 'fix(chat): clear history' }
-  const state = { writes: 0, duplicate: false, patch: 'success', latest: '', tag: '' }
+  const state = { writes: 0, duplicate: false, patch: 'success', latest: '', tag: '', annotated: false }
   const base = await serve(t, (req, res) => {
     const path = req.url || ''
     if (req.method === 'PATCH') {
@@ -120,9 +131,12 @@ async function fixture(t: TestContext, released: readonly string[] = packages) {
       const asset = assets.find(a => a.id === Number(path.split('/').pop()))
       assert(asset)
       res.end(content[asset.name])
-    } else if (path.endsWith('/commits/tags/v1.0.0')) {
-      if (state.tag) res.end(JSON.stringify({ sha: state.tag }))
+    } else if (path.endsWith('/git/ref/tags/v1.0.0')) {
+      if (state.tag) res.end(JSON.stringify({ object: state.annotated ? { type: 'tag', sha: 'c'.repeat(40) }
+        : { type: 'commit', sha: state.tag } }))
       else res.writeHead(404).end()
+    } else if (path.endsWith('/commits/tags/v1.0.0')) {
+      res.end(JSON.stringify({ sha: state.tag }))
     } else if (path.endsWith('/releases/1')) res.end(JSON.stringify(release))
     else if (state.duplicate && path.endsWith('page=1')) {
       res.end(JSON.stringify([release, ...Array(99).fill({ tag_name: 'other' })]))
@@ -167,6 +181,8 @@ test('an existing Prod tag must point to the draft commit', async t => {
   const { base, release, state } = await fixture(t)
   state.tag = release.target_commitish
   const snapshot = await check(settings, base)
+  state.annotated = true
+  assert.equal(await check(settings, base), snapshot)
   state.tag = 'b'.repeat(40)
   await assert.rejects(check(settings, base), /tag points to a different commit/)
   await assert.rejects(publish(live, snapshot, base), /tag points to a different commit/)
@@ -177,7 +193,10 @@ for (const platform of ['windows', 'linux']) {
   test('a release of ' + platform + ' alone passes and does not become the latest', async t => {
     const released = packages.filter(kind => kind.startsWith(platform))
     const { base, state, log } = await fixture(t, released)
-    const nexus = platform === 'windows' ? { ...settings, skip: false } : settings
+    const nexus = config('check', platform === 'windows' ? {
+      ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_LINUX: '', NEXUS_MOD_FILE_ID_LINUX_DEB: '',
+      NEXUS_MOD_FILE_ID_WINDOWS: '19', NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: '20',
+    } : { ...env, NEXUS_SKIP_WINDOWS: 'false' })
     const snapshot = await check(nexus, base)
     assert.deepEqual(log.mock.calls[1].arguments, ['Nexus uploads:', released.join(', ')])
     assert.equal(await publish(live, snapshot, base), true)

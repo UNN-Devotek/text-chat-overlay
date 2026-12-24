@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
-import { config, request, output, PublishError, run, type Settings } from './config.ts'
+import { config, groupVariables, request, output, PublishError, run, type Settings } from './config.ts'
 
-export const packages = ['windows-setup', 'windows-portable', 'linux-appimage', 'linux-deb'] as const
-export type Package = typeof packages[number]
+export type Package = keyof typeof groupVariables
+export const packages = Object.keys(groupVariables) as Package[]
 
 type Version = {
   version: string
@@ -13,11 +13,16 @@ type Version = {
 }
 
 export async function plan(settings: Settings, released: readonly Package[], base = 'https://api.nexusmods.com') {
+  const selected = released.filter(kind => !settings.skip || !kind.startsWith('windows'))
+  const missing = selected.filter(kind => !settings.groups[kind]).map(kind => groupVariables[kind])
+  if (missing.length) throw new PublishError('Missing variables: ' + missing.join(', '))
+  if (new Set(selected.map(kind => settings.groups[kind])).size !== selected.length) {
+    throw new PublishError('Each selected Nexus package needs a distinct file group')
+  }
   const headers = { apikey: settings.apiKey }
   let descriptions: Map<string, string> | undefined
   const uploads: Record<string, { file_id: string, description: string }> = {}
-  for (const kind of released) {
-    if (settings.skip && kind.startsWith('windows')) continue
+  for (const kind of selected) {
     const file_id = settings.groups[kind]
     const response = await request(base + '/v3/mod-files/' + file_id + '/versions', {
       headers, redirect: 'error',
@@ -29,6 +34,7 @@ export async function plan(settings: Settings, released: readonly Package[], bas
     }
     const versions = data.versions.filter(v => v.category !== 'removed')
     const archived = (v: Version) => Number(v.category === 'archived')
+    if (versions.some(v => !archived(v) && v.version === settings.version)) continue
     versions.sort((a, b) => archived(a) - archived(b) || Number(b.position) - Number(a.position))
     if (!descriptions && versions.some(v => v.description === undefined)) {
       const path = '/v1/games/' + settings.domain + '/mods/' + settings.mod + '/files.json'
@@ -42,9 +48,7 @@ export async function plan(settings: Settings, released: readonly Package[], bas
     if (!description || description.length > 255) {
       throw new PublishError('Missing or oversized Nexus description for ' + kind)
     }
-    if (!versions.some(v => !archived(v) && v.version === settings.version)) {
-      uploads[kind] = { file_id, description }
-    }
+    uploads[kind] = { file_id, description }
   }
   return uploads
 }
