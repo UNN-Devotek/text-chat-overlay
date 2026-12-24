@@ -31,7 +31,7 @@ mod protection {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Stored<'a> {
-    id: i64,
+    id: u128,
     token: std::borrow::Cow<'a, str>,
     expires_at: i64,
 }

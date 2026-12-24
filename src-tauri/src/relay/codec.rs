@@ -154,7 +154,7 @@ pub(super) fn decode(text: &str) -> Option<ServerFrame> {
             }
             if kind == "signedIn" {
                 ServerFrame::SignedIn(Credential {
-                    id: PlayerId(integer(&v["id"])?),
+                    id: PlayerId(integer(&v["id"])?.try_into().ok()?),
                     name: None,
                     token: token.into(),
                     expires_ms,
@@ -228,7 +228,7 @@ mod tests {
     #[test]
     fn secrets_stay_out_of_debug_and_expiry_stays_off_wire() {
         let Some(ServerFrame::SignedIn(credential)) =
-            decode(r#"{"type":"signedIn","token":"synthetic","expires_at":0,"id":-42}"#)
+            decode(r#"{"type":"signedIn","token":"synthetic","expires_at":0,"id":42}"#)
         else {
             panic!()
         };
@@ -241,7 +241,7 @@ mod tests {
         };
         assert!(!format!("{auth:?}").contains("synthetic"));
         let v: Value = serde_json::from_str(&encode(&auth)).unwrap();
-        assert_eq!((&v["id"], &v["name"]), (&json!("-42"), &json!("PlayerA")));
+        assert_eq!((&v["id"], &v["name"]), (&json!("42"), &json!("PlayerA")));
         assert_eq!(v.as_object().unwrap().len(), 4);
         for key in ["expiresAt", "expires_at"] {
             let renewal = |expiry: u64| {

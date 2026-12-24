@@ -11,7 +11,7 @@ use crate::{
     storage::files::testing::TestDir,
 };
 
-fn pair(id: i64, token: &str, expires_ms: i64) -> Credential {
+fn pair(id: u128, token: &str, expires_ms: i64) -> Credential {
     Credential {
         id: PlayerId(id),
         name: None,
@@ -251,9 +251,10 @@ fn malformed_accounts_stay_visible_without_hiding_others() {
         "9": entry("".into(), 1.into()),
         "8": entry("a".into(), "1".into()),
         "7": entry("a".into(), json!(-0.5)),
+        "6": entry("a".into(), 0.into()),
         "-6": entry("a".into(), 0.into()),
         "05": entry("a".into(), 1.into()),
-        "9223372036854775808": entry("a".into(), 1.into()),
+        "42949672954294967295": entry("a".into(), 1.into()),
         "5": null
     }}));
     let accounts = token_file::read(&game.dir.0, &mut |_| {}).unwrap();
@@ -268,12 +269,13 @@ fn malformed_accounts_stay_visible_without_hiding_others() {
     assert_eq!(
         seen,
         [
-            (-6, Some(("a", 0))),
             (5, None),
+            (6, Some(("a", 0))),
             (7, None),
             (8, None),
             (9, None),
-            (10, Some((" a ", 123)))
+            (10, Some((" a ", 123))),
+            (42_949_672_954_294_967_295, Some(("a", 1)))
         ]
     );
 
@@ -295,7 +297,7 @@ fn the_service_credential_survives_a_restart() {
     let path = dir.0.join("profile/credential.dat");
     assert!(read(Some(&path), None).service.is_none());
     let job = SaveJob {
-        credential: pair(i64::MAX, "secret\"", 5),
+        credential: pair(42_949_672_954_294_967_295, "secret\"", 5),
         place: SavePlace::Service,
         ticket: ticket(),
     };

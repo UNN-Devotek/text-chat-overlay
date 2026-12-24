@@ -7,6 +7,8 @@ use crate::{
 use serde_json::json;
 use std::fs;
 
+const MAX_ID: PlayerId = PlayerId(42_949_672_954_294_967_295);
+
 fn now(ms: u64) -> Now {
     Now {
         mono: Duration::from_millis(ms),
@@ -28,11 +30,11 @@ fn save(effects: Vec<Effect>) -> (Id, Write) {
 fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let dir = TestDir::new();
     let path=dir.write("settings.json",&json!({
-        "setup":{"activeAccount":{"source":"mod","id":"-1"},"names":{"-1":" PlayerA ","7":"","x":"B"}},
+        "setup":{"activeAccount":{"source":"mod","id":"42949672954294967295"},"names":{"42949672954294967295":" PlayerA ","7":"","x":"B"}},
         "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"future":17},
         "window":{"bounds":{"x":-45,"height":800}},
         "shortcuts":{"keybinds":{"focus":"","toggle":"Shift+F1"},"presets":[{"bounds":{"x":4,"width":400,"height":500}},{"keybind":""}]},
-        "accounts":{"-1":{"orders":{"game":[3,1,3,55]},"ignoredSenders":[" A ","A","a"],"colors":{"1":"#123456","2":"pink"}},"01":{}}
+        "accounts":{"42949672954294967295":{"orders":{"game":[3,1,3,55]},"ignoredSenders":[" A ","A","a"],"colors":{"1":"#123456","2":"pink"}},"01":{}}
     }).to_string());
     let mut store = load(&dir.0, 0);
     let s = store.settings();
@@ -46,9 +48,9 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
         }
     );
     assert_eq!(s.window.bounds.x, Some(-45));
-    assert_eq!(s.setup.names, [(PlayerId(-1), "PlayerA".into())].into());
+    assert_eq!(s.setup.names, [(MAX_ID, "PlayerA".into())].into());
     assert_eq!(s.accounts.len(), 1);
-    let layout = &s.accounts[&PlayerId(-1)];
+    let layout = &s.accounts[&MAX_ID];
     assert_eq!(
         layout.orders[&Group::Game],
         [Channel::Trade, Channel::Global]
@@ -66,7 +68,10 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let root: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     assert_eq!(root["schemaVersion"], 1);
     assert_eq!(root["appearance"]["future"], 17);
-    assert_eq!(root["setup"]["names"], json!({"-1":"PlayerA"}));
+    assert_eq!(
+        root["setup"]["names"],
+        json!({MAX_ID.to_string():"PlayerA"})
+    );
     let reloaded = load(&dir.0, 0);
     assert_eq!(reloaded.settings(), store.settings());
     assert!(reloaded.settings().shortcuts.keybinds[&Action::Focus].is_empty());
