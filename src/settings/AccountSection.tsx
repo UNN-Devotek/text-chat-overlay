@@ -15,7 +15,7 @@ function compareNumericId(a: string, b: string): number {
   }
 }
 
-export function sortChoices(choices: Choice[]): Choice[] {
+function sortChoices(choices: Choice[]): Choice[] {
   return [...choices].sort((a, b) => compareNumericId(a.account.id, b.account.id))
 }
 
@@ -26,7 +26,7 @@ function formatExpiry(expiryMs: string | null): string {
   return new Date(ms).toLocaleString()
 }
 
-export function statusMessage(account: State['account'], session: State['session']): string {
+function statusMessage(account: State['account'], session: State['session']): string {
   const text = accountText(account)
   if (text) return text
   const id = account.selected?.id ?? ''

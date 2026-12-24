@@ -72,19 +72,16 @@ export function codeMessage(code: Code): string {
   return CODE_MESSAGES[code]
 }
 
-export function formatFault(error: unknown): string {
-  if (error && typeof error === 'object' && 'code' in error) {
-    const fault = error as Fault
-    if (fault.code === 'conflict' && fault.owner) {
-      return `Already assigned to ${bindingTargetLabel(fault.owner)}.`
-    }
-    if (fault.code in CODE_MESSAGES) {
-      return CODE_MESSAGES[fault.code]
-    }
-  }
-  return 'Request failed. Try again.'
-}
-
 export function isFault(error: unknown): error is Fault {
   return Boolean(error && typeof error === 'object' && 'code' in error)
+}
+
+export function formatFault(error: unknown): string {
+  if (isFault(error)) {
+    if (error.code === 'conflict' && error.owner) {
+      return `Already assigned to ${bindingTargetLabel(error.owner)}.`
+    }
+    if (error.code in CODE_MESSAGES) return codeMessage(error.code)
+  }
+  return 'Request failed. Try again.'
 }
