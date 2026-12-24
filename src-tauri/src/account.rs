@@ -29,6 +29,8 @@ use sign_in::Grant;
 #[derive(Clone, Debug)]
 pub struct Credential {
     pub id: PlayerId,
+    /// The in-game name of the registration. The relay compares it.
+    pub name: Option<String>,
     pub token: SecretString,
     /// Unix milliseconds. Informs the player only and never blocks an attempt.
     pub expires_ms: i64,

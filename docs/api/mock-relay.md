@@ -10,7 +10,7 @@ Anyone with the shared access code can sign in under a chosen name.
 
 Set both required variables in the process environment. From the repository root run
 `cargo run --locked --manifest-path tests/relay/Cargo.toml` with Rust 1.100.1.
-The WebSocket path is `/`. Both `x-textchat-mod-version` and `user-agent` must be nonempty. A healthy server answers `GET /healthz` with HTTP 200 and `ok`.
+The WebSocket path is `/connect`. Both `x-textchat-mod-version` and `user-agent` must be nonempty. A healthy server answers `GET /healthz` with HTTP 200 and `ok`.
 
 For integration tests, pass a `Config` with port zero to `MockRelay::start` and use
 `addr` for the assigned endpoint. Subscribe with `observe` before connecting.
@@ -90,7 +90,7 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
 The mock is more forgiving than the production relay may be. A passing test does not settle these points.
 
 - A replaced token stays valid until it expires.
-- A missing Pong has no consequence.
+- A missing Pong has no consequence. A Ping from the client ends the connection, as on the Dev relay.
 - An overlong message is dropped, not shortened or rejected with an error.
 
 ## Commands

@@ -25,7 +25,7 @@ async function connect(index) {
   })
   if (response.status !== 303) throw Error('Mock sign-in failed ' + response.status)
   const code = new URL(response.headers.get('location')).searchParams.get('code')
-  const socket = new WebSocket('wss://' + address + '/', { headers: { 'X-TextChat-Mod-Version': '1.0', 'User-Agent': 'TCO performance' } })
+  const socket = new WebSocket('wss://' + address + '/connect', { headers: { 'X-TextChat-Mod-Version': '1.0', 'User-Agent': 'TCO performance' } })
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error('Mock timeout')), 5000)
     socket.onopen = () => socket.send(JSON.stringify({ type: 'signIn', code, code_verifier: verifier }))
@@ -61,7 +61,7 @@ try {
       }
       const sender = sequence++ % 20
       const message = ('TCO-' + String(sequence).padStart(6, '0')).padEnd(64, 'x')
-      const body = JSON.stringify({ type: 'message', channel: 1, whisper_target: null, message })
+      const body = JSON.stringify({ type: 'message', channel: 1, whisperTarget: null, message })
       if (target === 'export') console.log(JSON.stringify({ second: offset, sender, message }))
       if (target === 'mock') {
         expected.add(message)

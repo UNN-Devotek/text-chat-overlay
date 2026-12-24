@@ -30,7 +30,7 @@ Each build targets one relay, fixed at compile time.
 | `x-textchat-mod-version` | Version string | Overlay release version |
 | `user-agent` | Consistent overlay identifier | `Fallout 76 Overlay v<version>` with the release version substituted |
 
-**Client.** Rust must open one secure WebSocket at a time. Use `wss`, port 443 and the root path. A Dev address may name another port. Validate the certificate chain and hostname. Stop on verification failure or an unexpected redirect. Never downgrade to plaintext.
+**Client.** Rust must open one secure WebSocket at a time. Use `wss`, port 443 and the path `/connect`. A Dev address may name another port. Validate the certificate chain and hostname. Stop on verification failure or an unexpected redirect. Never downgrade to plaintext.
 
 Use the standard HTTP/1.1 WebSocket handshake with Host, Upgrade, Connection, Sec-WebSocket-Key and Sec-WebSocket-Version. Verify the switching-protocols response and accept key before sending credentials.
 
@@ -67,7 +67,7 @@ The relay decides whether a credential is valid. The client must not close a ses
 - Use separate 15 s deadlines for connection establishment and for receipt of valid `connected` after upgrade. Unrelated frames must not extend either deadline.
 - Keep full jitter. For consecutive failure index `n` starting at zero, wait `U × min(16000, 1000 × 2^n)` ms with independent uniform `0 ≤ U < 1`. Saturate the exponent at 4. Reset `n` only when a connection stayed up for 60 s, so that a relay that accepts and then closes is not contacted twice per second.
 - Start a connection attempt to the next resolved address every 250 ms and use the first that succeeds. Treat a failed name lookup as retryable.
-- Send a WebSocket Ping after each application message and every 30 s. When the relay has answered a Ping on this connection before, treat 8 s without any frame after a Ping as an I/O failure.
+- Never send a WebSocket Ping. The Dev relay takes it for a message and closes the connection. Treat 120 s without any frame as an I/O failure. Cloudflare ends a WebSocket after 100 s without a frame, so a live relay sends one earlier.
 - After system sleep, replace the connection at once and keep the cursor.
 - Keep one retry timer. Retry quietly while requested. Never automatically resend a write whose delivery is uncertain.
 
@@ -93,7 +93,7 @@ Treat playback as history without live notifications. Preserve array order and a
 
 ## Credential file
 
-**Protocol.** The provisional first-use flow requires registration and authentication through the in-game Text Chat mod. The game-relative file `data/modsdata/textchat.json` can contain several accounts. Expiry is milliseconds since the Unix epoch.
+**Protocol.** The provisional first-use flow requires registration and authentication through the in-game Text Chat mod. The game-relative file `data/modsdata/textchat.json` can contain several accounts. A warning line that starts with `//` precedes the JSON. Expiry is milliseconds since the Unix epoch.
 
 ```json
 {"tokens":{"42":{"token":"example-only","expiresAt":1900000000000.0}}}
@@ -102,7 +102,8 @@ Treat playback as history without live notifications. Preserve array order and a
 | Field | JSON type | Required | Nullable | Constraints | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `tokens` | object | Yes | No | Keyed by player ID | Preserve other accounts |
-| `tokens.<id>` | object | Yes per entry | No | String key | Maps to numeric `auth.id` |
+| `tokens.<id>` | object | Yes per entry | No | String key | Maps to `auth.id` |
+| `name` | string | No | No | In-game name | Maps to `auth.name`. The mod does not write it yet (OQ-API-29) |
 | `token` | string | Yes | No | Opaque | Use the selected entry |
 | `expiresAt` | number | Yes | No | Epoch ms | Example uses a decimal point |
 
@@ -121,13 +122,14 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 **Protocol.** Client → relay. Authenticate the selected player and optionally limit replay.
 
 ```json
-{"type":"auth","id":42,"token":"example-only","lastMsgGot":1800000000000}
+{"type":"auth","id":"42","name":"PlayerA","token":"example-only","lastMsgGot":1800000000000}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `type` | string | Yes | No | `auth` | Discriminator |
-| `id` | integer | Yes | No | Player ID | From file key |
+| `id` | string | Yes | No | Player ID | Exact file key |
+| `name` | string | Yes | No | In-game name of the registration | The relay compares it. Client omits it if unknown (OQ-API-29) |
 | `token` | string | Yes | No | Same account | Preserve exact value |
 | `lastMsgGot` | integer | No | Yes | Epoch ms | Resume hint |
 
@@ -168,7 +170,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 **Protocol.** Relay → client. Confirm successful authentication and supply limited playback.
 
 ```json
-{"type":"connected","oldMsgs":[{"type":"message","timestamp":1800000000001,"tag":null,"tag_color":null,"color":null,"sender":"PlayerA","channel":1,"message":"Hello","whisper_target":null,"has_mention":false}]}
+{"type":"connected","oldMsgs":[{"type":"message","timestamp":1800000000001,"tag":null,"tagColor":null,"color":null,"sender":"PlayerA","channel":1,"message":"Hello","whisperTarget":null,"hasMention":false}]}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
@@ -207,14 +209,14 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `token` | string | Yes | No | Opaque | Account implicit in connection |
 | `expires_at` | integer | Yes | No | Epoch ms | Maps to file `expiresAt` |
 
-**Client.** Accept `newAuthToken` any time after sending `auth` on the current socket, including before `connected`. Require a nonempty token and a nonnegative integer `expires_at` regardless of the local clock. Ignore malformed or unsolicited renewals. Rust must immediately adopt the pair and [save the replacement](../auth/auth-and-token-storage.md#refresh-transaction). Renewal neither confirms authentication nor requires a reconnect.
+**Client.** Accept `newAuthToken` any time after sending `auth` on the current socket, including before `connected`. Require a nonempty token and a nonnegative integer `expires_at` regardless of the local clock. Accept `expiresAt` for `expires_at` (OQ-API-27). Ignore malformed or unsolicited renewals. Rust must immediately adopt the pair and [save the replacement](../auth/auth-and-token-storage.md#refresh-transaction). Renewal neither confirms authentication nor requires a reconnect.
 
 ### message send
 
 **Protocol.** Client → relay. Submit chat or a slash command. The relay routes chat back to eligible recipients including its sender.
 
 ```json
-{"type":"message","channel":8,"message":"Ready?","whisper_target":"PlayerB"}
+{"type":"message","channel":8,"message":"Ready?","whisperTarget":"PlayerB"}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
@@ -222,7 +224,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `type` | string | Yes | No | `message` | Outgoing shape |
 | `channel` | integer | Yes | No | 0–8 | Subject to channel rules |
 | `message` | string | Yes | No | Channel limit | Includes command text |
-| `whisper_target` | string | Yes | Yes | DM only | Client sends a nonempty recipient name for 8 and null otherwise |
+| `whisperTarget` | string | Yes | Yes | DM only | Client sends a nonempty recipient name for 8 and null otherwise |
 
 **Client.** Validate state, channel, length and recipient before writing. Never insert a sent chat row locally. Display the relay's received version, including any truncation. A completed write establishes no delivery guarantee.
 
@@ -231,7 +233,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 **Protocol.** Relay → client. Deliver live chat, sender echoes and entries in `connected.oldMsgs`.
 
 ```json
-{"type":"message","timestamp":1800000000100,"tag":null,"tag_color":null,"color":null,"sender":"PlayerA","channel":8,"message":"Ready?","whisper_target":"PlayerB","has_mention":false}
+{"type":"message","timestamp":1800000000100,"tag":null,"tagColor":null,"color":null,"sender":"PlayerA","channel":8,"message":"Ready?","whisperTarget":"PlayerB","hasMention":false}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
@@ -239,15 +241,15 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `type` | string | Yes | No | `message` | Incoming shape |
 | `timestamp` | integer | Yes | No | Epoch ms | No uniqueness guarantee |
 | `tag` | string | No | Yes | Flair | Client treats omission as null |
-| `tag_color` | string | No | Yes | Hex color | Client treats omission as null |
+| `tagColor` | string | No | Yes | Hex color | Client treats omission as null |
 | `color` | string | No | Yes | Hex color | Client treats omission as null |
 | `sender` | string | Yes | No | Sender name | No player ID supplied |
 | `channel` | integer | Yes | No | 0–8 | See channel table |
 | `message` | string | Yes | No | May contain HTML | May include mention markup |
-| `whisper_target` | string | No | Yes | DM only | Recipient, both on the sender’s echo and on the recipient’s copy. Client treats omission as null |
-| `has_mention` | boolean | No | No | Mentions receiving user | Independent of markup. Client treats omission as false |
+| `whisperTarget` | string | No | Yes | DM only | Recipient, both on the sender’s echo and on the recipient’s copy. Client treats omission as null |
+| `hasMention` | boolean | No | No | Mentions receiving user | Independent of markup. Client treats omission as false |
 
-**Client.** Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
+**Client.** Accept `whipserTarget` for `whisperTarget` (OQ-API-27). Treat empty optional text as null. Accept playback rows without `type`. Accept live rows only when Connected. Treat all text as untrusted. Render literal text or safely extracted plain text. Never render raw HTML. Accept only six hex digits with an optional leading `#` for colors, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
 
 ## Channels and limits
 

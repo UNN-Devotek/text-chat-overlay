@@ -96,6 +96,7 @@ Rust must reuse the discovery rules in `cross-platform-overlay/local-bridge-path
 These rules apply to the token file of the mod.
 
 - Require a regular file. Read at most 65,537 bytes and reject input or serialized output above 65,536 bytes. Parse with `serde_json::from_slice` into `serde_json::Value`.
+- The mod writes one warning line that starts with `//` above the JSON. Skip it on reading and keep it on writing.
 - Require a JSON object. If present, `tokens` must be an object. Treat missing or empty `tokens` as no token.
 - Each selectable key must be a canonical decimal integer representable as a signed 64-bit ID. Keep the original key and expose IDs as strings to avoid JavaScript rounding.
 - Require an object with a nonempty opaque string `token` and finite nonnegative numeric `expiresAt` in Unix milliseconds. Accept decimal timestamps such as `123.0`. Never trim the secret. Mark malformed accounts unavailable without discarding siblings. Never silently choose a different account.

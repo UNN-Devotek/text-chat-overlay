@@ -16,6 +16,7 @@ fn now(ms: u64) -> Now {
 fn credential(token: &str) -> Credential {
     Credential {
         id: PlayerId(7),
+        name: None,
         token: token.into(),
         expires_ms: 0,
     }

@@ -109,7 +109,8 @@ impl Config {
             return None;
         }
         let claims: Claims = serde_json::from_slice(&B64.decode(body).ok()?).ok()?;
-        (Some(claims.id) == frame["id"].as_u64() && valid_name(&claims.name)).then_some(claims)
+        let id: u64 = frame["id"].as_str()?.parse().ok()?;
+        (claims.id == id && valid_name(&claims.name)).then_some(claims)
     }
 }
 pub struct Login {

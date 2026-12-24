@@ -5,6 +5,7 @@ use crate::{
     relay::wire::{AuthErrorCode, GameContext, OutgoingMessage},
 };
 use mock_relay::{Config, Message as MockMessage, MockRelay};
+use tokio::io::AsyncReadExt;
 use tokio_tungstenite::tungstenite::http::{Response, StatusCode};
 
 async fn next(rx: &mut mpsc::Receiver<Output>) -> Event {
@@ -41,6 +42,7 @@ async fn authenticated(
         .write(ClientFrame::Auth {
             credential: Credential {
                 id: PlayerId(t.id.try_into().unwrap()),
+                name: None,
                 token: t.token.into(),
                 expires_ms: 0,
             },
@@ -128,9 +130,8 @@ async fn a_certificate_for_another_name_is_refused() {
 }
 
 #[tokio::test]
-async fn a_connection_that_stops_answering_ends_soon_after_a_message() {
+async fn a_silent_connection_ends() {
     let (relay, _) = relay([127, 0, 0, 1]).await;
-    let mut observed = relay.observe();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = Some(format!("wss://{}", listener.local_addr().unwrap()));
     let (freeze, frozen) = oneshot::channel::<()>();
@@ -143,18 +144,52 @@ async fn a_connection_that_stops_answering_ends_soon_after_a_message() {
             _ = frozen => std::future::pending().await,
         }
     });
-    let (handle, mut events) = authenticated(&relay, url).await;
-    while !matches!(observed.recv().await.unwrap().1, MockMessage::Ping(_)) {}
-    sleep(Duration::from_millis(200)).await;
+    let (_handle, mut events) = authenticated(&relay, url).await;
     freeze.send(()).unwrap();
-    handle.write(ClientFrame::GameContext(None)).unwrap();
+    sleep(Duration::from_millis(200)).await;
+    tokio::time::pause();
+    let start = Instant::now();
+    assert!(matches!(
+        events.recv().await.unwrap().event,
+        Event::Closed(Failure::Io)
+    ));
+    assert!(start.elapsed() > SILENCE - Duration::from_secs(1));
+}
+
+#[tokio::test]
+async fn frames_behind_a_ping_survive_the_end_of_the_connection() {
+    let (relay, _) = relay([127, 0, 0, 1]).await;
+    let mut observed = relay.observe();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = Some(format!("wss://{}", listener.local_addr().unwrap()));
+    let (hold, held) = oneshot::channel::<()>();
+    let upstream = relay.addr;
+    tokio::spawn(async move {
+        let (mut client, _) = listener.accept().await.unwrap();
+        let mut server = TcpStream::connect(upstream).await.unwrap();
+        tokio::select! {
+            _ = tokio::io::copy_bidirectional(&mut client, &mut server) => {}
+            _ = held => {}
+        }
+        let mut bytes = Vec::new();
+        let _ = timeout(Duration::from_millis(500), server.read_to_end(&mut bytes)).await;
+        // Without an await in between, the client finds the frames and the reset together.
+        client.set_zero_linger().unwrap();
+        assert_eq!(client.try_write(&bytes).unwrap(), bytes.len());
+    });
+    let (_handle, mut events) = authenticated(&relay, url).await;
+    let (id, _) = observed.recv().await.unwrap();
+    hold.send(()).unwrap();
+    sleep(Duration::from_millis(100)).await;
+    let renewal = r#"{"type":"newAuthToken","token":"next","expiresAt":1}"#;
+    assert!(relay.push(id, MockMessage::Ping(vec![].into())).await);
+    assert!(relay.push(id, MockMessage::text(renewal)).await);
     assert!(matches!(
         next(&mut events).await,
-        Event::Write(WriteResult::Written)
+        Event::Frame(ServerFrame::NewAuthToken { .. })
     ));
-    let ended = timeout(PING_TIMEOUT + Duration::from_secs(2), events.recv()).await;
     assert!(matches!(
-        ended.unwrap().unwrap().event,
+        next(&mut events).await,
         Event::Closed(Failure::Io)
     ));
 }
@@ -285,6 +320,8 @@ async fn tls_rejection_auth_ping_echo_and_close() {
 fn handshake_is_secure_and_identifies_release() {
     assert!(request("ws://localhost/").is_err());
     let req = request("wss://localhost").unwrap();
+    assert_eq!(req.uri(), "wss://localhost/connect");
+    assert_eq!(req.uri(), request("wss://localhost/").unwrap().uri());
     let version = env!("CARGO_PKG_VERSION");
     assert_eq!(req.headers()["x-textchat-mod-version"], version);
     assert_eq!(

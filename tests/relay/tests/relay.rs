@@ -20,7 +20,7 @@ async fn start() -> MockRelay {
 }
 fn request(relay: &MockRelay) -> axum::http::Request<()> {
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-    let mut request = format!("ws://{}/", relay.addr)
+    let mut request = format!("ws://{}/connect", relay.addr)
         .into_client_request()
         .unwrap();
     request
@@ -49,7 +49,7 @@ async fn login(r: &MockRelay, t: &Token, last: Value) -> Ws {
     let mut w = socket(r).await;
     send(
         &mut w,
-        json!({"type":"auth","id":t.id,"token":t.token,"lastMsgGot":last}),
+        json!({"type":"auth","id":t.id.to_string(),"token":t.token,"lastMsgGot":last}),
     )
     .await;
     w
@@ -63,7 +63,7 @@ async fn player(r: &MockRelay, name: &str) -> Ws {
 async fn chat(w: &mut Ws, ch: u8, text: &str) {
     send(
         w,
-        json!({"type":"message","channel":ch,"message":text,"whisper_target":null}),
+        json!({"type":"message","channel":ch,"message":text,"whisperTarget":null}),
     )
     .await
 }
@@ -91,7 +91,11 @@ async fn auth_restart_and_renew() {
     let r = start().await;
     for token in [t.token, v["token"].as_str().unwrap().to_owned()] {
         let mut w = socket(&r).await;
-        send(&mut w, json!({"type":"auth","id":t.id,"token":token})).await;
+        send(
+            &mut w,
+            json!({"type":"auth","id":t.id.to_string(),"token":token}),
+        )
+        .await;
         assert_eq!(recv(&mut w).await["type"], "connected")
     }
 }
@@ -113,13 +117,13 @@ async fn limits_echo_playback_and_cursor() {
     chat(&mut a, 1, "hello @B").await;
     let v = recv(&mut a).await;
     assert_eq!(v["message"], "hello @B");
-    assert_eq!(v["has_mention"], false);
+    assert_eq!(v["hasMention"], false);
     let t = r.mint("B", false);
     let mut b = login(&r, &t, Value::Null).await;
     let rows = recv(&mut b).await;
     let rows = rows["oldMsgs"].as_array().unwrap();
     assert_eq!(rows.len(), 4);
-    assert!(rows.iter().any(|v| v["has_mention"] == true));
+    assert!(rows.iter().any(|v| v["hasMention"] == true));
     let mut b = login(&r, &t, v["timestamp"].clone()).await;
     assert_eq!(recv(&mut b).await["oldMsgs"], json!([]))
 }
@@ -131,16 +135,16 @@ async fn whisper_and_commands_are_private() {
     let mut c = player(&r, "C").await;
     send(
         &mut a,
-        json!({"type":"message","channel":8,"whisper_target":"B","message":"hi @b"}),
+        json!({"type":"message","channel":8,"whisperTarget":"B","message":"hi @b"}),
     )
     .await;
     let echo = recv(&mut a).await;
-    assert_eq!(echo["whisper_target"], "B");
+    assert_eq!(echo["whisperTarget"], "B");
     assert_eq!(echo["sender"], "A");
     let dm = recv(&mut b).await;
-    assert_eq!(dm["whisper_target"], "B");
+    assert_eq!(dm["whisperTarget"], "B");
     assert_eq!(dm["sender"], "A");
-    assert_eq!(dm["has_mention"], true);
+    assert_eq!(dm["hasMention"], true);
     for cmd in [
         "/mock help",
         "/other",
@@ -151,7 +155,7 @@ async fn whisper_and_commands_are_private() {
         chat(&mut a, 1, cmd).await;
         assert_eq!(recv(&mut a).await["channel"], 2);
         match cmd {
-            "/mock whisper example" => assert_eq!(recv(&mut a).await["whisper_target"], "A"),
+            "/mock whisper example" => assert_eq!(recv(&mut a).await["whisperTarget"], "A"),
             "/mock alert test" => assert_eq!(recv(&mut a).await["message"], "test"),
             "/mock expire" => assert_eq!(recv(&mut a).await["code"], "expired"),
             _ => {}
@@ -346,7 +350,7 @@ async fn each_connection_of_an_account_receives_its_messages() {
     chat(&mut overlay, 7, "server").await;
     send(
         &mut overlay,
-        json!({"type":"message","channel":8,"whisper_target":"B","message":"private"}),
+        json!({"type":"message","channel":8,"whisperTarget":"B","message":"private"}),
     )
     .await;
     assert_eq!(received(&mut overlay).await, [7, 8]);
@@ -369,7 +373,7 @@ async fn peers_and_bot() {
     }
     send(
         &mut w,
-        json!({"type":"message","channel":8,"whisper_target":"RelayBot","message":"test"}),
+        json!({"type":"message","channel":8,"whisperTarget":"RelayBot","message":"test"}),
     )
     .await;
     assert_eq!(recv(&mut w).await["sender"], "A");
@@ -577,7 +581,7 @@ async fn bridge_rename_sign_in_and_restart() {
     let mut restored = socket(&relay).await;
     send(
         &mut restored,
-        json!({"type":"auth","id":signed["id"],"token":signed["token"]}),
+        json!({"type":"auth","id":signed["id"].to_string(),"token":signed["token"]}),
     )
     .await;
     assert_eq!(recv(&mut restored).await["type"], "connected");
@@ -597,6 +601,6 @@ async fn mention_requires_a_complete_name() {
     let mut ws = player(&relay, "Ann").await;
     for (text, expected) in [("@Anne @Ann_2 @Ann-x @Ann.y", false), ("@Anne @ANN!", true)] {
         chat(&mut ws, 1, text).await;
-        assert_eq!(recv(&mut ws).await["has_mention"], expected);
+        assert_eq!(recv(&mut ws).await["hasMention"], expected);
     }
 }
