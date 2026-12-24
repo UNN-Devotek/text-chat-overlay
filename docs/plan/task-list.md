@@ -44,7 +44,7 @@ Every coding task of phases 0 to 7 is built and merged. A person must still run 
 - `tests/performance/` has no check that Electron received and showed every message.
 - No control opens the download page, although Rust has the link.
 - `Event::LastPublic` in `src-tauri/src/chat.rs` has no sender and can go.
-- `ipc/types/tests.rs` rejects extra and missing keys only for `Submit`.
+- `tests/overlay/ipc/types/tests.rs` rejects extra and missing keys only for `Submit`.
 - No test covers a failed login registration, which must leave the tray check state at the stored value.
 - No test covers that game exit and an account change clear the bridge data.
 

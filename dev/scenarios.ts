@@ -1,5 +1,5 @@
-import { state as sample } from '../src/ipc/fixtures'
-import type { Fake } from './backend'
+import { state as sample } from '../tests/app/ipc/fixtures'
+import type { Fake } from '../tests/app/fake/backend'
 
 /** Open one with `/dev/?state=<name>`. */
 export const scenarios: Record<string, (fake: Fake) => void> = {

@@ -1,6 +1,7 @@
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 mod linux;
 #[cfg(test)]
+#[path = "../../../tests/overlay/desktop/shortcuts/tests.rs"]
 mod tests;
 #[cfg(all(feature = "desktop", windows))]
 mod windows;

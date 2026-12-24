@@ -1,0 +1,59 @@
+import { expect, test, vi } from 'vitest'
+import type { Backend } from '../../../src/ipc/backend'
+import { rows, state } from './fixtures'
+import { createStore } from '../../../src/ipc/store'
+import type { Update } from '../../../src/ipc/types'
+
+function setup() {
+  const streams: ((update: Update) => void)[] = []
+  const call = vi.fn()
+  const backend: Backend = { call, subscribe: async listener => void streams.push(listener) }
+  const store = createStore(backend)
+  void store.start()
+  const send = (update: object, stream = 0) =>
+    streams[stream]({ accountGeneration: '1', ...update } as Update)
+  send({ kind: 'snapshot', state, rows, drafts: [] })
+  return { store, streams, call, send }
+}
+
+test('sections, rows and drafts are replaced without touching the rest', () => {
+  const { store, send } = setup()
+  const before = store.get()!
+  send({ kind: 'state', change: { kind: 'session', value: { phase: 'backoff', problem: 'transport' } } })
+  send({ kind: 'feed', remove: ['1'], append: [{ ...rows[0], key: '9' }] })
+  const draft = { view: { kind: 'whisper', peer: 'A' }, text: 'x' }
+  send({ kind: 'draft', value: draft })
+  send({ kind: 'draft', value: { ...draft, text: 'y' } })
+  const after = store.get()!
+  expect(after.state.session.phase).toBe('backoff')
+  expect(after.state.chat).toBe(before.state.chat)
+  expect(after.rows.map(row => row.key)).toEqual(['2', '3', '9'])
+  expect(after.drafts.map(item => item.text)).toEqual(['y'])
+})
+
+test('updates of another account and of a replaced stream are ignored', async () => {
+  const { store, streams, call, send } = setup()
+  const action = vi.fn()
+  store.onAction(action)
+  send({ kind: 'feed', remove: ['1'], append: [], accountGeneration: '2' })
+  send({ kind: 'action', value: { kind: 'focus' }, accountGeneration: '2' })
+  expect(store.get()!.rows).toHaveLength(3)
+  expect(action).not.toHaveBeenCalled()
+
+  call.mockRejectedValueOnce({ code: 'stale', owner: null })
+  await expect(store.call('navigate', { kind: 'dismiss', key: '2' })).rejects.toMatchObject({ code: 'stale' })
+  expect(streams).toHaveLength(2)
+  send({ kind: 'feed', remove: ['1'], append: [] })
+  expect(store.get()!.rows).toHaveLength(3)
+  send({ kind: 'action', value: { kind: 'focus' } }, 1)
+  expect(action).toHaveBeenCalledOnce()
+})
+
+test('a rejected subscription is visible and can start again', async () => {
+  const subscribe = vi.fn().mockRejectedValueOnce({ code: 'unavailable', owner: null }).mockResolvedValueOnce(undefined)
+  const store = createStore({ call: vi.fn(), subscribe })
+  await store.start()
+  expect(store.failed()).toBe(true)
+  await store.start()
+  expect(store.failed()).toBe(false)
+})

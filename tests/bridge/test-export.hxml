@@ -1,0 +1,3 @@
+--class-path ../../bridge-mod
+--main TestTextChatBridgeExport
+--interp

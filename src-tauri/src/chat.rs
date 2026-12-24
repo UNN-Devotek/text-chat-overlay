@@ -2,6 +2,7 @@ mod feed;
 mod routes;
 mod send;
 #[cfg(test)]
+#[path = "../../tests/overlay/chat/tests.rs"]
 mod tests;
 mod views;
 mod whispers;

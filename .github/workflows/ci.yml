@@ -98,7 +98,7 @@ jobs:
       - *rust-cache
       - *linux-packages
       - run: npm ci
-      - run: npm test -- src --silent
+      - run: npm test -- --silent
       - run: npm run icons
       - run: npm run build
       - name: Test Rust
@@ -209,9 +209,12 @@ jobs:
           tar -xzf haxe.tar.gz -C "$RUNNER_TEMP/haxe" --strip-components=1
           echo "$RUNNER_TEMP/haxe" >> "$GITHUB_PATH"
           echo "HAXE_STD_PATH=$RUNNER_TEMP/haxe/std" >> "$GITHUB_ENV"
-      - run: haxe test-state.hxml
-      - run: haxe test-export.hxml
-      - run: python3 -m unittest -q test_package.py
+      - name: Test
+        working-directory: tests/bridge
+        run: |
+          haxe test-state.hxml
+          haxe test-export.hxml
+          python3 -B -m unittest -q test_package.py
       - run: python3 package.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

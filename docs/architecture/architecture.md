@@ -94,7 +94,7 @@ Rust structs serialize camelCase keys. The TypeScript shapes are the contract.
 - Rect, Measurement, gesture, collapse and probe numbers are `f64`. `size` and `modalSize` are whole logical pixels (`u32`). Counts are `u32`.
 - Settings keep their [storage types and ranges](../settings/settings-reference.md#persistence-contract), with sets as arrays and map keys as strings. Bounds positions are `i32` or null, sizes `u32`. Opacity, intensity and volume are `f32`. Font size and idle seconds are `u8`. Presets are eight slots in order.
 - IDs, generations and wire timestamps are decimal strings.
-- `tests/fixtures/ipc.json` has one fixture per input, result, fault code and update variant. `src/ipc/fixtures.ts` generates it (`vitest -u`). Rust tests round-trip it.
+- `tests/fixtures/ipc.json` has one fixture per input, result, fault code and update variant. `tests/app/ipc/fixtures.ts` generates it (`vitest -u`). Rust tests round-trip it.
 
 ```ts
 type Id = string

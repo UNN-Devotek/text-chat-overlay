@@ -1,0 +1,441 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { fireEvent } from '@testing-library/react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, test } from 'vitest'
+import type { Backend } from '../../../src/ipc/backend'
+import { state as sample } from '../ipc/fixtures'
+import { StoreContext, createStore } from '../../../src/ipc/store'
+import type { BridgeMod, Command, Commands, Fault, State } from '../../../src/ipc/types'
+import { ShellContext, createSurface } from '../../../src/shell/surface'
+import { Panels } from '../../../src/settings/Panels'
+
+type CallRecord = { command: Command, input: unknown }
+
+const cleanups: (() => void)[] = []
+
+afterEach(() => {
+  while (cleanups.length) cleanups.pop()?.()
+})
+
+function renderPanels(
+  mutate: (s: State) => void,
+  onCall?: <K extends Command>(command: K, input: Commands[K][0]) => Commands[K][1] | Promise<Commands[K][1]>,
+) {
+  const initial: State = structuredClone(sample)
+  mutate(initial)
+  const calls: CallRecord[] = []
+
+  const backend: Backend = {
+    async call<K extends Command>(command: K, input: Commands[K][0]) {
+      calls.push({ command, input })
+      if (onCall) return await onCall(command, input)
+      return null as Commands[K][1]
+    },
+    async subscribe(listener) {
+      listener({ accountGeneration: '1', kind: 'snapshot', state: initial, rows: [], drafts: [] })
+    },
+  }
+  const store = createStore(backend)
+  void store.start()
+
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  act(() => {
+    root.render(
+      <StoreContext.Provider value={store}>
+        <ShellContext value={{ surface: createSurface(store), notify: () => {}, report: () => {} }}>
+          <Panels />
+        </ShellContext>
+      </StoreContext.Provider>,
+    )
+  })
+
+  cleanups.push(() => {
+    act(() => root.unmount())
+    host.remove()
+  })
+
+  return { host, calls }
+}
+
+function clickButton(container: HTMLElement, text: string | RegExp) {
+  const buttons = [...container.querySelectorAll('button')]
+  const btn = buttons.find(b =>
+    typeof text === 'string' ? b.textContent?.trim() === text : text.test(b.textContent ?? ''),
+  )
+  if (!btn) throw new Error(`Button not found: ${text}`)
+  act(() => {
+    btn.click()
+  })
+  return btn
+}
+
+describe('Panels', () => {
+  test('renders nothing when panel is none', () => {
+    const { host } = renderPanels(s => {
+      s.window.panel = 'none'
+    })
+    expect(host.innerHTML).toBe('')
+  })
+
+  test('shortcut capture handles commit, clear, game-reserved warning and conflict fault', async () => {
+    let failConflict = false
+    const { host, calls } = renderPanels(
+      s => {
+        s.window.panel = 'settings'
+      },
+      (command, input) => {
+        if (command === 'binding' && (input as Commands['binding'][0]).kind === 'commit' && failConflict) {
+          throw { code: 'conflict', owner: 'toggle' } satisfies Fault
+        }
+        return null as never
+      },
+    )
+
+    clickButton(host, 'Keybinds')
+
+    // Start capture on focus shortcut
+    const focusBtn = host.querySelector('button[aria-label^="Open chat input shortcut"]') as HTMLButtonElement
+    expect(focusBtn).not.toBeNull()
+    await act(async () => {
+      focusBtn.click()
+    })
+    expect(calls.some(c => c.command === 'binding' && (c.input as { kind: string }).kind === 'begin')).toBe(true)
+
+    // Press bare Tab -> shows game-reserved warning without committing yet
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    })
+    expect(host.textContent).toContain('Pip-Boy')
+    expect(calls.some(c => c.command === 'binding' && (c.input as { kind: string }).kind === 'commit')).toBe(false)
+
+    // Accept warning -> commits with accepted: true
+    await act(async () => {
+      clickButton(host, 'Bind anyway')
+    })
+    const commitCall = calls.find(c => c.command === 'binding' && (c.input as { kind: string }).kind === 'commit')
+    expect(commitCall?.input).toEqual({
+      kind: 'commit',
+      binding: { action: 'focus', keybind: 'Tab', accepted: true },
+    })
+
+    // A press elsewhere ends the capture, and the next key is ordinary typing
+    calls.length = 0
+    await act(async () => {
+      focusBtn.click()
+    })
+    await act(async () => {
+      host.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true, cancelable: true }))
+    })
+    expect(calls.map(c => (c.input as { kind: string }).kind)).toEqual(['begin', 'cancel'])
+
+    // Conflict path -> shows owner label
+    failConflict = true
+    await act(async () => {
+      focusBtn.click()
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+    })
+    expect(host.textContent).toContain('Already assigned to Show / hide overlay.')
+
+    // Escape clears binding
+    failConflict = false
+    await act(async () => {
+      focusBtn.click()
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    })
+    const lastCommit = [...calls]
+      .reverse()
+      .find(c => c.command === 'binding' && (c.input as { kind: string }).kind === 'commit')
+    expect(lastCommit?.input).toEqual({
+      kind: 'commit',
+      binding: { action: 'focus', keybind: '', accepted: false },
+    })
+  })
+
+  test('appearance and notification sliders enforce documented ranges and steps', () => {
+    const { host } = renderPanels(s => {
+      s.window.panel = 'settings'
+    })
+
+    clickButton(host, 'Keybinds')
+    const volRange = host.querySelector('input[type="range"]') as HTMLInputElement
+    expect(volRange.min).toBe('0')
+    expect(volRange.max).toBe('1')
+    expect(volRange.step).toBe('0.01')
+
+    clickButton(host, 'Appearance')
+    const ranges = [...host.querySelectorAll('input[type="range"]')] as HTMLInputElement[]
+    const specs = ranges.map(r => [r.min, r.max, r.step])
+    expect(specs).toEqual([
+      ['0', '1', '0.01'],     // Background Opacity
+      ['0.3', '1', '0.01'],   // Text Opacity
+      ['0', '1', '0.01'],     // Scanline Intensity
+      ['9', '22', '1'],       // Scale (font size)
+      ['5', '120', '1'],      // Auto-hide delay
+    ])
+  })
+
+  test('account panel renders every sign-in state and recovery control', async () => {
+    // signingIn offers Cancel and hides Sign in
+    const r1 = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'signingIn'
+      s.account.canSignIn = true
+    })
+    expect(r1.host.textContent).toContain('Finish signing in in your browser.')
+    expect([...r1.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Cancel')).toBe(true)
+    expect([...r1.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Sign in')).toBe(false)
+
+    // unreadable offers Retry and Choose game folder
+    const r2 = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'unreadable'
+      s.account.canSignIn = false
+    })
+    expect(r2.host.textContent).toContain('Can’t read the Text Chat file.')
+    expect(r2.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
+    expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Sign in')).toBe(false)
+    expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
+
+    // expired, invalid, signedOut and refreshUnsaved
+    const r3 = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'expired'
+      s.account.canSignIn = false
+      s.account.refreshUnsaved = true
+      s.account.choices = [
+        { account: { source: 'mod', id: '100' }, expiryMs: null, available: true },
+        { account: { source: 'mod', id: '20' }, expiryMs: null, available: false },
+      ]
+    })
+    expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
+    expect(r3.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
+    expect(r3.host.textContent).toContain('The overlay then connects by itself.')
+    expect(r3.host.textContent).toContain('Copy textchat.json to that name')
+    expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
+    // Numeric ordering: ID 20 appears before ID 100, and unavailable choice is disabled
+    const text = r3.host.textContent ?? ''
+    expect(text.indexOf('ID 20')).toBeLessThan(text.indexOf('ID 100'))
+    const switchButtons = [...r3.host.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Switch account')
+    expect(switchButtons[0]?.disabled).toBe(true)
+    expect(switchButtons[1]?.disabled).toBe(false)
+
+    const r4 = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'invalid'
+    })
+    expect(r4.host.textContent).toContain('Sign-in rejected. Sign in again.')
+    expect([...r4.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
+
+    const r5 = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'signedOut'
+      s.account.selected = null
+      s.account.canSignIn = false
+      s.account.signInFailed = true
+      s.account.choices = [{ account: { source: 'mod', id: '100' }, expiryMs: null, available: true }]
+    })
+    expect(r5.host.textContent).toContain('Signed out of the overlay.')
+    expect(r5.host.textContent).not.toContain('Sign in to reconnect.')
+    expect(r5.host.textContent).toContain('Choose an account below.')
+    expect(r5.host.textContent).not.toContain('connects by itself')
+    expect(r5.host.textContent).toContain('Sign-in failed. Try again.')
+  })
+
+  test('a missing name is entered once and a rejected one is corrected', async () => {
+    const missing = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'nameNeeded'
+      s.account.nameEntry = ''
+      s.account.canSignIn = false
+      s.account.selected = { source: 'mod', id: '42' }
+    })
+    expect(missing.host.textContent).toContain('Enter your in-game name to connect.')
+    expect(missing.host.textContent).not.toContain('Sign in with the Text Chat mod in the game.')
+    const save = () => [...missing.host.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Save name')!
+    expect(save().disabled).toBe(true)
+    fireEvent.change(missing.host.querySelector('input[type="text"]')!, { target: { value: ' PlayerA ' } })
+    await act(async () => save().click())
+    expect(missing.calls).toContainEqual({ command: 'account', input: { kind: 'setName', name: 'PlayerA' } })
+
+    const rejected = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'invalid'
+      s.account.nameEntry = 'Wrong'
+    })
+    expect(rejected.host.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe('Wrong')
+  })
+
+  test('setup wizard gates step 1 on usable account and submits bindings on finish', async () => {
+    const blocked = renderPanels(s => {
+      s.window.panel = 'setup'
+      s.account.status = 'none'
+      s.account.selected = null
+    })
+    const nextDisabled = [...blocked.host.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Next')
+    expect(nextDisabled?.disabled).toBe(true)
+
+    const ready = renderPanels(s => {
+      s.window.panel = 'setup'
+      s.account.status = 'ready'
+      s.account.selected = { source: 'service', id: '42' }
+    })
+    clickButton(ready.host, 'Next')
+    expect(ready.host.textContent).toContain('Only Local, Party and Server sends need the optional server bridge mod.')
+    clickButton(ready.host, 'Skip')
+    expect(ready.host.textContent).toContain('Choose separate overlay shortcuts')
+    await act(async () => {
+      clickButton(ready.host, 'Finish')
+    })
+    const finishCall = ready.calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
+    expect(finishCall).toBeDefined()
+  })
+
+  test('the server bridge mod is offered, installed and removed on request', async () => {
+    let status: BridgeMod = 'needsLoader'
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+    }, (command, input) => {
+      if (command !== 'bridge_mod') return null as never
+      const { kind } = input as Commands['bridge_mod'][0]
+      if (kind === 'install') status = 'installed'
+      if (kind === 'remove') throw { code: 'gameRunning', owner: null } satisfies Fault
+      return status as never
+    })
+    const press = (label: string) => act(async () => {
+      clickButton(host, label)
+    })
+    await press('Identity')
+    expect(host.textContent).toContain('needs HUDModLoader 72 or later')
+
+    status = 'absent'
+    await press('Check again')
+    await press('Install server bridge mod')
+    expect(host.textContent).toContain('The server bridge mod is installed.')
+    await press('Remove')
+    expect(host.textContent).toContain('Close Fallout 76 first.')
+    const kinds = calls.filter(c => c.command === 'bridge_mod').map(c => (c.input as { kind: string }).kind)
+    expect(kinds).toEqual(['check', 'check', 'install', 'remove'])
+  })
+
+  test('the native capture ends after a conflict, when another button starts and when the tab closes', async () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+    }, (command, input) => {
+      if (command === 'binding' && (input as Commands['binding'][0]).kind === 'commit') {
+        throw { code: 'conflict', owner: 'toggle' } satisfies Fault
+      }
+      return null as never
+    })
+    const press = (label: string) => act(async () => {
+      host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!.click()
+    })
+    const kinds = () => calls.splice(0).filter(c => c.command === 'binding').map(c => (c.input as { kind: string }).kind)
+    clickButton(host, 'Keybinds')
+
+    await press('Open chat input')
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+    })
+    expect(kinds()).toEqual(['begin', 'commit', 'cancel'])
+
+    await press('Open chat input')
+    await press('Open settings')
+    expect(host.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1)
+    expect(kinds()).toEqual(['begin', 'cancel', 'begin'])
+
+    await act(async () => {
+      clickButton(host, 'Identity')
+    })
+    expect(kinds()).toEqual(['cancel'])
+  })
+
+  test('a second shortcut button waits for the first capture to start and end', async () => {
+    let began: () => void = () => {}
+    const kinds = () => calls.filter(c => c.command === 'binding').map(c => (c.input as { kind: string }).kind)
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+    }, (_, input) => (input as { kind: string }).kind === 'begin' && kinds().length === 1
+      ? new Promise<never>(resolve => { began = () => resolve(null as never) })
+      : null as never)
+    const button = (label: string) =>
+      host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!
+    clickButton(host, 'Keybinds')
+
+    await act(async () => {
+      button('Open chat input').click()
+    })
+    await act(async () => {
+      button('Open settings').click()
+    })
+    expect(kinds()).toEqual(['begin'])
+
+    await act(async () => {
+      began()
+    })
+    expect(kinds()).toEqual(['begin', 'cancel', 'begin'])
+    expect(button('Open settings').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Open chat input').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  test('a rejected edit restores the accepted appearance and keeps the panel open', async () => {
+    let reject: () => void = () => {}
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.preferences.appearance.windowOpacity = 0.9
+    }, command => command === 'preferences'
+      ? new Promise<never>((_, fail) => { reject = () => fail({ code: 'storage', owner: null } satisfies Fault) })
+      : null as never)
+    const alpha = () => document.documentElement.style.getPropertyValue('--tco-chrome-alpha')
+    clickButton(host, 'Appearance')
+    act(() => {
+      fireEvent.change(host.querySelector('input[type="range"]')!, { target: { value: '0.2' } })
+    })
+    expect(alpha()).toBe('0.2')
+
+    await act(async () => {
+      clickButton(host, 'CLOSE')
+    })
+    expect(calls.map(c => c.command)).toEqual(['preferences'])
+    await act(async () => reject())
+    expect(alpha()).toBe('0.9')
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Could not save changes.')
+    expect(calls.map(c => c.command)).toEqual(['preferences'])
+  })
+
+  test('a panel shows only its latest failure, outside the part that scrolls', async () => {
+    let code: Fault['code'] = 'storage'
+    const { host } = renderPanels(s => { s.window.panel = 'settings' }, () => Promise.reject({ code, owner: null } satisfies Fault))
+    const alerts = () => [...host.querySelectorAll('.tco-inline-err')]
+    clickButton(host, 'Appearance')
+    await act(async () => { clickButton(host, 'Reset layout') })
+    expect(alerts().map(alert => alert.textContent)).toEqual(['Could not save changes. Check permissions and retry.'])
+    expect(alerts()[0].closest('.tco-body')).toBeNull()
+
+    clickButton(host, 'Keybinds')
+    expect(alerts()).toEqual([])
+    code = 'unavailable'
+    await act(async () => { host.querySelector<HTMLElement>('[aria-label="Save position to Preset 1"]')!.click() })
+    expect(alerts().map(alert => alert.textContent)).toEqual(['This action is currently unavailable.'])
+
+    clickButton(host, 'RESET DEFAULTS')
+    expect(alerts()).toEqual([])
+  })
+
+  test('a channel without its own color shows the color of the theme', () => {
+    document.documentElement.style.setProperty('--tco-accent', '#18ff62')
+    cleanups.push(() => document.documentElement.style.removeProperty('--tco-accent'))
+    const { host } = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(host, 'Appearance')
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Clan channel color"]')!.value).toBe('#18ff62')
+  })
+})

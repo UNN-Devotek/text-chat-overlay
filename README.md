@@ -89,7 +89,7 @@ Before a pull request run the npm checks from the repository root and the Cargo 
 ```sh
 npm run lint
 npm run typecheck
-npm test -- src --silent
+npm test -- --silent
 npm run test:packaging
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings

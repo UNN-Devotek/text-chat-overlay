@@ -8,6 +8,7 @@ use crate::{
 use std::time::Duration;
 mod commands;
 #[cfg(test)]
+#[path = "../../tests/overlay/lifecycle/tests.rs"]
 mod tests;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

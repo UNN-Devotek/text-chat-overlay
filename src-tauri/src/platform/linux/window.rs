@@ -325,4 +325,5 @@ fn logical(rect: &PhysicalRect, scale: i32) -> RectangleInt {
 }
 
 #[cfg(test)]
+#[path = "../../../../tests/overlay/platform/linux/window/tests.rs"]
 mod tests;

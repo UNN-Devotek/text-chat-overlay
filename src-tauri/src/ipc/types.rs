@@ -703,4 +703,5 @@ pub enum UpdateBody {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/overlay/ipc/types/tests.rs"]
 mod tests;

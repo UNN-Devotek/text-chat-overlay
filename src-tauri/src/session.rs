@@ -1,5 +1,6 @@
 mod protocol;
 #[cfg(all(test, feature = "loopback-relay"))]
+#[path = "../../tests/overlay/session/tests.rs"]
 mod tests;
 
 use crate::{

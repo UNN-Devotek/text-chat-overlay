@@ -9,6 +9,7 @@ mod messages;
 mod projection;
 pub mod sign_in;
 #[cfg(test)]
+#[path = "../../tests/overlay/account/tests.rs"]
 mod tests;
 
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
