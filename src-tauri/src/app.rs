@@ -206,7 +206,7 @@ struct App {
     taken_keys: Vec<String>,
     sign_in: account::SignIn,
     chat_settings: chat::Applied,
-    bridge_view: bridge::View,
+    bridge_shared: bridge::Shared,
     game: GameSample,
     samplers: samplers::Samplers,
     waiting: Waiting,

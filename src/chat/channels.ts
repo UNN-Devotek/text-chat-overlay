@@ -99,9 +99,8 @@ export function blockedReason(id: number, state: Pick<State, 'window' | 'bridge'
   if (!BRIDGED.includes(id)) return null
   if (!state.window.running) return `Start Fallout 76 to send to ${NAMES[id]}.`
   switch (state.bridge.status) {
-    case 'waiting': return `Install the server bridge mod to send to ${NAMES[id]}.`
+    case 'waiting': return `Install the server bridge mod and enter a world to send to ${NAMES[id]}.`
     case 'expired': return `Enter a world to send to ${NAMES[id]}.`
-    case 'conflicting': return `Keep only one script extender to send to ${NAMES[id]}.`
   }
   if (state.session.phase !== 'connected') return `Not connected. Sending to ${NAMES[id]} needs a connection.`
   return state.bridge.sendable.includes(id) ? null : `No other player found in ${NAMES[id]}.`

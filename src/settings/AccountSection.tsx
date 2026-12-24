@@ -56,8 +56,6 @@ function bridgeStatusLabel(bridge: State['bridge']): string {
       return 'Waiting for server bridge export'
     case 'expired':
       return 'Server bridge export expired'
-    case 'conflicting':
-      return 'Multiple bridge exports detected — keep only one script extender active'
   }
 }
 

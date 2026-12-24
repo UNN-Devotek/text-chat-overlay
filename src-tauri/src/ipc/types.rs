@@ -625,7 +625,6 @@ pub enum BridgeStatus {
     Waiting,
     Live,
     Expired,
-    Conflicting,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

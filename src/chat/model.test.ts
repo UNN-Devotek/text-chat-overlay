@@ -39,7 +39,6 @@ test('a bridge channel names the first thing that stops sending', () => {
   expect(blockedReason(7, { ...live, window: { ...live.window, running: false } })).toContain('Start Fallout 76')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'waiting' } })).toContain('Install')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'expired' } })).toContain('Enter a world')
-  expect(blockedReason(7, { ...live, bridge: { ...live.bridge, status: 'conflicting' } })).toContain('one script extender')
   expect(blockedReason(7, { ...live, session: { ...live.session, phase: 'backoff' } })).toContain('Not connected')
   expect(blockedReason(7, live)).toContain('No other player')
   expect(blockedReason(7, { ...live, bridge: { ...live.bridge, sendable: [7] } })).toBeNull()

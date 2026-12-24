@@ -93,7 +93,7 @@ impl App {
     fn game_changed(&mut self, running: bool) {
         self.chat(chat::Event::Game(running));
         // Chat forgot the names of the last game.
-        self.bridge_view = Default::default();
+        self.bridge_shared = Default::default();
         self.account(account::Event::GameChanged { running });
         self.bridge(match running {
             true => bridge::Event::Start,

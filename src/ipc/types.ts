@@ -88,7 +88,7 @@ export type State = {
   preferences: Idle & {appearance: Appearance, notifications: Notifications,
     layout: Layout | null, presets: Preset[], keys: Key[], dirty: boolean, problem: Code | null}
   chat: {view: View, dots: number[], mentions: Id[], jump: Id | null, unread: Id[], queued: number, revealed: number[]}
-  bridge: {status: "waiting" | "live" | "expired" | "conflicting", names: string[], count: number, sendable: number[]}
+  bridge: {status: "waiting" | "live" | "expired", names: string[], count: number, sendable: number[]}
 }
 export type Section = Replacement<State>
 export type ChatSpan = {kind: "text", value: string} | {kind: "break"}
