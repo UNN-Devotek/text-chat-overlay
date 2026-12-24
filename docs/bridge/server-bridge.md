@@ -23,7 +23,7 @@ The mod `TextChatServerBridge` is written in Haxe in `bridge-mod/`. It started a
 
 Every package carries the BA2. Setup and the Identity tab of the settings show its state in the selected game folder. The overlay writes only when the player selects Install, Update or Remove there.
 
-For manual installation, `Server Bridge/` in the release archive contains the BA2 under `Data/` and [the installation guide](../../bridge-mod/INSTALL.txt). Use the folder with `Fallout76.exe` or `Project76_GamePass.exe` as the game folder.
+For manual installation, `Server Bridge/` in the release archive contains the BA2 under `Data/` and [the installation guide](../../bridge-mod/INSTALL.txt).
 
 | State | Condition | Actions |
 | --- | --- | --- |

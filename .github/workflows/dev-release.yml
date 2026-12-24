@@ -76,5 +76,5 @@ jobs:
           build=$((last + 1))
           node packaging/archives/build.mjs "$version-dev.$build" "$PLATFORM"
           (cd archives && sha256sum -- *.zip > SHA256SUMS.txt)
-          gh release create "$prefix$build" archives/* --target "$GITHUB_SHA" --prerelease --latest=false \
+          gh release create "$prefix$build" archives/* --target "$GITHUB_SHA" --prerelease \
             --title "Text Chat Overlay Dev $version, build $build" --notes-file packaging/release/dev-notes.md --generate-notes
