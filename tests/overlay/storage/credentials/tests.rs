@@ -202,6 +202,38 @@ fn a_retry_keeps_the_first_baseline() {
     assert!(matches!(same, SaveOutcome::Saved));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_renewal_rechecks_where_the_token_link_points() {
+    use std::os::unix::fs::symlink;
+
+    let game = Game::new(&two_accounts());
+    let old = game.dir.0.join("old.json");
+    let new = game.dir.write("new.json", &two_accounts().to_string());
+    fs::rename(&game.file, &old).unwrap();
+    symlink(&old, &game.file).unwrap();
+    let mut redirected = false;
+    let outcome = game.save_staged(
+        &pair(42, "new", 200),
+        &pair(42, "old", 100),
+        false,
+        &ticket(),
+        |_| {},
+        |path, bytes| {
+            let staged = Staged::write(path, bytes)?;
+            if !redirected {
+                fs::remove_file(&game.file).unwrap();
+                symlink(&new, &game.file).unwrap();
+                redirected = true;
+            }
+            Ok(staged)
+        },
+    );
+    assert!(matches!(outcome, SaveOutcome::Saved));
+    assert_eq!(game.document()["tokens"]["42"]["token"], "new");
+    assert_eq!(fs::read_to_string(old).unwrap(), two_accounts().to_string());
+}
+
 #[test]
 fn an_outdated_or_impossible_save_writes_nothing() {
     let game = Game::new(&two_accounts());
@@ -317,4 +349,30 @@ fn the_service_credential_survives_a_restart() {
     assert!(read(Some(&path), None).service.is_none());
     assert!(path.exists());
     assert!(delete_service(&path) && delete_service(&path));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_service_credential_link_cannot_read_or_replace_another_profile() {
+    use std::os::unix::fs::symlink;
+
+    let dir = TestDir::new();
+    let other = dir.0.join("other/credential.dat");
+    let profile = dir.0.join("profile/credential.dat");
+    let mut job = SaveJob {
+        credential: pair(42, "first", 5),
+        place: SavePlace::Service,
+        ticket: ticket(),
+    };
+    assert!(matches!(save(&other, &job), SaveOutcome::Saved));
+    fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    symlink(&other, &profile).unwrap();
+    assert!(read(Some(&profile), None).service.is_none());
+    job.credential = pair(42, "second", 10);
+    assert!(matches!(save(&profile, &job), SaveOutcome::Failed { .. }));
+    let stored = read(Some(&other), None).service.unwrap();
+    assert_eq!(stored.expires_ms, 5);
+    let stale = dir.write("other/credential.dat.tco.0.0123456789abcdef.tmp", "");
+    clean_up(&profile);
+    assert!(stale.exists());
 }
