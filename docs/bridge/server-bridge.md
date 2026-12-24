@@ -46,7 +46,7 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 - HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The [installation](#installation) adds it.
 - The mod must read only data that the game gives its HUD and the [world ID](#world-id) of xScal. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
 - While a marked copy of the mod runs, a second copy must not read, write or mark itself. It checks again every two seconds, so that it takes over when the game replaces the HUD. The files are separate from those of FCMServerBridge, so both mods may be installed.
-- The mod must work with and without the in-game Text Chat mod. Both load when `HUDModLoader.ba2` stands before `ChatMod.ba2` in the archive list. Only the first registration of an account needs the Text Chat mod.
+- The mod must work with and without the in-game Text Chat mod. Both load when `HUDModLoader.ba2` stands before `ChatMod.ba2` in the archive list. Only the first registration of an account needs the Text Chat mod. With both chats on screen, Insert opens the input of each, so the player must change one of the two keys (OQ-SET-01).
 - Dev and Prod are separate builds with separate export files. Both use the same BA2 name, so the game holds one of them.
 
 ### Installation
@@ -90,6 +90,8 @@ Verified in the game on Windows with xScal:
 - `nearby` holds the players whose nameplate the game shows. It follows them as they come and go.
 - Without another player in range the game does not publish `nearby` again, so the list expires. The overlay treats an absent and an empty list alike.
 
+Verified in the game on Linux through Proton with xScal: `server`, `party` and the world ID. `nearby` is not verified on Linux.
+
 ### World ID
 
 All players on one game server have the same world ID. The mod calls `Server.GetWorldId` of xScal through `__SFCodeObj.call` on every observation. The reply is a JSON text.
@@ -101,6 +103,22 @@ All players on one game server have the same world ID. The mod calls `Server.Get
 - Export `worldId` only if `inWorld` is true and the ID has 16 characters.
 - ZFE and older versions of xScal report no world ID. The mod then exports an empty text.
 - The number exceeds the safe integers of the game's script, so it stays hexadecimal text until Rust decodes it to an unsigned 64-bit integer. Rust treats zero as unknown.
+
+### Trial with two players
+
+One player on Linux and one on Windows, in one public world of 24 players, on the Dev relay:
+
+| Check | Result |
+| --- | --- |
+| World ID | Equal in both exports |
+| Players of the server | `server`, `party` and `ownName` together gave all 24 players |
+| Connection | No disconnect on either system in five minutes |
+| Server, Windows to Linux | The relay accepted the message and returned it in the playback of both accounts |
+| Server, Linux to Windows | Open. The message is missing in the playback of both accounts, and the cause is unknown |
+| Party and Local | Open. In the last exports the players were not in one team and not near each other |
+| Wanted player | Open |
+
+The next trial must send one message on Server, Party and Local from each system, with both players in one team and next to each other. Record for each message whether it appears on the other screen.
 
 ### Export timing
 

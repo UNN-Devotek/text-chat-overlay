@@ -137,6 +137,19 @@ fn linux_gate_requires_two_consecutive_misses_and_preserves_explicit_hide() {
     assert!(!l.user_hidden());
 }
 #[test]
+fn a_mention_wakes_a_shown_overlay_without_showing_it_again() {
+    let mut l = Lifecycle::new(Host::Windows);
+    for event in [start(false), game(true), game(true), visible(true)] {
+        l.handle(at(0), event);
+    }
+    l.handle(at(1), Event::Focus);
+    assert_eq!(
+        l.handle(at(2), Event::Mention),
+        [Effect::Window(Window::Wake)]
+    );
+    assert_eq!(l.intent(), Intent::Active);
+}
+#[test]
 fn setup_handoff_throttles_denials_but_allows_direct_recovery() {
     let mut l = Lifecycle::new(Host::Windows);
     l.handle(at(0), Event::SecondLaunch);

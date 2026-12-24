@@ -94,7 +94,7 @@ Apply the first matching rule for each event. Automatic reevaluation runs only o
 | 2 | Starting | Remain hidden until settings, [credentials](../auth/auth-and-token-storage.md) and window are ready. Queue a second-launch recovery until then. |
 | 3 | Close, explicit hide or toggle of visible non-minimized window | Set userHidden. If the overlay is focused and the game runs, request game activation first, then hide without waiting for the result. Stop visible-only work. |
 | 4 | Insert, Focus to chat, second launch or toggle from hidden/minimized | Clear userHidden and restore. Insert expands, activates and focuses input. Second launch activates. Toggle uses LIFE-021. These are direct actions even in portable mode. |
-| 5 | Tray Show or mention | Evaluate automatic eligibility below without userHidden. If denied, only Show produces feedback. If accepted, clear userHidden. Show activates and mention shows inactive. |
+| 5 | Tray Show or mention | Evaluate automatic eligibility below without userHidden. If denied, only Show produces feedback. If accepted, clear userHidden. Show activates. A mention shows a hidden or minimized overlay inactive and only expands a visible one. |
 | 6 | Eligible navigation or settings command | Show per LIFE-024 without changing userHidden. Settings must be interactive. |
 | 7 | Automatic transition | Apply edge effects below first. Hide if userHidden or ineligible. Otherwise show inactive if hidden, retaining focus if already shown. |
 
