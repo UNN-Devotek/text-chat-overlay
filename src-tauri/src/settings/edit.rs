@@ -56,7 +56,6 @@ fn apply_layout(layout: &mut Layout, mut edit: LayoutEdit) -> Result<(), Code> {
     if edit.hidden.iter().any(|&c| !tab(c))
         || edit.default_key.is_some_and(|c| !tab(c))
         || edit.order.iter().any(|&c| !tab(c))
-        || edit.colors.values().any(|rgb| rgb.0 > 0xffffff)
     {
         return Err(Code::Invalid);
     }
