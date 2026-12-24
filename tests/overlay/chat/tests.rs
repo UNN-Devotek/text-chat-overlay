@@ -30,6 +30,7 @@ fn msg(channel: Channel, text: &str) -> IncomingMessage {
         tag: None,
         tag_color: None,
         color: None,
+        msg_color: None,
         has_mention: false,
         whisper_target: None,
     }

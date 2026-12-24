@@ -31,7 +31,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let dir = TestDir::new();
     let path=dir.write("settings.json",&json!({
         "setup":{"activeAccount":{"source":"mod","id":"42949672954294967295"},"names":{"42949672954294967295":" PlayerA ","7":"","x":"B"}},
-        "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"future":17},
+        "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"mentionColor":"#4a9fe0","future":17},
         "window":{"bounds":{"x":-45,"height":800}},
         "shortcuts":{"keybinds":{"focus":"","toggle":"Shift+F1"},"presets":[{"bounds":{"x":4,"width":400,"height":500}},{"keybind":""}]},
         "accounts":{"42949672954294967295":{"orders":{"game":[3,1,3,55]},"ignoredSenders":[" A ","A","a"],"colors":{"1":"#123456","2":"pink"}},"01":{}}
@@ -44,6 +44,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
         Appearance {
             font_id: Font::Mono,
             show_hints: false,
+            mention_color: Some(Rgb(0x4A_9F_E0)),
             ..Appearance::default()
         }
     );

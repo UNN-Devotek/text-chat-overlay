@@ -1,8 +1,9 @@
 import type { ChatSpan, Row } from '../../../src/ipc/types'
 
 const text = (value: string): ChatSpan[] => [{ kind: 'text', value }]
+const plain = { bold: false, italic: false, underline: false, color: null }
 const quiet = {
-  tag: null, tagColor: null, color: null, peer: null, mention: false, keyword: false, playback: true,
+  tag: null, tagColor: null, color: null, msgColor: null, peer: null, mention: false, keyword: false, playback: true,
 }
 
 /** Covers every kind of row. Repeated in this order. */
@@ -27,4 +28,14 @@ export const samples: Omit<Row, 'key' | 'timestamp'>[] = [
   { ...quiet, channel: 8, sender: 'Player B', peer: 'Player B', spans: text('Ready?') },
   { ...quiet, channel: 8, sender: 'Player A', peer: 'Player B', spans: text('Two minutes.') },
   { ...quiet, channel: 6, sender: 'Player C', mention: true, spans: text('@Player_A join us at the mine') },
+  { ...quiet, channel: 2, sender: '', msgColor: '#FF6644', spans: text('This command does not exist.') },
+  {
+    ...quiet, channel: 1, sender: 'Player F', mention: true, spans: [
+      { kind: 'text', value: 'plain ' }, { kind: 'text', value: 'bold', style: { ...plain, bold: true } },
+      { kind: 'text', value: ' ' }, { kind: 'text', value: 'italic', style: { ...plain, italic: true } },
+      { kind: 'text', value: ' ' }, { kind: 'text', value: 'underline', style: { ...plain, underline: true } },
+      { kind: 'text', value: ' ' }, { kind: 'text', value: 'green', style: { ...plain, color: { rgb: '#50C878' } } },
+      { kind: 'text', value: ' ' }, { kind: 'text', value: 'Player A', style: { ...plain, color: 'mention' } },
+    ],
+  },
 ]

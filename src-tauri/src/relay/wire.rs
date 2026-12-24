@@ -84,6 +84,7 @@ pub struct IncomingMessage {
     pub tag: Option<String>,
     pub tag_color: Option<String>,
     pub color: Option<String>,
+    pub msg_color: Option<String>,
     pub whisper_target: Option<String>,
     pub has_mention: bool,
 }

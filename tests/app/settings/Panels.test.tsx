@@ -431,6 +431,23 @@ describe('Panels', () => {
     expect(alerts()).toEqual([])
   })
 
+  test('the mention color applies at once and returns to the theme', async () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.preferences.appearance.mentionColor = '#4A9FE0'
+    })
+    clickButton(host, 'Appearance')
+    const input = host.querySelector<HTMLInputElement>('[aria-label="Mention color"]')!
+    expect(input.value).toBe('#4a9fe0')
+    expect(document.documentElement.style.getPropertyValue('--tco-mention')).toBe('#4A9FE0')
+    await act(async () => { fireEvent.change(input, { target: { value: '#ff00aa' } }) })
+    await act(async () => { host.querySelector<HTMLElement>('[aria-label="Reset mention color"]')!.click() })
+    expect(calls.map(c => c.input)).toEqual([
+      { kind: 'edit', change: { kind: 'mentionColor', value: '#FF00AA' } },
+      { kind: 'edit', change: { kind: 'mentionColor', value: null } },
+    ])
+  })
+
   test('a channel without its own color shows the color of the theme', () => {
     document.documentElement.style.setProperty('--tco-accent', '#18ff62')
     cleanups.push(() => document.documentElement.style.removeProperty('--tco-accent'))
