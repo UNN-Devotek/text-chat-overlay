@@ -159,7 +159,10 @@ impl Hub {
                 player.name
             ),
             1 => "Trading maps https://example.invalid/maps".into(),
-            2 => "<b>Meet</b> <i>here</i> <u>now</u> &amp; <font color='#50C878'>&lt;test&gt;</font>".into(),
+            2 => {
+                "<b>Meet</b> <i>here</i> <u>now</u> &amp; <font color='#50C878'>&lt;test&gt;</font>"
+                    .into()
+            }
             _ => "Long text ".repeat(30),
         };
         let channel = [1, 3, 6][self.bot % 3];
