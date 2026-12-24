@@ -48,6 +48,7 @@ struct Drag {
     origin: Bounds,
     start: Bounds,
     monitor: Monitor,
+    placed: bool,
     /// The physical pointer position at the start.
     pointer: Option<(f64, f64)>,
 }
@@ -163,6 +164,10 @@ impl Window {
     fn client(&self) -> PhysicalRect {
         self.observed.unwrap_or_else(|| self.placement())
     }
+    #[cfg(feature = "desktop")]
+    pub(crate) fn has_active_gesture(&self) -> bool {
+        self.drag.is_some()
+    }
     /// The ordinary bounds on the present displays.
     pub fn current_bounds(&self) -> Bounds {
         self.saved
@@ -247,6 +252,7 @@ impl Window {
                 return out;
             }
             Hide { explicit } => {
+                self.end_gesture(now, e);
                 if explicit {
                     self.return_game(now, e)
                 } else {
@@ -255,6 +261,7 @@ impl Window {
                 e.push(Effect::Hide);
             }
             Minimize => {
+                self.end_gesture(now, e);
                 self.cancel();
                 e.push(Effect::Minimize)
             }
@@ -351,6 +358,7 @@ impl Window {
             Shutdown => {
                 self.shutdown = true;
                 self.cancel();
+                self.end_gesture(now, e);
                 self.cancel_size(e);
                 return out;
             }

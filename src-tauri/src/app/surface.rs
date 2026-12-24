@@ -171,6 +171,9 @@ impl App {
     pub(super) fn window(&mut self, event: window::Event) {
         let now = self.now();
         let effects = self.window.handle(now, event);
+        if !self.window.has_active_gesture() {
+            self.presentation.gesture_until = None;
+        }
         self.present(effects);
     }
 

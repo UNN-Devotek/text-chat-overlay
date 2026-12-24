@@ -257,6 +257,22 @@ fn bounds_return_with_their_display() {
     );
     assert_eq!(w.current_bounds(), ordinary);
 }
+
+#[test]
+fn unplugging_the_display_of_a_maximized_window_keeps_its_ordinary_origin() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    let ordinary = w.saved;
+    w.handle(
+        at(1),
+        Event::Observed {
+            rect: monitor(-1920, 1.5).physical,
+            maximized_or_snapped: true,
+        },
+    );
+    w.handle(at(2), Event::Monitors(vec![monitor(0, 1.)]));
+    assert_eq!(w.current_bounds(), ordinary);
+}
 #[test]
 fn a_start_without_the_display_keeps_its_bounds() {
     let ordinary = Bounds {
@@ -382,6 +398,30 @@ fn an_unchanged_display_report_keeps_a_resize() {
     drag(&mut w, at(3), 60., 40.);
     assert_eq!((w.bounds.width, w.bounds.height), (580, 540));
 }
+
+#[test]
+fn an_unchanged_display_report_keeps_a_pending_size_request() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    w.handle(
+        at(1),
+        Event::Size {
+            width: 600,
+            height: 540,
+            modal: false,
+        },
+    );
+    let monitors = w.monitors.clone();
+    assert_eq!(w.handle(at(2), Event::Monitors(monitors)), []);
+    let target = PhysicalRect {
+        width: 600,
+        height: 540,
+        ..w.placement()
+    };
+    let effects = w.handle(at(3), observed(target));
+    assert!(effects.contains(&Effect::SizeResult(Some(w.saved))));
+    assert_eq!((w.saved.width, w.saved.height), (600, 540));
+}
 #[test]
 fn an_exit_of_the_page_ends_and_saves_a_resize() {
     let mut w = window(Host::Linux);
@@ -430,4 +470,71 @@ fn a_size_that_the_desktop_refused_is_read_after_a_held_resize() {
     assert!(effects.contains(&Effect::Observe));
     w.handle(at(1400), observed(refused));
     assert_eq!(w.saved.width, 550);
+}
+
+#[test]
+fn a_held_resize_back_to_its_start_still_reads_the_desktop_bounds() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    drag(&mut w, at(2), 60., 40.);
+    drag(&mut w, at(3), 0., 0.);
+    assert_eq!(w.bounds, w.saved);
+    assert_eq!(w.handle(at(503), Event::Deadline), [Effect::Observe]);
+    w.handle(at(900), Event::Gesture(Gesture::End));
+    assert_eq!(w.handle(at(1400), Event::Deadline), [Effect::Observe]);
+}
+
+#[test]
+fn shutdown_keeps_a_resize_that_the_user_has_not_released() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Panel(Panel::Settings));
+    w.handle(at(2), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    drag(&mut w, at(3), 60., 40.);
+    w.handle(at(4), Event::Shutdown);
+    let saved = w.expanded_bounds();
+    assert_eq!((saved.width, saved.height), (620, 760));
+    assert_eq!(w.next_deadline(), None);
+}
+
+#[test]
+fn hiding_finishes_a_resize_before_a_queued_pointer_move() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    drag(&mut w, at(2), 60., 40.);
+    w.handle(at(3), Event::Hide { explicit: true });
+    assert!(
+        w.handle(at(4), Event::Dragged { x: 120., y: 80. })
+            .is_empty()
+    );
+    assert_eq!((w.saved.width, w.saved.height), (580, 540));
+}
+
+#[test]
+fn expansion_saves_the_position_after_the_strips_move_was_already_saved() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(at(0), Event::Collapse(40));
+    w.handle(at(1), Event::Settled(w.collapse));
+    w.handle(at(241), Event::Deadline);
+    w.handle(at(741), Event::Deadline);
+    w.handle(
+        at(800),
+        observed(PhysicalRect {
+            y: 1030,
+            ..w.placement()
+        }),
+    );
+    assert!(
+        w.handle(at(1200), Event::Deadline)
+            .contains(&Effect::Persist(w.saved))
+    );
+    w.handle(at(1300), Event::Wake);
+    assert_eq!(w.saved.y, Some(580));
+    assert!(
+        w.handle(at(1700), Event::Deadline)
+            .contains(&Effect::Persist(w.saved))
+    );
 }
