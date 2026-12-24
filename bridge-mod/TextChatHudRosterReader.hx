@@ -5,8 +5,9 @@ class TextChatHudRosterReader {
     public function clear():Void { sources = []; } // Never reuse revision numbers after detach.
     // The game does not repeat a side list that it published behind the menu or a loading screen.
     public function missed(key:String):Void {
-        if (key == "PartyMenuList" || key == "TeamMarkers") sources = [for (source in sources) if (source.key != key) source];
+        if (sideList(key)) sources = [for (source in sources) if (source.key != key) source];
     }
+    static function sideList(key:String):Bool return key == "PartyMenuList" || key == "TeamMarkers";
     public static function field(value:Dynamic, key:String):Dynamic return TextChatRoster.field(value, key);
     public static function providerReason(provider:Dynamic):String {
         if (provider == null) return "missing provider";
@@ -47,7 +48,8 @@ class TextChatHudRosterReader {
         return result;
     }
     public function provider(key:String, value:Dynamic, localName:String, at:Float, pushed:Bool = false):TextChatRosterObservation {
-        var reason = providerReason(value);
+        // The game fills side lists that it still flags as test data. Its placeholder has no list.
+        var reason = sideList(key) ? "" : providerReason(value);
         if (reason != "") return new TextChatRosterObservation(key, at, reason);
         return payload(key, field(value, "data"), localName, at, pushed);
     }
@@ -64,12 +66,14 @@ class TextChatHudRosterReader {
             names = TextChatRoster.readNames(key, data, localName);
             if (names != null) selfName = TextChatRoster.lastSelfName;
         } else {
-            if (key == "TeamMarkers") { try { rows = data.Markers; } catch (_:Dynamic) {} }
-            else if (key == "PlayerListData" || key == "PartyMenuList") rows = data;
+            if (key == "TeamMarkers") rows = field(data, "Markers");
+            else if (key == "PartyMenuList") rows = field(data, "members");
+            else if (key == "PlayerListData") rows = data;
             else { result.reason = "unknown source"; return result; }
             var n = count(rows, 2048);
             if (n < 0) { result.reason = "invalid list"; return result; }
-            var auxiliary = readAuxiliary(rows, n, localName);
+            var labels = key == "PartyMenuList" ? ["name"] : ["displayName", "characterName", "name", "playerName"];
+            var auxiliary = readAuxiliary(rows, n, localName, labels);
             if (auxiliary != null) { names = auxiliary.names; selfName = auxiliary.selfName; }
         }
         if (names == null) { result.reason = "unreadable entries"; result.skipped = 1; return result; }
@@ -84,7 +88,7 @@ class TextChatHudRosterReader {
         return remember(result, pushed);
     }
 
-    function readAuxiliary(rows:Dynamic, n:Int, localName:String):{names:Array<String>, selfName:String} {
+    function readAuxiliary(rows:Dynamic, n:Int, localName:String, labels:Array<String>):{names:Array<String>, selfName:String} {
         var names:Array<String> = [];
         var local = cleanName(localName).toLowerCase();
         var damaged = false;
@@ -94,14 +98,14 @@ class TextChatHudRosterReader {
                 var row:Dynamic = rows[i];
                 if (row == null) continue;
                 if (field(row, "isLocalPlayer") == true || field(row, "isLocal") == true || field(row, "isSelf") == true) {
-                    for (candidate in ["displayName", "characterName", "name", "playerName"]) {
+                    for (candidate in labels) {
                         var ownValue:Dynamic = field(row, candidate);
                         if (ownValue != null && Std.string(ownValue).length > 0) { selfName = cleanName(Std.string(ownValue)); break; }
                     }
                     continue;
                 }
                 var name:String = "";
-                for (candidate in ["displayName", "characterName", "name", "playerName"]) {
+                for (candidate in labels) {
                     var value:Dynamic = field(row, candidate);
                     if (value != null && Std.string(value).length > 0) { name = Std.string(value); break; }
                 }

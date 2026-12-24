@@ -153,7 +153,7 @@ class TextChatServerBridge extends MovieClip {
             }
             if (name.length > 0) accountId = TextChatIdentity.accountId(field(data, "accountId"));
         } else if (key == "CharacterInfoData") {
-            if (TextChatHudRosterReader.providerReason(provider) == "") state.wanted = field(field(provider, "data"), "wanted") == true;
+            state.wanted = field(field(provider, "data"), "wanted") == true;
         } else {
             var gate = state.rosterGate();
             if (gate != "") {
