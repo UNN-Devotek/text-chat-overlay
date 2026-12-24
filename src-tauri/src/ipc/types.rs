@@ -7,8 +7,8 @@ use serde::{Deserialize, Deserializer, Serialize, de};
 use crate::{
     ids::{Channel, Id, Millis},
     settings::model::{
-        Accelerator, AccountRef, Appearance, BindingTarget, Bounds, ClockFormat, Font, Group,
-        HideMode, Idle, Layout, Notifications, Preset, Rgb, Theme,
+        Accelerator, AccountRef, Appearance, BindingTarget, Bounds, ClockFormat, Font, HideMode,
+        Idle, Layout, Notifications, Preset, Rgb, Theme,
     },
 };
 
@@ -124,7 +124,7 @@ pub enum BindingOp {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LayoutEdit {
-    pub orders: BTreeMap<Group, Vec<Channel>>,
+    pub order: Vec<Channel>,
     pub hidden: BTreeSet<Channel>,
     #[serde(deserialize_with = "Option::deserialize")]
     pub default_key: Option<Channel>,
@@ -345,7 +345,7 @@ pub enum Edge {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Gesture {
     Begin { edge: Edge },
-    Move { dx: f64, dy: f64 },
+    Move,
     End,
     Cancel,
 }

@@ -95,9 +95,9 @@ export function App() {
       {import.meta.env.MODE === 'perf-probes' && <StartupProbes />}
       <main id="chat-root" data-chat-root="" inert={modal}>
         <Chat notice={<Notice toast={toast} />} hints={<Hints />} />
-        <ResizeHandles />
       </main>
       <Panels />
+      <ResizeHandles />
     </ShellContext>
   )
 }

@@ -34,7 +34,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
         "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"mentionColor":"#4a9fe0","future":17},
         "window":{"bounds":{"x":-45,"height":800}},
         "shortcuts":{"keybinds":{"focus":"","toggle":"Shift+F1"},"presets":[{"bounds":{"x":4,"width":400,"height":500}},{"keybind":""}]},
-        "accounts":{"42949672954294967295":{"orders":{"game":[3,1,3,55]},"ignoredSenders":[" A ","A","a"],"colors":{"1":"#123456","2":"pink"}},"01":{}}
+        "accounts":{"42949672954294967295":{"order":[3,1,3,55,5],"ignoredSenders":[" A ","A","a"],"colors":{"1":"#123456","2":"pink"}},"01":{}}
     }).to_string());
     let mut store = load(&dir.0, 0);
     let s = store.settings();
@@ -53,8 +53,8 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     assert_eq!(s.accounts.len(), 1);
     let layout = &s.accounts[&MAX_ID];
     assert_eq!(
-        layout.orders[&Group::Game],
-        [Channel::Trade, Channel::Global]
+        layout.order,
+        [Channel::Trade, Channel::Global, Channel::Clan]
     );
     assert_eq!(layout.ignored_senders.len(), 2);
     assert_eq!(layout.colors.len(), 1);

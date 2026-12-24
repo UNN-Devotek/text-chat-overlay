@@ -33,6 +33,16 @@ fn window(host: Host) -> Window {
     )
     .unwrap()
 }
+/// Moves the pointer by logical pixels from the start of the gesture.
+fn drag(w: &mut Window, now: Now, dx: f64, dy: f64) -> Vec<Effect> {
+    assert_eq!(
+        w.handle(now, Event::Gesture(Gesture::Move)),
+        [Effect::Track]
+    );
+    let (x, y) = (dx * w.monitor.scale, dy * w.monitor.scale);
+    w.handle(now, Event::Dragged { x: 0., y: 0. });
+    w.handle(now, Event::Dragged { x, y })
+}
 fn visible(focused: bool) -> Event {
     Event::Confirm(Status {
         visible: true,
@@ -246,15 +256,15 @@ fn interrupted_collapse_and_native_minimum_preserve_expanded_height() {
     assert_eq!(w.bounds.height, 500);
 }
 #[test]
-fn modal_drag_keeps_fractional_motion_and_preset_supersedes_restore() {
+fn modal_drag_keeps_the_saved_size_and_preset_supersedes_restore() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(true));
     w.handle(at(0), Event::Panel(Panel::Settings));
     assert_eq!(w.bounds.height, 720);
     w.handle(at(0), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
-    for _ in 0..4 {
-        w.handle(at(0), Event::Gesture(Gesture::Move { dx: 0.25, dy: 0. }));
-    }
+    drag(&mut w, at(0), 0.4, 0.);
+    assert_eq!(w.saved.x, Some(60));
+    drag(&mut w, at(0), 0.6, 0.);
     w.handle(at(0), Event::Gesture(Gesture::End));
     assert_eq!(w.saved.x, Some(61));
     assert_eq!(w.saved.height, 500);

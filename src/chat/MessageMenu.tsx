@@ -7,8 +7,7 @@ import { isOwnWhisper, visibleName } from './whispers'
 export type MenuTarget = { row: Row, x: number, y: number }
 type Props = {
   target: MenuTarget, onClose: () => void
-  /** Null where the view has no composer. */
-  onReply: ((name: string) => void) | null
+  onReply: (name: string) => void
   onWhisper: (peer: string) => void, onIgnore: (sender: string) => void
 }
 
@@ -23,7 +22,7 @@ export function MessageMenu({ target: { row, x, y }, onClose, onReply, onWhisper
   return (
     <Menu key={row.key} at={{ x, y }} label="Message" onClose={onClose} items={[
       ...(player ? [
-        ...(onReply ? [{ label: 'Reply', run: () => onReply(name) }] : []),
+        { label: 'Reply', run: () => onReply(name) },
         ...(others ? [{ label: 'Message', run: () => onWhisper(name) }] : []),
       ] : []),
       copyItem('Copy Message', plainText(row)),

@@ -4,43 +4,43 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 
 ## Channel model
 
-The main tabs are Fallout 76, Clan and PM. Fallout 76 opens Global and shows Global, Trade and Event in this order. Local, Party and Server follow once revealed.
+One row holds every destination: All, the channels, then PM. The default channel order is Global, Server, Event, Trade, Local, Party, Clan. All is the feed of every channel.
 
-- The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) reveals a game channel (0, 4, 7) when it supplies a send route. The first row that is not ignored reveals it too. A revealed channel stays until the account changes, so its tab stays readable when the route is lost.
+- The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) reveals Local and Party when it supplies a send route. The first row that is not ignored reveals them too. A revealed channel stays until the account changes, so its tab stays readable when the route is lost.
 - The bridge send rule controls sending on game channels. Receiving never enables Send.
 - Every delivered row appears in its own channel. Never infer Discord, Raid or Infest channels from text. Guild means Clan, never Party. The [API spec](../api/backend-api-spec.md#channels-and-limits) owns IDs and limits.
 
 | Id | Name | Presentation |
 | --- | --- | --- |
 | 0 | Local | Hidden until revealed |
-| 1 | Global | First tab, default destination |
-| 2 | Alert | Read-only system rows. A toast outside the Global and combined views. No composer, no tab |
+| 1 | Global | Tab. All sends to it |
+| 2 | Alert | Read-only system rows in All and in every channel. A toast in PM. No composer, no tab |
 | 3 | Trade | Tab |
 | 4 | Party | Hidden until revealed. Current game team only |
-| 5 | Clan | Own main tab. The relay enforces membership. An empty feed does not show membership |
+| 5 | Clan | Tab. The relay enforces membership. An empty feed does not show membership |
 | 6 | Event | Tab |
-| 7 | Server | Hidden until revealed. Current world only |
+| 7 | Server | Tab. Current world only |
 | 8 | PM | Inbox and threads. See [whispers](#whispers) |
 
-- The Global view and the combined view show the same rows: every visible tab, Clan unless hidden, Alert, in arrival order, with channel chips. They exclude ignored senders and whispers. The combined view has no composer. It opens from the layout dialog, or when no tab is visible.
-- Played-back Server rows older than the oldest row of the other shown channels stay out of these views. Server rows go when the game exits.
+- All shows the rows of every visible channel and Alert in arrival order. It excludes ignored senders and whispers.
+- A message typed in All goes to Global. While All holds text, the composer shows the destination.
+- Played-back Server rows older than the oldest row of the other shown channels stay out of All. Server rows go when the game exits.
 
 ### Default channel
 
 Server becomes available with its first row or bridge route after the overlay starts, and again after each game exit. A default of Server is then selected from any view, unless Server is hidden or the current view holds a draft.
 
-Until the player selects a view or types, the selected view follows the default as channels appear. The startup view is the saved default if eligible, else Global, else the first visible tab, else the combined view. [Settings](../settings/settings-reference.md) owns the saved default and its repair.
+Until the player selects a view or types, the selected view follows the default as channels appear. The startup view is the saved default if its tab is visible, else All. [Settings](../settings/settings-reference.md) owns the saved default and its repair.
 
 ## Tabs and layout
 
-- Fallout 76 reopens the last game view. Clan opens channel 5. PM opens the inbox. The Clan tab is absent while Clan is hidden.
-- A badge shows unseen mentions, `9+` above nine. Fallout 76 adds up its visible tabs. PM shows unread whispers. A click opens the channel with the most mentions at its oldest match, or the inbox for PM.
-- Sub-tabs follow the saved account order. Channels without a tab keep their slot. The tab menu (right click, context-menu key or Shift+F10) offers Hide channel, Set as default, Move left, Move right and Channel layout settings. It is absent on Clan and without an account. Enter or Space selects a focused tab.
+- Tabs that do not fit leave the row from the end. The selected tab always stays. A `⋯` button then follows the tabs. It opens a menu with the collapsed tabs and shows the sum of their badges, or a dot if one of them has a dot. Without collapsed tabs the button is absent.
+- A badge shows unseen mentions, `9+` above nine. PM shows unread whispers. All has no badge. A click opens the channel at its oldest match, or the inbox for PM.
+- Channels follow the saved account order. A channel without a tab keeps its slot. Enter or Space selects a focused tab.
 - A drag starts after 5 px. The dragged tab takes the place of the drop target. It does not select a view and suppresses the click that ends it. Escape, pointer loss or a change of the tab set cancels it.
-- Hiding a channel removes it from tabs, the combined view, cycling and badges. Hiding the selected channel selects the fallback view. [Settings](../settings/settings-reference.md) owns the rule for a hidden default.
-- The `⋯` button opens the layout dialog: default channel (Automatic or a channel), visibility and color of each channel with a color reset, Open combined feed, and Reset layout and defaults. Reset restores order, hidden channels and default together. Escape closes it.
-- Next and previous channel keys cycle the visible tabs, then Clan if visible, then PM. A thread counts as PM. The Global key selects Global, or the fallback when Global is hidden. The Clan key selects Clan.
-- Colors persist per account and channel through [settings](../settings/settings-reference.md). Seed Global with `#C8A840`, Trade with `#4A9FE0`, Event with `#50C878`, the rest with the theme accent. Row chips use the channel color, sub-tabs the theme accent, message text the theme foreground. Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
+- Hiding a channel removes it from the row, All, cycling and badges. Hiding the selected channel selects the startup view. [Settings](../settings/settings-reference.md#channel-layout) hold the default channel, visibility, order and colors.
+- Next and previous channel keys cycle All, the visible channels and PM in the order of the row. A thread counts as PM. The Global key selects Global, or All when Global is hidden. The Clan key selects Clan.
+- Colors persist per account and channel through [settings](../settings/settings-reference.md). Seed Global with `#C8A840`, Trade with `#4A9FE0`, Event with `#50C878`, the rest with the theme accent. Row chips use the channel color, tabs the theme accent, message text the theme foreground. Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
 
 ## Command routing
 
@@ -109,7 +109,7 @@ The relay can send a whisper without a target. A live row of this player then be
 
 The relay does not tell players their own name ([open question](../plan/open-questions.md#questions-with-working-defaults)). The overlay takes it from the bridge or from the sender of an echo: a live row that repeats channel, text and target of the last sent message. Another player can send the same public text, so a public echo gives the name only if the previous public echo has the same sender. The name in the game can differ from the name on the relay, and the overlay keeps both. If sender and target are two own names, the sender of the last proven echo is the name of this account. Without one the whisper counts as received. Names compare trimmed and ignoring case. An own name that is neither sender nor target has no effect. Without an own name a whisper counts as received. Stored whispers are corrected when the name becomes known.
 
-Peers with different spelling stay separate. Whisper text never appears in suggestions, notices or the combined view.
+Peers with different spelling stay separate. Whisper text never appears in suggestions, notices or All.
 
 - The inbox lists one thread per exact peer, newest first, with the peer, an unread badge, the time of the last row and a preview “{speaker}: {text on one line}”. The search field (“Type to search...”) matches peer, preview and every message of the thread.
 - A typed name offers “New whisper to {name}” for the name as typed and for up to four recent matching public senders that have no thread. An empty inbox says “No Private Messages Yet...”.
@@ -124,8 +124,8 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 - Only `hasMention` marks a personal mention. A plain `@name` token matching `@[A-Za-z0-9_.-]{2,32}` is only bold and in the mention color.
 - A row gets a 2 px left border and a 7% fill in the [mention color](../settings/settings-reference.md#appearance) when `hasMention` is true or a keyword matches. Keywords are trimmed, lowercased and at least two characters. A keyword matches the lowercased decoded text at its start or after a character outside ASCII letters and digits. No trailing boundary is needed: `fix` matches `fixer` and fails on `prefix`. [Settings](../settings/settings-reference.md) owns keywords, sound switch and volume.
 - Every eligible match asks the [lifecycle](../overlay/game-lifecycle.md) to show the overlay without focus or channel change, and plays the bundled `notify.wav` if sound is on. The sound has a 3-second cooldown across views. One player is reused and restarts on each ping. A volume is clamped to 0 to 1. An audio error does not stop chat. A match in a view that does not show it also raises its channel's mention count.
-- The unread dot is 6 px and static. It marks a sub-tab, or the Clan tab, that is not selected, when a live row arrives there and the setting is on. Selecting a view clears its dot. Switching the setting off clears all dots. The combined view leaves sibling dots intact.
-- A badge opens its channel. The Jump to mention button chooses the main tab with the most unseen mentions, then its channel with the highest count, ties by display order. Rust takes the target before it clears counts. The jump centers the oldest match and stops bottom following. Further jumps cycle through that channel's matches in time order. Opening a channel clears its mention counts.
+- The unread dot is 6 px and static. It marks a channel tab that is not selected, when a live row arrives there and the setting is on. Selecting a channel clears its dot. Switching the setting off clears all dots. All leaves the dots intact.
+- A badge opens its channel. The Jump to mention button chooses the channel with the most unseen mentions, ties by display order. Rust takes the target before it clears counts. The jump centers the oldest match and stops bottom following. Further jumps cycle through that channel's matches in time order. Opening a channel clears its mention counts.
 
 ## Composition and feed
 
@@ -136,14 +136,14 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 - When the route leads elsewhere than the selected view, a line “To {channel or peer}” or “Command to {channel or peer}” shows the destination, and the input takes its color.
 - The page keeps one draft per channel and per whisper peer, in memory. Edits reach Rust one at a time, newest only, and Rust returns route and count. A change from Rust never replaces text that Rust has not seen. A send clears only the submitted text. There is no input log and no arrow recall.
 - After `@` and 1 to 32 name characters, the box suggests up to four recent public senders whose name starts with them. A `/` at the start suggests commands and event calls by case-insensitive prefix. The list opens upward, with the last entry or the exact match selected. Arrows wrap. Enter or Tab inserts the choice and a space. Escape dismisses.
-- A click on a sender name inserts `@name ` at the caret, but not in the combined view. Reply in the row menu puts `@name ` once at the start of the draft.
+- A click on a sender name inserts `@name ` at the caret. Reply in the row menu puts `@name ` once at the start of the draft.
 
 ### Feed rows
 
 - A row shows in line: channel chip `[Name]`, time, tag `[tag]`, sender and colon, body. Whisper rows have no chip. The Alert chip is plain text. Another chip opens its channel.
 - The time is local, 12-hour or 24-hour, hours and minutes, at 0.82 em. An invalid timestamp shows nothing. [Settings](../settings/settings-reference.md) owns the switches.
 - Flair grants no permission.
-- The row menu (right click) offers what applies: Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. Alert has Copy Message only. Reply is absent without a composer. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
+- The row menu (right click) offers what applies: Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. Alert has Copy Message only. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
 - An empty feed says “No Radio Signals Detected...”, or “No Private Messages Yet...” in a thread.
 
 ### Feed bounds

@@ -11,7 +11,7 @@ const FALLBACK_HEIGHT = 62
 const FULL_HEIGHT = 1
 
 function stripHeight(measured: number): number {
-  const plausible = measured >= 24 && measured <= 160
+  const plausible = measured >= 12 && measured <= 160
   return Math.ceil(plausible ? measured : FALLBACK_HEIGHT) + 1
 }
 

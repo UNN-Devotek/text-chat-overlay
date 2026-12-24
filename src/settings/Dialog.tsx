@@ -5,12 +5,14 @@ import { keyOf } from './shortcuts'
 const FOCUSABLE = 'button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex]'
 
 /** Holds the focus while it is open and gives it back to the element that had it before, else to the composer. */
-export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = true, children }: {
+export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = true, showsChat = false, children }: {
   title: string
   detail?: string
   closeLabel: string
   onClose: () => void
   closeOnBackdrop?: boolean
+  /** Leaves the upper part of the window to the chat. */
+  showsChat?: boolean
   children: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
@@ -49,7 +51,7 @@ export function Dialog({ title, detail, closeLabel, onClose, closeOnBackdrop = t
 
   return (
     <div
-      className="tco-backdrop"
+      className={showsChat ? 'tco-backdrop below-chat' : 'tco-backdrop'}
       onMouseDown={e => {
         if (closeOnBackdrop && e.target === e.currentTarget) onClose()
       }}

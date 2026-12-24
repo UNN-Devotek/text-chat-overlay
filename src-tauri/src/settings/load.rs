@@ -86,13 +86,9 @@ impl Reader {
                 .filter(|s| !s.is_empty())
                 .collect(),
             always_show_server_stats: self.field(v, "alwaysShowServerStats", true),
+            order: self.channels(v, "order", edit::tab),
             ..Layout::default()
         };
-        let orders = self.section(v, "orders");
-        if orders.get("game").is_some() {
-            l.orders
-                .insert(Group::Game, self.channels(orders, "game", edit::game));
-        }
         l.hidden = self.channels(v, "hidden", edit::tab).into_iter().collect();
         l.default_key = self.checked(v, "defaultKey", None, |c: &Option<Channel>| {
             c.is_none_or(edit::tab)

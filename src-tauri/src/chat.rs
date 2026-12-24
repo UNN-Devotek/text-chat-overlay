@@ -15,7 +15,7 @@ use crate::{
         Section as Change, Submission, Submit, Target, UiAction, UpdateBody, View,
     },
     relay::wire::{IncomingMessage, OutgoingMessage},
-    settings::model::{Group, Layout, Notifications},
+    settings::model::{Layout, Notifications},
 };
 pub use routes::page;
 use std::{
@@ -135,9 +135,6 @@ pub struct Chat {
 
 impl Default for Chat {
     fn default() -> Self {
-        let global = View::Channel {
-            id: Channel::Global,
-        };
         Self {
             account: Id(0),
             active: false,
@@ -157,8 +154,8 @@ impl Default for Chat {
             sound: false,
             dots: true,
             last_ping: None,
-            view: global.clone(),
-            public: global,
+            view: View::Combined,
+            public: View::Combined,
             startup: true,
             rows: VecDeque::new(),
             sequence: 0,
@@ -218,7 +215,7 @@ impl Chat {
             return effects;
         }
         if let Event::Edit(DraftEdit { view, text }) = event {
-            if !self.active || !self.valid(&view) || matches!(view, View::Combined | View::Inbox) {
+            if !self.active || !self.valid(&view) || view == View::Inbox {
                 return vec![Effect::Edited(Err(Code::Invalid))];
             }
             self.store(&view, &text);
@@ -309,7 +306,7 @@ impl Chat {
             }
             Event::Navigate(nav) => self.navigate(nav, &mut effects),
             Event::Cycle { backward } => self.cycle(backward),
-            Event::Global => self.select(self.fallback()),
+            Event::Global => self.go_global(),
             Event::Submit(input) => self.submit(now, input, &mut effects),
             Event::Completed { operation, result } => {
                 self.complete(time, operation, result, &mut effects)

@@ -1,5 +1,5 @@
 use super::*;
-use Channel::{Alert, Dm, Global, Server};
+use Channel::{Alert, Dm, Server};
 
 const MAX_ROWS: usize = 2000;
 const MAX_BYTES: usize = 16 * 1024 * 1024;
@@ -55,7 +55,7 @@ impl Chat {
     }
     fn covers(&self, row: &Row) -> bool {
         match &self.view {
-            View::Combined | View::Channel { id: Global } => {
+            View::Combined => {
                 row.channel != Dm
                     && (!row.playback
                         || row.channel != Server
@@ -71,7 +71,7 @@ impl Chat {
                             .min()
                             .is_none_or(|oldest| row.timestamp >= oldest))
             }
-            View::Channel { id } => *id == row.channel,
+            View::Channel { id } => matches!(row.channel, Alert) || *id == row.channel,
             View::Whisper { peer } => row.peer.as_ref() == Some(peer),
             View::Inbox => row.channel == Dm,
         }

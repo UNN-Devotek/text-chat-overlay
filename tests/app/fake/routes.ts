@@ -5,8 +5,8 @@ const LIMITS: Record<number, number> = { 0: 500, 1: 300, 3: 300, 4: 500, 5: 1000
 
 function plain(view: View): Route {
   if (view.kind === 'whisper') return { kind: 'message', channel: 8, peer: view.peer }
-  if (view.kind === 'channel') return { kind: 'message', channel: view.id, peer: null }
-  return { kind: 'unavailable', reason: 'readOnly' }
+  if (view.kind === 'inbox') return { kind: 'unavailable', reason: 'readOnly' }
+  return { kind: 'message', channel: view.kind === 'channel' ? view.id : 1, peer: null }
 }
 
 function resolve(view: View, text: string): { route: Route, body: string } {

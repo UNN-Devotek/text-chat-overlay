@@ -81,10 +81,10 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
   return <button ref={ref} type="button" className="button" onClick={onClick}>Close</button>
 }
 
-export type MenuItem = { label: string, run: () => void, disabled?: boolean, keepOpen?: boolean }
+export type MenuItem = { label: string, run: () => void, mark?: ReactNode, keepOpen?: boolean }
 
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+  const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
   const index = items.indexOf(document.activeElement as HTMLButtonElement)
   const next = {
     ArrowDown: (index + 1) % items.length, ArrowUp: (index - 1 + items.length) % items.length,
@@ -101,14 +101,14 @@ export function Menu({ items, onClose, ...popup }: Omit<Props, 'layer' | 'role' 
   return (
     <Popup {...popup} layer="menu" role="menu" onClose={onClose}>
       <div ref={ref} onKeyDown={moveFocus}>
-        {items.map(({ label, run, disabled, keepOpen }) => (
-          <button key={label} type="button" role="menuitem" className="menu-item" disabled={disabled} onClick={() => {
+        {items.map(({ label, run, mark, keepOpen }) => (
+          <button key={label} type="button" role="menuitem" className="menu-item" onClick={() => {
             if (!keepOpen) {
               onClose()
               if (popup.opener instanceof HTMLElement) popup.opener.focus({ preventScroll: true })
             }
             run()
-          }}>{label}</button>
+          }}>{label}{mark}</button>
         ))}
       </div>
     </Popup>

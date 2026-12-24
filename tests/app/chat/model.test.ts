@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { rows, state } from '../ipc/fixtures'
-import type { Row } from '../../../src/ipc/types'
+import type { Row, View } from '../../../src/ipc/types'
 import { EMPTY_LAYOUT, blockedReason, hideTab, moveTab, rowsOf, visibleTabs } from '../../../src/chat/channels'
+import { overflowing } from '../../../src/chat/useOverflow'
 import { readable } from '../../../src/chat/contrast'
 import { emojisIn } from '../../../src/chat/emoji'
 import { createHeights, mountedRange, shiftedStart } from '../../../src/chat/feedWindow'
@@ -14,19 +15,28 @@ const row = (key: number, change: Partial<Row> = {}): Row => ({
 })
 
 test('moving a tab keeps the saved place of a channel that has no tab', () => {
-  const layout = { ...EMPTY_LAYOUT, orders: { game: [1, 7, 3, 6] } }
-  const moved = moveTab(layout, [], 6, 1)
-  expect(moved.orders.game).toEqual([6, 1, 7, 3])
-  expect(visibleTabs(moved, [])).toEqual([6, 1, 3])
-  expect(visibleTabs(moved, [7])).toEqual([6, 1, 7, 3])
+  expect(visibleTabs(EMPTY_LAYOUT, [])).toEqual([1, 7, 6, 3, 5])
+  const moved = moveTab({ ...EMPTY_LAYOUT, order: [1, 0, 3, 6] }, 6, 1)
+  expect(moved.order).toEqual([6, 1, 0, 3, 7, 4, 5])
+  expect(visibleTabs(moved, [])).toEqual([6, 1, 3, 7, 5])
+  expect(visibleTabs(moved, [0])).toEqual([6, 1, 0, 3, 7, 5])
 })
 
-test('hiding the default channel chooses the next one and removes its rows from the combined feed', () => {
-  const layout = hideTab({ ...EMPTY_LAYOUT, defaultKey: 1 }, [], 1)
-  expect(layout).toMatchObject({ hidden: [1], defaultKey: 3 })
-  const all = [row(1), row(2, { channel: 3 }), row(3, { channel: 7 }), row(4, { channel: 5 })]
-  expect(rowsOf(all, { kind: 'combined' }, layout, []).map(({ key }) => key)).toEqual(['2', '4'])
-  expect(rowsOf(all, { kind: 'channel', id: 1 }, hideTab(layout, [], 5), []).map(({ key }) => key)).toEqual(['1', '2'])
+test('hiding the default channel opens all channels and removes its rows from them', () => {
+  const layout = hideTab({ ...EMPTY_LAYOUT, defaultKey: 1 }, 1)
+  expect(layout).toMatchObject({ hidden: [1], defaultKey: null })
+  const all = [row(1), row(2, { channel: 3 }), row(3, { channel: 4 }), row(4, { channel: 2 })]
+  const keys = (view: View) => rowsOf(all, view, layout, []).map(({ key }) => key)
+  expect(keys({ kind: 'combined' })).toEqual(['2', '4'])
+  expect(keys({ kind: 'channel', id: 3 })).toEqual(['2', '4'])
+})
+
+test('tabs that do not fit leave from the end, and the active one stays', () => {
+  const widths = [40, 60, 60, 50]
+  expect(overflowing(widths, 0, 210, 20)).toEqual([])
+  expect(overflowing(widths, 0, 209, 20)).toEqual([3])
+  expect(overflowing(widths, 3, 209, 20)).toEqual([2])
+  expect(overflowing(widths, 2, 100, 20)).toEqual([0, 1, 3])
 })
 
 test('a bridge channel names the first thing that stops sending', () => {

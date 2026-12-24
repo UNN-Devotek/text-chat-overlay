@@ -9,8 +9,7 @@ import { isOwnWhisper, speaker, visibleName } from './whispers'
 /** Stays the same object while the feed is mounted, so that rows never render again without a change. */
 export type RowActions = {
   openChannel: (id: number) => void
-  /** Null where the view has no composer. */
-  mention: ((name: string) => void) | null
+  mention: (name: string) => void
   openLink: (key: string, span: number) => void
   menu: (row: Row, x: number, y: number) => void
 }
@@ -46,9 +45,8 @@ function Span({ span, palette, open }: { span: ChatSpan, palette: Palette, open:
 export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions }: Props) {
   const { key, channel, sender, tag, tagColor, color, msgColor, spans } = row
   const time = timestamps && timeText(row.timestamp, timestamps)
-  const { mention } = actions
   const name = speaker(row)
-  const insert = () => mention?.(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
+  const insert = () => actions.mention(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
   const openMenu = (event: MouseEvent) => {
     event.preventDefault()
     actions.menu(row, event.clientX, event.clientY)
@@ -61,7 +59,7 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
           onClick={() => actions.openChannel(channel)}>[{NAMES[channel]}]</button>)}
       {time && <time className="time">{time}</time>}
       {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}>[{tag}]</span>}
-      {sender && (channel === 2 || !mention
+      {sender && (channel === 2
         ? <b className="sender tint" style={tint(readable(color, palette))}>{name}:</b>
         : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}
           onClick={insert} onKeyDown={onKeys(insert)}>{name}:</b>)}

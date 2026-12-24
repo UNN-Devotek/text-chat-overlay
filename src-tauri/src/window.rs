@@ -47,8 +47,8 @@ struct Drag {
     mode: GestureMode,
     origin: Bounds,
     start: Bounds,
-    dx: f64,
-    dy: f64,
+    /// The physical pointer position at the start.
+    pointer: Option<(f64, f64)>,
 }
 
 pub struct Window {
@@ -294,6 +294,7 @@ impl Window {
                 return out;
             }
             Gesture(g) => self.gesture(now, g, e),
+            Dragged { x, y } => self.drag_to(x, y, e),
             Preset(b) => self.preset(now, b, e),
             Size {
                 width,

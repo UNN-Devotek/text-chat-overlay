@@ -152,6 +152,36 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         </div>
       </div>
 
+      <h3 className="tco-sec">Timestamps</h3>
+      <Toggle
+        label="Show message timestamps"
+        checked={appearance.showTimestamps}
+        onChange={value => send({ kind: 'showTimestamps', value })}
+      />
+      {appearance.showTimestamps && (
+        <div className="tco-row">
+          <span className="tco-lbl">Time format</span>
+          <div className="tco-inline-actions" role="group" aria-label="Time format">
+            <button
+              type="button"
+              className={appearance.timestampFormat === '12h' ? 'tco-btn tco-btn-active' : 'tco-btn'}
+              aria-pressed={appearance.timestampFormat === '12h'}
+              onClick={() => send({ kind: 'timestampFormat', value: '12h' })}
+            >
+              12-hour
+            </button>
+            <button
+              type="button"
+              className={appearance.timestampFormat === '24h' ? 'tco-btn tco-btn-active' : 'tco-btn'}
+              aria-pressed={appearance.timestampFormat === '24h'}
+              onClick={() => send({ kind: 'timestampFormat', value: '24h' })}
+            >
+              24-hour
+            </button>
+          </div>
+        </div>
+      )}
+
       <h3 className="tco-sec">Opacity, scanlines and scale</h3>
       <Slider
         label="Background Opacity"
@@ -207,11 +237,11 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         <div className="tco-inline-actions" role="group" aria-label="Auto-hide mode">
           <button
             type="button"
-            className={autoHideMode === 'subtabs' ? 'tco-btn tco-btn-active' : 'tco-btn'}
-            aria-pressed={autoHideMode === 'subtabs'}
-            onClick={() => send({ kind: 'autoHideMode', value: 'subtabs' })}
+            className={autoHideMode === 'tabs' ? 'tco-btn tco-btn-active' : 'tco-btn'}
+            aria-pressed={autoHideMode === 'tabs'}
+            onClick={() => send({ kind: 'autoHideMode', value: 'tabs' })}
           >
-            SUB-TABS COLLAPSE
+            COLLAPSE TO TABS
           </button>
           <button
             type="button"
@@ -231,36 +261,6 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         format={v => `${v}s`}
         {...slider('idleCollapseSeconds', idleCollapseSeconds)}
       />
-
-      <h3 className="tco-sec">Timestamps</h3>
-      <Toggle
-        label="Show message timestamps"
-        checked={appearance.showTimestamps}
-        onChange={value => send({ kind: 'showTimestamps', value })}
-      />
-      {appearance.showTimestamps && (
-        <div className="tco-row">
-          <span className="tco-lbl">Time format</span>
-          <div className="tco-inline-actions" role="group" aria-label="Time format">
-            <button
-              type="button"
-              className={appearance.timestampFormat === '12h' ? 'tco-btn tco-btn-active' : 'tco-btn'}
-              aria-pressed={appearance.timestampFormat === '12h'}
-              onClick={() => send({ kind: 'timestampFormat', value: '12h' })}
-            >
-              12-hour
-            </button>
-            <button
-              type="button"
-              className={appearance.timestampFormat === '24h' ? 'tco-btn tco-btn-active' : 'tco-btn'}
-              aria-pressed={appearance.timestampFormat === '24h'}
-              onClick={() => send({ kind: 'timestampFormat', value: '24h' })}
-            >
-              24-hour
-            </button>
-          </div>
-        </div>
-      )}
 
       <h3 className="tco-sec">Channel layout and colors</h3>
       {layout === null ? (

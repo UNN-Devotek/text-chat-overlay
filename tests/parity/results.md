@@ -35,20 +35,20 @@
 
 | ID | Result | Code | Check |
 | --- | --- | --- | --- |
-| CHAT-001 | Done | `src/chat/MainTabs.tsx` | Trial |
-| CHAT-002 | Done | `src-tauri/src/chat/views.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
-| CHAT-003 | Done | `src/chat/channels.ts` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| CHAT-001 | Done | `src/chat/ChannelRow.tsx` | Trial |
+| CHAT-002 | Done | `src-tauri/src/chat/views.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
+| CHAT-003 | Done | `src/chat/channels.ts` | `hiding the default channel opens all channels and removes its rows from them` |
 | CHAT-004 | Done | `src/chat/FeedRow.tsx` | Trial |
 | CHAT-005 | Done | `src/chat/useTabDrag.ts` | `moving a tab keeps the saved place of a channel that has no tab` |
-| CHAT-006 | Done | `src/chat/SubTabs.tsx` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| CHAT-006 | Done | `src/settings/ChannelLayout.tsx` | `hiding the default channel opens all channels and removes its rows from them` |
 | CHAT-007 | Done | `src-tauri/src/chat/views.rs` | `server_default_reveals_without_granting_access` |
-| CHAT-008 | Done | `src/chat/LayoutDialog.tsx` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
-| CHAT-009 | Done | `src-tauri/src/chat/views.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
+| CHAT-008 | Done | `src/settings/ChannelLayout.tsx` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
+| CHAT-009 | Done | `src-tauri/src/chat/views.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
 | CHAT-010 | Done | `src-tauri/src/app/chat.rs` | `attention_is_live_only_and_combined_preserves_dots` |
 | CHAT-011 | Done | `src/chat/contrast.ts` | `an unreadable color keeps its hue and turns lighter or darker` |
 | CHAT-012 | Absent | — | — |
 | CHAT-013 | Absent | — | — |
-| CHAT-014 | Done | `src/chat/channels.ts` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| CHAT-014 | Done | `src/chat/channels.ts` | `hiding the default channel opens all channels and removes its rows from them` |
 | CHAT-015 | Done | `src-tauri/src/chat/send.rs` | `server_default_reveals_without_granting_access` |
 | CHAT-016 | Done | `src-tauri/src/chat/send.rs` | `a bridge channel names the first thing that stops sending` |
 | CHAT-017 | Done | `src-tauri/src/session.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
@@ -66,7 +66,7 @@
 | CHAT-029 | Done | `src/chat/sound.ts` | `attention_is_live_only_and_combined_preserves_dots` |
 | CHAT-030 | Done | `src-tauri/src/chat/feed.rs` | Trial |
 | CHAT-031 | Done | `src/shell/useIdle.ts` | Trial |
-| CHAT-032 | Done | `src/chat/MainTabs.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
+| CHAT-032 | Done | `src/chat/ChannelRow.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
 | CHAT-033 | Done | `src-tauri/src/chat/views.rs` | Trial |
 | CHAT-034 | Done | `src/chat/suggestions.ts` | `suggestions complete a command at the start and a public name at the caret` |
 | CHAT-035 | Done | `src/chat/Inbox.tsx` | `suggestions complete a command at the start and a public name at the caret` |
@@ -191,13 +191,13 @@
 | WIN-017 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
 | WIN-018 | Done | `src-tauri/src/platform/linux/window.rs` | Trial |
 | WIN-019 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
-| WIN-020 | Done | `src/settings/Dialog.tsx` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
-| WIN-021 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
+| WIN-020 | Done | `src/settings/Dialog.tsx` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
+| WIN-021 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
 | WIN-022 | Done | `src/shell/ResizeHandles.tsx` | `a_captured_resize_holds_the_opposite_edges_and_is_saved` |
 | WIN-023 | Done | `src-tauri/src/window/transition.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
 | WIN-024 | Done | `src-tauri/src/window/geometry.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
 | WIN-025 | Done | `src-tauri/src/window/placement.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
-| WIN-026 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
+| WIN-026 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
 | WIN-027 | Done | `src-tauri/src/window/placement.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | WIN-028 | Done | `src-tauri/src/window/placement.rs` | `temporary_modal_placement_never_replaces_normal_origin` |
 | WIN-029 | Done | `src-tauri/src/window.rs` | `output_reconciliation_withdraws_stale_probes_and_ambiguous_intersections` |
@@ -316,12 +316,12 @@
 | SET-023 | Done | `src/chat/sound.ts` | `attention_is_live_only_and_combined_preserves_dots` |
 | SET-024 | Done | `src/chat/sound.ts` | `appearance and notification sliders enforce documented ranges and steps` |
 | SET-025 | Done | `src-tauri/src/settings/model.rs` | `migrate_fields_independently_without_restoring_cleared_bindings` |
-| SET-026 | Done | `src-tauri/src/app/commands.rs` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
+| SET-026 | Done | `src-tauri/src/app/commands.rs` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
 | SET-027 | Done | `src-tauri/src/window/geometry.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-028 | Done | `src-tauri/src/window/geometry.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-029 | Absent | — | — |
 | SET-030 | Done | `src/shell/HeaderControls.tsx` | Trial |
-| SET-031 | Done | `src/chat/SubTabs.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
+| SET-031 | Done | `src/chat/ChannelRow.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
 | SET-032 | Done | `src/styles/useAppearance.ts` | `applies theme, font, opacity, scanlines and chat scale to document root` |
 | SET-033 | Done | `src/styles/useAppearance.ts` | `font resolution and scale clamping handle invalid and extreme values` |
 | SET-034 | Done | `src/styles/useAppearance.ts` | `applies theme, font, opacity, scanlines and chat scale to document root` |
@@ -344,11 +344,11 @@
 | SET-051 | Absent | — | — |
 | SET-052 | Done | `src-tauri/src/settings/mod.rs` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
 | SET-053 | Done | `src-tauri/src/chat/views.rs` | `moving a tab keeps the saved place of a channel that has no tab` |
-| SET-054 | Done | `src-tauri/src/chat/views.rs` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| SET-054 | Done | `src-tauri/src/chat/views.rs` | `hiding the default channel opens all channels and removes its rows from them` |
 | SET-055 | Done | `src-tauri/src/chat/views.rs` | `server_default_reveals_without_granting_access` |
 | SET-056 | Done | `src-tauri/src/settings/mod.rs` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
 | SET-057 | Done | `src-tauri/src/settings/model.rs` | `colors_accept_only_six_digits` |
-| SET-058 | Done | `src-tauri/src/settings/model.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
+| SET-058 | Done | `src-tauri/src/settings/model.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
 | SET-059 | Absent | — | — |
 | SET-060 | Absent | — | — |
 | SET-061 | Done | `src-tauri/src/desktop/autostart.rs` | `unrelated_writes_leave_start_at_login_unset` |
@@ -363,7 +363,7 @@
 | SET-070 | Done | `src-tauri/src/window/placement.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-071 | Done | `src-tauri/src/window/geometry.rs` | `interrupted_collapse_and_native_minimum_preserve_expanded_height` |
 | SET-072 | Done | `src-tauri/src/lifecycle.rs` | `linux_gate_requires_two_consecutive_misses_and_preserves_explicit_hide` |
-| SET-073 | Done | `src-tauri/src/chat/views.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
+| SET-073 | Done | `src-tauri/src/chat/views.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
 | SET-074 | Done | `src-tauri/src/chat/views.rs` | `server_default_reveals_without_granting_access` |
 | SET-075 | Done | `src-tauri/src/chat/feed.rs` | `attention_is_live_only_and_combined_preserves_dots` |
 | SET-076 | Done | `src-tauri/src/settings/mod.rs` | `setup wizard gates step 1 on usable account and submits bindings on finish` |
@@ -387,7 +387,7 @@
 | SET-094 | Done | `src-tauri/src/settings/mod.rs` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
 | SET-095 | Done | `src-tauri/src/account.rs` | `sign_out_deletes_only_the_service_credential` |
 | SET-096 | Done | `src/settings/shortcuts.ts` | `normalizes modifiers, letters, arrows, Space, Return and a literal plus` |
-| SET-097 | Done | `src/chat/SubTabs.tsx` | Trial |
+| SET-097 | Done | `src/chat/ChannelRow.tsx` | Trial |
 | SET-098 | Done | `src/shell/surface.ts` | Reading |
 | SET-099 | Done | `src-tauri/src/settings/mod.rs` | Trial |
 
