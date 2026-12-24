@@ -162,24 +162,27 @@ fn from_root(root: PathBuf) -> Installation {
 
 /// The roots and the libraries that they list.
 pub fn steam_libraries(steam: &[PathBuf]) -> Vec<PathBuf> {
-    let mut libraries: Vec<PathBuf> = Vec::new();
-    let mut add = |path: &Path| {
-        if let Some(path) = canonical_folder(path)
-            && libraries.len() < MAX_LIBRARIES
-            && !libraries.contains(&path)
-        {
-            libraries.push(path);
-        }
-    };
-    steam.iter().for_each(|root| add(root));
+    let mut libraries = Vec::new();
     for root in steam {
+        add_library(&mut libraries, root);
+    }
+    for root in libraries.clone() {
         for (key, value) in read_pairs(&root.join("steamapps/libraryfolders.vdf")) {
             if key == "path" {
-                add(Path::new(&value));
+                add_library(&mut libraries, Path::new(&value));
             }
         }
     }
     libraries
+}
+
+fn add_library(libraries: &mut Vec<PathBuf>, path: &Path) {
+    if libraries.len() < MAX_LIBRARIES
+        && let Some(path) = canonical_folder(path)
+        && !libraries.contains(&path)
+    {
+        libraries.push(path);
+    }
 }
 
 fn steam_installations(steam: &[PathBuf]) -> Vec<Installation> {
@@ -189,8 +192,9 @@ fn steam_installations(steam: &[PathBuf]) -> Vec<Installation> {
             let steamapps = library.join("steamapps");
             let manifest = read_pairs(&steamapps.join(format!("appmanifest_{APP_ID}.acf")));
             let folder = steamapps.join("common").join(install_folder(&manifest)?);
+            let root = canonical_folder(&folder).filter(|root| has_game(root))?;
             Some(Installation {
-                root: canonical_folder(&folder)?,
+                root,
                 library: Some(library),
                 running: false,
             })
@@ -310,6 +314,7 @@ mod tests {
         for library in [&steam, &other] {
             let apps = library.join("steamapps");
             fs::create_dir_all(apps.join("common/Fallout76")).unwrap();
+            fs::write(apps.join("common/Fallout76/Fallout76.exe"), "").unwrap();
             fs::write(
                 apps.join("appmanifest_1151340.acf"),
                 manifest(APP_ID, "Fallout76"),
@@ -331,6 +336,8 @@ mod tests {
             found(&steam, Some(dir.0.join("gone"))),
             [game(&steam), game(&other)]
         );
+        fs::remove_file(game(&other).join("Fallout76.exe")).unwrap();
+        assert_eq!(found(&steam, None), [game(&steam)]);
     }
 
     #[test]

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createFake, type Fake } from '../fake/backend'
 import { state } from '../ipc/fixtures'
+import type { Row } from '../../../src/ipc/types'
 import { mount } from '../../../src/shell/mount'
 
 let fake: Fake
@@ -115,6 +116,22 @@ test('channels that do not fit open from one button, which shows what waits in t
   expect([...document.querySelectorAll('.tab:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', '1Trade', '⋯'])
 })
 
+test('a mention badge jumps even when its channel is in the overflow menu', async () => {
+  const user = userEvent.setup()
+  const row = document.querySelector('.tabs')!
+  const more = document.querySelector('.more')!
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, this === row ? 180 : this === more ? 20 : 50, 20)
+  })
+  await act(async () => fake.arrive(1, { channel: 3 }))
+  const key = fake.rows().at(-1)!.key
+  await act(async () => fake.set('chat', { view: { kind: 'combined' }, mentions: [key] }))
+  await user.click(more)
+  await user.click(screen.getByRole('menuitem', { name: /Trade/ }).querySelector('.badge')!)
+  expect(calls('navigate')).toEqual([{ kind: 'jump', key }])
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
 test('the menu of hidden channels stays closed after all channels fitted again', async () => {
   const user = userEvent.setup()
   const row = document.querySelector('.tabs')!
@@ -166,6 +183,39 @@ test('a drag ends when the panel under the pointer closes', async () => {
   expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }, { kind: 'cancel' }])
 })
 
+function pointer(type: string, pointerId: number, target: HTMLElement | Document, time = 100) {
+  const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true })
+  Object.defineProperties(event, { pointerId: { value: pointerId }, timeStamp: { value: time } })
+  fireEvent(target, event)
+}
+
+test('an early first drag waits for cancellation of its own pointer', async () => {
+  const area = document.querySelector<HTMLElement>('.channel-row')!
+  area.setPointerCapture = () => {}
+  vi.mocked(fake.backend.call).mockResolvedValue('captured')
+  await act(async () => pointer('pointerdown', 1, area))
+  expect(calls('surface')).toEqual([])
+  expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }])
+  pointer('lostpointercapture', 2, document)
+  expect(calls('gesture')).toHaveLength(1)
+  pointer('pointercancel', 1, area)
+  expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }, { kind: 'cancel' }])
+})
+
+test('a drag whose release was lost gives way to the next press of its pointer', async () => {
+  const area = document.querySelector<HTMLElement>('.channel-row')!
+  area.setPointerCapture = () => {}
+  vi.mocked(fake.backend.call).mockResolvedValue('captured')
+  const begin = { kind: 'begin', edge: 'drag' }
+  await act(async () => pointer('pointerdown', 1, area))
+  await act(async () => pointer('pointerdown', 2, area, 1000))
+  expect(calls('gesture')).toEqual([begin])
+  await act(async () => pointer('pointerdown', 1, area, 2000))
+  expect(calls('gesture')).toEqual([begin, { kind: 'cancel' }, begin])
+  pointer('pointerup', 1, area)
+  expect(calls('gesture').at(-1)).toEqual({ kind: 'end' })
+})
+
 test('all channels send to Global and say so', async () => {
   const user = userEvent.setup()
   await act(async () => fake.set('chat', { view: { kind: 'combined' } }))
@@ -179,6 +229,74 @@ test('relay text never becomes markup', async () => {
   await act(async () => fake.arrive(1, { channel: 1, sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }] }))
   expect(document.querySelector('.feed img, .feed i')).toBeNull()
   expect(screen.getByRole('log').textContent).toContain('<img src=x>')
+})
+
+test('an Alert with a named sender only offers Copy Message', async () => {
+  await act(async () => fake.arrive(1, { channel: 2, sender: 'System', peer: null }))
+  const row = [...document.querySelectorAll('.row')].at(-1)!
+  fireEvent.contextMenu(row)
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Copy Message'])
+})
+
+test('Message opens the exact whisper peer even when its display name has no directional marks', async () => {
+  const peer = 'Player\u200e B'
+  await act(async () => fake.set('chat', { view: { kind: 'whisper', peer } }))
+  await act(async () => fake.arrive(1, { channel: 8, sender: 'Player B', peer }))
+  const row = [...document.querySelectorAll('.row')].at(-1)!
+  fireEvent.contextMenu(row)
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Message' }))
+  expect(calls('navigate')).toEqual([{ kind: 'select', view: { kind: 'whisper', peer } }])
+})
+
+test('a pending clipboard write cannot close a newer row menu', async () => {
+  const user = userEvent.setup()
+  const clipboard = navigator.clipboard
+  let finishCopy = () => {}
+  vi.spyOn(clipboard, 'writeText').mockReturnValue(new Promise<void>(resolve => { finishCopy = resolve }))
+  const [first, second] = [...document.querySelectorAll('.row')]
+  fireEvent.contextMenu(first)
+  await user.click(screen.getByRole('menuitem', { name: 'Copy Message' }))
+  fireEvent.contextMenu(second)
+  vi.useFakeTimers()
+  try {
+    await act(async () => { finishCopy() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1201) })
+    expect(screen.queryByRole('menu', { name: 'Message' })).not.toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Copy Message' })).not.toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('switching accounts closes the previous account’s row menu', async () => {
+  fireEvent.contextMenu(document.querySelector('.row')!)
+  expect(screen.queryByRole('menu', { name: 'Message' })).not.toBeNull()
+  await act(async () => fake.snapshot('2'))
+  expect(screen.queryByRole('menu', { name: 'Message' })).toBeNull()
+})
+
+test('whispers show an Alert even when the feed update removes all previous rows', async () => {
+  await act(async () => fake.set('chat', { view: { kind: 'inbox' } }))
+  const previous = fake.rows()
+  const alert: Row = { ...previous[0], key: '21', channel: 2, playback: false,
+    spans: [{ kind: 'text', value: 'A new alert' }] }
+  await act(async () => fake.feed([alert], previous.map(row => row.key)))
+  expect(document.querySelector('.notice-toast')?.textContent).toBe('A new alert')
+})
+
+test('muted pings do not initialize the audio player', async () => {
+  const play = vi.fn().mockResolvedValue(undefined)
+  const audio = vi.fn(function () { return { play, pause: vi.fn(), volume: 1, currentTime: 0 } })
+  vi.stubGlobal('Audio', audio)
+  const volume = (notifySoundVolume: number) => act(async () => {
+    fake.set('preferences', { notifications: { ...state.preferences.notifications, notifySoundVolume } })
+    fake.act({ kind: 'ping' })
+  })
+  await volume(0)
+  expect(audio).not.toHaveBeenCalled()
+  await volume(0.25)
+  expect(audio).toHaveBeenCalledOnce()
+  expect(play).toHaveBeenCalledOnce()
 })
 
 test('a message shows only the styles that Rust read from its markup', async () => {
@@ -252,6 +370,21 @@ test('a row that arrives in the frame of a drag does not take the player back to
   await act(async () => fake.arrive(1))
   expect(feed.scrollTop).toBe(1500)
   fireEvent.pointerUp(feed)
+})
+
+test('a scrollbar jump all the way to the top leaves bottom following', async () => {
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
+  await act(async () => {
+    feed.scrollTop = 1600
+    fireEvent.scroll(feed)
+    fireEvent.pointerDown(feed)
+    feed.scrollTop = 0
+    fireEvent.scroll(feed)
+    fireEvent.pointerUp(feed)
+  })
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(0)
 })
 
 test('the last snap of a scroll to the end keeps following', async () => {

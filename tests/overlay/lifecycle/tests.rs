@@ -196,8 +196,8 @@ fn quit_during_grace_is_terminal() {
     assert_eq!(
         effects,
         [
-            Effect::SaveExpandedAndFlush,
             Effect::Window(Window::Shutdown),
+            Effect::SaveExpandedAndFlush,
             Effect::StopWorkers,
             Effect::Shortcuts(Shortcuts::Off),
             Effect::ReleaseHooks,

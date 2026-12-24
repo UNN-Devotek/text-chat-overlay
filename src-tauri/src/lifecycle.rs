@@ -266,8 +266,8 @@ impl Lifecycle {
         self.grace = None;
         self.stale = None;
         out.extend([
-            SaveExpandedAndFlush,
             Window(crate::window::Event::Shutdown),
+            SaveExpandedAndFlush,
             StopWorkers,
             Shortcuts(self::Shortcuts::Off),
             ReleaseHooks,

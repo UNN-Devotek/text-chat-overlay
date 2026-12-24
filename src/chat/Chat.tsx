@@ -30,7 +30,6 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
   const { report } = useShell()
   const [drafts] = useState(() => createDrafts(store))
   const view = useView()
-  const generation = useProjection(projection => projection.generation)
   const navigate = useNavigation()
   const composer = useRef<ComposerHandle>(null)
   const [menu, setMenu] = useState<MenuTarget | null>(null)
@@ -76,19 +75,19 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
               <b>{visibleName(view.peer)}</b>
             </header>
           )}
-          <Feed key={`${generation} ${JSON.stringify(view)}`} view={view} actions={actions} center={center} onCentered={() => setCenter(null)} />
+          <Feed key={JSON.stringify(view)} view={view} actions={actions} center={center} onCentered={() => setCenter(null)} />
         </>}
         <div className="lower">
           <JumpToMention navigate={navigate} />
           {notice}
           {view.kind !== 'inbox' && (
-            <Composer key={generation} ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />
+            <Composer ref={composer} view={view} onResult={showResult} onEmoji={navigate.recent} />
           )}
         </div>
         {hints}
       </div>
       {menu && (
-        <MessageMenu target={menu} onClose={() => setMenu(null)} onWhisper={whisper} onIgnore={navigate.ignore}
+        <MessageMenu key={menu.row.key} target={menu} onClose={() => setMenu(null)} onWhisper={whisper} onIgnore={navigate.ignore}
           onReply={name => composer.current?.reply(name)} />
       )}
       {help && <LocalHelp topic={help} onClose={closeHelp} />}

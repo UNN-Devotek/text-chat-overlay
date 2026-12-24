@@ -129,6 +129,34 @@ fn each_of_several_sent_messages_waits_for_its_own_echo() {
 }
 
 #[test]
+fn disconnect_restores_the_latest_unconfirmed_draft_in_each_empty_composer() {
+    let mut c = account();
+    c.handle(now(0), connect(1, vec![]));
+    send(&mut c, 1, "older");
+    send(&mut c, 2, "newer");
+    let trade = View::Channel { id: Trade };
+    c.handle(now(3), select(trade.clone()));
+    send(&mut c, 4, "trade draft");
+    let clan = View::Channel { id: Clan };
+    c.handle(now(5), select(clan.clone()));
+    send(&mut c, 6, "clan draft");
+    c.handle(
+        now(7),
+        Event::Edit(DraftEdit {
+            view: clan.clone(),
+            text: "keep editing".into(),
+        }),
+    );
+    assert!(has_notice(
+        &c.handle(now(8), lost()),
+        Code::DeliveryUnconfirmed
+    ));
+    assert_eq!(c.draft(&View::Combined).text, "newer");
+    assert_eq!(c.draft(&trade).text, "trade draft");
+    assert_eq!(c.draft(&clan).text, "keep editing");
+}
+
+#[test]
 fn an_own_whisper_to_an_unknown_player_opens_no_thread() {
     let mut c = account();
     c.handle(now(0), Event::Game(true));

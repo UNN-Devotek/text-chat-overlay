@@ -76,8 +76,8 @@ async fn authenticate(
         client.send(json!({"type":"config","playerListPeriodMs":null,"playerListJitterMs":null}));
         client.renew(&server.config);
     }
-    let rows = hub.playback(&client.name, frame["lastMsgGot"].as_i64());
-    client.send(json!({"type":"connected","oldMsgs":rows}));
+    let playback = hub.playback(&client.name, frame["lastMsgGot"].as_i64());
+    client.queue(Output::Frame(Message::Text(playback.into())));
     if !early {
         client.send(json!({"type":"config","playerListPeriodMs":null,"playerListJitterMs":null}));
     }

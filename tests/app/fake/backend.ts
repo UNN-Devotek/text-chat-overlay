@@ -17,6 +17,7 @@ export function createFake(rowCount = 120) {
   let state: State = structuredClone(sample)
   let bridgeMod: BridgeMod = 'absent'
   let key = 0
+  let generation: Id = '1'
   let emit: (update: Body) => void = () => {}
   const nextRow = (row: Partial<Row>): Row => ({
     ...samples[key % samples.length], key: String(++key), timestamp: String(Date.now()), ...row,
@@ -27,6 +28,10 @@ export function createFake(rowCount = 120) {
     emit({ kind: 'feed', remove, append })
   }
   const act = (value: UiAction) => emit({ kind: 'action', value })
+  function snapshot(accountGeneration = generation) {
+    generation = accountGeneration
+    emit({ kind: 'snapshot', state, rows, drafts: [] })
+  }
   function set<K extends keyof State>(kind: K, value: Partial<State[K]>) {
     state = { ...state, [kind]: { ...state[kind], ...value } }
     emit({ kind: 'state', change: { kind, value: state[kind] } } as Body)
@@ -147,13 +152,12 @@ export function createFake(rowCount = 120) {
       return (handlers[command]?.(input) ?? null) as Commands[K][1]
     },
     async subscribe(listener) {
-      const accountGeneration: Id = '1'
-      emit = update => listener({ ...update, accountGeneration } as Update)
-      emit({ kind: 'snapshot', state, rows, drafts: [] })
+      emit = update => listener({ ...update, accountGeneration: generation } as Update)
+      snapshot()
     },
   }
   return {
-    backend, set, feed, act,
+    backend, set, feed, act, snapshot,
     rows: () => rows,
     /** Adds live rows. Fields in `row` replace those of the samples. */
     arrive: (count: number, row: Partial<Row> = {}) =>

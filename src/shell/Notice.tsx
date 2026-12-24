@@ -38,20 +38,13 @@ export function useActionNotices(notify: (text: string) => void) {
 /** Alert rows are part of every channel. Whispers show them as a toast. */
 export function useAlertNotices(notify: (text: string) => void) {
   const store = useStore()
-  useEffect(() => {
-    let last = store.get()?.rows.at(-1)
-    return store.watch(() => {
-      const projection = store.get()
-      if (!projection) return
-      const { rows, state: { chat: { view } } } = projection
-      const added = last ? rows.slice(rows.lastIndexOf(last) + 1) : rows
-      const appended = added.length < rows.length || !last
-      last = rows.at(-1)
-      const whispers = view.kind === 'inbox' || view.kind === 'whisper'
-      const alert = appended && whispers && added.filter(row => row.channel === ALERT && !row.playback).at(-1)
-      if (alert) notify(oneLine(alert))
-    })
-  }, [store, notify])
+  useEffect(() => store.watch(update => {
+    if (update?.kind !== 'feed') return
+    const { kind } = store.get()!.state.chat.view
+    if (kind !== 'inbox' && kind !== 'whisper') return
+    const alert = update.append.filter(row => row.channel === ALERT && !row.playback).at(-1)
+    if (alert) notify(oneLine(alert))
+  }), [store, notify])
 }
 
 export function useClickThroughNotice(notify: Notify) {

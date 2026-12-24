@@ -89,7 +89,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 - Turning off auto-hide expands at once. `tabs` keeps the channel row, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.
 - The time format shows only while timestamps are on, and its value is kept while they are off.
 
-RESET DEFAULTS asks for confirmation. It resets `appearance`, `notifications`, `window.fadeWhenIdle`, `window.autoHideMode`, `window.idleCollapseSeconds` and `shortcuts`, including the preset geometry. It keeps `setup`, `desktop`, `window.bounds` and the account layouts. CLOSE flushes pending edits first.
+RESET DEFAULTS asks for confirmation. It resets `appearance`, `notifications`, `window.fadeWhenIdle`, `window.autoHideMode`, `window.idleCollapseSeconds` and `shortcuts`, including the preset geometry. It discards slider edits that are not sent yet and waits for edits in progress. It keeps `setup`, `desktop`, `window.bounds` and the account layouts. CLOSE flushes pending edits first.
 
 #### Channel layout
 
@@ -219,4 +219,4 @@ An account map key is a canonical decimal player ID. A token, [credential file](
 
 - Continuous edits (scale, background and text opacity, scanline intensity, notification volume, auto-hide delay, mention color, channel layout and window bounds) coalesce for 400 ms after the latest change. The panel sends sliders after 400 ms or on release. Discrete changes write at once and cancel stale timers. Pending changes flush when the panel closes and on an orderly exit. An identical state is not written again.
 - Rust writes a private temporary file beside the target, flushes and syncs it, then replaces the target atomically on the same filesystem. It syncs the folder where the system supports that. It never truncates the file first. A file is at most 8 MiB.
-- On failure the previous file stays, the temporary file is removed and the state stays dirty. The panel shows "Could not save changes. Check permissions and retry." or "File is read-only. Check file permissions and retry." with Retry save.
+- On failure the previous file stays, the temporary file is removed and the state stays dirty. A newer pending edit keeps its write deadline. The panel shows "Could not save changes. Check permissions and retry." or "File is read-only. Check file permissions and retry." with Retry save.

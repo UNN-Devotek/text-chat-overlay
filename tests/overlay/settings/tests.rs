@@ -196,7 +196,50 @@ fn the_steps_of_a_channel_color_are_written_once() {
         };
         assert!(s.handle(now(ms), edit(Change::Layout(layout))).is_empty());
     }
-    save(s.handle(now(420), Event::Tick));
+    assert!(s.handle(now(419), Event::Tick).is_empty());
+    let (_, write) = save(s.handle(now(420), Event::Tick));
+    assert_eq!(
+        write.settings.accounts[&PlayerId(1)].colors[&Channel::Trade],
+        Rgb(2)
+    );
+}
+
+#[test]
+fn a_failed_write_keeps_the_deadline_for_a_newer_layout_change() {
+    let mut s = Store::default();
+    let account = AccountRef {
+        id: PlayerId(1),
+        source: Source::Service,
+    };
+    let (first, _) = save(s.handle(
+        now(0),
+        Event::Setup(Setup {
+            active_account: Some(account),
+            ..Setup::default()
+        }),
+    ));
+    let layout = LayoutEdit {
+        order: vec![],
+        hidden: [].into(),
+        default_key: None,
+        colors: [(Channel::Trade, Rgb(42))].into(),
+    };
+    assert!(s.handle(now(10), edit(Change::Layout(layout))).is_empty());
+    assert!(
+        s.handle(now(20), Event::Written(first, Err(Code::Storage)))
+            .is_empty()
+    );
+    assert!(s.handle(now(409), Event::Tick).is_empty());
+    let (second, write) = save(s.handle(now(410), Event::Tick));
+    assert_eq!(
+        write.settings.accounts[&account.id].colors[&Channel::Trade],
+        Rgb(42)
+    );
+    assert!(
+        s.handle(now(420), Event::Written(second, Err(Code::Storage)))
+            .is_empty()
+    );
+    assert_eq!(s.deadline(), None);
 }
 
 #[test]

@@ -28,7 +28,7 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
       const mentioned = counts.get(id)
       return {
         id, label: NAMES[id], view: channelView(id), count: mentioned?.count ?? 0, dot: showDots && dots.includes(id),
-        open: () => navigate.jump(mentioned!.oldest),
+        open: mentioned && (() => navigate.jump(mentioned.oldest)),
       }
     }),
     { label: NAMES[PM], view: INBOX, count: unread.length, dot: false },
@@ -71,8 +71,12 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
       {controls}
       {menu && (
         <Menu at={{ x: visualRect(menu).left, y: visualRect(menu).bottom }} opener={menu} label="More channels"
-          onClose={() => setMenu(null)} items={hidden.map(tab => ({
-            label: tab.label, mark: mark({ ...tab, open: undefined }), run: () => navigate.select(tab.view),
+          onClose={() => setMenu(null)} items={hidden.map(({ label, view, open, count, dot }) => ({
+            label, run: () => navigate.select(view), mark: mark({ count, dot, open: open && (() => {
+              setMenu(null)
+              menu.focus({ preventScroll: true })
+              open()
+            }) }),
           }))} />
       )}
     </nav>

@@ -36,6 +36,15 @@ impl From<FileError> for Code {
     }
 }
 
+pub(super) fn check_direct_file(path: &Path) -> Result<(), FileError> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if !metadata.is_file() => Err(FileError::NotRegular),
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
 /// Follows links. Never blocks on a pipe or a device.
 pub fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, FileError> {
     let mut options = OpenOptions::new();

@@ -226,7 +226,7 @@ impl App {
         self.present(effects);
         self.identify_chat();
         self.start_account();
-        self.apply_login();
+        self.apply_login(self.settings.settings().desktop.auto_launch);
         self.samplers = Samplers::start(self.host_session, &self.poster);
     }
 }
