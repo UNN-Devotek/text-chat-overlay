@@ -51,7 +51,7 @@ def launch(version, identifier, binary, *args):
             lines = ''
 
             def logged(event):
-                return re.search(rf' {event} {re.escape(version)}(-dev\.\d+)? linux', lines)
+                return re.search(rf' {event} {re.escape(version)} linux', lines)
 
             while app.poll() is None:
                 if log.exists():
@@ -72,11 +72,11 @@ def launch(version, identifier, binary, *args):
 
 
 def smoke(channel):
-    prod = json.loads(Path('src-tauri/tauri.prod.conf.json').read_text())
-    config = prod if channel == 'prod' else json.loads(Path('src-tauri/tauri.conf.json').read_text())
+    source = 'tauri.prod.conf.json' if channel == 'prod' else 'tauri.conf.json'
+    config = json.loads((Path('src-tauri') / source).read_text())
     version, product, identifier, binary = (
-        prod['version'], config['productName'], config['identifier'], config['mainBinaryName'])
-    image, deb = (next(Path('artifacts').resolve().glob(f'{product}-{version}*{suffix}'))
+        config[key] for key in ('version', 'productName', 'identifier', 'mainBinaryName'))
+    image, deb = (Path('artifacts').resolve() / f'{product}-{version}{suffix}'
                   for suffix in ('.AppImage', '.deb'))
     subprocess.run(['node', 'packaging/release/inspect.mjs', image, deb], check=True)
     image.chmod(0o755)

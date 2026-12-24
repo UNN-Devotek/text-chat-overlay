@@ -14,13 +14,12 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 | Binary and Debian package | `text-chat-overlay` | `text-chat-overlay-dev` |
 | Relay | `wss://relay.fo76.chat`, compiled in per the [API contract](../api/backend-api-spec.md) | [Build variable](#build-variables) `TCO_DEV_RELAY_URL` |
 | Token file | `textchat.json` | `textchat-dev.json`, see [token file](../auth/auth-and-token-storage.md#locate-the-file) |
-| Version | `X.Y.Z` | `X.Y.Z-dev.YYYYMMDDhhmmss` (UTC stamp of the build) |
+| Version | `X.Y.Z` | `X.Y.Z`. The footer adds `[DEV]` |
 | Distribution | Public releases | Internal. Never published |
 
 - Dev and Prod install side by side. Each identity has its own settings, logs, webview storage, credentials, single-instance lock, shortcuts, autostart and package registration. Installers never read or migrate data of the Electron overlay. Never copy tokens into release assets.
 - Rust owns the routing. A Dev build without a relay URL runs without connecting and shows "Dev backend not configured." It never falls back to Prod.
-- `build.rs` fails the build if the channel feature and the Tauri identifier, product name or prerelease form disagree. It also fails if the Tauri version without its prerelease part differs from the crate version, because the relay headers carry the crate version. Raise the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `src-tauri/tauri.prod.conf.json` together, then run `cargo update -p text-chat-overlay --offline` in `src-tauri`.
-- `npm run package` replaces the Dev version `X.Y.Z-dev.0` with the stamp. Names of Dev packages keep the full prerelease string.
+- `build.rs` fails the build if the channel feature and the Tauri identifier or product name disagree. It also fails if the Tauri version differs from the crate version, because the relay headers carry the crate version. Raise the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `src-tauri/tauri.prod.conf.json` together, then run `cargo update -p text-chat-overlay --offline` in `src-tauri`.
 - Test builds use the Cargo features `loopback-relay` (Dev only, a compile error with `prod`) and `perf-probes`. See the [architecture](../architecture/architecture.md#test-seams). The feature `portable` builds the portable EXE.
 - `bundle.createUpdaterArtifacts` is false. The overlay has no updater plugin and no update feed.
 
@@ -30,7 +29,6 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 | --- | --- | --- |
 | `TCO_DEV_RELAY_URL` | `wss://` host with an optional port and no path. Empty means not configured. | Dev only |
 | `TCO_DEV_SIGN_IN_URL` | `https://` page of the mock relay without credentials, query or fragment. Leave it empty for any other relay. Empty hides **Sign in**. | Dev only |
-| `TCO_STAMP` | UTC time of a coordinated build as `YYYYMMDDhhmmss`. Default: the current time. | Dev packages |
 | `TCO_BRIDGE_ARCHIVE` | Path of the BA2 that the overlay carries. `npm run package` sets it. Without it the overlay does not offer the mod. | Rust build |
 
 - The Rust build compiles the addresses in and fails on an invalid value or on the Prod host. The error names the variable, never its value. The running overlay reads no address from its environment.

@@ -36,6 +36,5 @@ mod tests {
         let info = context.package_info();
         let dev = crate::config::CHANNEL == "dev";
         assert_eq!(info.name.ends_with(" Dev"), dev);
-        assert_eq!(info.version.pre.is_empty(), !dev);
     }
 }

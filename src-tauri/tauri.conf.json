@@ -2,7 +2,7 @@
   "productName": "Text Chat Overlay Dev",
   "identifier": "text-chat-overlay.dev",
   "mainBinaryName": "text-chat-overlay-dev",
-  "version": "1.0.0-dev.0",
+  "version": "1.0.0",
   "build": {
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"

@@ -124,19 +124,10 @@ jobs:
           rejects 'loopback-relay is Dev only' --features prod,loopback-relay
           TCO_DEV_RELAY_URL=wss://relay.fo76.chat rejects 'must not name the Prod relay'
 
-  stamp:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    outputs:
-      utc: ${{ steps.version.outputs.utc }}
-    steps:
-      - id: version
-        run: echo "utc=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
-
   package:
     name: Package (${{ matrix.os }})
-    needs: [stamp, bridge]
+    if: github.event_name != 'pull_request'
+    needs: bridge
     strategy: *both-systems
     runs-on: ${{ matrix.image }}
     timeout-minutes: 60
@@ -157,7 +148,6 @@ jobs:
         run: npm run package -- ${{ env.CHANNEL == 'prod' && '--prod' || '' }}
         env:
           NO_STRIP: 'true'
-          TCO_STAMP: ${{ needs.stamp.outputs.utc }}
           TCO_DEV_RELAY_URL: ${{ secrets[env.BUILD == 'mock' && 'TCO_MOCK_RELAY_URL' || 'TCO_DEV_RELAY_URL'] }}
           TCO_DEV_SIGN_IN_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_SIGN_IN_URL || '' }}
       - name: Install, start and remove the Linux packages
