@@ -145,10 +145,12 @@ pub fn display_text(mut value: String) -> String {
 pub fn tag(value: Option<String>) -> Option<String> {
     value
         .map(|tag| display_text(parse(&tag).text).replace('¬', "★"))
-        .map(|tag| match tag.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
-            Some(inner) => inner.into(),
-            None => tag,
-        })
+        .map(
+            |tag| match tag.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
+                Some(inner) => inner.into(),
+                None => tag,
+            },
+        )
         .filter(|s| !s.trim().is_empty())
 }
 
