@@ -28,10 +28,12 @@ export function useEdits(onError: OnError) {
   /** An answer can arrive before the state that holds its value. */
   const dropAccepted = useCallback(() => {
     const accepted = acceptedValues(store.get()!.state.preferences)
-    setDrafts(({ ...next }) => {
-      for (const kind of Object.keys(next) as SliderKind[]) {
-        if (next[kind] === accepted[kind] && !pending.current.has(kind)) delete next[kind]
-      }
+    setDrafts(current => {
+      const applied = (Object.keys(current) as SliderKind[]).filter(kind =>
+        current[kind] === accepted[kind] && !pending.current.has(kind))
+      if (!applied.length) return current
+      const next = { ...current }
+      for (const kind of applied) delete next[kind]
       return next
     })
   }, [store])
@@ -69,6 +71,14 @@ export function useEdits(onError: OnError) {
     return (await Promise.all(running.current)).every(Boolean)
   }
 
+  async function resetDefaults() {
+    clearTimeout(timer.current)
+    pending.current.clear()
+    setDrafts({})
+    await Promise.all(running.current)
+    await store.call('preferences', { kind: 'resetDefaults' })
+  }
+
   const latestFlush = useRef(flush)
   useEffect(() => { latestFlush.current = flush })
   useEffect(() => () => void latestFlush.current(), [])
@@ -86,6 +96,6 @@ export function useEdits(onError: OnError) {
     onCommit: () => void flush(),
   })
 
-  return { send, flush, slider }
+  return { send, flush, resetDefaults, slider }
 }
 export type Edits = ReturnType<typeof useEdits>

@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { fireEvent } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../../../src/ipc/store'
@@ -449,6 +449,27 @@ describe('Panels', () => {
     expect(calls.map(c => c.input)).toEqual([
       { kind: 'edit', change: { kind: 'notifySoundVolume', value: 0.8 } }, { kind: 'close' },
     ])
+  })
+
+  test('reset defaults supersedes a slider edit waiting to be sent', async () => {
+    vi.useFakeTimers()
+    try {
+      const { host, calls, publish } = renderPanels(s => {
+        s.window.panel = 'settings'
+        s.preferences.notifications.notifySoundVolume = 0.3
+      })
+      clickButton(host, 'Keybinds')
+      const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!
+      fireEvent.change(slider, { target: { value: '0.8' } })
+      clickButton(host, 'RESET DEFAULTS')
+      await act(async () => { clickButton(host, 'Confirm reset') })
+      await publish(preferences => { preferences.notifications.notifySoundVolume = 0.5 })
+      await act(async () => { await vi.advanceTimersByTimeAsync(401) })
+      expect(calls.filter(c => c.command === 'preferences').map(c => c.input)).toEqual([{ kind: 'resetDefaults' }])
+      expect(slider.value).toBe('0.5')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('a panel shows only its latest failure, outside the part that scrolls', async () => {
