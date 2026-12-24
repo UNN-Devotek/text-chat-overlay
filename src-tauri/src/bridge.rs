@@ -10,6 +10,7 @@ pub struct Snapshot {
     pub own_name: String,
     /// Tells which account of the token file the name belongs to.
     pub own_id: Option<PlayerId>,
+    /// Includes the party and the nearby players.
     pub server: Vec<String>,
     pub party: Option<Vec<String>>,
     pub nearby: Option<Vec<String>>,
