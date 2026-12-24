@@ -2,29 +2,6 @@
 
 A player registers once through the in-game Text Chat mod. The overlay uses the account in the token file of the mod. Rust holds the credential, authenticates one account on the [chat connection](../api/backend-api-spec.md) and saves server-issued replacements.
 
-## Feature mapping
-
-Source paths in this table are relative to `cross-platform-overlay/` in the [reference repository](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6/cross-platform-overlay).
-
-| ID | Feature | Existing behavior | New behavior | Disposition | Source |
-| --- | --- | --- | --- | --- | --- |
-| AUTH-001 | Browser sign-in | Browser sign-in requires community membership. | Use the account that the in-game mod registered. No community membership is required. The [browser sign-in](#sign-in-with-the-service) works only with the mock relay. | Adapted | `main.js` `discord:link`, `refreshDiscordStatus`, `src/onboarding.ts` `buildStepDiscord` |
-| AUTH-002 | Steam sign-in | Steam OpenID unlocks chat. | Registration is in the in-game mod. | Dropped | `main.js` `steam:link`, `refreshSteamStatus` |
-| AUTH-003 | Link Discord | Links Discord to installation. | No install-token binding. | Dropped | `main.js` `discord:link` |
-| AUTH-004 | Link Steam | Adds Steam to the same installation. | Remove the old OpenID binding. | Dropped | `main.js` `steam:link` |
-| AUTH-005 | Unlink Discord | Unlink ends session. | No Discord binding. | Dropped | `main.js` `requestDiscordUnlink`, `finishProviderUnlink` |
-| AUTH-006 | Unlink Steam | Unlink ends session. | No Steam binding. | Dropped | `main.js` `requestSteamUnlink`, `finishProviderUnlink` |
-| AUTH-007 | QA login | Browser authorization and relay polling for Discord QA. | Remove the old relay gate. | Dropped | `main.js` `startQaLogin`, `pollQaStatus` |
-| AUTH-008 | Development personas | Local or hosted personas in unpackaged builds. | Remove the old development endpoint and secret. | Dropped | `main.js` `overlay:dev-login-as` |
-| AUTH-009 | Change display name | Onboarding and Save Name re-register the installation and handle name conflicts. | Enter the [name for the sign-in](#name-for-the-sign-in) only while it is missing or rejected. Omit renaming until the backend defines an authenticated operation and conflict response. | Follow-up | `src/onboarding-core.ts` `runFinish`, `main.js` `identity:set-name` |
-| AUTH-010 | Sign out | Unlink returns to login. | Local Sign out deletes only the overlay credential. | Adapted | `main.js` `finishProviderUnlink` |
-| AUTH-011 | Refresh status | Manual provider checks. | Retry must rediscover and reread the credential. | Adapted | `src/onboarding.ts` `buildStepDiscord` |
-| AUTH-012 | Identity change | Changing users resets chat. | Reset on account change. Show the selected ID without inferring roles or linked profiles. | Adapted | `src/auth-identity.ts` `reconcileIdentity` |
-| AUTH-013 | Returning player | Re-registers with the saved installation identity. | Resume the selected account unless signed out. | Adapted | `main.js` `registerForToken` |
-| AUTH-014 | Join Discord | Community invitation. | No membership gate. | Dropped | `src/onboarding.ts` `buildStepDiscord` |
-| AUTH-015 | Slow sign-in notice | Delay warning and Retry during background attempts. | Warn after 25 s across startup retries. Retry through existing backoff. Clear on success or terminal state. | Adapted | `src/main.tsx` `Shell` authStuck |
-| AUTH-016 | Startup error recovery | Retry and cooldown advice. | Show a sanitized connection failure or handshake rate-limit notice. Retry through Rust subject to Retry-After. Ask for a new sign-in after rejected credentials. | Adapted | `src/main.tsx` `Shell` is429, `main.js` `startRelay` |
-
 ## Credential sources
 
 | Source | Created by | File | Overlay access |
@@ -200,18 +177,3 @@ Grant the single [overlay window](../overlay/window-and-rendering.md) and its we
 | Forged or intercepted browser return | Loopback address only, one accepted request, random `state` and PKCE. A code without the verifier is useless. |
 | Sign-in address in process arguments | Accepted risk. The browser starts with the address, and other users of the same Linux computer can read process arguments. It holds the `state` and the PKCE challenge, but no code, verifier or token. |
 | Credential theft | Accepted risk for programs of the same user, which can read `credential.dat` and the plaintext mod file. File permissions protect against other users. On Windows a copied `credential.dat` is useless for another user or computer. |
-
-## Open questions
-
-[Open questions](../plan/open-questions.md) holds OQ-AUTH-01, 06, 07 with the default that applies until the author answers.
-
-## References
-
-- [Protocol specification](../api/backend-api-spec.md) and [reference discovery implementation](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/cross-platform-overlay/local-bridge-paths.js)
-- Tauri 2 [capabilities](https://v2.tauri.app/security/capabilities/), [permissions](https://v2.tauri.app/security/permissions/), [security configuration](https://docs.rs/tauri-utils/latest/tauri_utils/config/struct.SecurityConfig.html), [isolation](https://v2.tauri.app/concept/inter-process-communication/isolation/) and [CSP](https://v2.tauri.app/security/csp/)
-- Tauri [window builder](https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindowBuilder.html)
-- [OAuth for native apps](https://www.rfc-editor.org/rfc/rfc8252.html), [PKCE](https://www.rfc-editor.org/rfc/rfc7636.html) and [CryptProtectData](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
-- [OS keyring](https://docs.rs/keyring/latest/keyring/) and [Tauri Stronghold](https://v2.tauri.app/plugin/stronghold/)
-- [secrecy 0.10.3](https://docs.rs/secrecy/0.10.3/secrecy/), [serde_json](https://docs.rs/serde_json/latest/serde_json/), [Rust filesystem operations](https://doc.rust-lang.org/std/fs/) and [rename](https://doc.rust-lang.org/std/fs/fn.rename.html)
-- Linux [creation mode](https://doc.rust-lang.org/std/os/unix/fs/trait.OpenOptionsExt.html), [rename](https://man7.org/linux/man-pages/man2/rename.2.html) and [fsync](https://man7.org/linux/man-pages/man2/fsync.2.html)
-- [Rust 1.100.1 Windows implementation](https://github.com/rust-lang/rust/blob/1.100.1/library/std/src/sys/fs/windows.rs) and [Windows file security](https://learn.microsoft.com/en-us/windows/win32/fileio/file-security-and-access-rights)

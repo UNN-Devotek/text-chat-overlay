@@ -2,14 +2,6 @@
 
 **Protocol** marks the overlay subset of the [backend author's contract](source/README.md). **Client** marks Rust overlay requirements, including defaults pending replies to the [open questions](#open-questions). Examples use synthetic values.
 
-## Feature mapping
-
-| ID | Feature | Existing behavior | New behavior | Disposition | Source |
-| --- | --- | --- | --- | --- | --- |
-| API-001 | Automatic reconnection | Retries with random exponential delays | Keep the delay schedule and authenticate each replacement socket with the current token | Adapted | admin-dashboard/src/features/chat/ChatOverlay.tsx · backoffDelay |
-| API-002 | Conversation continuity | Requests history | Supply one account timestamp and accept limited playback | Adapted | admin-dashboard/src/features/chat/ChatOverlay.tsx · reconnectHistoryChannelIds |
-| API-003 | Replay suppression | Merges history by message ID | Compare four fields during [playback](#playback-cursor) | Adapted | admin-dashboard/src/features/chat/ChatOverlay.tsx · mergeHistoryMessages |
-
 ## Transport
 
 Each build targets one relay, fixed at compile time.
@@ -331,26 +323,3 @@ Ignore unknown configuration keys and unknown fields, even on known messages. Sk
 | Long-term searchable history | Only limited playback is defined. The Discord bridge also removes old content |
 
 **Client.** Do not substitute the old backend or invent commands, endpoints or fields for missing capabilities.
-
-## Client conformance checklist
-
-- [ ] Verify TLS, both application headers and upgrade validation. Reject plaintext, bad certificates and redirects before sending credentials.
-- [ ] Reassemble fragmented JSON and return byte-identical Pong payloads, including empty and non-text bytes.
-- [ ] Verify one socket, one initial auth, no early sends and no credential exposure in UI, errors or logs.
-- [ ] Exercise multiple file keys, integral decimal expiry, invalid IDs, both auth rejections and a subsequent close. Verify no automatic retry after rejection.
-- [ ] Simulate the one-hour close, early proxy loss, failed handshakes and shutdown. Check deadlines, jitter bounds, saturation, reset and timer cancellation.
-- [ ] Test absent cursor, empty playback, malformed siblings, repeated confirmations, four-field playback matches, identical live rows, out-of-order and equal timestamps, account isolation and reconnect.
-- [ ] Verify rotation writes only the selected entry with the correct spelling. Test renewal before and after `connected`, clock skew, concurrent mod writes, stale socket events, write failure and absent renewal.
-- [ ] Exercise every channel at and above its limit, including multi-byte and combining characters. Receive on 0, 4 and 7 without the bridge and refuse sends there. Reject unsupported sends and missing DM recipients.
-- [ ] Verify echo-only display, DM peer fallback, server truncation, failed commands and silent drops without automatic resend.
-- [ ] Test HTML, invalid colors, omitted flair, null fields, unknown channels, extra keys, malformed JSON and arbitrary configuration on either side of authentication.
-
-## Open questions
-
-[Open questions](../plan/open-questions.md) holds OQ-API-02, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 17, 18, 19, 20, 23, 25, 27, 29, 30 with the default that applies until the author answers.
-
-## References
-
-- [Backend author's protocol notes](source/README.md) define relay behavior.
-- [RFC 6455](https://www.rfc-editor.org/rfc/rfc6455.html) defines the WebSocket handshake, framing, control frames and close codes. Retry decisions belong to the overlay.
-- [Reference overlay connection and history logic](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/admin-dashboard/src/features/chat/ChatOverlay.tsx) defines the existing backoff and history merge behavior.

@@ -1,6 +1,6 @@
 # Overlay performance comparison
 
-Compare Tauri with Electron 1.4.5 on both x64 [test systems](../plan/implementation-plan.md#test-systems). Build [pinned Electron](../features/feature-parity.md) once, hash and reuse. Report Windows and Linux separately by display session. Allow one operator about an hour per prepared platform. No results yet.
+Compare Tauri with Electron 1.4.5 on both x64 [test systems](implementation-plan.md#test-systems). Build [pinned Electron](feature-parity.md) once, hash and reuse. Report Windows and Linux separately by display session. Allow one operator about an hour per prepared platform. No results yet.
 
 ## Preparation
 

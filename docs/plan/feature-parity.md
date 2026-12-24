@@ -20,11 +20,11 @@ Out of scope are the standalone HUD chat widget, the web dashboard and macOS.
 
 - **Parity** works as before. **Adapted** does the same job in a different way.
 - **Follow-up** needs a backend change and ships after the first release. **Dropped** is not built.
-- One feature can span several IDs. [Performance](../performance/performance-comparison.md) has workloads instead of IDs.
+- One feature can span several IDs. [Performance](performance-comparison.md) has workloads instead of IDs.
 
 ## Features in the first release
 
-Nothing has been verified at runtime yet. Only the [test systems](../plan/implementation-plan.md#test-systems) provide that evidence.
+Nothing has been verified at runtime yet. Only the [test systems](implementation-plan.md#test-systems) provide that evidence.
 
 ### Startup and accounts
 
@@ -303,6 +303,36 @@ Add these after the first release, in this order, once the backend author adopts
 
 The stable message IDs of BR-03 would also make playback matching and mention dismissal exact (API-003, CHAT-053, SET-075).
 
+### Moderation in the reference overlay
+
+Base for BR-02 and BR-04.
+
+In `ChatOverlay.tsx` (`MUTE_PRESETS` and `MuteModal`)
+
+- Owners, admins and moderators can moderate. Only owners and admins control profiles and global HUD suppression.
+- Mutes last 1–43,200 minutes with presets of 1, 6 or 24 hours and 3, 7 or 30 days.
+- Categories are Harassment, HateSpeech, Spam, Cheating, NSFW, Threats, Doxxing and Other.
+- The reason is public and limited to 500 characters.
+
+The new client must never derive roles from tags or publish a moderation reason as ordinary chat. No open moderation directory or long-term searchable archive is specified.
+
+### Settings import from the Electron overlay
+
+The first release has no import. Later import must be explicit and must work even after setup. Read the selected Electron user-data directory without modifying it. Installed profiles use `Fallout Chat Mod` or legacy `Fallout ChatMod` under the Electron app-data root. Portable uses adjacent `FCMData`. Never migrate an entire profile or inspect browser databases.
+
+| Electron source | Destination and transform |
+| --- | --- |
+| Root bounds, autoLaunch | window.bounds after monitor validation and desktop.autoLaunch where supported |
+| settings.themeId, fontId, fontSize, windowOpacity, textOpacity, scanlineIntensity, showHints, showUnreadDots, showTimestamps, timestampFormat | Same keys in appearance. Use shell values because the React mirror normalizes scale and opacity. |
+| settings.fadeWhenIdle, autoHideMode, idleCollapseSeconds | Same keys in window |
+| settings.notifyKeywords, notifySoundEnabled, notifySoundVolume | Same keys in notifications |
+| settings.keybinds or nonempty sibling keybinds.cfg | Prefer the file map. Map focus, toggle, clickThrough, prevChannel, nextChannel and settings directly. Offer guildChat to clanChat and goFo76 to goGlobal only after reviewing changed targets. Validate collisions and warnings. |
+| settings.presets | Preserve slot index and binding. Convert x, y, w, h to preset bounds. Ignore incomplete geometry. |
+| settings.kdePanelHideInGame, debugLogging | Same keys in desktop on applicable platforms |
+| Everything else | Discard. In particular skip IDs, names, credentials, old flags, setup completion, migration markers, filters, unsupported features, mutes and renderer-only records. |
+
+Use an allowlist, run the normal validators and show skipped fields by name only. Finish in one atomic write. Never run a legacy reset on imported shortcuts.
+
 ## Dropped features by reason
 
 | Dropped | Why | IDs |
@@ -322,9 +352,3 @@ The stable message IDs of BR-03 would also make playback matching and mention di
 | Old profile import, tab ownership, party IDs, stale block names | The new overlay has its own profile | LIFE-005, SET-080, SET-081, SET-082 |
 | Duplicate background setting | Window opacity replaces it | SET-083 |
 | Electron capture harness and Chromium switches | Do not apply to the system webview | LIFE-052, LIFE-053 |
-
-## Parity acceptance
-
-1. **Parity rows.** Run the same scenario on the old overlay at the pinned revision and on the new one. Compare visible state, timing, focus, persistence and recovery. Record the package, platform, display session and account state.
-2. **Adapted rows.** Replay the normal and failure cases of the owning document against the mock relay, including unavailable states. Never count an untested integration as passed.
-3. **Both.** Exercise packaged startup, game transitions, reconnect, account changes and shutdown. Check that an unavailable action cannot post to another audience. Record evidence and failures by ID, and apply the [performance targets](../performance/performance-comparison.md#targets).

@@ -2,43 +2,6 @@
 
 The reference is Fallout Chat Mod 1.4.5 at commit `22b24032333aa7d5d247210d861126e7c6f0f6a6`. For Windows x64 and Linux x64, use stable Tauri 2, stable Rust and a strict TypeScript React frontend built by Vite.
 
-## Artifact and feature matrix
-
-`P` means `Fallout Chat Mod` in source names and `Text Chat Overlay` in output names. `V` is the packaged version without a leading v. Distribution must normalize filenames after bundling. Website means the GitHub Releases of the source repository, including raw files for scripts.
-
-Each ZIP inherits the enclosed artifact's installation, replacement and removal rules. Extract before running. Each source overlay ZIP also contains the optional bridge described in BLD-020.
-
-| ID | Feature | Existing behavior | New behavior | Disposition | Source |
-| --- | --- | --- | --- | --- | --- |
-| BLD-001 | Windows setup | `P Setup V.exe` installer. | Build `nsis` with app, embedded UI, icon, guide and WebView2 bootstrapper. Rerun to upgrade. Remove through Installed apps. | Adapted | `cross-platform-overlay/package.json` build.win, build.nsis |
-| BLD-002 | Windows portable | `P Portable V.exe` with adjacent data. | Sign standalone EXE. Close and replace to update. Delete folder to remove local data. | Adapted | `.github/workflows/build-windows.yml` build-windows, fcmPortable |
-| BLD-003 | Linux AppImage | Website and CI `P-V.AppImage` for direct launch includes the guide and KWin rule. | Build `appimage`. Save anywhere executable, set execute permission, replace or delete the file. Normal builds retain installed profile data. | Parity | `cross-platform-overlay/package.json` build.linux |
-| BLD-004 | Debian package | `P-V.deb` system install with desktop entry, icon, guide and rule. | Build amd64 `deb`. Install or upgrade local file with apt. Remove `text-chat-overlay` via apt. Package manager owns `/usr` files. Retain settings. | Adapted | `cross-platform-overlay/package.json` build.deb, build.linux |
-| BLD-005 | Website setup ZIP | `P Setup V (Windows).zip` with INSTALL-WINDOWS.txt. | Stage BLD-001 and the updated guide at root. | Adapted | `Packaging/package-downloads.ps1` $winStaging |
-| BLD-006 | Standard portable ZIP | `P Portable V.zip` with one folder. | Stage BLD-002, versioned README.txt, TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt and SHA256SUMS.txt inside one `P Portable V` folder. Hash all payload files. Exclude live profiles. | Adapted | `Packaging/package-portable.ps1` $folder, $stage |
-| BLD-007 | Website Linux ZIP | `P-V.AppImage (Linux).zip` with INSTALL-LINUX.txt and fallout-chatmod-keepabove.kwinrule. | Stage BLD-003 and BLD-004, guide and retargeted rule at root. Users choose one format. | Adapted | `Packaging/package-downloads.ps1` $linuxStaging |
-| BLD-008 | Nexus Windows setup | `P Setup V (Windows)-Nexus.zip` with INSTALL-WINDOWS-NEXUS.txt. | Package BLD-001 with Nexus instructions for manual review. | Adapted | `Packaging/package-nexus-downloads.ps1` Build-Zip Windows |
-| BLD-009 | Configured Nexus portable | `P Portable V (Windows)-Nexus.zip`. | Stage the BLD-006 files at archive root for [Windows review](publishing.md#nexus-mods). | Adapted | `Packaging/publish-nexus-release.ps1` $portableGroup, `Packaging/package-nexus-downloads.ps1` $artifacts.Portable |
-| BLD-010 | Nexus AppImage | `P V (Linux AppImage)-Nexus.zip` with INSTALL-LINUX-APPIMAGE-NEXUS.txt. | Stage BLD-003, guide and matching rule. | Adapted | `Packaging/package-nexus-downloads.ps1` $artifacts.AppImage |
-| BLD-011 | Nexus Debian | `P V (Linux .deb)-Nexus.zip` with INSTALL-LINUX-DEB-NEXUS.txt. | Stage BLD-004 and guide. | Adapted | `Packaging/package-nexus-downloads.ps1` $artifacts.Deb |
-| BLD-012 | Windows CLI | `install.ps1` installs latest setup. | Publish for BLD-001. Use registered install directory, compiled per-user mode and `/S`. Require exit 0. | Adapted | `Packaging/windows/install.ps1` $isCurrent, $proc |
-| BLD-013 | Linux CLI | `install.sh` offers AppImage or deb. | Manage Prod only. Leave login registration for both formats to the [app](../overlay/game-lifecycle.md). | Adapted | `Packaging/linux/install.sh` INSTALL_FORMAT, APP_PATH |
-| BLD-014 | Linux CLI removal | `uninstall.sh` removes managed AppImage integration and accepts `--purge`. | Publish alongside install.sh. Remove only managed Prod files and rules. Purge local profile only on request. Direct deb users to apt. | Parity | `Packaging/linux/uninstall.sh` DATA_HOME |
-| BLD-015 | QA | Unsigned QA builds. | Merged into Dev CI artifacts. | Adapted | `cross-platform-overlay/scripts/build-qa.mjs` qaBuildOverrides, `.github/workflows/build-windows-qa.yml` build-windows-qa |
-| BLD-016 | QA version lock | QA version lock. | Stamp Dev builds. No lock, blessing or obsolete header. | Dropped | `cross-platform-overlay/scripts/build-qa.mjs` computeQaVersion, `docs/deployment/qa-builds.md` QA_ACTIVE_VERSION |
-| BLD-017 | Packaged dev | Local builds use production profiles. | Produce setup, portable, AppImage and deb with `P Dev` and stamped V, locally or as CI artifacts. Apply normal format lifecycle in separate roots. | Adapted | `cross-platform-overlay/scripts/build-dev.mjs` passthrough, BUILD_CHANNEL |
-| BLD-018 | Experimental portable | Experimental portable EXE or AppImage. | Use Dev portable EXE. No adjacent AppImage data. | Adapted | `cross-platform-overlay/scripts/build-portable-experimental.mjs` common, fcmExperimental |
-| BLD-019 | Installer coexistence | Assisted per-user setup with directory choice, desktop and Start menu shortcuts. | Keep wizard and shortcuts. Limit upgrades and shutdown to selected Tauri product. Preserve Electron installs. | Adapted | `cross-platform-overlay/assets/install/installer.nsh` customInit, `cross-platform-overlay/package.json` build.nsis |
-| BLD-020 | Optional bridge payload | Optional bundled bridge. | Carry the mod in every overlay for the [installation on request](../bridge/server-bridge.md#installation). Also include the [mod archive](../bridge/server-bridge.md#bridge-mod) under `Optional Server Bridge` for a manual installation. List the required mods in the guide. | Adapted | `Packaging/package-downloads.ps1` Expand-OptionalBridge, `Packaging/qc2-package-contract.py` validate_overlay |
-| BLD-021 | Update notice | Electron receives app:update-available over chat and offers manual download. | Needs release metadata from the backend. See LIFE-043 in [game lifecycle](../overlay/game-lifecycle.md). Until then omit the notice and keep manual replacement and CLI upgrades. | Follow-up | `docs/overlay/auto-update.md` app:update-available |
-| BLD-022 | Signed releases | Both Windows outputs signed. | Require signature, hash, launch and scan evidence for the exact distributed files. | Adapted | `.github/workflows/build-windows.yml` build-windows, `Packaging/release.ps1` $portableVtExit |
-
-Every Nexus ZIP includes a root `SHA256SUMS.txt` covering all staged files with relative paths, as in `Packaging/package-nexus-downloads.ps1` Write-Checksums. Preserve this manifest.
-
-Portable variants differ in archive layout and upload eligibility. Both ZIPs must contain identical signed EXE bytes. Exact unstamped source filenames for nonproduction EXEs are **Unverified**.
-
-The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler, once for Dev and once for Prod. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Packaging takes the BA2 of its channel from this archive and rejects the other channel. An installer must never write to the game. Only the running overlay does.
-
 ## Build identity and routing
 
 Use `build.beforeBuildCommand` for the locked frontend build and `build.frontendDist` for its output. Set `productName`, `identifier`, `version`, `mainBinaryName`, `bundle.targets`, icons and `bundle.resources` per platform and channel. Produce Windows MSVC and Linux GNU x86_64 builds separately. Stage guides and the Linux rule as resources. Build each edition in a clean staging directory.
@@ -146,10 +109,3 @@ Start `release.yml` manually on `main`. It stops at a draft for `vX.Y.Z`. Set re
 `receipt-signing.json` and `receipt-scan.json` cover both raw EXEs. `receipt-launch.json` covers all four raw packages. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file.
 
 Scripts read the index from the `releases/latest/download/` path. The index must map version and platform to artifact URL, size and SHA-256. Only user-invoked scripts read it. Do not call the old release API, register releases with chat, install an updater plugin, generate updater feeds or poll for updates. Set `bundle.createUpdaterArtifacts` to false.
-
-## References
-
-- [Reference repository at the reviewed revision](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6), especially `Packaging/smoke-test.ps1` WaitSec, `Packaging/vt-gate.ps1` MaxMalicious and MaxSuspicious, `Packaging/nexus-file-metadata.ps1` Get-NexusExistingDescription and `.github/workflows/ci.yml` overlay-launch-smoke-linux.
-- [Tauri 2 configuration](https://v2.tauri.app/reference/config/), [CLI build options](https://v2.tauri.app/reference/cli/#build), [Windows installer and WebView2 sizes](https://v2.tauri.app/distribute/windows-installer/), [Windows signing](https://v2.tauri.app/distribute/sign/windows/).
-- [Microsoft WebView2 distribution](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution), [Authenticode verification](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature).
-- [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/), [tray support](https://v2.tauri.app/learn/system-tray/), [AppImage](https://v2.tauri.app/distribute/appimage/), [Debian](https://v2.tauri.app/distribute/debian/), [Ubuntu 22.04 libc6](https://packages.ubuntu.com/jammy/libc6), [AppImage FUSE fallback](https://docs.appimage.org/user-guide/troubleshooting/fuse.html).

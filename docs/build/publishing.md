@@ -2,16 +2,6 @@
 
 Publish approved Prod releases to Nexus Mods, GitHub and Discord from the draft that [build and packaging](build-and-packaging.md#ci-and-release-gates) prepares and verifies. Never publish a Dev build or a release candidate.
 
-## Feature inventory
-
-Source paths refer to the [reference repository](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6).
-
-| ID | Feature | Existing behavior | New behavior | Disposition | Source |
-| --- | --- | --- | --- | --- | --- |
-| BLD-023 | Nexus Mods publishing | Linux replaces previous files. Windows adds files for review. | CI follows [Nexus rules](#nexus-mods) for four overlay archives. No HUD archive. | Adapted | `Packaging/publish-nexus-release.ps1` $platforms, `Packaging/publish-nexus.ps1` Invoke-Nexus, `Packaging/nexus-file-metadata.ps1` Get-NexusExistingDescription |
-| BLD-024 | Discord announcement | Bot posts an embed and notifies an opt-in role. | CI sends equivalent [webhook content](#discord) without backend or bot. | Adapted | `backend/src/services/discordService.ts` postReleaseAnnouncement, `backend/src/utils/releaseAnnouncement.ts` releaseAnnouncementMessage |
-| BLD-025 | Release configuration | Mixed configuration sources. | Validate environment variables before uploading. | Adapted | `Packaging/release.ps1` Import-DotEnv, `backend/src/utils/releaseAnnouncement.ts` nexusModUrl |
-
 ## Pipeline
 
 Start `.github/workflows/publish.yml` manually from `main` with the release version. Only one run may be active. Each job requires the previous job to succeed.
@@ -128,10 +118,3 @@ The Electron overlay stops 30 days after the first public release. On release da
 - Pass each secret only to the step that uses it. The webhook address is a credential. Never write a secret to a log, artifact, command argument or release file.
 - Set workflow permissions to `contents: read`. Only `check`, `nexus` and `github` receive `contents: write`. In `nexus`, pass `GITHUB_TOKEN` only to the snapshot comparison step.
 - Pin every third-party action to a full commit hash.
-
-## References
-
-- [Nexus Mods upload action inputs](https://github.com/Nexus-Mods/upload-action#inputs) and [API schema](https://github.com/Nexus-Mods/upload-action/blob/main/src/openapi.schema.ts)
-- [Discord webhooks](https://docs.discord.com/developers/resources/webhook) and [message limits](https://docs.discord.com/developers/resources/message)
-- [GitHub releases](https://docs.github.com/en/rest/releases/releases), [release assets](https://docs.github.com/en/rest/releases/assets) and [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
-- [Reference release guide](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/docs/deployment/releasing-the-overlay.md)
