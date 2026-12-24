@@ -211,13 +211,11 @@
     "change": {
      "kind": "layout",
      "value": {
-      "orders": {
-       "game": [
-        3,
-        1,
-        6
-       ]
-      },
+      "order": [
+       3,
+       1,
+       6
+      ],
       "hidden": [
        6
       ],
@@ -233,7 +231,7 @@
     "change": {
      "kind": "layout",
      "value": {
-      "orders": {},
+      "order": [],
       "hidden": [],
       "defaultKey": null,
       "colors": {}
@@ -556,9 +554,7 @@
     "edge": "nw"
    },
    {
-    "kind": "move",
-    "dx": -1.5,
-    "dy": 2.5
+    "kind": "move"
    },
    {
     "kind": "end"
@@ -875,7 +871,7 @@
    "kind": "snapshot",
    "state": {
     "build": {
-     "version": "1.0.0-dev.0",
+     "version": "1.0.0",
      "channel": "dev",
      "platform": "linux",
      "portable": false,
@@ -938,7 +934,7 @@
     },
     "preferences": {
      "fadeWhenIdle": false,
-     "autoHideMode": "subtabs",
+     "autoHideMode": "tabs",
      "idleCollapseSeconds": 25,
      "appearance": {
       "themeId": "fo76-wasteland",
@@ -949,7 +945,7 @@
       "scanlineIntensity": 0.08,
       "showHints": true,
       "showUnreadDots": true,
-      "showTimestamps": false,
+      "showTimestamps": true,
       "timestampFormat": "12h",
       "mentionColor": null
      },
@@ -959,7 +955,7 @@
       "notifySoundVolume": 0.5
      },
      "layout": {
-      "orders": {},
+      "order": [],
       "hidden": [],
       "defaultKey": null,
       "colors": {},
@@ -1199,7 +1195,7 @@
    "change": {
     "kind": "build",
     "value": {
-     "version": "1.0.0-dev.0",
+     "version": "1.0.0",
      "channel": "dev",
      "platform": "linux",
      "portable": false,
@@ -1290,7 +1286,7 @@
     "kind": "preferences",
     "value": {
      "fadeWhenIdle": false,
-     "autoHideMode": "subtabs",
+     "autoHideMode": "tabs",
      "idleCollapseSeconds": 25,
      "appearance": {
       "themeId": "fo76-wasteland",
@@ -1301,7 +1297,7 @@
       "scanlineIntensity": 0.08,
       "showHints": true,
       "showUnreadDots": true,
-      "showTimestamps": false,
+      "showTimestamps": true,
       "timestampFormat": "12h",
       "mentionColor": null
      },
@@ -1311,7 +1307,7 @@
       "notifySoundVolume": 0.5
      },
      "layout": {
-      "orders": {},
+      "order": [],
       "hidden": [],
       "defaultKey": null,
       "colors": {},

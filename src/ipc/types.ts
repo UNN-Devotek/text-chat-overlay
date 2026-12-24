@@ -39,17 +39,17 @@ export type Appearance = {
   mentionColor: string | null
 }
 export type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
-export type LayoutEdit = {orders: Record<string, number[]>, hidden: number[],
+export type LayoutEdit = {order: number[], hidden: number[],
   defaultKey: number | null, colors: Record<string, string>}
 export type Layout = LayoutEdit & {ignoredSenders: string[], alwaysShowServerStats: boolean, recentEmoji: string[]}
-export type Idle = {fadeWhenIdle: boolean, autoHideMode: "subtabs" | "full", idleCollapseSeconds: number}
+export type Idle = {fadeWhenIdle: boolean, autoHideMode: "tabs" | "full", idleCollapseSeconds: number}
 export type Replacement<T> = {[K in keyof T]: {kind: K, value: T[K]}}[keyof T]
 export type Change = Replacement<Appearance & Notifications & Idle & {alwaysShowServerStats: boolean, layout: LayoutEdit}>
 export type PreferenceOp = {kind: "edit", change: Change}
   | {kind: "resetDefaults" | "resetLayout" | "retrySave"}
   | {kind: "savePreset" | "recallPreset", slot: number}
 
-export type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
+export type View = {kind: "combined"} | {kind: "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
   | {kind: "whisper", peer: string}
 export type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
@@ -68,7 +68,7 @@ export type SurfaceOp = {kind: "hide" | "minimize" | "toggleMaximize" | "returnF
   | {kind: "collapse", height: number} | {kind: "settled", generation: Id}
   | {kind: "size" | "modalSize", width: number, height: number}
 export type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"}
-  | {kind: "move", dx: number, dy: number} | {kind: "end" | "cancel"}
+  | {kind: "move" | "end" | "cancel"}
 export type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",
   time: number, first: Id | null, last: Id | null, count: number}
 

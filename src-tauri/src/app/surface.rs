@@ -246,6 +246,7 @@ impl App {
                 }));
             }
             Effect::Begin(mode) => self.begin_gesture(mode),
+            Effect::Track => self.track_pointer(),
             Effect::Reload => report(self.surface.window.reload()),
             Effect::Persist(bounds) => {
                 self.store_bounds(bounds);
@@ -350,6 +351,14 @@ impl App {
             self.window(window::Event::Gesture(Gesture::Cancel));
         }
         report(started);
+    }
+
+    /// WebKitGTK reports wrong screen positions while the window moves, so the page sends none.
+    fn track_pointer(&mut self) {
+        match self.surface.window.cursor_position() {
+            Ok(PhysicalPosition { x, y }) => self.window(window::Event::Dragged { x, y }),
+            Err(_) => report(Err(WindowError::NotFound)),
+        }
     }
 
     fn end_gesture(&mut self) {

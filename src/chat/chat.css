@@ -3,72 +3,81 @@
 }
 
 /* Tabs. Every item draws its part of the divider, so that the active tab stays open below. */
-.main-tabs {
+.channel-row {
   container-type: inline-size;
   display: flex;
   flex: none;
-  height: 23px;
-  padding: 0;
+  height: 24px;
 }
-.main-tabs-list {
+.channel-row::before {
+  flex: none;
+  width: 6px;
+  content: "";
+}
+.tabs {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
-  overflow: auto hidden;
-  scrollbar-width: none;
+  overflow: hidden;
+  touch-action: none;
 }
-.main-tabs-list::before {
-  flex: none;
-  width: 8px;
-  content: "";
-}
-.main-tabs-list::after {
+.tabs::after {
   flex: 1;
   content: "";
 }
-.main-tabs-list::before, .main-tabs-list::after, .main-tabs .header-controls {
+.channel-row::before, .tabs::after, .channel-row .header-controls {
   border-bottom: 1px solid var(--line);
 }
-.main-tabs .header-controls {
+.channel-row .header-controls {
   padding: 0 6px 0 4px;
 }
-.main-tab {
+.tab {
   position: relative;
   display: flex;
   flex: none;
   gap: 4px;
   align-items: center;
-  height: 23px;
-  margin: 0;
-  padding: 3px 9px 0 8px;
-  border: solid transparent;
-  border-width: 0 1px 1px;
-  border-bottom-color: var(--line);
+  height: 24px;
+  padding: 3px 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
   background: none;
   color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
+  font-size: calc(var(--tco-chat-size) - 1px);
   font-weight: bold;
   letter-spacing: var(--tco-tab-spacing);
   text-transform: uppercase;
   white-space: nowrap;
 }
-.main-tab.active {
-  border-bottom-color: transparent;
+.tab:hover, .tab.active {
   color: var(--accent);
 }
-.main-tab.active::before {
+.tab.active {
+  border-bottom-color: transparent;
+}
+.tab.active::before {
   position: absolute;
-  top: 3px;
-  right: -1px;
-  bottom: -1px;
-  left: -1px;
+  inset: 3px 0 -1px;
   border: solid color-mix(in srgb, var(--tco-accent) 50%, transparent);
   border-width: 1px 1px 0;
   content: "";
 }
+/* A collapsed tab keeps its width, so that the row can measure whether it fits again. */
+.tab.collapsed {
+  position: absolute;
+  visibility: hidden;
+}
+.drop-before {
+  box-shadow: inset 2px 0 var(--tco-accent);
+}
+.drop-after {
+  box-shadow: inset -2px 0 var(--tco-accent);
+}
 @container (max-width: 380px) {
-  .main-tab {
+  .tab {
     padding-right: 6px;
-    padding-left: 5px;
+    padding-left: 6px;
     letter-spacing: 0;
   }
   .server-count, .status-text {
@@ -77,61 +86,6 @@
   .header-button.offline {
     color: #ffb000;
   }
-}
-@container (max-width: 300px) {
-  .main-tab {
-    padding-right: 3px;
-    padding-left: 2px;
-    font-size: 11px;
-  }
-  .main-tabs-list::before {
-    width: 4px;
-  }
-  .main-tabs .header-controls {
-    padding: 0 2px 0 0;
-  }
-}
-.sub-tabs {
-  display: flex;
-  flex: none;
-  gap: var(--tco-tab-gap);
-  align-items: center;
-  height: 22px;
-  padding: 0 6px 0 16px;
-  overflow: auto hidden;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
-  touch-action: none;
-}
-.sub-tab, .layout-button {
-  display: flex;
-  flex: none;
-  gap: 4px;
-  align-items: center;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: calc(var(--tco-chat-size) - 1px);
-  font-weight: bold;
-  letter-spacing: var(--tco-tab-spacing);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.sub-tab {
-  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
-}
-.sub-tab:hover, .sub-tab.active {
-  color: var(--accent);
-}
-.drop-before {
-  box-shadow: -2px 0 var(--tco-accent);
-}
-.drop-after {
-  box-shadow: 2px 0 var(--tco-accent);
-}
-.layout-button {
-  color: var(--accent);
 }
 .badge {
   display: inline-block;
@@ -257,7 +211,7 @@ button.chip:hover {
 }
 
 /* Phosphor glow */
-:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .active:is(.main-tab, .sub-tab) {
+:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .tab.active {
   text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .chip {

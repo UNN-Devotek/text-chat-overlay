@@ -108,6 +108,7 @@ fn lookup(target: &str, args: &str) -> Result<Route, Code> {
 
 fn resolve(view: &View, text: &str, last: Option<&str>) -> Result<(Route, String), Code> {
     let (active, recipient) = match view {
+        View::Combined => (Channel::Global, None),
         View::Channel { id } if !matches!(id, Channel::Alert | Channel::Dm) => (*id, None),
         View::Whisper { peer } if !peer.trim().is_empty() => (Channel::Dm, Some(peer.clone())),
         _ => return Err(Code::ReadOnly),

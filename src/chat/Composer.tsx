@@ -6,7 +6,7 @@ import type { Submission, View } from '../ipc/types'
 import { visualRect } from '../shell/geometry'
 import type { Anchor } from '../shell/Popup'
 import { useShell } from '../shell/surface'
-import { NAMES, blockedReason, channelColor, layoutOf, limitOf } from './channels'
+import { GLOBAL, NAMES, PM, blockedReason, channelColor, layoutOf, limitOf } from './channels'
 import { readable, usePalette } from './contrast'
 import { keyOf, useDraft, useDrafts } from './drafts'
 import { emojisIn } from './emoji'
@@ -20,7 +20,7 @@ const MAX_HEIGHT = 90
 
 export type ComposerHandle = { mention: (name: string) => void, reply: (name: string) => void }
 type Props = {
-  view: Extract<View, { kind: 'channel' | 'whisper' }>
+  view: Exclude<View, { kind: 'inbox' }>
   ref: Ref<ComposerHandle>
   onResult: (result: Submission) => void
   onEmoji: (emoji: string) => void
@@ -65,11 +65,12 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const [picker, setPicker] = useState<Anchor | null>(null)
 
   const text = entry?.text ?? ''
-  const home = view.kind === 'whisper' ? 8 : view.id
+  const all = view.kind === 'combined'
+  const home = view.kind === 'channel' ? view.id : all ? GLOBAL : PM
   const route = entry?.route?.route
   const target = route && 'channel' in route ? route : null
   const channel = target?.channel ?? home
-  const redirected = target !== null && text !== '' && channel !== home
+  const redirected = target !== null && text !== '' && (all || channel !== home)
   const limit = entry?.route ? entry.route.limit ?? Infinity : limitOf(home)
   const used = entry?.route?.text === text ? entry.route.used : [...text].length
   const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel

@@ -1,19 +1,12 @@
 use super::{feed::ignores, *};
 use Channel::{Alert, Clan, Dm, Event as Events, Global, Local, Party, Server, Trade};
-const GAME: [Channel; 6] = [Global, Trade, Events, Local, Party, Server];
+const ORDER: [Channel; 7] = [Global, Server, Events, Trade, Local, Party, Clan];
 
 impl Chat {
     pub fn tabs(&self) -> Vec<Channel> {
         let mut tabs = Vec::new();
-        for &id in self
-            .layout
-            .orders
-            .get(&Group::Game)
-            .into_iter()
-            .flatten()
-            .chain(&GAME)
-        {
-            if GAME.contains(&id) && self.visible(id) && !tabs.contains(&id) {
+        for &id in self.layout.order.iter().chain(&ORDER) {
+            if self.visible(id) && !tabs.contains(&id) {
                 tabs.push(id);
             }
         }
@@ -22,7 +15,7 @@ impl Chat {
     pub(super) fn visible(&self, id: Channel) -> bool {
         id == Alert
             || (!self.layout.hidden.contains(&id)
-                && (!id.needs_game_context() || self.revealed.contains(&id)))
+                && (!matches!(id, Local | Party) || self.revealed.contains(&id)))
     }
     pub(super) fn valid(&self, view: &View) -> bool {
         match view {
@@ -34,19 +27,15 @@ impl Chat {
             View::Combined => true,
         }
     }
-    pub(super) fn fallback(&self) -> View {
-        if self.visible(Global) {
-            return View::Channel { id: Global };
-        }
-        self.tabs()
-            .first()
-            .map_or(View::Combined, |&id| View::Channel { id })
+    fn channel_or_all(&self, id: Option<Channel>) -> View {
+        id.filter(|&id| self.visible(id))
+            .map_or(View::Combined, |id| View::Channel { id })
+    }
+    pub(super) fn go_global(&mut self) {
+        self.select(self.channel_or_all(Some(Global)));
     }
     fn initial(&self) -> View {
-        self.layout
-            .default_key
-            .filter(|&id| GAME.contains(&id) && self.visible(id))
-            .map_or_else(|| self.fallback(), |id| View::Channel { id })
+        self.channel_or_all(self.layout.default_key)
     }
     pub(super) fn reveal(&mut self, id: Channel) {
         if !id.needs_game_context() {
@@ -135,27 +124,23 @@ impl Chat {
     }
     fn activate(&mut self, view: View) {
         self.startup = false;
-        if matches!(
-            view,
-            View::Combined
-                | View::Channel {
-                    id: Global | Trade | Events | Server | Party | Local
-                }
-        ) {
+        if matches!(view, View::Combined | View::Channel { .. }) {
             self.public = view.clone();
         }
         self.view = view;
         self.mark_read();
     }
     fn mark_read(&mut self) {
-        let combined = matches!(self.view, View::Combined | View::Channel { id: Global });
         for entry in &mut self.rows {
             let row = &entry.row;
             if self.view == (View::Channel { id: row.channel }) {
                 entry.dot = false;
                 entry.mention = false;
             }
-            if combined && row.channel != Dm && !self.layout.hidden.contains(&row.channel) {
+            if self.view == View::Combined
+                && row.channel != Dm
+                && !self.layout.hidden.contains(&row.channel)
+            {
                 entry.mention = false;
             }
             if let View::Whisper { peer } = &self.view
@@ -166,19 +151,10 @@ impl Chat {
         }
     }
     pub(super) fn cycle(&mut self, backward: bool) {
-        let mut views: Vec<_> = self
-            .tabs()
-            .into_iter()
-            .map(|id| View::Channel { id })
-            .collect();
-        if self.visible(Clan) {
-            views.push(View::Channel { id: Clan });
-        }
+        let mut views = vec![View::Combined];
+        views.extend(self.tabs().into_iter().map(|id| View::Channel { id }));
         if self.visible(Dm) {
             views.push(View::Inbox);
-        }
-        if views.is_empty() {
-            return;
         }
         if backward {
             views.reverse();
@@ -236,12 +212,7 @@ impl Chat {
             *counts.entry(entry.row.channel).or_insert(0usize) += 1;
         }
         let count = |id: &Channel| counts.get(id).copied().unwrap_or_default();
-        let tabs = self.tabs();
-        let busiest = if count(&Clan) > tabs.iter().map(count).sum() {
-            Clan
-        } else {
-            tabs.into_iter().rev().max_by_key(count)?
-        };
+        let busiest = self.tabs().into_iter().rev().max_by_key(count)?;
         let mut unseen = self.rows.iter().filter(|e| e.mention);
         let oldest = unseen.find(|e| e.row.channel == busiest)?;
         Some(oldest.row.key)

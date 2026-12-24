@@ -12,8 +12,7 @@ if (existsSync('.env')) process.loadEnvFile()
 
 const production = process.argv.includes('--prod')
 const windows = process.platform === 'win32'
-const stamp = process.env.TCO_STAMP ?? new Date().toISOString().replace(/\D/g, '').slice(0, 14)
-const config = production ? prod : { ...dev, version: `${prod.version}-dev.${stamp}` }
+const config = production ? prod : dev
 const { productName, version, mainBinaryName } = config
 
 if (!existsSync(`bridge-mod/${bridge}`)) {
@@ -53,7 +52,7 @@ mkdirSync('artifacts')
 
 function stage(format, suffix, filename) {
   const dir = `${release}/bundle/${format}`
-  const files = readdirSync(dir).filter(file => file.includes(`_${version}_`) && file.endsWith(suffix))
+  const files = readdirSync(dir).filter(file => file.startsWith(`${productName}_${version}_`) && file.endsWith(suffix))
   if (files.length !== 1) throw new Error(`Expected one ${format} output`)
   copyFileSync(`${dir}/${files[0]}`, `artifacts/${productName}${filename}`)
 }

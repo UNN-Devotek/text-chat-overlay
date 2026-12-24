@@ -2,10 +2,10 @@ use super::*;
 /// Logical pixels of travel that tell a drag of the maximized window from a click on its header.
 const DRAG_START: f64 = 4.;
 impl Drag {
-    /// The rectangle under the pointer. A resize holds the opposite edges.
-    fn bounds(&self) -> Bounds {
+    /// The rectangle after this much travel. A resize holds the opposite edges.
+    fn bounds(&self, dx: f64, dy: f64) -> Bounds {
         use Edge::*;
-        let (dx, dy) = (self.dx.round() as i32, self.dy.round() as i32);
+        let (dx, dy) = (dx.round() as i32, dy.round() as i32);
         let shift =
             |start: Option<i32>, delta| Some(start.unwrap_or_default().saturating_add(delta));
         let mut b = self.start;
@@ -359,21 +359,19 @@ impl Window {
                 {
                     return;
                 }
-                if edge != Edge::Drag
-                    && (self.panel != Panel::None || self.mode != WindowMode::Expanded)
-                {
+                if edge != Edge::Drag && self.mode != WindowMode::Expanded {
                     return;
                 }
                 self.expand(now, true, e);
-                let mode = if self.host == Host::Linux {
-                    GestureMode::Captured
-                } else {
+                let mode = if self.host == Host::Windows && edge == Edge::Drag {
                     GestureMode::Native
+                } else {
+                    GestureMode::Captured
                 };
                 self.probe = Id(0);
                 self.stacking(false, e);
                 // A drag of a maximized or snapped window restores its ordinary size.
-                let size = if self.temporary {
+                let size = if self.temporary && edge == Edge::Drag {
                     self.saved
                 } else {
                     self.bounds
@@ -387,37 +385,51 @@ impl Window {
                         height: size.height,
                         ..self.bounds
                     },
-                    dx: 0.,
-                    dy: 0.,
+                    pointer: None,
                 });
                 self.input(true, e);
-                e.push(Effect::Begin(mode))
+                e.push(Effect::Begin(mode));
+                if mode == GestureMode::Captured {
+                    e.push(Effect::Track)
+                }
             }
-            Gesture::Move { dx, dy } => {
-                let Some(d) = &mut self.drag else { return };
-                if d.mode != GestureMode::Captured || !dx.is_finite() || !dy.is_finite() {
-                    return;
-                }
-                d.dx += dx;
-                d.dy += dy;
-                if self.temporary && d.dx.abs().max(d.dy.abs()) < DRAG_START {
-                    return;
-                }
-                let b = d.bounds();
-                let (x, y) = (b.x.unwrap_or_default(), b.y.unwrap_or_default());
-                let m = geometry::nearest(&self.monitors, x, y, false);
-                let b = m.fit(b, 280);
-                if self.monitor != m {
-                    self.monitor = m;
-                    self.invalidate(e);
-                    self.limits(e)
-                }
-                if b != self.bounds {
-                    self.place(b, e);
-                    self.position()
+            Gesture::Move => {
+                if self
+                    .drag
+                    .as_ref()
+                    .is_some_and(|d| d.mode == GestureMode::Captured)
+                {
+                    e.push(Effect::Track)
                 }
             }
             Gesture::End | Gesture::Cancel => self.end_gesture(now, e),
+        }
+    }
+    pub(super) fn drag_to(&mut self, x: f64, y: f64, e: &mut Vec<Effect>) {
+        let Some(d) = &mut self.drag else { return };
+        let start = *d.pointer.get_or_insert((x, y));
+        let dx = (x - start.0) / self.monitor.scale;
+        let dy = (y - start.1) / self.monitor.scale;
+        if self.temporary && dx.abs().max(dy.abs()) < DRAG_START {
+            return;
+        }
+        let mut b = d.bounds(dx, dy);
+        let mut m = self.monitor;
+        if d.edge == Edge::Drag {
+            let (x, y) = (b.x.unwrap_or_default(), b.y.unwrap_or_default());
+            m = geometry::nearest(&self.monitors, x, y, false);
+        } else {
+            b = m.clip(b);
+        }
+        let b = m.fit(b, 280);
+        if self.monitor != m {
+            self.monitor = m;
+            self.invalidate(e);
+            self.limits(e)
+        }
+        if b != self.bounds {
+            self.place(b, e);
+            self.position()
         }
     }
     pub(super) fn end_gesture(&mut self, now: Duration, e: &mut Vec<Effect>) {
@@ -435,7 +447,10 @@ impl Window {
                     self.commit_geometry(now, b, true, e)
                 }
                 GestureMode::Captured if drag.edge == Edge::Drag => self.save_soon(now),
-                GestureMode::Captured => self.commit_geometry(now, self.bounds, false, e),
+                GestureMode::Captured => {
+                    self.modal_restore = None;
+                    self.commit_geometry(now, self.bounds, false, e)
+                }
             }
         }
         if self.status.visible && !self.status.minimized {

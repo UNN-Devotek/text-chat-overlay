@@ -223,7 +223,7 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             }
             PreferenceOp::ResetLayout => {
                 let layout = edit::layout(s)?;
-                layout.orders.clear();
+                layout.order.clear();
                 layout.hidden.clear();
                 layout.default_key = None;
             }

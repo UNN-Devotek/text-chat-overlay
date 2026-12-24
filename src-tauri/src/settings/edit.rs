@@ -43,9 +43,6 @@ pub(super) fn emoji(value: &str) -> bool {
     })
 }
 
-pub(super) fn game(c: Channel) -> bool {
-    !matches!(c, Channel::Alert | Channel::Clan | Channel::Dm)
-}
 pub(super) fn tab(c: Channel) -> bool {
     !matches!(c, Channel::Alert | Channel::Dm)
 }
@@ -58,34 +55,22 @@ pub(super) fn order(list: &mut Vec<Channel>) {
 fn apply_layout(layout: &mut Layout, mut edit: LayoutEdit) -> Result<(), Code> {
     if edit.hidden.iter().any(|&c| !tab(c))
         || edit.default_key.is_some_and(|c| !tab(c))
-        || edit.orders.values().flatten().any(|&c| !game(c))
+        || edit.order.iter().any(|&c| !tab(c))
         || edit.colors.values().any(|rgb| rgb.0 > 0xffffff)
     {
         return Err(Code::Invalid);
     }
-    for list in edit.orders.values_mut() {
-        order(list)
-    }
+    order(&mut edit.order);
     if let Some(key) = edit.default_key
         && edit.hidden.contains(&key)
     {
         if layout.default_key == Some(key) {
-            edit.default_key = std::iter::once(Channel::Global)
-                .chain(edit.orders.values().flatten().copied())
-                .chain([
-                    Channel::Trade,
-                    Channel::Event,
-                    Channel::Clan,
-                    Channel::Local,
-                    Channel::Party,
-                    Channel::Server,
-                ])
-                .find(|c| !edit.hidden.contains(c));
+            edit.default_key = None;
         } else {
             edit.hidden.remove(&key);
         }
     }
-    layout.orders = edit.orders;
+    layout.order = edit.order;
     layout.hidden = edit.hidden;
     layout.default_key = edit.default_key;
     layout.colors = edit.colors;

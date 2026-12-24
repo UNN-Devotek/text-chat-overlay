@@ -75,38 +75,39 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Show footer hints | `appearance.showHints` | true or false | true |
 | Show unread channel dots | `appearance.showUnreadDots` | true or false | true |
 | Auto-hide chat when idle | `window.fadeWhenIdle` | true or false | false |
-| Auto-hide mode | `window.autoHideMode` | `subtabs` (SUB-TABS COLLAPSE) or `full` (FULL AUTO-HIDE) | `subtabs` |
+| Auto-hide mode | `window.autoHideMode` | `tabs` (COLLAPSE TO TABS) or `full` (FULL AUTO-HIDE) | `tabs` |
 | Auto-hide delay | `window.idleCollapseSeconds` | Whole number 5 to 120, seconds | 25 |
-| Show message timestamps | `appearance.showTimestamps` | true or false | false |
+| Show message timestamps | `appearance.showTimestamps` | true or false | true |
 | Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - Apply size clamps to the work area and a minimum of 320 by 280. The fields show the size that applied. The position restores on a usable monitor. Only expanded bounds are saved.
 - Always show observed server players pins the observed count of the [bridge file](../bridge/server-bridge.md#bridge-file) while available.
 - Mention color applies to `@name` tokens, to marked rows and to text that the relay sends in the [mention color](../chat/chat-functionality.md#safe-text-and-media). Reset returns to the theme accent.
-- Background Opacity sets the alpha of the chrome, independent of text. Popovers keep at least 0.96. Scanline Intensity 0 turns the [scanlines](../overlay/window-and-rendering.md) off.
+- Background Opacity sets the alpha of the chrome, independent of text. Popovers keep at least 0.96. Scanline Intensity 0 turns the [scanlines](../overlay/window-and-rendering.md#appearance) off.
+- Every slider changes the overlay while it moves. The settings panel takes the lower 60% of a window of at least 480 px height, so the chat stays visible above it.
 - Scale zooms only the chat root by `fontSize / 14`, clamped to 0.5 to 2.5. A factor within 0.005 of 1 clears the zoom. Settings and setup keep native scale.
-- Turning off auto-hide expands at once. `subtabs` keeps the tab strip, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.
+- Turning off auto-hide expands at once. `tabs` keeps the channel row, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.
 - The time format shows only while timestamps are on, and its value is kept while they are off.
 
 RESET DEFAULTS asks for confirmation. It resets `appearance`, `notifications`, `window.fadeWhenIdle`, `window.autoHideMode`, `window.idleCollapseSeconds` and `shortcuts`, including the preset geometry. It keeps `setup`, `desktop`, `window.bounds` and the account layouts. CLOSE flushes pending edits first.
 
 #### Channel layout
 
-The panel lists the available game channels in order, then Clan. Clan has a checkbox and a color but no order or default. Without an active account it shows "Sign in to customize channel order, visibility and colors." All keys here are under `accounts.<id>`.
+The panel lists All, every channel in order with visibility, move buttons, default and color, then Alert with its color. All can only be the default. Without an active account it shows "Sign in to customize channel order, visibility and colors." All keys here are under `accounts.<id>`.
 
 | Setting | Key | Values | Default |
 | --- | --- | --- | --- |
-| Order | `orders.game` | List of channel IDs, no Alert, Clan or DM | empty |
+| Order | `order` | List of channel IDs, no Alert or DM | empty |
 | Visibility | `hidden` | Set of channel IDs, no Alert or DM | empty |
-| Default channel | `defaultKey` | Channel ID or null | null |
+| Default channel | `defaultKey` | Channel ID, no Alert or DM, or null for All | null |
 | Channel color | `colors` | Map from channel ID to `#RRGGBB` | empty |
 | Recent emoji | `recentEmoji` | At most 16 distinct emoji tokens, newest first | empty |
 
-- Unavailable channels keep their order slots, and new channels follow at the end.
-- A hidden channel leaves navigation and the combined feed but keeps receiving.
+- Channels that `order` does not name follow in the [default order](../chat/chat-functionality.md#channel-model). Channels without a tab keep their slots.
+- A hidden channel leaves navigation and All but keeps receiving.
 - A color overrides channel labels and shortcut drafts. Reset removes it and restores the theme color. Sender and tag colors stay.
 - Recent emoji hold native selections and the emoji of sent messages. The [picker rules](../chat/chat-functionality.md#emoji-and-media) apply on load and change.
-- Reset layout clears `orders`, `hidden` and `defaultKey` and keeps `colors`.
+- Reset layout clears `order`, `hidden` and `defaultKey` and keeps `colors`.
 
 ### Tray and desktop
 
@@ -138,11 +139,10 @@ These values are never saved and start fresh on every launch.
 ## Control rules
 
 - The font picker previews the selected stack without fetching fonts. Theme default is system sans for `fo76-wasteland` and monospace otherwise. System is Segoe UI, then system-ui. Arial falls back to Liberation Sans, Verdana to DejaVu Sans, and monospace to Courier New, then Courier. Arrow keys, Home and End move in the picker. Escape closes it and returns focus to its button. Tab closes it without trapping focus.
-- Layout, tab context and overflow menus share one account layout. Channel IDs: [channel model](../chat/chat-functionality.md#channel-model).
-- The first incoming row on 0, 4 or 7, or the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule), reveals that tab.
+- The channel row and the settings share one account layout.
 - A preference cannot grant access or make Alert sendable. Visibility changes presentation only. Unavailable choices stay dormant per [chat functionality](../chat/chat-functionality.md).
 - Order and visibility apply without reconnecting. Selecting a default reveals it. Server is reapplied [when it becomes available](../chat/chat-functionality.md#default-channel).
-- Hiding the default channel selects a visible Global, then the first visible channel, then none, which opens the combined feed. Hiding any other channel keeps the default. Rust applies the same fallback. A layout that hides a newly selected default reveals it instead.
+- Hiding the default channel makes All the default. Hiding any other channel keeps the default. A layout that hides a newly selected default reveals it instead.
 - Layout and ignore edits need an active account that is not signed out. Otherwise Rust rejects them as unavailable.
 
 ## Keyboard contract

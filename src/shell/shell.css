@@ -28,7 +28,7 @@ body {
   clip-path: inset(0);
   transition: opacity 240ms ease, clip-path 240ms ease;
 }
-[data-collapse="subtabs"] body {
+[data-collapse="tabs"] body {
   clip-path: inset(0 0 max(0px, calc(100% - var(--collapse-height))) 0);
 }
 [data-collapse="full"] body {
@@ -67,8 +67,6 @@ body {
   white-space: nowrap;
 }
 .header-button {
-  position: relative;
-  z-index: 11;
   padding: 0 4px;
   border: 0;
   background: none;
@@ -127,7 +125,10 @@ body {
   list-style: none;
 }
 .menu-item {
-  display: block;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
   min-width: 140px;
   padding: 6px 12px;
@@ -137,12 +138,8 @@ body {
   text-align: left;
   white-space: nowrap;
 }
-.menu-item:hover:enabled, .menu-item:focus-visible {
+.menu-item:hover, .menu-item:focus-visible {
   background: color-mix(in srgb, currentColor 18%, transparent);
-}
-.menu-item:disabled {
-  cursor: default;
-  opacity: 0.4;
 }
 .button {
   flex: none;
@@ -227,26 +224,34 @@ body {
   white-space: nowrap;
 }
 
-/* Resize handles */
+/* Resize handles. The upper ones are small, because they cover the tabs and the close button. */
 .resize {
   position: absolute;
-  z-index: 10;
+  z-index: 9001;
+  touch-action: none;
 }
 .resize-n, .resize-s {
-  right: 14px;
-  left: 14px;
+  right: 0;
+  left: 0;
   height: 6px;
   cursor: ns-resize;
 }
 .resize-e, .resize-w {
-  top: 14px;
-  bottom: 14px;
+  top: 0;
+  bottom: 0;
   width: 6px;
   cursor: ew-resize;
 }
-.resize-ne, .resize-se, .resize-sw, .resize-nw {
-  width: 14px;
-  height: 14px;
+.resize-n {
+  height: 4px;
+}
+.resize-ne, .resize-nw {
+  width: 8px;
+  height: 8px;
+}
+.resize-se, .resize-sw {
+  width: 18px;
+  height: 18px;
 }
 .resize-n, .resize-ne, .resize-nw { top: 0; }
 .resize-s, .resize-se, .resize-sw { bottom: 0; }
@@ -254,6 +259,20 @@ body {
 .resize-w, .resize-nw, .resize-sw { left: 0; }
 .resize-ne, .resize-sw { cursor: nesw-resize; }
 .resize-se, .resize-nw { cursor: nwse-resize; }
+.resize-se::after {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 9px;
+  height: 9px;
+  background: repeating-linear-gradient(135deg, var(--tco-accent) 0 1px, transparent 1px 3px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  content: "";
+  opacity: 0.55;
+}
+.resize-se:hover::after {
+  opacity: 1;
+}
 
 @media (prefers-reduced-motion: reduce) {
   body, .collapsible {

@@ -38,26 +38,18 @@
   --tco-control-bg: rgb(26 26 26 / 0.92);
 }
 
-/* WIN-037 & WIN-038: static scanline layer behind content at z-index 0. */
-body::before {
+/* Above the page, because its background would hide the lines. */
+body::after {
   content: "";
   position: fixed;
   inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent 0,
-    transparent 2px,
-    rgb(0 0 0 / 0.3) 2px,
-    rgb(0 0 0 / 0.3) 3px
-  );
-  background-size: 100% 3px;
+  z-index: 2;
+  background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.6) 2px 3px);
   opacity: var(--tco-scanline);
+  pointer-events: none;
 }
 
-:root[data-scanlines="off"] body::before,
-:root[data-collapse] body::before,
+:root[data-scanlines="off"] body::after,
 :root[data-collapse] body::after {
   display: none;
 }

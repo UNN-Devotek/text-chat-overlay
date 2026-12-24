@@ -4,7 +4,7 @@ import type {
 
 const bounds = { x: -1200, y: 60, width: 520, height: 500 }
 const layoutEdit = {
-  orders: { game: [3, 1, 6] }, hidden: [6], defaultKey: 1, colors: { 1: '#C8A840' },
+  order: [3, 1, 6], hidden: [6], defaultKey: 1, colors: { 1: '#C8A840' },
 }
 const views: View[] = [
   { kind: 'combined' }, { kind: 'inbox' }, { kind: 'channel', id: 1 }, { kind: 'whisper', peer: 'Player B' },
@@ -30,7 +30,7 @@ const changes: Change[] = [
   { kind: 'idleCollapseSeconds', value: 30 },
   { kind: 'alwaysShowServerStats', value: false },
   { kind: 'layout', value: layoutEdit },
-  { kind: 'layout', value: { orders: {}, hidden: [], defaultKey: null, colors: {} } },
+  { kind: 'layout', value: { order: [], hidden: [], defaultKey: null, colors: {} } },
 ]
 
 export const inputs: { [K in Command]: Commands[K][0][] } = {
@@ -84,7 +84,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
   gesture: [
     ...(['drag', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const)
       .map(edge => ({ kind: 'begin', edge }) as const),
-    { kind: 'move', dx: -1.5, dy: 2.5 }, { kind: 'end' }, { kind: 'cancel' },
+    { kind: 'move' }, { kind: 'end' }, { kind: 'cancel' },
   ],
   open_link: [
     { kind: 'chat', key: '7', span: 1 },
@@ -127,7 +127,7 @@ export const results: {
 
 export const state: State = {
   build: {
-    version: '1.0.0-dev.0', channel: 'dev', platform: 'linux', portable: false, profiling: false,
+    version: '1.0.0', channel: 'dev', platform: 'linux', portable: false, profiling: false,
   },
   account: {
     roots: ['Fallout 76 (Steam)'], selectedRoot: 'Fallout 76 (Steam)',
@@ -142,16 +142,16 @@ export const state: State = {
     generation: '1', collapseGeneration: '0', tray: true, bounds,
   },
   preferences: {
-    fadeWhenIdle: false, autoHideMode: 'subtabs', idleCollapseSeconds: 25,
+    fadeWhenIdle: false, autoHideMode: 'tabs', idleCollapseSeconds: 25,
     appearance: {
       themeId: 'fo76-wasteland', fontId: 'theme', fontSize: 14, windowOpacity: 0.9, textOpacity: 0.95,
-      scanlineIntensity: 0.08, showHints: true, showUnreadDots: true, showTimestamps: false,
+      scanlineIntensity: 0.08, showHints: true, showUnreadDots: true, showTimestamps: true,
       timestampFormat: '12h',
       mentionColor: null,
     },
     notifications: { notifyKeywords: [], notifySoundEnabled: false, notifySoundVolume: 0.5 },
     layout: {
-      orders: {}, hidden: [], defaultKey: null, colors: {}, ignoredSenders: [],
+      order: [], hidden: [], defaultKey: null, colors: {}, ignoredSenders: [],
       alwaysShowServerStats: true, recentEmoji: [],
     },
     presets: Array.from({ length: 8 }, (_, i) => ({ keybind: `Shift+F${i + 1}`, bounds: i ? null : bounds })),

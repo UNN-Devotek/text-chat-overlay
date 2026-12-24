@@ -3,66 +3,48 @@ import type { Layout, LayoutEdit, Row, State, View } from '../ipc/types'
 export const NAMES: Record<number, string> = {
   0: 'Local', 1: 'Global', 2: 'Alert', 3: 'Trade', 4: 'Party', 5: 'Clan', 6: 'Event', 7: 'Server', 8: 'PM',
 }
-export const CLAN = 5
-const GLOBAL = 1
-const ALERT = 2
+export const PM = 8
+export const GLOBAL = 1
+export const ALERT = 2
+const CLAN = 5
 const SERVER = 7
 /** The relay needs the server bridge for these channels. */
-export const BRIDGED = [0, 4, 7]
-const DEFAULT_ORDER = [GLOBAL, 3, 6, ...BRIDGED]
-const GROUP = 'game'
+const BRIDGED = [0, 4, SERVER]
+/** These channels have a tab only after Rust has revealed them. */
+const REVEALED = [0, 4]
+const DEFAULT_ORDER = [GLOBAL, SERVER, 6, 3, ...REVEALED, CLAN]
 const COLORS: Record<number, string> = { 1: '#C8A840', 3: '#4A9FE0', 6: '#50C878' }
 
-export type GameChannel = 0 | 1 | 3 | 4 | 6 | 7
-export type MainTab = 'game' | 'clan' | 'pm'
-
-export const EMPTY_LAYOUT: LayoutEdit = { orders: {}, hidden: [], defaultKey: null, colors: {} }
-export const editable = ({ orders, hidden, defaultKey, colors }: LayoutEdit): LayoutEdit =>
-  ({ orders, hidden, defaultKey, colors })
+export const EMPTY_LAYOUT: LayoutEdit = { order: [], hidden: [], defaultKey: null, colors: {} }
+export const editable = ({ order, hidden, defaultKey, colors }: LayoutEdit): LayoutEdit =>
+  ({ order, hidden, defaultKey, colors })
 
 /** Until Rust has resolved the route of a draft. */
-export const limitOf = (id: number) => BRIDGED.includes(id) ? 500 : id === CLAN || id === 8 ? 1000 : 300
+export const limitOf = (id: number) => BRIDGED.includes(id) ? 500 : id === CLAN || id === PM ? 1000 : 300
 
+/** The feed of all channels. Its messages go to Global. */
+export const ALL: View = { kind: 'combined' }
+export const INBOX: View = { kind: 'inbox' }
 export const channelView = (id: number) => ({ kind: 'channel', id }) as View
-export const isGlobal = (view: View) => view.kind === 'channel' && view.id === GLOBAL
 
-export function mainTab(view: View): MainTab {
-  if (view.kind === 'inbox' || view.kind === 'whisper') return 'pm'
-  return view.kind === 'channel' && view.id === CLAN ? 'clan' : 'game'
-}
-
-export function availableTabs(layout: LayoutEdit, revealed: number[]): GameChannel[] {
-  const available = DEFAULT_ORDER.filter(id => !BRIDGED.includes(id) || revealed.includes(id))
-  const saved = (layout.orders[GROUP] ?? []).filter(id => available.includes(id))
-  return [...saved, ...available.filter(id => !saved.includes(id))] as GameChannel[]
-}
+export const orderOf = ({ order }: LayoutEdit): number[] =>
+  [...order, ...DEFAULT_ORDER.filter(id => !order.includes(id))]
 
 export const visibleTabs = (layout: LayoutEdit, revealed: number[]) =>
-  availableTabs(layout, revealed).filter(id => !layout.hidden.includes(id))
+  orderOf(layout).filter(id => !layout.hidden.includes(id) && (!REVEALED.includes(id) || revealed.includes(id)))
 
-export function fallbackView(tabs: number[]): View {
-  const id = tabs.includes(GLOBAL) ? GLOBAL : tabs[0]
-  return id === undefined ? { kind: 'combined' } : channelView(id)
-}
-
-/** The source takes the place of the target. Channels without a tab keep their saved slots. */
-export function moveTab(layout: LayoutEdit, revealed: number[], source: number, target: number): LayoutEdit {
-  const saved = layout.orders[GROUP] ?? []
-  const order = [...saved, ...availableTabs(layout, revealed).filter(id => !saved.includes(id))]
-  const from = order.indexOf(source)
+/** The source takes the place of the target. */
+export function moveTab(layout: LayoutEdit, source: number, target: number): LayoutEdit {
+  const order = orderOf(layout)
   const to = order.indexOf(target)
-  if (from < 0 || to < 0 || from === to) return layout
-  order.splice(from, 1)
+  order.splice(order.indexOf(source), 1)
   order.splice(to, 0, source)
-  return { ...layout, orders: { ...layout.orders, [GROUP]: order } }
+  return { ...layout, order }
 }
 
-export function hideTab(layout: LayoutEdit, revealed: number[], id: number): LayoutEdit {
-  const next = { ...layout, hidden: [...new Set([...layout.hidden, id])] }
-  if (layout.defaultKey !== id) return next
-  const tabs: number[] = visibleTabs(next, revealed)
-  return { ...next, defaultKey: tabs.includes(GLOBAL) ? GLOBAL : tabs[0] ?? null }
-}
+export const hideTab = (layout: LayoutEdit, id: number): LayoutEdit => ({
+  ...layout, hidden: [...layout.hidden, id], defaultKey: layout.defaultKey === id ? null : layout.defaultKey,
+})
 
 export const showTab = (layout: LayoutEdit, id: number): LayoutEdit =>
   ({ ...layout, hidden: layout.hidden.filter(key => key !== id) })
@@ -81,12 +63,10 @@ export const channelColor = (id: number, layout: LayoutEdit): string | null =>
 
 export function rowsOf(rows: Row[], view: View, layout: LayoutEdit, revealed: number[]): Row[] {
   if (view.kind === 'inbox') return []
-  if (view.kind === 'whisper') return rows.filter(row => row.channel === 8 && row.peer === view.peer)
-  if (view.kind === 'channel' && view.id !== GLOBAL) return rows.filter(row => row.channel === view.id)
-  const shown = new Set<number>([...visibleTabs(layout, revealed), ALERT])
-  if (!layout.hidden.includes(CLAN)) shown.add(CLAN)
-  if (view.kind === 'channel') shown.add(GLOBAL)
-  const feed = rows.filter(row => shown.has(row.channel))
+  if (view.kind === 'whisper') return rows.filter(row => row.channel === PM && row.peer === view.peer)
+  if (view.kind === 'channel') return rows.filter(({ channel }) => channel === view.id || channel === ALERT)
+  const shown = [...visibleTabs(layout, revealed), ALERT]
+  const feed = rows.filter(row => shown.includes(row.channel))
   // Played back server chat may not reach further back than the other channels.
   const others = feed.filter(row => row.channel !== SERVER)
   if (!others.length) return feed

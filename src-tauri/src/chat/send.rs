@@ -106,7 +106,7 @@ impl Chat {
         if !self.active {
             return Err(Code::Denied);
         }
-        if matches!(input.view, View::Combined | View::Inbox) {
+        if input.view == View::Inbox {
             return Err(Code::ReadOnly);
         }
         if input.view != self.view || !self.valid(&input.view) {

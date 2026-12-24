@@ -1,4 +1,5 @@
 use super::*;
+use Channel::Party;
 
 pub(super) fn has_notice(effects: &[Effect], expected: Code) -> bool {
     effects.iter().any(|effect|matches!(effect,Effect::Update(body) if matches!(**body,UpdateBody::Action{value:UiAction::Notice{code,..}} if code==expected)))
@@ -90,20 +91,20 @@ fn outage_notice_only_after_thirty_seconds() {
 fn ignored_game_row_reveals_on_unignore_and_links_require_visible_row() {
     let mut c = account();
     let mut layout = Layout {
-        default_key: Some(Server),
+        default_key: Some(Party),
         ..Default::default()
     };
     layout.ignored_senders.insert("Peer".into());
     c.handle(now(0), settings(layout.clone()));
-    let mut row = msg(Server, "https://example.org/path");
+    let mut row = msg(Party, "https://example.org/path");
     row.sender = "Pe\u{202e}er".into();
     c.handle(now(1), connect(1, vec![row]));
     assert!(c.section().revealed.is_empty());
-    assert_eq!(c.view, View::Channel { id: Global });
+    assert_eq!(c.view, View::Combined);
     assert_eq!(c.link(Id(1), 0), None);
     layout.ignored_senders.clear();
     c.handle(now(2), settings(layout));
-    assert_eq!(c.view, View::Channel { id: Server });
+    assert_eq!(c.view, View::Channel { id: Party });
     assert_eq!(c.link(Id(1), 0), Some("https://example.org/path"));
     assert_eq!(c.link(Id(1), 1), None);
     assert_eq!(c.link(Id(2), 0), None);
@@ -140,15 +141,13 @@ fn display_strips_directional_controls_without_merging_identities() {
 }
 
 #[test]
-fn read_only_submissions_leave_no_draft() {
+fn the_inbox_takes_no_message() {
     let mut c = account();
-    for view in [View::Combined, View::Inbox] {
-        c.handle(now(0), select(view));
-        assert!(matches!(
-            c.handle(now(0), submit(&c, "hello")).as_slice(),
-            [Effect::Submitted(Err(Code::ReadOnly))]
-        ));
-    }
+    c.handle(now(0), select(View::Inbox));
+    assert!(matches!(
+        c.handle(now(0), submit(&c, "hello")).as_slice(),
+        [Effect::Submitted(Err(Code::ReadOnly))]
+    ));
     assert!(c.drafts().is_empty());
 }
 
@@ -188,24 +187,23 @@ fn a_refused_write_keeps_the_queued_message() {
 #[test]
 fn an_opened_channel_does_not_move_a_typing_player() {
     let mut c = account();
-    let party = View::Channel { id: Channel::Party };
-    let global = View::Channel { id: Global };
+    let party = View::Channel { id: Party };
     let layout = Layout {
-        default_key: Some(Channel::Party),
+        default_key: Some(Party),
         ..Default::default()
     };
     c.handle(now(0), settings(layout.clone()));
     c.handle(now(0), connect(1, vec![]));
-    c.store(&global, "typing");
-    c.handle(now(1), live(msg(Channel::Party, "hey")));
-    assert_eq!(c.view, global);
-    c.store(&global, "");
+    c.store(&View::Combined, "typing");
+    c.handle(now(1), live(msg(Party, "hey")));
+    assert_eq!(c.view, View::Combined);
+    c.store(&View::Combined, "");
     c.handle(now(2), live(msg(Channel::Local, "hey")));
     c.handle(now(2), settings(layout.clone()));
-    assert_eq!(c.view, global);
+    assert_eq!(c.view, View::Combined);
 
     let mut c = account();
     c.handle(now(0), settings(layout));
-    c.handle(now(0), connect(1, vec![msg(Channel::Party, "hey")]));
+    c.handle(now(0), connect(1, vec![msg(Party, "hey")]));
     assert_eq!(c.view, party);
 }

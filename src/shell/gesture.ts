@@ -9,12 +9,11 @@ let active = false
 
 export const gestureActive = () => active
 
+/** Rust reads the pointer itself. The page only tells it when the pointer moved. */
 export async function startGesture(store: Store, event: PointerEvent, edge: Edge) {
   const target = event.target as HTMLElement
   const { pointerId } = event
-  let { screenX, screenY } = event
-  let dx = 0
-  let dy = 0
+  let moved = false
   let frame = 0
   let captured = false
   let ended: 'end' | 'cancel' | null = null
@@ -25,9 +24,9 @@ export async function startGesture(store: Store, event: PointerEvent, edge: Edge
   function flush() {
     cancelAnimationFrame(frame)
     frame = 0
-    if (!captured || (!dx && !dy)) return
-    void send({ kind: 'move', dx, dy })
-    dx = dy = 0
+    if (!captured || !moved) return
+    moved = false
+    void send({ kind: 'move' })
   }
   function finish(kind: 'end' | 'cancel') {
     if (ended) return
@@ -40,11 +39,8 @@ export async function startGesture(store: Store, event: PointerEvent, edge: Edge
 
   active = true
   target.setPointerCapture(pointerId)
-  target.addEventListener('pointermove', move => {
-    dx += move.screenX - screenX
-    dy += move.screenY - screenY
-    screenX = move.screenX
-    screenY = move.screenY
+  target.addEventListener('pointermove', () => {
+    moved = true
     frame ||= requestAnimationFrame(flush)
   }, options)
   target.addEventListener('pointerup', () => finish('end'), options)

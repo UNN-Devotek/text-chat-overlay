@@ -91,7 +91,7 @@ Rust structs serialize camelCase keys. The TypeScript shapes are the contract.
 
 - Literal unions are string enums. Objects distinguished by `kind` use `#[serde(tag = "kind")]`, except `Section` and `Change`, which use `tag = "kind", content = "value"`. `Update` flattens `accountGeneration` beside its tagged body.
 - Every input struct and enum has `deny_unknown_fields`. Fieldless variants still ignore extra keys. Nullable input keys are required (`deserialize_with = "Option::deserialize"`).
-- Rect, Measurement, gesture, collapse and probe numbers are `f64`. `size` and `modalSize` are whole logical pixels (`u32`). Counts are `u32`.
+- Rect, Measurement, collapse and probe numbers are `f64`. `size` and `modalSize` are whole logical pixels (`u32`). Counts are `u32`.
 - Settings keep their [storage types and ranges](../settings/settings-reference.md#persistence-contract), with sets as arrays and map keys as strings. Bounds positions are `i32` or null, sizes `u32`. Opacity, intensity and volume are `f32`. Font size and idle seconds are `u8`. Presets are eight slots in order.
 - IDs, generations and wire timestamps are decimal strings.
 - `tests/fixtures/ipc.json` has one fixture per input, result, fault code and update variant. `tests/app/ipc/fixtures.ts` generates it (`vitest -u`). Rust tests round-trip it.
@@ -137,10 +137,10 @@ type Appearance = {
   mentionColor: string | null
 }
 type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
-type LayoutEdit = {orders: Record<string, number[]>, hidden: number[],
+type LayoutEdit = {order: number[], hidden: number[],
   defaultKey: number | null, colors: Record<string, string>}
 type Layout = LayoutEdit & {ignoredSenders: string[], alwaysShowServerStats: boolean, recentEmoji: string[]}
-type Idle = {fadeWhenIdle: boolean, autoHideMode: "subtabs" | "full", idleCollapseSeconds: number}
+type Idle = {fadeWhenIdle: boolean, autoHideMode: "tabs" | "full", idleCollapseSeconds: number}
 type Replacement<T> = {[K in keyof T]: {kind: K, value: T[K]}}[keyof T]
 type Change = Replacement<Appearance & Notifications & Idle & {alwaysShowServerStats: boolean, layout: LayoutEdit}>
 type PreferenceOp = {kind: "edit", change: Change}
@@ -173,7 +173,7 @@ type SurfaceOp = {kind: "hide" | "minimize" | "toggleMaximize" | "returnFocus" |
   | {kind: "collapse", height: number} | {kind: "settled", generation: Id}
   | {kind: "size" | "modalSize", width: number, height: number}
 type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"}
-  | {kind: "move", dx: number, dy: number} | {kind: "end" | "cancel"}
+  | {kind: "move" | "end" | "cancel"}
 type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",
   time: number, first: Id | null, last: Id | null, count: number}
 ```
@@ -183,7 +183,7 @@ The page serializes edits by view, coalesces pending input and keeps newer DOM t
 
 - The first CSS pixel layout signals readiness. On Linux it has width and height 0, because an unmapped window has no size, so the page measures again after the map. Stale layouts get a new measurement request. The window shrinks only on a matching settlement.
 - Context `editor` applies while an editable element has focus and no menu or picker is open. A double click on a drag area requests `toggleMaximize`.
-- The page sends `move`, `end` and `cancel` only during capture. Rust ends a gesture on `WM_EXITSIZEMOVE` or at the first X11 sample without a pressed button. On Windows it starts no move if the button is already released.
+- The page sends `move`, `end` and `cancel` only during capture. A `move` has no position. Rust reads the pointer itself. Rust ends a gesture on `WM_EXITSIZEMOVE` or at the first X11 sample without a pressed button. On Windows it starts no move if the button is already released.
 
 ### Stream events
 

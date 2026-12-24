@@ -95,14 +95,33 @@ test('a panel gives the focus to the composer when its opener is gone', async ()
   expect(document.activeElement).toBe(composer())
 })
 
-test('the layout dialog takes the focus and gives it back', async () => {
+test('channels that do not fit open from one button, which shows what waits in them', async () => {
   const user = userEvent.setup()
-  const opener = screen.getByRole('button', { name: 'Channel layout settings' })
-  await user.click(opener)
-  expect(document.activeElement?.textContent).toBe('Close')
+  const row = document.querySelector('.tabs')!
+  const more = document.querySelector('.more')!
+  expect(more.className).toContain('collapsed')
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, this === row ? 180 : this === more ? 20 : 50, 20)
+  })
+  await act(async () => fake.arrive(1, { channel: 3 }))
+  await act(async () => fake.set('chat', { view: { kind: 'combined' }, dots: [3], mentions: [], unread: [] }))
+  expect([...document.querySelectorAll('.tab:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', 'Server', '⋯'])
+  expect(more.querySelector('.dot')).toBeTruthy()
+  await act(async () => fake.set('chat', { mentions: [fake.rows().at(-1)!.key] }))
+  expect(more.querySelector('.badge')?.textContent).toBe('1')
+  await user.click(more)
+  await user.click(screen.getByRole('menuitem', { name: /Trade/ }))
+  expect(calls('navigate')).toContainEqual({ kind: 'select', view: { kind: 'channel', id: 3 } })
+  expect([...document.querySelectorAll('.tab:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', '1Trade', '⋯'])
+})
+
+test('all channels send to Global and say so', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('chat', { view: { kind: 'combined' } }))
+  await user.type(composer(), 'hello')
+  expect(screen.getByText('To Global')).toBeTruthy()
   await user.keyboard('{Enter}')
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(document.activeElement).toBe(opener)
+  await waitFor(() => expect(calls('submit')).toMatchObject([{ text: 'hello', view: { kind: 'combined' } }]))
 })
 
 test('relay text never becomes markup', async () => {
@@ -247,6 +266,7 @@ test('the place of the player holds after a jump and after a long scroll while t
 test('a new font size keeps the row that the player reads', async () => {
   let height = 20
   layRows(() => height)
+  await act(async () => fake.set('chat', { view: { kind: 'combined' } }))
   const feed = screen.getByRole('log')
   Object.defineProperties(feed, { clientHeight: { value: 100 }, scrollHeight: { get: () => 20 * height } })
   const scroll = () => act(async () => { fireEvent.scroll(feed) })

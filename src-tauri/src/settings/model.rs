@@ -90,7 +90,7 @@ impl Default for WindowPrefs {
             },
             idle: Idle {
                 fade_when_idle: false,
-                auto_hide_mode: HideMode::Subtabs,
+                auto_hide_mode: HideMode::Tabs,
                 idle_collapse_seconds: 25,
             },
         }
@@ -121,7 +121,7 @@ pub struct Bounds {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HideMode {
-    Subtabs,
+    Tabs,
     Full,
 }
 
@@ -154,7 +154,7 @@ impl Default for Appearance {
             scanline_intensity: 0.08,
             show_hints: true,
             show_unread_dots: true,
-            show_timestamps: false,
+            show_timestamps: true,
             timestamp_format: ClockFormat::H12,
             mention_color: None,
         }
@@ -316,8 +316,9 @@ pub struct Desktop {
 pub struct Layout {
     pub ignored_senders: BTreeSet<String>,
     pub always_show_server_stats: bool,
-    pub orders: BTreeMap<Group, Vec<Channel>>,
+    pub order: Vec<Channel>,
     pub hidden: BTreeSet<Channel>,
+    /// None opens the feed of all channels.
     pub default_key: Option<Channel>,
     pub colors: BTreeMap<Channel, Rgb>,
     pub recent_emoji: Vec<String>,
@@ -328,20 +329,13 @@ impl Default for Layout {
         Self {
             ignored_senders: BTreeSet::new(),
             always_show_server_stats: true,
-            orders: BTreeMap::new(),
+            order: Vec::new(),
             hidden: BTreeSet::new(),
             default_key: None,
             colors: BTreeMap::new(),
             recent_emoji: Vec::new(),
         }
     }
-}
-
-/// Main tab whose channels can be ordered. Clan and PM hold a single destination.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Group {
-    Game,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

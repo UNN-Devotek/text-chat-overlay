@@ -420,22 +420,60 @@ fn validate_final_body_and_fence_completion_across_accounts() {
 }
 
 #[test]
-fn layout_retains_dormant_slots_and_falls_back_to_parent() {
+fn the_row_keeps_the_saved_order_and_hides_channels_without_a_player() {
     let mut c = account();
-    let mut layout = Layout::default();
-    layout
-        .orders
-        .insert(Group::Game, vec![Server, Trade, Global]);
+    assert_eq!(c.tabs(), [Global, Server, Channel::Event, Trade, Clan]);
+    let mut layout = Layout {
+        order: vec![Channel::Party, Clan, Trade, Global],
+        ..Default::default()
+    };
     layout.hidden.insert(Global);
     c.handle(now(0), settings(layout.clone()));
-    assert_eq!(c.view, View::Channel { id: Trade });
-    c.handle(now(1), connect(1, vec![msg(Server, "world")]));
-    assert_eq!(c.tabs(), [Server, Trade, Channel::Event]);
-    layout.hidden.extend(c.tabs());
-    c.handle(now(2), settings(layout));
+    assert_eq!(c.tabs(), [Clan, Trade, Server, Channel::Event]);
+    c.handle(now(1), connect(1, vec![msg(Channel::Party, "hey")]));
+    assert_eq!(
+        c.tabs(),
+        [Channel::Party, Clan, Trade, Server, Channel::Event]
+    );
     assert_eq!(c.view, View::Combined);
-    c.handle(now(3), Event::Cycle { backward: true });
+    c.handle(now(2), Event::Cycle { backward: false });
+    assert_eq!(c.view, View::Channel { id: Channel::Party });
+    layout.hidden.extend(c.tabs());
+    c.handle(now(3), settings(layout));
+    assert_eq!(c.view, View::Combined);
+    c.handle(now(4), Event::Global);
+    assert_eq!(c.view, View::Combined);
+    c.handle(now(5), Event::Cycle { backward: true });
     assert_eq!(c.view, View::Inbox);
+}
+
+#[test]
+fn all_channels_send_to_global_and_an_alert_reaches_every_channel() {
+    let mut c = account();
+    c.handle(now(0), connect(1, vec![]));
+    let effects = c.handle(now(1), submit(&c, "hello"));
+    let (operation, message) = written(&effects);
+    assert_eq!((message.channel, c.view.clone()), (Global, View::Combined));
+    c.handle(now(1), done(operation));
+    let effects = c.handle(now(2), submit(&c, "/t sell"));
+    assert_eq!(written(&effects).1.channel, Trade);
+    assert_eq!(c.view, View::Combined);
+
+    let active = |effects: Vec<Effect>| {
+        effects.iter().any(|e| {
+            matches!(e, Effect::Update(body)
+                if matches!(**body, UpdateBody::Action { value: UiAction::Activity }))
+        })
+    };
+    c.handle(now(3), select(View::Channel { id: Global }));
+    assert!(!active(c.handle(now(3), live(msg(Trade, "other")))));
+    assert!(active(
+        c.handle(now(3), live(msg(Channel::Alert, "restart")))
+    ));
+    c.handle(now(4), select(View::Inbox));
+    assert!(!active(
+        c.handle(now(4), live(msg(Channel::Alert, "restart")))
+    ));
 }
 
 #[test]

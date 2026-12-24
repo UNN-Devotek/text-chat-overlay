@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { isGlobal } from '../chat/channels'
+import { ALERT } from '../chat/channels'
 import { oneLine } from '../chat/text'
 import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
@@ -35,7 +35,7 @@ export function useActionNotices(notify: (text: string) => void) {
   }), [store, notify])
 }
 
-/** Alert rows are part of the combined feed. Other views show them as a toast. */
+/** Alert rows are part of every channel. Whispers show them as a toast. */
 export function useAlertNotices(notify: (text: string) => void) {
   const store = useStore()
   useEffect(() => {
@@ -47,8 +47,8 @@ export function useAlertNotices(notify: (text: string) => void) {
       const added = last ? rows.slice(rows.lastIndexOf(last) + 1) : rows
       const appended = added.length < rows.length || !last
       last = rows.at(-1)
-      const combined = view.kind === 'combined' || isGlobal(view)
-      const alert = appended && !combined && added.filter(row => row.channel === 2 && !row.playback).at(-1)
+      const whispers = view.kind === 'inbox' || view.kind === 'whisper'
+      const alert = appended && whispers && added.filter(row => row.channel === ALERT && !row.playback).at(-1)
       if (alert) notify(oneLine(alert))
     })
   }, [store, notify])

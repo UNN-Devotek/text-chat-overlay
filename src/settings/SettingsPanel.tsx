@@ -63,11 +63,7 @@ export function SettingsPanel() {
   }
 
   return (
-    <Dialog title="Settings" detail={`v${version}`} closeLabel="Close settings" onClose={() => void close()}>
-      <div className="tco-disclaimer">
-        Unofficial fan project — not affiliated with, endorsed, or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.
-      </div>
-
+    <Dialog title="Settings" detail={`v${version}`} closeLabel="Close settings" showsChat onClose={() => void close()}>
       <div className="tco-nav" role="tablist" aria-label="Settings sections">
         {TABS.map((item, index) => (
           <button
@@ -92,7 +88,7 @@ export function SettingsPanel() {
         ))}
       </div>
 
-      <div className="tco-body" role="tabpanel">
+      <div key={tab} className="tco-body" role="tabpanel">
         {problem && (
           <div className="tco-inline-warn" role="alert">
             <p>
@@ -118,6 +114,9 @@ export function SettingsPanel() {
         )}
         {tab === 'keybinds' && <KeybindsTab onError={setError} />}
         {tab === 'appearance' && <AppearanceTab edits={edits} onError={setError} />}
+        <p className="tco-disclaimer">
+          Unofficial fan project — not affiliated with, endorsed, or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.
+        </p>
       </div>
 
       {error && <div className="tco-inline-err" role="alert">{error}</div>}

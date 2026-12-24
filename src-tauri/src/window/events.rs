@@ -42,6 +42,11 @@ pub enum Event {
         success: bool,
     },
     Gesture(Gesture),
+    /// The physical pointer position that `Effect::Track` asked for.
+    Dragged {
+        x: f64,
+        y: f64,
+    },
     Preset(Bounds),
     Size {
         width: u32,
@@ -101,6 +106,7 @@ pub enum Effect {
     },
     Place(PhysicalRect),
     Begin(GestureMode),
+    Track,
     Persist(Bounds),
     Observe,
     Readback(Id),

@@ -27,9 +27,7 @@ fn preserve(target: &mut Value, source: &Value, key: &str) {
             for (name, value) in old {
                 if let Some(child) = new.get_mut(name) {
                     preserve(child, value, name)
-                } else if !matches!(key, "colors" | "accounts" | "names")
-                    && !(key == "orders" && name == "game")
-                {
+                } else if !matches!(key, "colors" | "accounts" | "names") {
                     new.insert(name.clone(), value.clone());
                 }
             }
