@@ -216,7 +216,7 @@ Copy the matching text into the task.
 
 ### T5-05 — bridge mod
 
-- Change only the [listed parts](../bridge/server-bridge.md#bridge-mod) of the copy. Keep the order and split of its reading methods, because the game's script runtime rejects some equivalent code. Read only HUD data. No UI, input listener, network or credentials.
+- Follow the [bridge document](../bridge/server-bridge.md#bridge-mod). Keep the order and split of the reading methods, because the game's script runtime rejects some equivalent code. Read only HUD data. No UI, input listener, network or credentials.
 - Leave out missing or stale lists. Never export them as empty. Require human verification before claiming in-game success.
 
 ### T1-04, T2-02 and T2-03 — token renewal and account change
