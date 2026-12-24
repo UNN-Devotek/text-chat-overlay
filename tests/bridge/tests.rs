@@ -448,7 +448,7 @@ fn a_wrong_optional_field_counts_as_missing() {
 }
 
 #[test]
-fn a_list_keeps_24_clean_names_of_other_players() {
+fn a_list_keeps_48_clean_names_of_other_players() {
     let longest = "\u{1F600}".repeat(32);
     let names = json!([
         " Peer ",
@@ -462,9 +462,9 @@ fn a_list_keeps_24_clean_names_of_other_players() {
     let doc = read_back(&with(1, json!({"server": names}))).unwrap();
     assert_eq!(doc.server.unwrap(), ["Peer".to_owned(), longest]);
 
-    let many: Vec<_> = (0..30).map(|n| format!("Player{n}")).collect();
+    let many: Vec<_> = (0..50).map(|n| format!("Player{n}")).collect();
     let doc = read_back(&with(1, json!({"server": many}))).unwrap();
-    assert_eq!(doc.server.unwrap(), many[..24]);
+    assert_eq!(doc.server.unwrap(), many[..48]);
 }
 
 #[test]
@@ -492,10 +492,10 @@ fn the_server_list_includes_the_team_and_nearby_players() {
 }
 
 #[test]
-fn a_file_above_16_kib_is_not_read() {
+fn a_file_above_32_kib_is_not_read() {
     let dir = TestDir::new();
     let mut text = sample(1).to_string();
-    text.push_str(&" ".repeat(16 * 1024 - text.len()));
+    text.push_str(&" ".repeat(32 * 1024 - text.len()));
     assert!(read(&dir.write("full.json", &text)).is_some());
     text.push(' ');
     assert!(read(&dir.write("above.json", &text)).is_none());

@@ -230,7 +230,7 @@ type Update = {accountGeneration: Id} & (
 - `roots` and `selectedRoot` are display labels, not paths.
 - React derives expiry warnings from the selected choice's decimal Unix milliseconds. A saved renewal emits a `renewed` notice. Only `sentCommand` carries a verb, without arguments.
 - `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
-- `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule), at most 24 in all. `count` is their number. Both are empty and 0 without live data.
+- `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule). `count` is their number. Both are empty and 0 without live data.
 - The page subscribes only on load or after `stale`, replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
 - Nothing is sent before the snapshot. After it, each changed section is sent once.
 

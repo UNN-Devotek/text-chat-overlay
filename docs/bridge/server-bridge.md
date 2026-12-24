@@ -102,12 +102,12 @@ Any mod may write this file. The Dev and the Prod overlay read the same one.
 
 Rules for the writer:
 
-1. Write one complete JSON object in UTF-8 of at most 16,384 bytes.
+1. Write one complete JSON object in UTF-8 of at most 32,768 bytes.
 2. Write only in a world, without a loading screen and with a known `name`. Otherwise write no document. Do not mark the end of a world or of the game.
 3. Write every 10 seconds, also without a change. Write a change earlier, but leave five seconds between the end of a write and the next one, because a write can stall the HUD.
 4. Leave out a field that cannot be read. Never write null. The JSON writer of the game turns it into `{}`.
 5. Write `[]` only for a list that was read as empty.
-6. Write at most 24 names per list, each 1 to 64 UTF-16 units long and without the name of the player.
+6. Write at most 48 names per list, each 1 to 64 UTF-16 units long and without the name of the player.
 7. Write what the HUD shows now. The overlay [holds values](#held-values) that are missing for a while.
 8. Only one mod may write a file.
 
@@ -129,7 +129,7 @@ Rust finds and reads the files outside the UI thread.
 
 Open files read-only and nonblocking. Require a regular file. Never log paths, file contents, credentials, names or identifiers.
 
-A file above 16,384 bytes, or one without a valid `time` and `name`, changes nothing and is read again on the next pass. Ignore unknown keys. An optional field of the wrong type counts as missing, also a list with an element that is not a string. Trim names. Drop names that are empty, above 64 UTF-16 units or with control characters, repeated names and the name of the player. Compare names without case. Keep the first 24 of a list.
+A file above 32,768 bytes, or one without a valid `time` and `name`, changes nothing and is read again on the next pass. Ignore unknown keys. An optional field of the wrong type counts as missing, also a list with an element that is not a string. Trim names. Drop names that are empty, above 64 UTF-16 units or with control characters, repeated names and the name of the player. Compare names without case. Keep the first 48 of a list.
 
 ### Held values
 
@@ -147,7 +147,7 @@ An Expedition, a Daily Op and a Raid replace the HUD for one to two minutes. The
 
 The data is live while a file counts. Held values are live data.
 
-- The players of the server are the distinct names of `server`, `party` and `nearby`. Show them with `name`, and their count up to 24. Show unavailable without live data.
+- The players of the server are the distinct names of `server`, `party` and `nearby`. Show them with `name`, and their count. Show unavailable without live data.
 - When a new document counts and has `id`, store `name` as the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of that account.
 - Send [`joinServer`](../api/backend-api-spec.md#joinserver) with the world ID once per connection and whenever the ID changes. Send it before a later chat message on the same socket. After a reconnect during a loading screen the held ID brings the player back to the server.
 - Send [`serverList`](../api/backend-api-spec.md#serverlist) with `wanted` and the players of the server after `joinServer`, for a new world and then on a timer. Send nothing without live data.
