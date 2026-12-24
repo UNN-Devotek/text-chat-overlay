@@ -180,13 +180,13 @@ enum TextColor { Mention, Rgb(Rgb) }
 
 Tag names match case-insensitively. Decoded text is never parsed again. Literal angle-bracket text stays literal. The page renders only trusted components and text nodes, in the composer too, and never injects HTML, handlers, class names, resource addresses or styles from markup. The fixed styles and validated colors above are the only exception. The directional controls U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F and U+061C are removed from text, sender and tag. All sender and status fields are literal text. The sender is the key for whispers, ignored players and own messages, so markup in a name would show and break these matches.
 
-The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Rust removes the markup with the same parser and ignores its color. A blank tag is omitted. `¬` shows as “★”, because the font of the Text Chat mod draws it as a star.
+The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Rust removes the markup with the same parser and ignores its color. A blank tag is omitted. Brackets around the whole tag are removed, because the row adds its own. `¬` shows as “★”, because the font of the Text Chat mod draws it as a star.
 
 A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whitespace, backslash, control or directional character. The label is the host without a leading `www.`, plus `/…` for a path, query or fragment, capped at 32 characters including the ellipsis. The full address shows on hover. A click, Enter or Space opens it in the browser after Rust revalidates it against a retained row that is not ignored. The chat window never navigates.
 
 `color`, `tagColor`, `msgColor` and font colors take six hexadecimal digits with an optional leading `#`. `color` applies to the sender, `tagColor` to a nonempty tag and `msgColor` to the message text, where a font color wins. Each falls back to the local default. Arbitrary CSS is never accepted.
 
-Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background. The page tries the configured color, then the theme foreground, then the higher-contrast black or white. Text keeps a dark outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
+Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background. The page blends a color below that with white, or with black on a light background, in steps of 5 % until it reaches the contrast. Text keeps a dark outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
 
 ## Emoji and media
 

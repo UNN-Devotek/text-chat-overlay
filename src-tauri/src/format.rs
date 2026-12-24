@@ -145,6 +145,10 @@ pub fn display_text(mut value: String) -> String {
 pub fn tag(value: Option<String>) -> Option<String> {
     value
         .map(|tag| display_text(parse(&tag).text).replace('¬', "★"))
+        .map(|tag| match tag.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
+            Some(inner) => inner.into(),
+            None => tag,
+        })
         .filter(|s| !s.trim().is_empty())
 }
 
@@ -333,13 +337,14 @@ pub fn link_label(url: &str) -> Option<String> {
 mod tests {
     use super::*;
     #[test]
-    fn flair_loses_its_markup_and_shows_the_star_of_the_mod() {
+    fn flair_loses_its_markup_and_brackets_and_shows_the_star_of_the_mod() {
         for (sent, shown) in [
             (
                 "<font color='#ADFF2F' face='$TextChatFont'>¬</font>",
                 Some("★"),
             ),
             ("¬", Some("★")),
+            ("[MOD]", Some("MOD")),
             ("[VIP] <3", Some("[VIP] <3")),
             ("<b> </b>", None),
         ] {
