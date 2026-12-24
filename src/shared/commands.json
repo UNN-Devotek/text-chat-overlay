@@ -8,6 +8,8 @@
     {"names": ["/e"], "kind": "channel", "channel": 6, "usage": "/e <message>", "description": "Send to Event"},
     {"names": ["/c"], "kind": "channel", "channel": 5, "usage": "/c <message>", "description": "Send to Clan"},
     {"names": ["/s"], "kind": "channel", "channel": 7, "usage": "/s <message>", "description": "Send to Server"},
+    {"names": ["/p"], "kind": "channel", "channel": 4, "usage": "/p <message>", "description": "Send to Party"},
+    {"names": ["/l"], "kind": "channel", "channel": 0, "usage": "/l <message>", "description": "Send to Local"},
     {"names": ["/w", "/pm", "/msg", "/whisper"], "kind": "whisper", "usage": "/w <name> <message>", "description": "Whisper to a player. Put a name with spaces in double quotes"},
     {"names": ["/re", "/reply"], "kind": "reply", "usage": "/re <message>", "description": "Reply to the last whisper"},
     {"names": ["/wiki"], "kind": "lookup", "target": "wiki", "usage": "/wiki [term]", "description": "Open the Fallout wiki in the browser"},

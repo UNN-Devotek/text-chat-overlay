@@ -227,7 +227,7 @@ Enter or Space selects a focused tab. Shift+F10 or the context-menu key opens it
 | `/help` | Show local commands |
 | `/keybinds` | Show current bindings |
 | `/hide` | Hide the overlay under the [window rules](../overlay/window-and-rendering.md) |
-| `/g`, `/t`, `/e`, `/c`, `/s` | Strip the shortcut and send to Global, Trade, Event, Clan or Server. Show the destination and preserve selection |
+| `/g`, `/t`, `/e`, `/c`, `/s`, `/p`, `/l` | Strip the shortcut and send to Global, Trade, Event, Clan, Server, Party or Local. Show the destination and preserve selection |
 | `/w`, `/pm`, `/msg`, `/whisper` | Require a single name or double-quoted name, a separating space and a body. Show the peer before sending |
 | `/re`, `/reply` | Whisper to the last live peer |
 | `/wiki`, `/camp`, `/serverstatus`, `/server-status`, `/nukecodes`, `/codes`, `/minerva` | Open the corresponding compiled public page from CHAT-081–087 in the browser. Omit in-overlay cards |

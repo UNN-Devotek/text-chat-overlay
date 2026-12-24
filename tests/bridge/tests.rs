@@ -243,6 +243,15 @@ fn a_game_channel_needs_players_and_live_evidence() {
 }
 
 #[test]
+fn the_server_list_includes_the_team_and_nearby_players() {
+    let mut v = sample(1);
+    v["party"] = json!(["Mate", "Near"]);
+    v["nearby"] = json!(["Near", "peer"]);
+    let snapshot = doc(v).snapshot(Duration::ZERO).unwrap();
+    assert_eq!(snapshot.server, ["Peer", "Mate", "Near"]);
+}
+
+#[test]
 fn a_server_is_joined_once_per_connection() {
     let mut b = connected(1);
     assert!(sent(pass(&mut b, 0, vec![on(FIRST, 1)])).is_empty());

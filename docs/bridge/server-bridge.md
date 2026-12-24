@@ -74,14 +74,21 @@ An archive list is a line `key=a.ba2,b.ba2` of `Fallout76Custom.ini`, or of `Pro
 | List | Source | Evidence |
 | --- | --- | --- |
 | `server` | `MapMenuData`, then `PlayerListData`, then `PublicTeamsData` | Used by the reference mod |
-| `party` | `PartyMenuList` | The in-game Text Chat mod uses it. **Unverified** in a team |
-| `nearby` | `TeamMarkers` | The in-game Text Chat mod uses it. Its range is **Unverified** |
+| `party` | `name` in `PartyMenuList.members` | The in-game Text Chat mod uses it |
+| `nearby` | `displayName` in `TeamMarkers.Markers` | The in-game Text Chat mod uses it |
 
-The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` again after fast travel, and both `PartyMenuList` and `TeamMarkers` after a HUD rebuild and the main menu, whether an unchanged party list stays readable for five minutes, and whether other players see the account name in these lists. If a list has no reliable source, the mod leaves it out and its channel stays receive-only.
+The game can fill `TeamMarkers` while its provider reports `isTest` and not `dataReady`. For `party` and `nearby` the mod therefore ignores both flags and requires the array. A placeholder without it is not an empty list. All other lists require a ready provider.
+
+The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) must still record both lists after a HUD rebuild and the main menu, whether an unchanged party list stays readable for five minutes, and the wanted state of a wanted player.
 
 `CharacterInfoData` supplies the wanted state of the player.
 
-Verified in the game on Windows with xScal: `server` is current after fast travel and after ten minutes without input, and `party` is absent outside a team.
+Verified in the game on Windows with xScal:
+
+- `server` is current after fast travel and after ten minutes without input. It leaves out the members of the player's team.
+- `party` is empty outside a team, follows each new member and is current after fast travel.
+- `nearby` holds the players whose nameplate the game shows. It follows them as they come and go.
+- Without another player in range the game does not publish `nearby` again, so the list expires. The overlay treats an absent and an empty list alike.
 
 ### World ID
 
@@ -164,18 +171,18 @@ Exactly one live path must remain at pass completion. Zero clears selection. Mul
 
 ## Overlay state and send rule
 
-From a live export show the distinct nonblank names of `server` with `ownName`, and their count up to 24. Show unavailable without live data.
+The players of the server are the distinct names of `server`, `party` and `nearby`, because `server` leaves out team members. From a live export show them with `ownName`, and their count up to 24. Show unavailable without live data.
 
 When a live snapshot has `ownId`, store `ownName` as the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of that account.
 
 Keep the current live snapshot. Clear it on game exit or account change. Keep the cursor across reconnects within the same game and account.
 
 - Send [`joinServer`](../api/backend-api-spec.md#joinserver) with the world ID once per connection and whenever the live snapshot shows another ID. Send it before a later chat message on the same socket.
-- Send [`serverList`](../api/backend-api-spec.md#serverlist) with `wanted` and `server` after `joinServer`, for a new world and then on a timer. Send nothing without a live snapshot or when the player leaves the world.
+- Send [`serverList`](../api/backend-api-spec.md#serverlist) with `wanted` and the players of the server after `joinServer`, for a new world and then on a timer. Send nothing without a live snapshot or when the player leaves the world.
 - The timer takes `playerListPeriodMs` ± `playerListJitterMs` from [`config`](../api/backend-api-spec.md#config), by default 60 ± 5 seconds. Choose the deviation at random once per connection. Limit the result to between 5 seconds and one hour.
 - Add `nearby` to a message on Local. Add `party` and `ownName` to a message on Party, because the relay ignores a party without the sender. Add nothing on Server.
-- Enable a channel while connected and while the live snapshot supplies its recipients. Local and Party need another player in their list. Server needs a world ID or another player in `server`. Without a world ID the relay groups players by their lists, which can fail. Reveal the tab at that moment or with its first row, whichever comes first.
-- When a channel is unavailable, show the message below and retain the draft. Resume without reselection. Never queue, redirect or automatically retry these sends. Apply the same rule to `/s`.
+- Enable a channel while connected and while the live snapshot supplies its recipients. Local and Party need another player in their list. Server needs a world ID or another player on the server. Without a world ID the relay groups players by their lists, which can fail. Reveal the tab at that moment or with its first row, whichever comes first.
+- When a channel is unavailable, show the message below and retain the draft. Resume without reselection. Never queue, redirect or automatically retry these sends. Apply the same rule to `/s`, `/p` and `/l`.
 
 | First matching condition | Message |
 | --- | --- |

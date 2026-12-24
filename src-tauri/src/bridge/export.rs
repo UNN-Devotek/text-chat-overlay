@@ -129,13 +129,20 @@ impl Export {
     }
 
     pub(super) fn snapshot(&self, observed_at: Duration) -> Option<Snapshot> {
+        let mut server = self.server.clone()?;
+        // The map of the game leaves out the members of the player's team.
+        for name in [&self.party, &self.nearby].into_iter().flatten().flatten() {
+            if !server.iter().any(|s| normalized(s) == normalized(name)) {
+                server.push(name.clone());
+            }
+        }
         Some(Snapshot {
             world: self.world_generation.clone(),
             world_id: self.world_id,
             wanted: self.wanted,
             own_name: self.own_name.clone(),
             own_id: self.own_id,
-            server: self.server.clone()?,
+            server,
             party: self.party.clone(),
             nearby: self.nearby.clone(),
             observed_at,

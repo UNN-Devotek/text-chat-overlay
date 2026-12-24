@@ -2,6 +2,11 @@ class TestTextChatBridgeState {
     static var checks = 0;
     static function check(value:Bool, label:String):Void { checks++; if (!value) throw label; }
     static function ready(data:Dynamic):Dynamic { return {isTest:false, dataReady:true, data:data}; }
+    // The flags are the ones of the game.
+    static function side(key:String, rows:Dynamic):Dynamic {
+        var data:Dynamic = key == "TeamMarkers" ? {Markers:rows} : {members:rows};
+        return {isTest:true, dataReady:false, data:data};
+    }
     static var readers:Array<{state:TextChatBridgeState, reader:TextChatHudRosterReader}> = [];
     static function menu(state:TextChatBridgeState, provider:Dynamic):Void {
         state.menu(TextChatHudRosterReader.menu(provider));
@@ -127,7 +132,7 @@ class TestTextChatBridgeState {
         copied.names[0] = "MutatedObservation";
         nativeRows[0].displayName = "MutatedNative";
         check(isolated.names(100).join("|") == "CopiedPeer", "policy retains neither native data nor caller-owned arrays");
-        isolated.observe(collector.provider("PartyMenuList", ready([]), "Self", 0));
+        isolated.observe(collector.provider("PartyMenuList", side("PartyMenuList", []), "Self", 0));
         check(isolated.observedAt == 100, "an older auxiliary cache cannot age a newer observation backwards");
         var stableRows = [{displayName:"StablePeer"}];
         isolated.observe(collector.provider("PlayerListData", ready(stableRows), "Self", 200));
@@ -318,7 +323,7 @@ class TestTextChatBridgeState {
             for (step in 0...22) {
                 menu(state, world);
                 for (key in keys) {
-                    var data:Dynamic = key == "TeamMarkers" ? ready({Markers:rows}) : ready(rows);
+                    var data:Dynamic = key == "PlayerListData" ? ready(rows) : side(key, rows);
                     observe(state, key, data, "Player_A", step * 2000, step == 1 && key != unconfirmed);
                 }
                 state.settle(step * 2000);
@@ -336,7 +341,7 @@ class TestTextChatBridgeState {
             for (step in 22...36) {
                 menu(state, world);
                 for (key in keys) {
-                    var data:Dynamic = key == "TeamMarkers" ? ready({Markers:rows}) : ready(rows);
+                    var data:Dynamic = key == "PlayerListData" ? ready(rows) : side(key, rows);
                     observe(state, key, data, "Player_A", step * 2000);
                 }
                 state.settle(step * 2000);
@@ -347,8 +352,8 @@ class TestTextChatBridgeState {
     }
 
     static function sideListsAcrossWorlds():Void {
-        var party = ready([{name:"Player_B"}]);
-        var near = ready({Markers:[{name:"Player_C"}]});
+        var party = side("PartyMenuList", [{name:"Player_A"}, {name:"Player_B"}]);
+        var near = side("TeamMarkers", [{displayName:"Player_A", isLocalPlayer:true}, {displayName:"Player_C<Title>"}]);
         var map = function(name:String) return ready({MarkerData:[{markerType:"PlayerRemote", text:name}]});
         var worlds = 0;
         var state = new TextChatBridgeState(function() return "side-" + ++worlds);
@@ -374,6 +379,8 @@ class TestTextChatBridgeState {
             "a world hop keeps the party and drops the old nearby list");
         step(8000, "Player_F", true);
         check(names("TeamMarkers", 8000) == "Player_C", "a new publication restores the nearby list");
+        for (key in ["PartyMenuList", "TeamMarkers"]) for (placeholder in [null, {isTest:true, dataReady:false, data:{}}])
+            check(new TextChatHudRosterReader().provider(key, placeholder, "Player_A", 0).reason != "", "a placeholder is no empty " + key);
         menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
         for (tick in 5...25) state.settle(tick * 2000);
         step(50000, "Player_F");
