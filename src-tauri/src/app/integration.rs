@@ -27,6 +27,7 @@ pub(super) struct Integration {
     shown: Option<State>,
     /// None where the package cannot start at login.
     login: Option<bool>,
+    login_pending: bool,
     #[cfg(target_os = "linux")]
     repairs_cursor: bool,
 }
@@ -77,9 +78,12 @@ impl App {
                 self.window(window::Event::Pointer(toggled(PointerMode::Automatic)));
             }
             Action::Login => {
-                let login = !self.integration.login.unwrap_or_default();
-                self.change_desktop(|desktop| desktop.auto_launch = Some(login));
-                self.apply_login();
+                if let Some(enabled) = self.integration.login
+                    && !self.integration.login_pending
+                {
+                    self.integration.login_pending = true;
+                    self.apply_login(Some(!enabled));
+                }
             }
             Action::PanelHide => {
                 self.change_desktop(|desktop| desktop.kde_panel_hide_in_game ^= true);
@@ -126,16 +130,21 @@ impl App {
         self.integration.shown = Some(state);
     }
 
-    pub(super) fn apply_login(&self) {
+    pub(super) fn apply_login(&self, saved: Option<bool>) {
         let app = self.handle.clone();
-        let saved = self.settings.settings().desktop.auto_launch;
         self.poster
             .work(move || Event::LoginApplied(autostart::reconcile(&app, saved)));
     }
 
     pub(super) fn login_applied(&mut self, result: Result<Option<bool>, Code>) {
+        let changed = std::mem::take(&mut self.integration.login_pending);
         match result {
-            Ok(login) => self.integration.login = login,
+            Ok(login) => {
+                self.integration.login = login;
+                if changed && login.is_some() {
+                    self.change_desktop(|desktop| desktop.auto_launch = login);
+                }
+            }
             Err(code) => {
                 log::warn!("start at login not changed");
                 self.notice(code);

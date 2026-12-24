@@ -64,11 +64,14 @@ impl Window {
         self.mode = WindowMode::Expanding;
         self.limits(e);
         let target = self.monitor.fit(self.saved, 280);
-        if !self.temporary {
+        if !self.temporary && (self.bounds.x, self.bounds.y) != (target.x, target.y) {
             // The desktop can move the strip to a place where the whole window has no room.
             self.bounds.x = target.x;
             self.bounds.y = target.y;
             self.position();
+            if self.home.is_none() {
+                self.save_soon(now);
+            }
         }
         if force {
             self.finish(now, target.height, e);

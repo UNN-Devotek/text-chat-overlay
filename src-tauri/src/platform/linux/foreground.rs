@@ -45,31 +45,38 @@ impl HelperSampler {
 
 impl ForegroundSampler for HelperSampler {
     fn sample(&mut self) -> Result<Owner, WindowError> {
-        let tool = self.tools.first().ok_or(WindowError::Unsupported)?;
-        let hyprland = tool.name == HYPRCTL;
-        let mut command = Command::new(&tool.path);
-        command.args(if hyprland {
-            ["activewindow", "-j"]
-        } else {
-            ["getactivewindow", "getwindowclassname"]
-        });
-        let result = run(command, TIME_LIMIT);
-        if let Err(CommandError::Signal(signal)) = result {
-            self.crashes += 1;
-            if self.crashes == MAX_CRASHES {
+        loop {
+            let tool = self.tools.first().ok_or(WindowError::Unsupported)?;
+            let hyprland = tool.name == HYPRCTL;
+            let mut command = Command::new(&tool.path);
+            command.args(if hyprland {
+                ["activewindow", "-j"]
+            } else {
+                ["getactivewindow", "getwindowclassname"]
+            });
+            let result = run(command, TIME_LIMIT);
+            if result == Err(CommandError::NotStarted) {
                 self.tools.remove(0);
                 self.crashes = 0;
+                continue;
             }
-            return Err(WindowError::Native(signal));
+            if let Err(CommandError::Signal(signal)) = result {
+                self.crashes += 1;
+                if self.crashes == MAX_CRASHES {
+                    self.tools.remove(0);
+                    self.crashes = 0;
+                }
+                return Err(WindowError::Native(signal));
+            }
+            self.crashes = 0;
+            let output = result?;
+            let class = if hyprland {
+                hyprland_class(&output)?
+            } else {
+                String::from_utf8_lossy(&output).trim().to_owned()
+            };
+            return Ok(owner(&class));
         }
-        self.crashes = 0;
-        let output = result?;
-        let class = if hyprland {
-            hyprland_class(&output)?
-        } else {
-            String::from_utf8_lossy(&output).trim().to_owned()
-        };
-        Ok(owner(&class))
     }
 }
 
@@ -86,7 +93,15 @@ impl From<CommandError> for WindowError {
 fn hyprland_class(output: &[u8]) -> Result<String, WindowError> {
     let window: serde_json::Value =
         serde_json::from_slice(output).map_err(|_| WindowError::NotFound)?;
-    Ok(window["class"].as_str().unwrap_or_default().to_owned())
+    let window = window.as_object().ok_or(WindowError::NotFound)?;
+    if window.is_empty() {
+        return Ok(String::new());
+    }
+    window
+        .get("class")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .ok_or(WindowError::NotFound)
 }
 
 pub fn owner(class: &str) -> Owner {
@@ -121,6 +136,30 @@ mod tests {
         }
         assert_eq!(hyprland_class(b"{}"), Ok(String::new()));
         assert_eq!(hyprland_class(b"no socket"), Err(WindowError::NotFound));
+        assert_eq!(hyprland_class(b"[]"), Err(WindowError::NotFound));
+        assert_eq!(
+            hyprland_class(br#"{"class":42}"#),
+            Err(WindowError::NotFound)
+        );
+    }
+
+    #[test]
+    fn an_unstartable_helper_does_not_disable_an_available_fallback() {
+        let folder = Folder::new("foreground-fallback");
+        let mut sampler = HelperSampler {
+            tools: vec![
+                Tool {
+                    name: "kdotool",
+                    path: folder.0.join("missing"),
+                },
+                Tool {
+                    name: "xdotool",
+                    path: folder.script("works", "echo Fallout76.exe"),
+                },
+            ],
+            crashes: 0,
+        };
+        assert_eq!(sampler.sample(), Ok(Owner::Game));
     }
 
     #[test]

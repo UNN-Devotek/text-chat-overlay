@@ -63,6 +63,7 @@ Linux focus, with a foreground helper:
 
 - The overlay, the game classes `Fallout76` and `Project76_GamePass` (with or without `.exe`, any case), `steam_app_1151340` and a successful empty or `(null)` class count as focused. A failed probe never counts as an empty class.
 - A focused sample sets `gameFocused` at once. An unfocused sample needs a second one in a row. A failed sample cancels the pending loss.
+- The Hyprland helper reports no active window as an empty JSON object. A nonempty response must contain a string `class`.
 - At game start the game counts as focused until the first sample, and that sample alone decides. The overlay does not hide and show again during launch.
 - Without a helper, detection is off and eligibility follows presence. [Window management](window-and-rendering.md) owns input, geometry and stacking.
 
@@ -77,7 +78,7 @@ Shortcuts: none while Starting, Quitting or capturing a key. With overlay focus,
 | Host | Presence | Focus |
 | --- | --- | --- |
 | Windows | `CreateToolhelp32Snapshot` with `TH32CS_SNAPPROCESS`, `Process32FirstW` and `Process32NextW`. Whole name `Fallout76.exe` or `Project76_GamePass.exe`, any case. The snapshot closes on every path. | `GetForegroundWindow` and `GetWindowThreadProcessId` every 100 ms. The owner is the overlay, the game or another program. No window or an ended process is unidentified. A known owner is reused for 1000 ms. Without a successful sample for 4000 ms the owner is forgotten and ordinary shortcuts are released. Visibility does not change. |
-| Linux host, including Proton and Flatpak Steam | Numeric procfs entries of the current user. At most 8192 bytes of `cmdline` per process and 8 MiB per pass. Complete NUL-delimited arguments are compared by basename, with both path separators, against `Fallout76.exe`, any case. A match in the first argument is the game, in a later one a launcher. Vanished PIDs are skipped. An argument cut by the read limit is dropped. A miss is unknown if a process could not be read or the pass limit cut a command line. | One helper call every 300 ms, 500 ms limit, only while the game runs: `hyprctl activewindow -j` (Hyprland), `kdotool` then `xdotool` (KWin Wayland), `xdotool` then `kdotool` (X11), with `getactivewindow getwindowclassname`. Other Wayland desktops and Gamescope have no helper. Three consecutive signal deaths move to the next tool. With none left, detection is off. |
+| Linux host, including Proton and Flatpak Steam | Numeric procfs entries of the current user. At most 8192 bytes of `cmdline` per process and 8 MiB per pass. Complete NUL-delimited arguments are compared by basename, with both path separators, against `Fallout76.exe`, any case. A match in the first argument is the game, in a later one a launcher. Vanished PIDs are skipped. An argument cut by the read limit is dropped. A miss is unknown if a process could not be read or the pass limit cut a command line. | One sample every 300 ms while the game runs, with a 500 ms limit per helper call: `hyprctl activewindow -j` (Hyprland), `kdotool` then `xdotool` (KWin Wayland), `xdotool` then `kdotool` (X11), with `getactivewindow getwindowclassname`. Other Wayland desktops and Gamescope have no helper. A helper that fails to start or dies three times in a row makes way for the next tool. With none left, detection is off. |
 
 A launcher can contain a matching argument. Process detection shows neither a loaded world nor server membership. Never request elevated permissions or inspect game memory.
 
@@ -112,7 +113,7 @@ Rust owns the registration. It is available for Windows MSI and NSIS installs an
 - Linux writes one `<product name>.desktop` file in the `autostart` folder of the user configuration folder. An AppImage registers its own path, never its temporary mount.
 - Every start rewrites an enabled entry, so a moved program is followed.
 - `autoLaunch` stays null until the player chooses. A null value means on for Windows installs, Linux deb and an AppImage with an adjacent `.tco-version` file, and off for any other AppImage. A saved choice is never overridden.
-- The tray item shows only a registration that succeeded. A failed change shows an error notice and keeps the old state.
+- The tray item and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
 
 ### Tray
 
@@ -180,13 +181,13 @@ One `log::Log` implementation in `diagnostics` writes the log. The `log` feature
 
 Quit comes from the tray, the window, a Tauri exit request, a browser process exit, or on Linux SIGTERM, SIGINT or SIGHUP. The overlay then does the following, in order.
 
-1. Stop accepting commands. Save the expanded bounds, flush settings and hide the window.
+1. Stop accepting commands. Finish any active gesture, save the expanded bounds, flush settings and hide the window.
 2. Stop the presence and foreground workers, the bridge, timers and retries. Release shortcuts and input hooks. Close the socket.
 3. Restore owned panel changes and pinning. Unload the KWin script and remove only overlay-owned KWin rules, allowing 5000 ms in total for the KWin part.
 4. Close the account after the socket closed, so that a renewed credential is committed.
-5. Exit with code 0 once settings are saved, shortcuts are released, the account is closed and the desktop is restored. Flush the log first and dispose of the tray last.
+5. Exit with code 0 once settings are saved, shortcuts are released, the account is closed and desktop cleanup ends. Log a failed desktop restoration, flush the log and dispose of the tray last.
 
-After 12000 ms the process exits anyway and logs "closing before every step finished". When Windows ends the session, the overlay saves bounds and settings before the exit event returns and skips the other steps.
+After 12000 ms the process exits anyway and logs "closing before every step finished". When Windows ends the session, the overlay finishes any active gesture and saves bounds and settings before the exit event returns.
 
 ## Update policy
 

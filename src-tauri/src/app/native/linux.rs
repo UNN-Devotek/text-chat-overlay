@@ -240,14 +240,14 @@ impl Desktop {
         }
     }
 
-    /// Blocks until the desktop is restored or the time limits pass.
+    /// Waits within the desktop cleanup budgets and logs a failed restoration.
     pub(in crate::app) fn restore(self) {
         let panels = self.panels.is_none_or(|panels| panels.stop(PANELS_LIMIT));
         let stacking = self
             .stacking
             .is_none_or(|stacking| stacking.stop(STACKING_LIMIT));
         if !panels || !stacking {
-            log::warn!("desktop not restored in time");
+            log::warn!("desktop restoration incomplete");
         }
     }
 }
