@@ -114,9 +114,9 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 **Exit.**
 
-- All [bridge acceptance cases](../bridge/server-bridge.md#acceptance-cases) pass with fixtures for both providers and the mock relay.
+- The bridge tests pass with fixtures for both providers and the mock relay.
 - The mod runs in the game with ZFE and with xScal, adds no visible element and causes no noticeable stall.
-- With both players in one world and party, first near each other and then apart, each list shows the right players. The lists stay present during a quiet five-minute wait.
+- With both players in one world and party, first near each other and then apart, each list shows the right players. The lists stay present during a quiet five-minute wait and are right after a HUD rebuild and a visit to the main menu. `wanted` is true for a wanted player.
 - Against a relay that accepts the lists, two accounts on the test systems exchange messages on each channel that has a reliable HUD list. A player who is not on the list receives nothing.
 - Without the mod, sign-in and all other channels work.
 
