@@ -1,5 +1,5 @@
-import { mount } from '../src/shell/mount'
-import { createFake } from '../tests/app/fake/backend'
+import { mount } from '../../src/shell/mount'
+import { createFake } from '../../tests/app/fake/backend'
 import { scenarios } from './scenarios'
 
 /**

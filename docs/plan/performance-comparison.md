@@ -2,7 +2,7 @@
 
 Compare Tauri with Electron 1.4.5 on both x64 [test systems](implementation-plan.md#test-systems). Report Windows and Linux separately by display session. One operator needs about an hour per prepared platform. No results exist yet.
 
-The [performance scripts](../../tests/performance/README.md) build the fixtures, sample, load and score. Their README owns commands, files and step order.
+The [performance scripts](../../experiments/performance/README.md) build the fixtures, sample, load and score. Their README owns commands, files and step order.
 
 ## Preparation
 

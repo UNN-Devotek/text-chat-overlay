@@ -1,7 +1,7 @@
-import { state as sample } from '../tests/app/ipc/fixtures'
-import type { Fake } from '../tests/app/fake/backend'
+import { state as sample } from '../../tests/app/ipc/fixtures'
+import type { Fake } from '../../tests/app/fake/backend'
 
-/** Open one with `/dev/?state=<name>`. */
+/** Open one with `/experiments/preview/?state=<name>`. */
 export const scenarios: Record<string, (fake: Fake) => void> = {
   mentions: fake => fake.set('chat', { dots: [3, 5], mentions: ['5', '10'], unread: ['8'] }),
   offline({ set }) {

@@ -96,7 +96,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --lib
 ```
 
-`npm run dev` shows the interface with simulated data in a browser at `/dev/`. To test the whole overlay, use a build for the local
+`npm run dev` shows the interface with simulated data in a browser at `/experiments/preview/`. To test the whole overlay, use a build for the local
 [mock relay](docs/api/mock-relay.md). Only mock relay builds have a browser sign-in.
 
 ```sh

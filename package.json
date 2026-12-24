@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "lint": "eslint src dev packaging tests/app tests/overlay tests/packaging",
+    "lint": "eslint src experiments/preview packaging tests/app tests/overlay tests/packaging",
     "typecheck": "tsc --noEmit && tsc -p packaging/publish",
     "test": "vitest run --dir tests --exclude \"**/packaging/**\"",
     "test:packaging": "node --test \"tests/packaging/**/*.test.*\"",

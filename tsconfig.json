@@ -9,5 +9,5 @@
     "types": ["vite/client"],
     "skipLibCheck": true
   },
-  "include": ["src", "tests/app", "dev"]
+  "include": ["src", "tests/app", "experiments/preview"]
 }

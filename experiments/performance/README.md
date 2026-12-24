@@ -31,4 +31,4 @@ Follow the [comparison protocol](../../docs/plan/performance-comparison.md). Use
 
 The first sample establishes CPU baselines. Windows polls for new helpers every 10 ms between samples. A process that starts and exits entirely between polls can escape observation. Linux includes waited children. Keep raw swap counters separately.
 
-Tauri buffers page commits and Rust feed handoffs until a checkpoint. Each sync pairs the page round-trip midpoint with Rust monotonic time. The report applies the nearest offset and uses one Unix clock pair for startup. Receipt excludes socket decoding and reduction. Keep timing probes off for release runs. Run `python -B test_performance.py -q` for the fixtures.
+Tauri buffers page commits and Rust feed handoffs until a checkpoint. Each sync pairs the page round-trip midpoint with Rust monotonic time. The report applies the nearest offset and uses one Unix clock pair for startup. Receipt excludes socket decoding and reduction. Keep timing probes off for release runs. Run `python -B ../../tests/performance/test_performance.py -q` for the fixtures.

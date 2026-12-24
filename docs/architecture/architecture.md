@@ -285,5 +285,5 @@ Connection and retry follow the [connection lifecycle](../api/backend-api-spec.m
 
 Reducers take time and input as values: `handle(now, event)` with `Now { mono, unix_ms }` (`mono` never goes back, `unix_ms` can), jitter inside the event and scripted `GameSample` values. The bridge cursor takes parsed `Export` documents with monotonic start and current time, not files.
 
-- `npm run dev` serves `/dev/`: the shell with an in-browser replacement of the Rust process behind the `Backend` interface. It is not part of a build.
+- `npm run dev` serves `/experiments/preview/`: the shell with an in-browser replacement of the Rust process behind the `Backend` interface. It is not part of a build.
 - The Dev-only `loopback-relay` feature compiles in `wss://localhost:18443`, the sign-in page `https://localhost:18443/signin` and the test CA of `tests/relay/tls`. With `prod` it fails with `compile_error!`. There is no runtime override. A release must not contain the CA ([build rules](../build/build-and-packaging.md)). The transport tests run only with this feature, against the [mock relay](../api/mock-relay.md).
