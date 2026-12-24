@@ -90,6 +90,8 @@ Verified in the game on Windows with xScal:
 - `nearby` holds the players whose nameplate the game shows. It follows them as they come and go.
 - Without another player in range the game does not publish `nearby` again, so the list expires. The overlay treats an absent and an empty list alike.
 
+Verified in the game on Linux through Proton with xScal: `server`, `party` and the world ID. A player on Linux and a player on Windows in the same world exported the same ID. `nearby` is not verified on Linux.
+
 ### World ID
 
 All players on one game server have the same world ID. The mod calls `Server.GetWorldId` of xScal through `__SFCodeObj.call` on every observation. The reply is a JSON text.

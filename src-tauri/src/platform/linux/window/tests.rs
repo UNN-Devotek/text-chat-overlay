@@ -202,6 +202,11 @@ fn follows_the_window_contract_on_x11() {
     assert!(property(&overlay, "_NET_WM_STATE").contains("_NET_WM_STATE_ABOVE"));
     overlay.activate(Target::Overlay).unwrap();
     owner(Owner::Overlay);
+    overlay.show_passive().unwrap();
+    overlay.set_topmost(true).unwrap();
+    run_events(SETTLE);
+    assert_eq!(overlay.foreground(), Ok(Owner::Overlay));
+    assert_eq!(overlay.has_input_focus(), Ok(true));
     overlay.activate(Target::Game).unwrap();
     owner(Owner::Game);
 
