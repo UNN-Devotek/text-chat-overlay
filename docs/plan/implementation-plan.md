@@ -1,180 +1,130 @@
 # Implementation plan
 
-Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the first release. The [task list](task-list.md) assigns work, files and feature IDs by phase. The [feature inventory](../features/feature-parity.md) defines what each ID requires.
+Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the first release. All coding tasks of Phases 0 to 7 are built and merged. Open are trials by a person, measurements and release setup. The [task list](task-list.md) holds the tasks, [acceptance cases](acceptance.md) the steps and required results of each trial.
 
-## Rules for all phases
+## Rules
 
-- Freeze shared interfaces at the end of Phase 0. Handle later edits as separate integration changes.
-- Use pinned Electron 1.4.5 for features and performance. Port no later changes before the first release.
-- Each task owns its files. One integration owner edits `app`, `ipc`, `main.rs`, `lib.rs`, manifests, lockfiles, Tauri configuration, capabilities, shared fixtures and CI.
 - A phase ends when every exit criterion has recorded evidence with version, platform, package and display session. A missing observation is not a pass.
-- A person runs trials requiring the game, a real desktop session or a real account. Agents prepare builds and steps and must not claim a pass.
-- Prod uses `wss://relay.fo76.chat`. Dev takes its addresses from [build variables](../build/build-and-packaging.md#build-variables) and uses the Dev relay of the backend author or a hosted mock relay. An unconfigured Dev build shows “Dev backend not configured” and opens no socket.
-- Build Phases 1 to 5 by module in parallel after the interface freeze. Window trials run on the first integrated build, without spike code. The [work streams](task-list.md#work-streams) own the order. A phase still ends only with its own evidence.
-- Combine the trials of Phases 0 and 1, of Phases 2 and 3, and of Phases 4 and 5 into three sessions.
-- Automated tests use the mock relay through the Dev-only [`loopback-relay` feature](../architecture/architecture.md#test-seams) and synthetic accounts. Never send automated traffic to Prod.
+- A person runs every trial that needs the game, a real desktop session or a real account. Nobody else claims such a pass.
+- Features and performance are compared with the pinned Electron 1.4.5. Later Electron changes are not ported before the first release.
+- Prod uses `wss://relay.fo76.chat`. Dev takes its addresses from [build variables](../build/build-and-packaging.md#build-variables). An unconfigured Dev build shows "Dev backend not configured" and opens no socket.
+- Automated tests use the mock relay through the Dev-only [`loopback-relay` feature](../architecture/architecture.md#test-seams) and synthetic accounts. They never send traffic to Prod.
 
 ## Test systems
 
 | System | Configuration | Bridge provider |
 | --- | --- | --- |
-| Windows laptop | Windows 11, Steam edition | ZFE |
+| Windows laptop | Windows 11, Steam edition | xScal. ZFE has fixtures only |
 | Linux desktop | KDE Plasma Wayland, KWin 6.8, NVIDIA, Steam Proton | xScal |
 
+- Both systems run xScal, because the in-game Text Chat mod needs it.
 - No other system gets runtime tests. List Windows 10, the Game Pass edition, other GPU vendors on Linux, plain X11, KWin earlier than 6.5, Hyprland, GNOME and Steam Deck in release notes as untested. They have automated tests only.
 - Bridge trials need two game accounts, one on each system.
 
-## Phase 0 — Foundation and feasibility
+## Phase 0: Foundation and feasibility
 
-**Goal.** Create the project, the mock relay and the shared interfaces.
+Built. The overlay was seen transparent over the running game. Trial T0-05 is open.
 
-- **Window test.** The first integrated build shows a transparent window with a text input and 2,000 rows delivered in one channel snapshot, with isolation, capabilities and CSP enabled.
-- **Relay test.** A Rust client tests the handshake, `auth`, `connected`, Ping and reconnect against the mock relay.
+- [Window trials](acceptance.md#window-trials) 1 to 5 each need a recorded pass, failure or degraded result. Trials 1 to 3 must pass under the [release rule](acceptance.md#release-rule).
+- A snapshot of 2,000 rows arrives with isolation enabled in both webviews.
 
-**Exit.**
+Risk: a failure of trial 1, 2 or 3 stops window work on that platform until it passes.
 
-- [Window trials](../overlay/window-and-rendering.md#ranked-feasibility-spikes) 1 to 5 each have a recorded pass, failure or degraded result. Trials 1 to 3 pass.
-- The snapshot of 2,000 rows arrives with isolation enabled in both webviews.
-- The relay test passes.
-- The shared interfaces compile in Rust and TypeScript, and the JSON fixtures match in both.
+## Phase 1: Global chat over the game
 
-**Risk.** A failure of trial 1, 2 or 3 stops window work on that platform until it passes. The [release rule](../overlay/window-and-rendering.md#release-rule) allows no degraded focus there.
+Built and seen on both systems. Trial T1-12 is open.
 
-## Phase 1 — Global chat over the game
-
-**Goal.** Load the token file, connect, display chat, type and return to the game. Use fixed defaults and one in-game mod account. Sign-in follows in Phase 2.
-
-**Exit.** On both platforms:
-
-- The overlay appears over the running game and shows Global playback. It is transparent unless the [release rule](../overlay/window-and-rendering.md#release-rule) allows the opaque theme.
-- Insert opens the composer, Enter sends, and focus returns to the game.
-- No local row appears before the echo. Exactly one escaped row appears after it, with the text the relay returned.
-- The Pong matches its Ping. A send before `connected` is refused.
 - No token appears in IPC.
 - Copying a message works in both packaged webviews, or the Rust clipboard fallback is added.
-- After the mock relay cases pass, the project owner informs the backend author and runs one Prod build once with their own account beside the running game mod. The test only receives and sends no chat. Record the handshake, `connected`, one received row and whether the mod stays connected.
-- The [early performance check](../performance/performance-comparison.md#early-check) is recorded for both test systems.
+- Prod connection test: one build with the project owner's account beside the running game mod, receiving only. Record the handshake, `connected`, one received row and whether the mod stays connected. A sign-in without a chat message was seen.
+- The [early performance check](performance-comparison.md#early-check) is recorded for both systems.
 
-**Risk.** A mocked renderer can hide the loss of the first typed character. Test the packaged build.
+Risk: a mocked renderer can hide a lost first character. Test the packaged build.
 
-## Phase 2 — Account and connection recovery
+## Phase 2: Account and connection recovery
 
-**Goal.** Replace the fixed startup with installation discovery, account selection, saved settings and one connection that recovers by itself.
+Built. Trial T2-09 is open.
 
-**Exit.**
-
-- All [API conformance cases](../api/backend-api-spec.md#client-conformance-checklist) that apply to the session and storage pass.
-- Against the mock relay a player signs in through the browser and stays signed in after a restart. Cancel, timeout, a wrong `state` and a rejected code leave the previous account unchanged.
+- The [relay client cases](acceptance.md#relay-client) that apply to session and storage pass.
+- Browser sign-in with a real in-game mod account survives a restart. Cancel, timeout, a wrong `state` and a rejected code leave the previous account unchanged.
 - Missing, ambiguous, malformed, replaced and inaccessible token files show the correct [account state](../auth/auth-and-token-storage.md#account-and-session-states). Both game executable names work.
-- Renewal preserves unknown keys and other accounts. It works before `connected`, never reconnects, and writes nothing after an account switch.
+- Renewal preserves unknown keys and other accounts, works before `connected`, never reconnects and writes nothing after an account switch.
 - No token appears in logs at the most verbose level, including during a renewal.
-- Dev never opens the Prod token file, even when it is the only one installed.
-- Sign-out persists across restarts. Account switches leave no old rows, drafts or secrets.
-- Reconnects never overlap, use bounded jitter and respect `Retry-After`. Written messages are never sent again.
-- Corrupt settings recover. A newer settings schema is refused without a write.
 - Setup steps 1 and 2 survive a restart after each step.
 - Two portable copies in different folders run beside an installed build.
 
-**Risk.** The mod can write the token file between the overlay's last read and its rename. Record this as a remaining risk.
+Risk: the mod can write the token file between the overlay's last read and its rename.
 
-## Phase 3 — Desktop behavior and settings
+## Phase 3: Desktop behavior and settings
 
-**Goal.** Complete the [lifecycle](../overlay/game-lifecycle.md), [window](../overlay/window-and-rendering.md) and [settings](../settings/settings-reference.md) behavior, including tray, shortcuts, auto-hide, position presets and the Linux desktop integrations.
+Built. Trial T3-12 is open.
 
-**Exit.**
-
-- The setup wizard completes with step 3, Choose keys, including conflicts and game-key warnings.
-- The overlay appears after two detections of the game and leaves after three misses. Unknown samples do neither.
-- Manual hide, second launch, a missing tray, the 20-second grace period and Quit follow the lifecycle examples.
-- Shortcuts register, roll back on failure and never intercept typing.
 - Window trials 1, 2, 3 and 5 pass again with real settings, presets, auto-hide and panel recovery.
-- All six editing actions of WIN-040 work with selection and undo history.
-- Plasma panels, the KWin script or rule and pins are restored after exit and after a crash.
+- The six editing actions keep selection and undo history ([input cases](acceptance.md#input-and-idle-cases)).
 
-**Risk.** Shortcut grabs, focus refusal and stale compositor state appear only in real desktop sessions.
+Risk: shortcut grabs and focus refusal appear only in real desktop sessions.
 
-## Phase 4 — Chat and private conversations
+## Phase 4: Chat and private conversations
 
-**Goal.** Complete tabs, feed, composer, commands, attention, whispers and the offline queue. Sending on 0, 4 and 7 follows in Phase 5.
-
-**Exit.**
+Built and seen. Trial T4-12 is open.
 
 - Tabs, layout, menus and colors match the reference overlay side by side.
-- Local commands run locally. Every other slash command reaches the relay unchanged.
-- Whisper threads keep separate drafts. Mentions, keywords, ignore and the sound gap follow the [chat rules](../chat/chat-functionality.md).
-- More than 2,000 arrivals keep the retention limit, at most 300 mounted rows and a stable scroll position. A reload during editing loses no submitted text.
-- 51 queued sends while disconnected drop the oldest, expire after five minutes and drain in order at one per second.
+- A reload during editing loses no submitted text.
 - The delivery hint clears on a matching echo, expires silently after 10 seconds and warns on disconnect.
 
-**Risk.** A matching echo does not prove that it is the player's own message. Phase 7 verifies the whisper rule against a recording.
+Risk: a matching echo does not prove that it is the player's own message.
 
-## Phase 5 — Server bridge
+## Phase 5: Server bridge
 
-**Goal.** Deliver the [bridge mod](../bridge/server-bridge.md#bridge-mod), read its export and enable sending on Local, Party and Server.
+Built. Seen with xScal: world ID, server list, Server message from the laptop. Trial T5-04 is open.
 
-**Exit.**
+- The mod runs with ZFE, adds no visible element and causes no noticeable stall.
+- With both players in one world and party, near each other and then apart, each list shows the right players. `wanted` is true for a wanted player.
+- The lists stay present during a quiet five-minute wait and are right after a HUD rebuild and a visit to the main menu.
+- Two accounts exchange messages on each channel that has a reliable HUD list. Server from the Linux desktop to the laptop, Party and Local are not yet seen. A player who is not on the list receives nothing.
 
-- The bridge tests pass with fixtures for both providers and the mock relay.
-- The mod runs in the game with ZFE and with xScal, adds no visible element and causes no noticeable stall.
-- With both players in one world and party, first near each other and then apart, each list shows the right players. The lists stay present during a quiet five-minute wait and are right after a HUD rebuild and a visit to the main menu. `wanted` is true for a wanted player.
-- Against a relay that accepts the lists, two accounts on the test systems exchange messages on each channel that has a reliable HUD list. A player who is not on the list receives nothing.
-- Without the mod, sign-in and all other channels work.
+Risk: Party and nearby lists depend on HUD data that a game update can change. If the game gives its HUD no reliable list, that channel stays receive-only. Players' computers supply the names, so these channels are never private.
 
-**Risk.** Party and nearby lists depend on HUD data that a game update can change. If the game gives its HUD no reliable party or nearby list, that channel stays receive-only. Names are supplied by the players' computers, so never describe these channels as private.
+## Phase 6: Packages
 
-## Phase 6 — Packages
-
-**Goal.** Produce every supported build in the [build matrix](../build/build-and-packaging.md). A Linux portable AppImage with adjacent data is not offered (BLD-018, LIFE-003).
-
-**Exit.**
+Built, including the publishing workflow. A Linux portable AppImage with adjacent data is not offered. Trials T6-06 and T6-12 are open.
 
 - Setup, portable, AppImage, `.deb`, every website and Nexus archive and all three command-line scripts install, start within 15 seconds, upgrade and uninstall.
-- Missing FUSE and missing WebView2 work as specified. An automated test covers WebView2, because Windows 11 includes it.
-- CI installs, starts, upgrades and removes the `.deb` on Ubuntu 22.04, because no test system uses Debian packages.
+- Missing FUSE works as specified. The Linux package check does not run on Debian 12 or without FUSE.
+- CI installs, starts, upgrades and removes the `.deb` on Ubuntu 22.04.
 - Prod, Dev, portable and the existing Electron overlay run side by side without sharing data.
-- Signatures, checksums, archive contents and scan results pass. Prod artifacts contain no test certificate, probe or user data.
+- Signatures pass. No check looks for personal data in the release ZIPs.
 - The [publishing pipeline](../build/publishing.md) passes its check with the real Nexus file IDs and posts a test announcement to a private channel.
 - Publication waits for Phase 7.
 
-**Risk.** The application identifier must be final before signing and upgrade tests. A wrong identifier can affect another edition's data.
+Risk: the application identifier must be final before signing and upgrade tests. A wrong identifier can affect another edition's data.
 
-## Phase 7 — Performance and parity acceptance
+## Phase 7: Performance and parity acceptance
 
-**Goal.** Compare the frozen packages with the pinned Electron release and confirm every feature ID.
+Built: probes, load sender, report and `tests/parity/results.md`. Open: T7-02, T7-03, T7-05 to T7-08.
 
-**Exit.**
+- All [performance workloads](performance-comparison.md) have raw results for game alone, Electron and Tauri on both systems, and the [targets](performance-comparison.md#targets) are met.
+- Every Parity and Adapted ID has [evidence](feature-parity.md): a test, or a trial for each row marked Trial or Absent in the results. Dropped and Follow-up behavior is absent.
+- The final security review passes after measured misses are fixed.
+- The project owner approves the release, runs the publishing workflow and announces the end of the Electron overlay ([T7-08](task-list.md#open-tasks)).
 
-- All [performance workloads](../performance/performance-comparison.md) have raw results for game alone, Electron and Tauri on both test systems, and the [targets](../performance/performance-comparison.md#targets) are met.
-- Every Parity and Adapted ID has [evidence](../features/feature-parity.md). Dropped and Follow-up behavior is absent.
-- One recorded whisper and its echo on the Dev relay confirm the [whisper rule](../chat/chat-functionality.md#whispers).
-- A changed package repeats the affected tests before release.
+Risk: lost trace data or background load invalidates a comparison. Repeat the block.
 
-**Risk.** Lost trace data and background load invalidate a comparison. Repeat the affected block.
+## Phase 8: Follow-up features
 
-## Phase 8 — Follow-up features
-
-**Goal.** Add the 26 [follow-up features](../features/feature-parity.md#follow-up-features-by-change) after the first release. Each request is a separate release.
-
-**Exit.** For each request:
+Not started. Each request of the [follow-up features](feature-parity.md#follow-up-features-by-change) is a separate release and needs:
 
 - The backend author has adopted its contract, and the [API specification](../api/backend-api-spec.md) contains it.
-- The feature rows change from Follow-up to Adapted with their final behavior, and every ID has evidence.
+- Its rows changed from Follow-up to Adapted, with evidence for every ID.
 - An older relay without the contract leaves the feature hidden and everything else working.
 
 ## External dependencies
 
-[Open questions](open-questions.md) lists the defaults until then. [Follow-up features](../features/feature-parity.md#follow-up-features-by-change) lists what Phase 8 needs.
-
-| Phase | Needed from the backend author | Until supplied |
+| Phase | Needed | From |
 | --- | --- | --- |
-| 2 | Copies of our Prod tokens in the token store of the Dev relay | Use the hosted mock relay. Repeat the Phase 2 and 4 relay cases on the Dev relay afterwards. |
+| 5 | A request to the author of HUDModLoader to add `TextChatServerBridge` to its default list | Project owner |
+| 6 | A new Nexus Mods page with one file per group, the [publishing credentials](../build/publishing.md#credentials) including the VirusTotal and Nexus keys, the Discord webhook, the protected `release` environment and a CI signing identity limited to the repository | Project owner |
+| 7 | Release approval | Project owner |
+| 8 | The contracts of the follow-up features | Backend author |
 
-| Phase | Needed from the project owner |
-| --- | --- |
-| 0 | Both test systems |
-| 1 | One Prod connection test |
-| 5 | Two game accounts. A request to the author of HUDModLoader to add `TextChatServerBridge` to its default list |
-| 6 | A new Nexus Mods page with one file per group, the [publishing credentials](../build/publishing.md#credentials) and a CI signing identity limited to the repository |
-| 7 | Release approval |
-
-Electron settings import, a Steam launch wrapper and in-overlay lookup cards are outside the first release. Discord emoji images may follow if the relay delivers Discord tokens. They must then come only from `https://cdn.discordapp.com/emojis/`, fetched by Rust.
+[Open questions](open-questions.md) lists the defaults until then. Electron settings import, a Steam launch wrapper and in-overlay lookup cards are outside the first release. Discord emoji images may follow if the relay delivers Discord tokens. They must then come only from `https://cdn.discordapp.com/emojis/`, fetched by Rust.

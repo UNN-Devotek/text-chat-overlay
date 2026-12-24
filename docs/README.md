@@ -8,14 +8,23 @@
 | [Authentication and token storage](auth/auth-and-token-storage.md) | Accounts, sign-in, credential storage, renewal, account states, Tauri security model |
 | [Chat functionality](chat/chat-functionality.md) | Channels, feed, composer, commands, mentions, direct messages, notifications |
 | [Window and rendering](overlay/window-and-rendering.md) | Display over the game, stacking, click-through, focus, geometry |
-| [Game lifecycle](overlay/game-lifecycle.md) | Game detection and visibility, startup, tray, updates, logs |
+| [Game lifecycle](overlay/game-lifecycle.md) | Game detection and visibility, startup, tray, shutdown, logs |
 | [Settings reference](settings/settings-reference.md) | Settings, keybinds, persistence, onboarding |
 | [Server bridge](bridge/server-bridge.md) | Mod, installation, export format and reads, Local, Party and Server sends |
-| [Build and packaging](build/build-and-packaging.md) | Package types, signing, installers, channels, release gates |
+| [Build and packaging](build/build-and-packaging.md) | Package types, signing, installers, channels, branches, release gates |
 | [Publishing](build/publishing.md) | Release to Nexus Mods, GitHub and Discord, environment variables |
-| [Performance comparison](performance/performance-comparison.md) | Electron and Tauri measurement plan |
 | [Architecture](architecture/architecture.md) | Modules, crates, IPC contract |
-| [Feature parity](features/feature-parity.md) | Existing features and dispositions |
-| [Implementation plan](plan/implementation-plan.md) | Phases, exit criteria and external dependencies |
-| [Implementation task list](plan/task-list.md) | Tasks, files, feature IDs, agent assignments and reviewers |
-| [Open questions](plan/open-questions.md) | Questions and proposals for the backend and game mod authors, with defaults and recommendations |
+
+## Plan
+
+These documents hold open work and evidence. They do not define behavior.
+
+| Document | Contents |
+| --- | --- |
+| [Implementation plan](plan/implementation-plan.md) | Phases, exit criteria, test systems, external dependencies |
+| [Task list](plan/task-list.md) | Open tasks, known gaps, follow-up tasks |
+| [Acceptance cases](plan/acceptance.md) | Trials, required results and the tests that cover them |
+| [Performance comparison](plan/performance-comparison.md) | Electron and Tauri measurements and targets |
+| [Feature parity](plan/feature-parity.md) | Features by group, follow-up and dropped features |
+| [Feature inventory](plan/feature-inventory.md) | Every feature ID of the reference overlay and its disposition |
+| [Open questions](plan/open-questions.md) | Questions to the backend and game mod authors, with defaults and recommendations |
