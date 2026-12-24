@@ -56,7 +56,7 @@
 | CHAT-019 | Done | `src-tauri/src/format.rs` | `only_valid_visible_urls` |
 | CHAT-020 | Done | `src/shell/HeaderControls.tsx` | `a panel closes open popups, holds the focus and gives it back` |
 | CHAT-021 | Absent | — | — |
-| CHAT-022 | Done | `src/shell/HeaderControls.tsx` | `context_enables_listed_channels_and_expires_on_use` |
+| CHAT-022 | Done | `src/shell/HeaderControls.tsx` | `the_server_list_includes_the_team_and_nearby_players` |
 | CHAT-023 | Done | `src/shell/HeaderControls.tsx` | `server_default_reveals_without_granting_access` |
 | CHAT-024 | Absent | — | — |
 | CHAT-025 | Absent | — | — |
@@ -404,8 +404,8 @@
 | BRG-007 | Done | `src-tauri/src/bridge.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
 | BRG-008 | Done | `src-tauri/src/bridge/cursor.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
 | BRG-009 | Done | `src-tauri/src/bridge/export.rs` | `exact_schema_and_bounded_reader` |
-| BRG-010 | Done | `src-tauri/src/bridge.rs` | `disconnect_retains_cursor_and_rate_limited_clear_precedes_replacement` |
-| BRG-011 | Done | `src-tauri/src/bridge/sender.rs` | `mutual_transitive_and_direct_routes` |
+| BRG-010 | Done | `src-tauri/src/bridge.rs` | Reading |
+| BRG-011 | Done | `src-tauri/src/bridge/sender.rs` | `a_server_is_joined_once_per_connection` |
 | BRG-012 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
 | BRG-013 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
 | BRG-014 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |

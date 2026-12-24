@@ -1,89 +1,97 @@
 # Acceptance cases
 
-Trials and test cases by area. The [implementation plan](implementation-plan.md) names the phase that needs them, the [task list](task-list.md) who runs them.
+`Check` names the automated test for the case, or `Trial`, which needs a person on a [test system](implementation-plan.md#test-systems). A test that covers a part leaves the rest a trial. The [task list](task-list.md) names who runs the trials.
 
 ## Window
 
+Run the trials in order. Record package, runtime, driver and compositor versions and results in the [performance comparison](performance-comparison.md). Trials 2 and 3 run 100 cycles of Insert, type, Enter or Escape per configuration, in shown, hidden, minimized and collapsed states, with recent game input. Every cycle loses or misdirects no character and releases and relocks the cursor without clicks.
+
 ### Window trials
 
-Run on the [test systems](implementation-plan.md#test-systems) in order. Record package, runtime, driver and compositor versions and results in the [performance comparison](performance-comparison.md). For spikes 2 and 3 run 100 Insert, type, Enter or Escape cycles per configuration across shown, hidden, minimized and collapsed states with recent game input. Require zero lost or misdirected characters and cursor release and relock without clicks every cycle.
+| Case | Required result | Check |
+| --- | --- | --- |
+| 1. Can KWin layer chat above Proton and keep cursor lock? Packaged XWayland class and layer, output changes, hide, exit, interrupt, restart, the script; before and after the opt-in prefix repair. No test system for KWin before 6.5. | Visible on a shared output, confined in play, free in chat, relocked on return without clicks. No constraint or rule after separation and exit. Script unloaded after hide, Quit and a killed process. Unrelated rules and panel modes intact. | `loads_one_script_per_map_and_unloads_it`, `records_the_original_modes_and_restores_them_after_a_crash` cover unload and panel restore. Rest and killed process: Trial. |
+| 2. Can Linux transfer keyboard focus both ways? KWin Wayland via XWayland. | `_NET_ACTIVE_WINDOW` as expected within 500 ms in both directions every cycle. | `linux_activation_waits_for_owner_change` covers the 500 ms wait. Cycles: Trial. |
+| 3. Does the Win32 adapter keep focus? Windows 11, Steam edition, with passive shows, style toggles and Alt+Tab during return. | Uninterrupted returns within 3000 ms. Zero unintended hides, passive activations or focus steals. Every refusal detected. | `insert_restores_input_before_show_and_waits_for_verified_ownership`, `passive_show_and_unfocused_hide_never_request_activation` cover the order of steps. Cycles and 3000 ms: Trial. |
+| 4. Does alpha survive load? Each webview against a plain Win32 or GTK window. Current stable WebView2, light and dark, with `no_redirection_bitmap(true)` and `false`. NVIDIA on Linux with the surface switches. Ten minutes per run of minimize, hover, focus, gameplay, idle, fade and scroll. One Windows run open four hours. | Zero opaque, black, white, stale, ghosted or blank frames. No unintended text dimming. Frame-time budgets met, CPU recorded by mode. | Trial |
+| 5. Do constraints, DPI and Snap coexist? 100 drag, resize, preset, modal, collapse and wake cycles at 100%, 125%, 150% and 200%, with negative origins, unplug, reload, Windows Snap and XWayland placement. | No cumulative drift, incidental error of at most 2 logical pixels per axis, all controls reachable, no input outside the strip when collapsed. | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` covers drift, Snap, unplug. Cycles: Trial. |
+| 6. Which other desktops support stacking and focus? No test system yet. Then 20 cycles each on Hyprland, plain X11, GNOME Wayland and every further target, with pin cleanup and missing helpers. | Chat visible over the focused borderless game, Insert types into chat, Enter returns focus, in 20 of 20 cycles per desktop. No persistent pin, no repeated warning. | `pins_once_and_unpins` covers the Hyprland pin. Rest: Trial. |
+| 7. Can hover regions replace forwarding? 1000 crossings and clicks per platform, including immediate clicks, portals, modal sliders, the wake strip and scale changes. Not a release gate. | Routing budgets met. Zero misroutes after 32 ms in the new region, earlier misses reported apart. Zero leaked modal clicks, no polling when hidden or with hover off. | `region_edges_are_half_open` covers the edges. Delay and misroutes: Trial. |
 
-| Rank | Question | Test | Pass criterion | Fallback | Gates |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Can KWin layer chat above Proton and preserve cursor lock? | Check packaged XWayland class and layer, change outputs, activate, return, hide, exit, interrupt and restart. Test the script. The rule for KWin earlier than 6.5 has no test system. Compare before and after opt-in prefix repair. | Visible on shared output, confined in play, free in chat, relocked on return without clicks. Constraint or rule absent on separation and exit. Script unloaded after hide, Quit and a killed process. All unrelated rules and panel modes intact. | Try pre-GTK class setup and manual import, then separate output or windowed play. | KWin borderless support |
-| 2 | Can Linux transfer keyboard focus both ways? | Run the cycles on KWin Wayland via XWayland. | Expected _NET_ACTIVE_WINDOW within 500 ms in both directions every cycle. | Require click to type and list desktop as degraded. | Linux keyboard parity |
-| 3 | Does the Win32 adapter preserve focus? | Run the cycles on Windows 11 with the Steam edition. Add passive shows, style toggles and Alt+Tab during return. | All uninterrupted returns within 3000 ms. Zero unintended hides, passive activations or focus steals. Detect every refusal. | Require click or Alt+Tab and report degraded focus. | Windows keyboard and passive presentation parity |
-| 4 | Does alpha survive load? | Compare each webview with a plain Win32 or GTK window using identical styles and a painted transparent background. Test current stable WebView2 in light and dark mode with no_redirection_bitmap(true) and false. Test NVIDIA on Linux with the surface switches. Exercise minimize, hover, focus, gameplay, idle, fade and scroll for ten minutes per run. Keep one Windows run open four hours. | Zero opaque, black, white, stale, ghosted or blank frames and no unintended text dimming. Meet game frame-time budgets and record CPU by mode. | Offer an opaque theme and list affected stacks as degraded. A fixed runtime requires owner approval due to download size. | Transparency per stack and renderer choice |
-| 5 | Do constraints, DPI and Snap coexist? | Repeat 100 drag, edge and corner resize, preset, modal, collapse and wake cycles at 100%, 125%, 150% and 200%. Include negative origins, unplug, reload, Windows Snap and placement through XWayland. | No cumulative drift, incidental error ≤2 logical pixels per axis, all controls reachable and no input outside the strip when collapsed. | Use WIN-022 fallback or a larger clipped host with restricted input. | Native resize and collapse |
-| 6 | Which other desktops support stacking and focus? | Not run in the first release, because no test system exists. When one exists, run 20 cycles each on Hyprland, plain X11, GNOME Wayland and each additional target. Check pin cleanup and missing helpers. | Chat visible over focused borderless game, Insert types into chat and Enter returns focus in 20/20 cycles per desktop. No persistent pin or repeated warning. | Mark each failure degraded and recommend windowed or second-output play. | Per-desktop support listing |
-| 7 | Can hover regions replace forwarding? | Timestamp 1000 crossings and clicks per platform including immediate clicks, portals, modal sliders, wake strip and scale changes. Record routing delay and recipient. | Meet routing budgets. Zero misroutes after ≥32 ms in the new region. Report earlier misses separately. Zero leaked modal clicks or polling when hidden or hover disabled. | Disable hover with a diagnostic. Keep manual and focus-driven modes. | Optional hover only, off by default. Does not gate release. |
-
-Only spike 4 may trigger reconsideration of the overlay webview. All four conditions must hold.
-
-1. Output remains opaque, black or ghosted, or game frame time exceeds budget.
-2. The failure reproduces on the current stable runtime on the test system of that platform.
-3. No documented switch fixes it.
-4. The native control passes there.
-
-A failure limited to Linux NVIDIA uses the opaque theme on that stack.
+Only trial 4 may reopen the choice of the overlay webview, and only if the failure reproduces on the current stable runtime on that platform's test system, no documented switch fixes it and the native control passes.
 
 ### Release rule
 
 - Borderless play on Windows and on KDE Plasma Wayland through XWayland must pass trials 1 to 3 with full keyboard focus. Neither may ship degraded.
-- Where only transparency fails, the opaque theme may ship.
-- The release notes must list every configuration without a test system as untested.
+- Where only transparency fails, the opaque theme may ship. A failure limited to Linux NVIDIA uses it on that stack.
+- The release notes list every configuration without a test system as untested.
 
 ### Input and idle cases
 
-- WIN-039 must schedule no timer or animation frame for decoration while the overlay is idle, shown or hidden.
-- WIN-040 must preserve rich input selection and undo history across all six commands. Use an editor-owned menu if filtering fails. WebKitGTK binds no keys to the history, so on Linux the page must handle Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y in text fields. Undo and Redo must change only the focused field, and must never restore a sent message or the text of another conversation.
+| Case | Required result | Check |
+| --- | --- | --- |
+| Idle overlay, shown or hidden | No timer or animation frame for decoration. | Trial |
+| Edit history of the rich input across all six commands | Selection and history survive every command. On Linux the page handles Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y in text fields, because WebKitGTK binds no keys. Undo and Redo change only the focused field and never restore a sent message or another conversation's text. | `the keys of the edit history work only in text fields`, `a field never brings back the text of another conversation or changes another field` cover Ctrl+Z, Ctrl+Shift+Z and isolation. Ctrl+Y, selection, the six commands: Trial. |
 
 ## Relay client
 
-- [ ] Verify TLS, both application headers and upgrade validation. Reject plaintext, bad certificates and redirects before sending credentials.
-- [ ] Reassemble fragmented JSON and return byte-identical Pong payloads, including empty and non-text bytes.
-- [ ] Verify one socket, one initial auth, no early sends and no credential exposure in UI, errors or logs.
-- [ ] Exercise multiple file keys, integral decimal expiry, invalid IDs, both auth rejections and a subsequent close. Verify no automatic retry after rejection.
-- [ ] Simulate the one-hour close, early proxy loss, failed handshakes and shutdown. Check deadlines, jitter bounds, saturation, reset and timer cancellation.
-- [ ] Test absent cursor, empty playback, malformed siblings, repeated confirmations, four-field playback matches, identical live rows, out-of-order and equal timestamps, account isolation and reconnect.
-- [ ] Verify rotation writes only the selected entry with the correct spelling. Test renewal before and after `connected`, clock skew, concurrent mod writes, stale socket events, write failure and absent renewal.
-- [ ] Exercise every channel at and above its limit, including multi-byte and combining characters. Receive on 0, 4 and 7 without the bridge and refuse sends there. Reject unsupported sends and missing DM recipients.
-- [ ] Verify echo-only display, DM peer fallback, server truncation, failed commands and silent drops without automatic resend.
-- [ ] Test HTML, invalid colors, omitted flair, null fields, unknown channels, extra keys, malformed JSON and arbitrary configuration on either side of authentication.
+| Case | Required result | Check |
+| --- | --- | --- |
+| TLS, upgrade and framing | Only `wss`, with both application headers. Plaintext, bad certificates and redirects rejected before credentials go out. Fragmented JSON reassembled. Pong payloads byte-identical, also empty and non-text. | `handshake_is_secure_and_identifies_release`, `a_certificate_for_another_name_is_refused`, `tls_rejection_auth_ping_echo_and_close` (Pong). Redirects, fragments: Trial. |
+| Sign-in and rejection | One socket, one initial auth, no early sends, no credential in UI, errors or logs. Several file keys, integral decimal expiry and invalid IDs handled. Both auth rejections end in a close, no automatic retry. | `auth_and_playback_precede_chat_and_resume_with_maximum`, `secrets_stay_out_of_debug_and_expiry_stays_off_wire`, `malformed_accounts_stay_visible_without_hiding_others`, `rejection_wins_over_close_until_token_changes`. UI and error text: Trial. |
+| Timers | One-hour close, early proxy loss, failed handshakes and shutdown keep deadlines, jitter bounds, saturation, reset and timer cancellation. | `jitter_doubles_up_to_its_limit_and_resets_after_recovery`, `a_relay_cannot_stop_retries_for_more_than_an_hour`, `timeout_and_shutdown_never_overlap_connections` |
+| Playback | Absent cursor, empty playback, malformed siblings, repeated confirmations, four-field matches, identical live rows, out-of-order and equal timestamps, account isolation and reconnect. | `playback_validates_siblings_independently`, `history_is_arrival_ordered_and_live_duplicates_survive`, `an_account_switch_forgets_the_cursor`. Four-field matches: Trial. |
+| Renewal | Rotation writes only the selected entry, spelled correctly. Renewal before and after `connected`, clock skew, concurrent mod writes, stale socket events, write failure and absent renewal handled. At the most detailed log level neither token appears. | `a_renewal_changes_only_two_fields`, `the_mod_wins_if_it_writes_after_the_baseline`, `a_renewal_survives_a_full_queue`, `maximum_verbosity_never_formats_payloads` (logger). Clock skew, a real renewal at that log level: Trial. |
+| Channels and sending | Each channel accepts text at its limit and rejects more, also multi-byte and combining characters. Channels 0, 4 and 7 receive without the bridge and refuse sends. Unsupported sends and missing DM recipients rejected. Only the echo is displayed, a DM falls back to the peer, and truncation, failed commands and silent drops never resend. | `validate_final_body_and_fence_completion_across_accounts`, `gate_checks_final_scalars_recipients_and_bridge_routes`, `delivery_keeps_newer_draft_and_matches_decoded_echo`, `a_refused_write_keeps_the_queued_message`. Combining characters: Trial. |
+| Hostile content | HTML, invalid colors, omitted flair, null fields, unknown channels, extra keys, malformed JSON and arbitrary configuration are safe before and after authentication. | `inert_and_decoded_once`, `relay text never becomes markup` |
+| Sign-in listener | Listens on `127.0.0.1` only. Accepts one `GET /callback` with the matching `state`, answers all else with 404. Closes after the match, on Cancel, on a second Sign in and on Quit. Limits: 5 minutes, 10 seconds per request, 16 connections, 8,192 bytes of request head. An idle connection never blocks the match. | `accepts_only_the_expected_request`, `closes_after_the_matching_request`, `cancelling_closes_the_listener`. Limits, second Sign in: Trial. |
+| Dev build and `textchat.json` | A Dev build refuses `textchat.json`, also through a link, and uses `textchat-dev.json`. | `dev_refuses_the_prod_file` (Linux). A link on Windows: Trial. |
+
+## Chat
+
+| Case | Required result | Check |
+| --- | --- | --- |
+| `/wiki` with a term that needs encoding | The browser opens the wiki search with that term. | Trial |
 
 ## Lifecycle
 
-| Reducer test sequence | Expected result |
-| --- | --- |
-| Ready, absent, positive, unknown, positive, positive | Only final sample commits launch and allows connection. |
-| Running, explicit hide, 20000 ms elapse, regain focus | Window stays hidden and socket stays open. Third consecutive miss closes immediately. |
-| Visible on exit, hide at 0 ms, hide again at 10000 ms | Close at 20000 ms unless shown again or game returns. |
-| Show at 19999 ms then stale expiry | Retain socket. Never open a duplicate. |
-| Same display, other app twice, game once | Hide then restore inactive unless explicitly hidden. No socket churn. |
-| Complete setup without game, then tray Show, then Insert | Automatic hide, denied Show, active recovery. |
-| Quit during grace followed by late game sample | Close once and remain terminal. |
+| Case | Required result | Check |
+| --- | --- | --- |
+| Ready, absent, positive, unknown, positive, positive | Only the final sample commits the launch and allows the connection. | `presence_errors_break_streak_and_hidden_game_maintains_demand` |
+| Running, explicit hide, 20000 ms elapse, regain focus | Window stays hidden, socket stays open. A third consecutive miss closes it immediately. | Same test. Regained focus: Trial. |
+| Visible on exit, hide at 0 ms, hide again at 10000 ms | Close at 20000 ms unless shown again or the game returns. Show at 19999 ms then a stale expiry keeps the socket and opens no duplicate. | `grace_is_confirmed_and_never_extended` |
+| Same display, other app twice, game once | Hide, then restore inactive unless explicitly hidden. No socket churn. | `linux_gate_requires_two_consecutive_misses_and_preserves_explicit_hide`, `restored_focus_reverses_an_unconfirmed_hide` |
+| Complete setup without the game, tray Show, Insert | Automatic hide, denied Show, active recovery. | `setup_handoff_throttles_denials_but_allows_direct_recovery` |
+| Quit during grace, then a late game sample | Close once and remain terminal. | `quit_during_grace_is_terminal` |
+| Linux game started from native Steam and from Flatpak Steam, with several Proton versions. Launcher only, game exit while Steam stays open, unreadable process data. | The overlay detects the game during all of play, ignores the launcher and treats unreadable data as unknown. | `a_miss_is_unknown_when_a_process_could_not_be_read` covers unreadable data. The rest: Trial. |
+| Tray on GNOME with AppIndicator. Clicks on notifications on Windows and on each Linux desktop. | The tray icon shows. A click reaches the overlay. | Trial |
 
 ## Bridge
 
-| Scenario | Required result |
-| --- | --- |
-| No bridge mod | Sign-in and all other channels work. Rows on 0, 4 and 7 are shown. Sending there explains the missing mod |
-| Static file at startup, wrong environment, schema 1, pipe, partial JSON or 8,193 bytes | No initial live snapshot |
-| Two live paths or an inactive write from the sole provider | Clear selection and count |
-| Holding, repeated reads or HUD replacement | Preserve only the remaining deadline and enforce the handoff cap |
-| Two players on one server | Both receive each other's messages on Server |
-| The player changes the server | One `joinServer` with the new ID, then a player list |
-| The player leaves the world | No message to the relay. Sending is disabled |
-| Reconnect on the same server | `joinServer` again |
-| A lists B as nearby | A message from A on Local reaches B |
-| Party members in different worlds | Party works. Server and Local do not connect them |
-| No recipient is online in the chat | The relay sends an Alert. The message does not appear |
-| `party` or `nearby` is absent | Only Party or Local is unavailable |
-| Installation beside other mods, repeated and removed | The mod appears once in both lists. After the removal all other entries are unchanged |
-| Expiry or disconnect during composition | Disable the channel until live data and the connection return, and retain the text |
+Rows that name the mock relay test only the mock. The real relay: Trial.
+
+| Case | Required result | Check |
+| --- | --- | --- |
+| No bridge mod | Sign-in and other channels work. Rows on 0, 4 and 7 show. Sending there explains the missing mod. | `a bridge channel names the first thing that stops sending` (explanation). Rest: Trial. |
+| Static file at startup, wrong environment, schema 1, pipe, partial JSON or 8,193 bytes. Holding, repeated reads or HUD replacement. | No initial live snapshot. Only the remaining deadline is preserved and the handoff cap is enforced. | `exact_schema_and_bounded_reader`, `baseline_holding_and_replacement_do_not_extend_evidence`. Pipe, partial JSON: Trial. |
+| Two live paths, an inactive write from the sole provider, or `party` or `nearby` absent | Two paths or an inactive write clear selection and count. An absent list makes only Party or Local unavailable. | `a_game_channel_needs_players_and_live_evidence` (two paths, absent lists). Inactive write: Trial. |
+| Two players on one server. A lists B as nearby. Party members in different worlds. No recipient online. | Both receive each other on Server. A's Local message reaches B. Party works across worlds, Server and Local do not. With no recipient the relay sends an Alert and the message does not appear. | `server_chat_reaches_the_joined_server_and_listed_players`, `local_and_party_reach_the_names_of_the_message` (mock relay) |
+| The player changes the server, leaves the world, or reconnects on the same server | A change sends one `joinServer` with the new ID, then a player list. Leaving sends nothing and disables sending. A reconnect sends `joinServer` again. | `a_server_is_joined_once_per_connection` (frames). Disabled sending: Trial. |
+| Installation beside other mods, repeated and removed | The mod appears once in both lists. After the removal all other entries are unchanged. | `installs_once_beside_other_mods_and_removes_only_itself` |
+| Expiry or disconnect during composition | The channel is disabled until live data and the connection return. The text is retained. | `a bridge channel names the first thing that stops sending` (disabling). Retained text: Trial. |
+
+## Packaged builds
+
+| Case | Required result | Check |
+| --- | --- | --- |
+| A snapshot of 2,000 rows, a page reload during playback and denied command labels, in both packaged webviews | The snapshot arrives with isolation on. A reload during playback loses nothing. A denied command gets the label `denied` and keeps its reply callback. | `history_is_arrival_ordered_and_live_duplicates_survive` (2,000 rows in Rust), `isolation denies unknown commands without dropping the reply callback` (hook). The packaged webviews: Trial. |
+| Portable Dev and Prod copies in different folders beside an installed build | Each keeps its own `TCOData` folder, token file and relay. None touches the installed profile. | `a_portable_profile_stays_beside_the_executable`, `each_channel_keeps_its_own_relay_and_token_file`. The three builds together: Trial. |
+| Linux package check on Debian 12 and on a system without FUSE | The deb and the AppImage install and start on Debian 12. Without FUSE the installer uses `--appimage-extract-and-run` and the AppImage starts. | Trial |
 
 ## Parity
 
-1. **Parity rows.** Run the same scenario on the old overlay at the pinned revision and on the new one. Compare visible state, timing, focus, persistence and recovery. Record the package, platform, display session and account state.
-2. **Adapted rows.** Replay the normal and failure cases of the owning document against the mock relay, including unavailable states. Never count an untested integration as passed.
-3. **Both.** Exercise packaged startup, game transitions, reconnect, account changes and shutdown. Check that an unavailable action cannot post to another audience. Record evidence and failures by ID, and apply the [performance targets](performance-comparison.md#targets).
+| Case | Required result | Check |
+| --- | --- | --- |
+| Parity rows | The same scenario on the old overlay at the pinned revision and on the new one gives the same visible state, timing, focus, persistence and recovery. Record package, platform, display session and account state. | Trial |
+| Adapted rows | The normal and failure cases of the owning document, including unavailable states, pass against the mock relay. An untested integration never counts as passed. | The test named per ID in [`tests/parity/results.md`](../../tests/parity/results.md). `Trial` and `Reading` rows: Trial. |
+| Both | Packaged startup, game transitions, reconnect, account changes and shutdown work. An unavailable action cannot post to another audience. Record evidence and failures by ID. Meet the [performance targets](performance-comparison.md#targets). | `whisper_route_is_fenced_by_preview_and_private_audience` (audience). Rest: Trial. |
