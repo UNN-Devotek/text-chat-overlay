@@ -240,7 +240,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | --- | --- | --- | --- | --- | --- |
 | `type` | string | Yes | No | `message` | Incoming shape |
 | `timestamp` | integer | Yes | No | Epoch ms | No uniqueness guarantee |
-| `tag` | string | No | Yes | Flair | Client treats omission as null |
+| `tag` | string | No | Yes | Flair, with HTML markup in live messages | Client treats omission as null and [removes the markup](../chat/chat-functionality.md#safe-text-and-media) |
 | `tagColor` | string | No | Yes | Hex color | Client treats omission as null |
 | `color` | string | No | Yes | Hex color | Client treats omission as null |
 | `sender` | string | Yes | No | Sender name | No player ID supplied |

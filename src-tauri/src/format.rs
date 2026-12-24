@@ -62,17 +62,24 @@ pub fn display_text(mut value: String) -> String {
     value
 }
 
+/// The relay can send markup for the font of the Text Chat mod, which draws `¬` as a star.
 pub fn tag(value: Option<String>) -> Option<String> {
-    value.map(display_text).filter(|s| !s.trim().is_empty())
+    value
+        .map(|tag| display_text(without_markup(&tag)).replace('¬', "★"))
+        .filter(|s| !s.trim().is_empty())
 }
 
-pub fn spans(message: &str) -> Vec<ChatSpan> {
+fn without_markup(html: &str) -> String {
     let input = BufferQueue::default();
-    input.push_back(discord(message).into());
+    input.push_back(html.into());
     let tokenizer = Tokenizer::new(Sink::default(), Default::default());
     let _ = tokenizer.feed(&input);
     tokenizer.end();
-    let text = tokenizer.sink.0.into_inner().text;
+    tokenizer.sink.0.into_inner().text
+}
+
+pub fn spans(message: &str) -> Vec<ChatSpan> {
+    let text = without_markup(&discord(message));
     let mut result = Vec::new();
     for (i, line) in text.replace("\r\n", "\n").split(['\n', '\r']).enumerate() {
         if i > 0 {
@@ -215,6 +222,21 @@ pub fn link_label(url: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn flair_loses_its_markup_and_shows_the_star_of_the_mod() {
+        for (sent, shown) in [
+            (
+                "<font color='#ADFF2F' face='$TextChatFont'>¬</font>",
+                Some("★"),
+            ),
+            ("¬", Some("★")),
+            ("[VIP] <3", Some("[VIP] <3")),
+            ("<b> </b>", None),
+        ] {
+            assert_eq!(tag(Some(sent.into())).as_deref(), shown);
+        }
+    }
+
     #[test]
     fn inert_and_decoded_once() {
         let body = spans(
