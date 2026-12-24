@@ -4,6 +4,7 @@ import {
 import { usePalette } from '../chat/contrast'
 import { useProjection } from '../ipc/store'
 import type { Layout, LayoutEdit } from '../ipc/types'
+import { ColorInput } from './controls'
 
 export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (layout: LayoutEdit) => void }) {
   const revealed = useProjection(({ state }) => state.chat.revealed)
@@ -57,23 +58,13 @@ export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (lay
                 </button>
               </>
             )}
-            <input
-              type="color"
-              className="tco-color-input"
-              aria-label={`${name} channel color`}
-              value={(channelColor(id, layout) ?? accent).toLowerCase()}
-              onChange={e => edit(setColor(layout, id, e.target.value.toUpperCase()))}
+            <ColorInput
+              label={`${name} channel color`}
+              resetLabel={`Reset ${name} color`}
+              value={layout.colors[id] ?? null}
+              fallback={channelColor(id, layout) ?? accent}
+              onChange={value => edit(setColor(layout, id, value))}
             />
-            {layout.colors[id] && (
-              <button
-                type="button"
-                className="tco-btn tco-btn-sm"
-                aria-label={`Reset ${name} color`}
-                onClick={() => edit(setColor(layout, id, null))}
-              >
-                Reset
-              </button>
-            )}
           </div>
         )
       })}

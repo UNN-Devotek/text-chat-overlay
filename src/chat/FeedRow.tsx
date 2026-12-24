@@ -33,7 +33,7 @@ function Span({ span, palette, open }: { span: ChatSpan, palette: Palette, open:
   if (span.kind === 'link') {
     return <span role="link" tabIndex={0} className="link" title={span.url} onClick={open} onKeyDown={onKeys(open)}>{span.label}</span>
   }
-  const mention = tint(readable(palette.mention, palette))
+  const mention = tint(palette.mention)
   const text = splitMentions(span.value).map((part, i) =>
     i % 2 ? <b key={i} className="mention tint" style={mention}>{part}</b> : part)
   if (!span.style) return text

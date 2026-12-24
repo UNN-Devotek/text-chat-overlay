@@ -3,7 +3,7 @@ import { useProjection, useStore } from '../ipc/store'
 import { usePalette } from '../chat/contrast'
 import { FONT_OPTIONS, FONT_SAMPLE, THEMES } from '../styles/themes'
 import { ChannelLayout } from './ChannelLayout'
-import { SelectPopover, Slider, Toggle } from './controls'
+import { ColorInput, SelectPopover, Slider, Toggle } from './controls'
 import type { Edits, SliderKind } from './edits'
 import { formatFault, type OnError } from './faults'
 
@@ -142,23 +142,13 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
       <div className="tco-row">
         <span className="tco-lbl">Mention color</span>
         <div className="tco-inline-actions">
-          <input
-            type="color"
-            className="tco-color-input"
-            aria-label="Mention color"
-            value={(appearance.mentionColor ?? accent).toLowerCase()}
-            onChange={e => send({ kind: 'mentionColor', value: e.target.value.toUpperCase() })}
+          <ColorInput
+            label="Mention color"
+            resetLabel="Reset mention color"
+            value={appearance.mentionColor}
+            fallback={accent}
+            onChange={value => send({ kind: 'mentionColor', value })}
           />
-          {appearance.mentionColor && (
-            <button
-              type="button"
-              className="tco-btn tco-btn-sm"
-              aria-label="Reset mention color"
-              onClick={() => send({ kind: 'mentionColor', value: null })}
-            >
-              Reset
-            </button>
-          )}
         </div>
       </div>
 

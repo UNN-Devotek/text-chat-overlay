@@ -222,8 +222,10 @@ button.chip:hover {
 .sender {
   unicode-bidi: isolate;
 }
+/* The text of a message is already semibold, and most fonts have no heavier face. */
 .bold {
   font-weight: 900;
+  -webkit-text-stroke: 0.05em currentcolor;
 }
 .italic {
   font-style: italic;

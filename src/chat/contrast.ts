@@ -23,10 +23,12 @@ function contrast(a: Rgb, b: Rgb): number {
   return (light + 0.05) / (dark + 0.05)
 }
 
-export type Palette = { accent: string, text: string, background: string, mention: string }
+type Base = { accent: string, text: string, background: string }
+/** `mention` is already readable. */
+export type Palette = Base & { mention: string }
 
 /** Falls back to the theme text, then to black or white, until the color is readable. */
-export function readable(color: string | null, { accent, text, background }: Pick<Palette, 'accent' | 'text' | 'background'>): string {
+export function readable(color: string | null, { accent, text, background }: Base): string {
   const back = parse(background) ?? [0, 0, 0]
   for (const candidate of [color ?? accent, text]) {
     const rgb = parse(candidate)
@@ -50,6 +52,7 @@ export function usePalette(): Palette {
   const theme = useSyncExternalStore(watchTheme, themeKey)
   return useMemo(() => {
     const [accent, text, background, mention] = theme.split('|')
-    return { accent, text, background, mention }
+    const base = { accent, text, background }
+    return { ...base, mention: readable(mention, base) }
   }, [theme])
 }

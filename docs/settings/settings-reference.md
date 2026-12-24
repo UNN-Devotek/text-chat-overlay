@@ -217,6 +217,6 @@ An account map key is a canonical decimal player ID. A token, [credential file](
 
 **Write**
 
-- Continuous edits (scale, background and text opacity, scanline intensity, notification volume, auto-hide delay and window bounds) coalesce for 400 ms after the latest change. The panel sends sliders after 400 ms or on release. Discrete changes write at once and cancel stale timers. Pending changes flush when the panel closes and on an orderly exit. An identical state is not written again.
+- Continuous edits (scale, background and text opacity, scanline intensity, notification volume, auto-hide delay, mention color and window bounds) coalesce for 400 ms after the latest change. The panel sends sliders after 400 ms or on release. Discrete changes write at once and cancel stale timers. Pending changes flush when the panel closes and on an orderly exit. An identical state is not written again.
 - Rust writes a private temporary file beside the target, flushes and syncs it, then replaces the target atomically on the same filesystem. It syncs the folder where the system supports that. It never truncates the file first. A file is at most 8 MiB.
 - On failure the previous file stays, the temporary file is removed and the state stays dirty. The panel shows "Could not save changes. Check permissions and retry." or "File is read-only. Check file permissions and retry." with Retry save.
