@@ -118,7 +118,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     let returning = false
 
     const reading = () => {
-      if (latest.current.first !== null || feed.scrollTop <= 0) return
+      if (latest.current.first !== null || feed.scrollHeight <= feed.clientHeight) return
       read(latest.current.range[0])
       record(feed)
     }
