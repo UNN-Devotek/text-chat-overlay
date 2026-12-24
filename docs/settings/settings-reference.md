@@ -67,6 +67,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
 | Theme | `appearance.themeId` | `fo76-wasteland` (Fallout 76 (amber)), `vault-tec-green` (Vault-Tec Green), `amber`, `white` | `fo76-wasteland` |
 | Font | `appearance.fontId` | `theme` (Theme default), `system`, `arial`, `verdana`, `mono` | `theme` |
+| Mention color | `appearance.mentionColor` | `#RRGGBB` or null for the theme accent | null |
 | Background Opacity | `appearance.windowOpacity` | 0 to 1, step 0.01 | 0.9 |
 | Text Opacity | `appearance.textOpacity` | 0.3 to 1, step 0.01 | 1 |
 | Scanline Intensity | `appearance.scanlineIntensity` | 0 to 1, step 0.01 | 0.08 |
@@ -81,6 +82,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 
 - Apply size clamps to the work area and a minimum of 320 by 280. The fields show the size that applied. The position restores on a usable monitor. Only expanded bounds are saved.
 - Always show observed server players pins the observed count of the [local export](../bridge/server-bridge.md) while available.
+- Mention color applies to `@name` tokens, to marked rows and to text that the relay sends in the [mention color](../chat/chat-functionality.md#safe-text-and-media). Reset returns to the theme accent.
 - Background Opacity sets the alpha of the chrome, independent of text. Popovers keep at least 0.96. Scanline Intensity 0 turns the [scanlines](../overlay/window-and-rendering.md) off.
 - Scale zooms only the chat root by `fontSize / 14`, clamped to 0.5 to 2.5. A factor within 0.005 of 1 clears the zoom. Settings and setup keep native scale.
 - Turning off auto-hide expands at once. `subtabs` keeps the tab strip, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.

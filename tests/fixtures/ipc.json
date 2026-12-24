@@ -144,6 +144,20 @@
    {
     "kind": "edit",
     "change": {
+     "kind": "mentionColor",
+     "value": "#4A9FE0"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "mentionColor",
+     "value": null
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
      "kind": "notifyKeywords",
      "value": [
       "trade"
@@ -936,7 +950,8 @@
       "showHints": true,
       "showUnreadDots": true,
       "showTimestamps": false,
-      "timestampFormat": "12h"
+      "timestampFormat": "12h",
+      "mentionColor": null
      },
      "notifications": {
       "notifyKeywords": [],
@@ -1078,6 +1093,7 @@
      "tag": "Overseer",
      "tagColor": "#4A9FE0",
      "color": "#C8A840",
+     "msgColor": null,
      "peer": null,
      "mention": false,
      "keyword": false,
@@ -1109,6 +1125,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": "#FF6644",
      "peer": null,
      "mention": true,
      "keyword": true,
@@ -1116,7 +1133,25 @@
      "spans": [
       {
        "kind": "text",
-       "value": "@Player_A join us"
+       "value": "@Player_A",
+       "style": {
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "color": "mention"
+       }
+      },
+      {
+       "kind": "text",
+       "value": " join us",
+       "style": {
+        "bold": false,
+        "italic": true,
+        "underline": true,
+        "color": {
+         "rgb": "#50C878"
+        }
+       }
       }
      ]
     },
@@ -1128,6 +1163,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": null,
      "peer": "Player B",
      "mention": false,
      "keyword": false,
@@ -1266,7 +1302,8 @@
       "showHints": true,
       "showUnreadDots": true,
       "showTimestamps": false,
-      "timestampFormat": "12h"
+      "timestampFormat": "12h",
+      "mentionColor": null
      },
      "notifications": {
       "notifyKeywords": [],
@@ -1429,6 +1466,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": "#FF6644",
      "peer": null,
      "mention": true,
      "keyword": true,
@@ -1436,7 +1474,25 @@
      "spans": [
       {
        "kind": "text",
-       "value": "@Player_A join us"
+       "value": "@Player_A",
+       "style": {
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "color": "mention"
+       }
+      },
+      {
+       "kind": "text",
+       "value": " join us",
+       "style": {
+        "bold": false,
+        "italic": true,
+        "underline": true,
+        "color": {
+         "rgb": "#50C878"
+        }
+       }
       }
      ]
     },
@@ -1448,6 +1504,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": null,
      "peer": "Player B",
      "mention": false,
      "keyword": false,

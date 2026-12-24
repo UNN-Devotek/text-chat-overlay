@@ -134,6 +134,7 @@ type Appearance = {
   fontId: "theme" | "system" | "arial" | "verdana" | "mono"
   fontSize: number, windowOpacity: number, textOpacity: number, scanlineIntensity: number
   showHints: boolean, showUnreadDots: boolean, showTimestamps: boolean, timestampFormat: "12h" | "24h"
+  mentionColor: string | null
 }
 type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
 type LayoutEdit = {orders: Record<string, number[]>, hidden: number[],
@@ -207,10 +208,12 @@ type State = {
   bridge: {status: "waiting" | "live" | "expired" | "conflicting", names: string[], count: number, sendable: number[]}
 }
 type Section = Replacement<State>
-type ChatSpan = {kind: "text", value: string} | {kind: "break"}
+type ChatSpan = {kind: "text", value: string, style?: TextStyle} | {kind: "break"}
   | {kind: "link", label: string, url: string}
+type TextStyle = {bold: boolean, italic: boolean, underline: boolean,
+  color: "mention" | {rgb: string} | null}
 type Row = {key: Id, timestamp: Id, channel: number, sender: string, tag: string | null,
-  tagColor: string | null, color: string | null, peer: string | null, spans: ChatSpan[],
+  tagColor: string | null, color: string | null, msgColor: string | null, peer: string | null, spans: ChatSpan[],
   mention: boolean, keyword: boolean, playback: boolean}
 type UiAction = {kind: "focus" | "blur" | "wake" | "remeasure" | "ping" | "activity"}
   | {kind: "center", key: Id} | {kind: "notice", code: Code, verb: string | null}

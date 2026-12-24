@@ -108,6 +108,7 @@ fn row(v: &Value) -> Option<IncomingMessage> {
         &v["tag"],
         tag_color,
         &v["color"],
+        &v["msgColor"],
         whisper_target,
     ];
     if texts
@@ -128,6 +129,7 @@ fn row(v: &Value) -> Option<IncomingMessage> {
         tag: optional(&v["tag"])?,
         tag_color: optional(tag_color)?,
         color: optional(&v["color"])?,
+        msg_color: optional(&v["msgColor"])?,
         whisper_target: if channel == Channel::Dm {
             optional(whisper_target)?
         } else {
@@ -225,7 +227,8 @@ mod tests {
     fn rows_of_the_live_relay_are_accepted() {
         for target in ["whisperTarget", "whipserTarget"] {
             let row = json!({
-                "timestamp": 1.0, "tag": "", "tagColor": "", "color": "#ffffff", "sender": "PlayerB",
+                "timestamp": 1.0, "tag": "", "tagColor": "", "color": "#ffffff",
+                "msgColor": "#ff0000", "sender": "PlayerB",
                 "channel": 8, "message": "Hi", "old": false, target: "PlayerA", "hasMention": true
             });
             let Some(ServerFrame::Connected { playback }) =
@@ -235,6 +238,7 @@ mod tests {
             };
             let row = &playback[0];
             assert_eq!((&row.tag, &row.tag_color), (&None, &None));
+            assert_eq!(row.msg_color.as_deref(), Some("#ff0000"));
             assert_eq!(row.whisper_target.as_deref(), Some("PlayerA"));
             assert!(row.has_mention);
         }

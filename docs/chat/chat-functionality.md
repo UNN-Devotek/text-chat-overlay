@@ -119,8 +119,8 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 
 - The ignore list applies before feed projection, search, badges, sound and auto-appear. It matches the trimmed sender as the feed shows it, without directional controls. A rename bypasses it and namesakes can be hidden. Alert rows are exempt. A name proves neither ownership nor authority. The row menu adds a name. [Settings](../settings/settings-reference.md) lists and removes names.
 - For eligible live chat, skip known self, ignored, hidden and stale rows. Sender identity differs from matching a pending body. With unknown identity, trust the viewer-specific mention flag and allow keyword matches with possible self matches. Whisper rows use their own unread counts and trigger neither sound nor auto-appear. Alert triggers no keyword notification.
-- Only `hasMention` marks a personal mention. A plain `@name` token matching `@[A-Za-z0-9_.-]{2,32}` is only bold.
-- A row gets a 2 px accent left border and a 7% accent fill when `hasMention` is true or a keyword matches. Keywords are trimmed, lowercased and at least two characters. A keyword matches the lowercased decoded text at its start or after a character outside ASCII letters and digits. No trailing boundary is needed: `fix` matches `fixer` and fails on `prefix`. [Settings](../settings/settings-reference.md) owns keywords, sound switch and volume.
+- Only `hasMention` marks a personal mention. A plain `@name` token matching `@[A-Za-z0-9_.-]{2,32}` is only bold and in the mention color.
+- A row gets a 2 px left border and a 7% fill in the [mention color](../settings/settings-reference.md#appearance) when `hasMention` is true or a keyword matches. Keywords are trimmed, lowercased and at least two characters. A keyword matches the lowercased decoded text at its start or after a character outside ASCII letters and digits. No trailing boundary is needed: `fix` matches `fixer` and fails on `prefix`. [Settings](../settings/settings-reference.md) owns keywords, sound switch and volume.
 - Every eligible match asks the [lifecycle](../overlay/game-lifecycle.md) to show the overlay without focus or channel change, and plays the bundled `notify.wav` if sound is on. The sound has a 3-second cooldown across views. One player is reused and restarts on each ping. A volume is clamped to 0 to 1. An audio error does not stop chat. A match in a view that does not show it also raises its channel's mention count.
 - The unread dot is 6 px and static. It marks a sub-tab, or the Clan tab, that is not selected, when a live row arrives there and the setting is on. Selecting a view clears its dot. Switching the setting off clears all dots. The combined view leaves sibling dots intact.
 - A badge opens its channel. The Jump to mention button chooses the main tab with the most unseen mentions, then its channel with the highest count, ties by display order. Rust takes the target before it clears counts. The jump centers the oldest match and stops bottom following. Further jumps cycle through that channel's matches in time order. Opening a channel clears its mention counts.
@@ -160,27 +160,31 @@ Rust tokenizes only the incoming message body as an inert HTML fragment. It runs
 
 ```rust
 enum ChatSpan {
-    Text { value: String },
+    Text { value: String, style: Option<TextStyle> },
     Break,
     Link { label: String, url: String },
 }
+struct TextStyle { bold: bool, italic: bool, underline: bool, color: Option<TextColor> }
+enum TextColor { Mention, Rgb(Rgb) }
 ```
 
 | Input | Output |
 | --- | --- |
 | Text nodes | Decode HTML named and numeric references once. Normalize CRLF and CR to LF. Emit Break for each LF. Drop control characters except tab |
 | `br` | One Break |
+| `b`, `i`, `u` | Bold, italic and underlined text. They nest and can close in any order |
+| `font` with `color` | Text color. The innermost valid color counts. `[[MENTION_COLOR]]`, with or without a leading `#`, is the [mention color](../settings/settings-reference.md#appearance) of the player. Other attributes and invalid colors have no effect |
 | `script`, `style`, `template`, `iframe`, `object`, `svg`, `math` | Discard the whole subtree, text included |
-| Other elements, including anchors, fonts, images and mention wrappers | Strip tags and every attribute. Keep descendant text. Ignore comments and declarations |
-| Plain HTTP(S) URL in decoded text | Emit Link after validation. Ignore supplied anchor destinations. Trailing `.,!?:;)]}` stay text |
+| Other elements, including anchors and images | Strip tags and every attribute. Keep descendant text. Ignore comments and declarations |
+| Plain HTTP(S) URL in decoded text | Emit Link after validation. Ignore supplied anchor destinations. Trailing `.,!?:;)]}` stay text. A link keeps its own style |
 
-Tag names match case-insensitively. Decoded text is never parsed again. Literal angle-bracket text stays literal. The page renders only trusted components and text nodes, in the composer too, and never injects HTML, styles, handlers, class names or resource addresses from markup. The directional controls U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F and U+061C are removed from text, sender and tag. All sender and status fields are literal text.
+Tag names match case-insensitively. Decoded text is never parsed again. Literal angle-bracket text stays literal. The page renders only trusted components and text nodes, in the composer too, and never injects HTML, styles, handlers, class names or resource addresses from markup. The directional controls U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F and U+061C are removed from text, sender and tag. All sender and status fields are literal text. The sender is the key for whispers, ignored players and own messages, so markup in a name would show and break these matches.
 
 The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Rust removes the markup with the same parser and ignores its color. A blank tag is omitted. `¬` shows as “★”, because the font of the Text Chat mod draws it as a star.
 
 A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whitespace, backslash, control or directional character. The label is the host without a leading `www.`, plus `/…` for a path, query or fragment, capped at 32 characters including the ellipsis. The full address shows on hover. A click, Enter or Space opens it in the browser after Rust revalidates it against a retained row that is not ignored. The chat window never navigates.
 
-`color` and `tagColor` take six hexadecimal digits with an optional leading `#`, apply independently to the sender and to a nonempty tag, and fall back to the local default. Arbitrary CSS is never accepted.
+`color`, `tagColor`, `msgColor` and font colors take six hexadecimal digits with an optional leading `#`. `color` applies to the sender, `tagColor` to a nonempty tag and `msgColor` to the message text, where a font color wins. Each falls back to the local default. Arbitrary CSS is never accepted.
 
 Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background. The page tries the configured color, then the theme foreground, then the higher-contrast black or white. Text keeps a dark outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
 

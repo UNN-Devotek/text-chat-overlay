@@ -106,9 +106,28 @@ test('the layout dialog takes the focus and gives it back', async () => {
 })
 
 test('relay text never becomes markup', async () => {
-  await act(async () => fake.arrive(1, { sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }] }))
+  await act(async () => fake.arrive(1, { channel: 1, sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }] }))
   expect(document.querySelector('.feed img, .feed i')).toBeNull()
   expect(screen.getByRole('log').textContent).toContain('<img src=x>')
+})
+
+test('a message shows only the styles that Rust read from its markup', async () => {
+  const none = { bold: false, italic: false, underline: false, color: null }
+  document.documentElement.style.setProperty('--tco-mention', '#18ff62')
+  await act(async () => fake.arrive(1, {
+    channel: 1, msgColor: '#FF6644', spans: [
+      { kind: 'text', value: 'a', style: { ...none, bold: true, color: { rgb: '#50C878' } } },
+      { kind: 'text', value: 'b', style: { ...none, italic: true, underline: true, color: 'mention' } },
+    ],
+  }))
+  const body = [...document.querySelectorAll<HTMLElement>('.feed .body')].at(-1)!
+  const look = (element: HTMLElement) => [element.className, element.style.getPropertyValue('--tint')]
+  expect([body, ...body.querySelectorAll('span')].map(look)).toEqual([
+    ['body tint', 'rgb(255 102 68)'],
+    ['bold tint', 'rgb(80 200 120)'],
+    ['italic underline tint', 'rgb(24 255 98)'],
+  ])
+  document.documentElement.style.removeProperty('--tco-mention')
 })
 
 test('the wheel leaves the newest rows in small steps, and only a return follows them again', async () => {

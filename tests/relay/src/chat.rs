@@ -72,7 +72,7 @@ pub struct Hub {
 fn row(channel: u8, sender: &str, text: &str) -> Value {
     json!({
         "type": "message", "timestamp": now(), "tag": null, "tagColor": null,
-        "color": null, "sender": sender, "channel": channel, "message": text,
+        "color": null, "msgColor": null, "sender": sender, "channel": channel, "message": text,
         "whisperTarget": null, "hasMention": false
     })
 }
@@ -154,9 +154,12 @@ impl Hub {
             return;
         };
         let text = match self.bot % 4 {
-            0 => format!("@{} ready for the event?", player.name),
+            0 => format!(
+                "<font color='#[[MENTION_COLOR]]'>@{}</font> ready for the event?",
+                player.name
+            ),
             1 => "Trading maps https://example.invalid/maps".into(),
-            2 => "<b>Meet here</b> &amp; &lt;test&gt;".into(),
+            2 => "<b>Meet</b> <i>here</i> <u>now</u> &amp; <font color='#50C878'>&lt;test&gt;</font>".into(),
             _ => "Long text ".repeat(30),
         };
         let channel = [1, 3, 6][self.bot % 3];

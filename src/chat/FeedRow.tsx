@@ -26,16 +26,25 @@ const onKeys = (run: () => void) => (event: KeyboardEvent) => {
   run()
 }
 
-function Span({ span, open }: { span: ChatSpan, open: () => void }) {
+const MARKS = ['bold', 'italic', 'underline'] as const
+
+function Span({ span, palette, open }: { span: ChatSpan, palette: Palette, open: () => void }) {
   if (span.kind === 'break') return <br />
   if (span.kind === 'link') {
     return <span role="link" tabIndex={0} className="link" title={span.url} onClick={open} onKeyDown={onKeys(open)}>{span.label}</span>
   }
-  return splitMentions(span.value).map((part, i) => i % 2 ? <b key={i} className="mention">{part}</b> : part)
+  const mention = tint(readable(palette.mention, palette))
+  const text = splitMentions(span.value).map((part, i) =>
+    i % 2 ? <b key={i} className="mention tint" style={mention}>{part}</b> : part)
+  if (!span.style) return text
+  const { color, ...marks } = span.style
+  const className = [...MARKS.filter(mark => marks[mark]), ...color ? ['tint'] : []].join(' ')
+  const style = color === 'mention' ? mention : color ? tint(readable(color.rgb, palette)) : undefined
+  return <span className={className} style={style}>{text}</span>
 }
 
 export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions }: Props) {
-  const { key, channel, sender, tag, tagColor, color, spans } = row
+  const { key, channel, sender, tag, tagColor, color, msgColor, spans } = row
   const time = timestamps && timeText(row.timestamp, timestamps)
   const { mention } = actions
   const name = speaker(row)
@@ -56,8 +65,8 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
         ? <b className="sender tint" style={tint(readable(color, palette))}>{name}:</b>
         : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}
           onClick={insert} onKeyDown={onKeys(insert)}>{name}:</b>)}
-      <span className="body">
-        {spans.map((span, i) => <Span key={i} span={span} open={() => actions.openLink(key, i)} />)}
+      <span className={msgColor ? 'body tint' : 'body'} style={msgColor ? tint(readable(msgColor, palette)) : undefined}>
+        {spans.map((span, i) => <Span key={i} span={span} palette={palette} open={() => actions.openLink(key, i)} />)}
       </span>
     </div>
   )

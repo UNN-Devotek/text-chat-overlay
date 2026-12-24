@@ -242,6 +242,7 @@ impl Reader {
         a.show_unread_dots = self.field(v, "showUnreadDots", a.show_unread_dots);
         a.show_timestamps = self.field(v, "showTimestamps", a.show_timestamps);
         a.timestamp_format = self.field(v, "timestampFormat", a.timestamp_format);
+        a.mention_color = self.field(v, "mentionColor", None);
         let v = self.section(root, "notifications");
         let n = &mut s.notifications;
         n.notify_keywords = edit::keywords(self.strings(v, "notifyKeywords"));

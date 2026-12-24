@@ -180,8 +180,8 @@
   overflow-wrap: anywhere;
 }
 .row-marked {
-  border-color: var(--tco-accent);
-  background: color-mix(in srgb, var(--tco-accent) 7%, transparent);
+  border-color: var(--tco-mention);
+  background: color-mix(in srgb, var(--tco-mention) 7%, transparent);
 }
 .row > * {
   margin-right: 0.25em;
@@ -222,14 +222,23 @@ button.chip:hover {
 .sender {
   unicode-bidi: isolate;
 }
+.bold {
+  font-weight: 900;
+}
+.italic {
+  font-style: italic;
+}
+/* WebKitGTK draws a translucent underline in the wrong place. */
+.underline {
+  text-decoration: underline var(--tint, var(--tco-text));
+}
 .mention, .link {
-  color: var(--accent);
   font-weight: bold;
   unicode-bidi: isolate;
 }
 .link {
+  color: var(--accent);
   cursor: pointer;
-  /* WebKitGTK draws a translucent underline in the wrong place. */
   text-decoration: underline var(--tco-accent);
 }
 .empty {
@@ -256,7 +265,7 @@ button.chip:hover {
   text-shadow: 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .mention {
-  text-shadow: 0 0 4px color-mix(in srgb, var(--accent) 50%, transparent);
+  text-shadow: 0 0 4px color-mix(in srgb, currentcolor 50%, transparent);
 }
 
 /* Whispers */

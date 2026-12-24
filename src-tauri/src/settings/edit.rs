@@ -116,6 +116,7 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
         Change::ShowUnreadDots(v) => a.show_unread_dots = v,
         Change::ShowTimestamps(v) => a.show_timestamps = v,
         Change::TimestampFormat(v) => a.timestamp_format = v,
+        Change::MentionColor(v) => a.mention_color = v,
         Change::NotifyKeywords(v) => n.notify_keywords = keywords(v),
         Change::NotifySoundEnabled(v) => n.notify_sound_enabled = v,
         Change::NotifySoundVolume(v) if step(v, 0.) => n.notify_sound_volume = v,
