@@ -36,6 +36,10 @@ class BridgePackageTests(unittest.TestCase):
         self.assertNotIn('haxe.Json.parse', source)
         self.assertIn('TextChatJson.parse', source)
 
+    def test_no_call_that_the_game_runtime_lacks(self):
+        for path in package.ROOT.glob('*.hx'):
+            self.assertNotIn('.remove(', path.read_text(), path.name)
+
     def test_state_does_not_decode_or_retain_native_payloads(self):
         state = (package.ROOT / 'TextChatBridgeState.hx').read_text()
         self.assertIn('observe(observation:TextChatRosterObservation)', state)

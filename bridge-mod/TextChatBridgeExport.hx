@@ -5,6 +5,7 @@ class TextChatBridgeExport {
     static inline var PAUSE:Float = 5000;
     var clock:Void->Float;
     var saved:String = "";
+    var explained:String = "";
     var endedAt:Float = -REPEAT;
     public function new(clock:Void->Float) { this.clock = clock; }
 
@@ -13,6 +14,13 @@ class TextChatBridgeExport {
         var pause = clock() - endedAt;
         if (pause < PAUSE || content == saved && pause < REPEAT) return;
         saved = save('{"time":' + Date.now().getTime() + "," + content.substr(1)) ? content : "";
+        endedAt = clock();
+    }
+
+    /** Until the first document. The overlay ignores a file without a name. */
+    public function explain(reason:String, save:String->Bool):Void {
+        if (saved != "" || reason == explained || clock() - endedAt < PAUSE) return;
+        if (save('{"error":' + haxe.Json.stringify(reason) + "}")) explained = reason;
         endedAt = clock();
     }
 }

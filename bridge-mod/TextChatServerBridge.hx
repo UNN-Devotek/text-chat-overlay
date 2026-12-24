@@ -7,16 +7,18 @@ import flash.utils.Timer;
 class TextChatServerBridge extends MovieClip {
     public var textChatServerBridgeMarker:Bool = false;
     var api:TextChatBridgeStorage = null;
-    var exporter:TextChatBridgeExport = new TextChatBridgeExport(function() return flash.Lib.getTimer());
+    var exporter:TextChatBridgeExport;
     var manager:Dynamic = null;
     var timer:Timer;
     var state:TextChatBridgeState = new TextChatBridgeState();
+    var reader:TextChatHudRosterReader = new TextChatHudRosterReader();
     var callbacks:Array<{key:String, callback:Dynamic}> = [];
     var disposed:Bool = false;
     var displayName:String = "";
     var accountId:String = "";
     var nextDiscovery:Float = 0;
     var tickBusy:Bool = false;
+    var step:String = "";
     var pushes:Array<{key:String, provider:Dynamic}> = [];
     var readRetries:Array<{key:String, failures:Int, after:Float}> = [];
 
@@ -24,6 +26,7 @@ class TextChatServerBridge extends MovieClip {
         super();
         mouseEnabled = false;
         mouseChildren = false;
+        exporter = new TextChatBridgeExport(function() return flash.Lib.getTimer());
         addEventListener(Event.REMOVED_FROM_STAGE, removed);
         if (stage != null) start(null); else addEventListener(Event.ADDED_TO_STAGE, start);
     }
@@ -82,8 +85,9 @@ class TextChatServerBridge extends MovieClip {
             var provider = field(event, "fromClient");
             if (provider == null) provider = field(event, "target");
             if (provider == null || field(provider, "dataReady") == null) return;
-            pushes = [for (entry in pushes) if (entry.key != key) entry];
-            pushes.push({key:key, provider:provider});
+            var entry = null;
+            for (item in pushes) if (item.key == key) entry = item;
+            if (entry == null) pushes.push({key:key, provider:provider}); else entry.provider = provider;
             state.published(key);
             // A loading screen can be shorter than the time between two samples.
             if (key == "MenuStackData") try { observe(key); } catch (_:Dynamic) {}
@@ -104,13 +108,15 @@ class TextChatServerBridge extends MovieClip {
         for (entry in pushes) if (entry.key == key) provider = entry.provider;
         if (provider == null) provider = owner.GetDataFromClient(key);
         if (disposed || manager != owner) return;
+        decode(key, provider);
+    }
+    // Not part of observe: the game refuses the joined method with error 1014 when it is entered.
+    function decode(key:String, provider:Dynamic):Void {
         if (key == "MenuStackData") state.menu(TextChatHudRosterReader.menu(provider));
         else if (key == "AccountInfoData") account(provider);
         else if (!state.inWorld()) return;
-        else if (key == "CharacterInfoData") {
-            var wanted = field(field(provider, "data"), "wanted");
-            if (wanted != null) state.wanted = wanted == true;
-        } else state.observe(TextChatHudRosterReader.provider(key, provider, displayName));
+        else if (key == "CharacterInfoData") state.wanted = field(field(provider, "data"), "wanted");
+        else state.observe(reader.provider(key, provider, displayName));
     }
     function account(provider:Dynamic):Void {
         if (TextChatHudRosterReader.providerReason(provider) != "") return;
@@ -128,7 +134,7 @@ class TextChatServerBridge extends MovieClip {
         if (retry != null && flash.Lib.getTimer() < retry.after) return;
         try {
             observe(key);
-            if (retry != null) readRetries.remove(retry);
+            if (retry != null) readRetries = [for (entry in readRetries) if (entry.key != key) entry];
         } catch (_:Dynamic) {
             if (retry == null) { retry = {key:key, failures:0, after:0.0}; readRetries.push(retry); }
             retry.failures = Std.int(Math.min(5, retry.failures + 1));
@@ -140,13 +146,17 @@ class TextChatServerBridge extends MovieClip {
         if (disposed || next == manager) return;
         detach();
         manager = next;
-        for (key in ["MenuStackData", "AccountInfoData", "CharacterInfoData"].concat(TextChatBridgeState.LISTS)) subscribe(key);
+        subscribe("MenuStackData");
+        subscribe("AccountInfoData");
+        for (key in TextChatBridgeState.KEYS) subscribe(key);
     }
     function sample():Void {
         state.beginSample();
-        observe("MenuStackData");
-        observe("AccountInfoData");
-        for (key in ["CharacterInfoData"].concat(TextChatBridgeState.LISTS)) observeWithRetry(key);
+        step = "MenuStackData";
+        observe(step);
+        step = "AccountInfoData";
+        observe(step);
+        for (key in TextChatBridgeState.KEYS) observeWithRetry(key);
     }
     function findExtender():Void {
         var now = flash.Lib.getTimer();
@@ -157,20 +167,30 @@ class TextChatServerBridge extends MovieClip {
     function tick(_:TimerEvent):Void {
         if (disposed || tickBusy) return;
         tickBusy = true;
-        try { tickOnce(); } catch (_:Dynamic) {}
+        try { tickOnce(); } catch (error:Dynamic) { explain(Std.string(error)); }
         tickBusy = false;
+    }
+    /** The game shows no script error, so the file tells why it has no data. */
+    function explain(reason:String):Void {
+        if (!disposed && api != null) try { exporter.explain(step + ": " + reason, api.save); } catch (_:Dynamic) {}
     }
     function tickOnce():Void {
         if (!textChatServerBridgeMarker && competingMod()) return;
         textChatServerBridgeMarker = true;
-        connect();
-        if (manager == null) return;
         findExtender();
         if (api == null) return;
+        step = "connect";
+        connect();
+        if (manager == null) { explain("no HUD data"); return; }
+        step = "sample";
         sample();
+        if (disposed) return;
         try { state.worldId = api.worldId(); } catch (_:Dynamic) {}
+        step = "document";
         var document = state.document(displayName, accountId);
-        if (!disposed && document != null) exporter.write(document, api.save);
+        if (document == null) { explain(state.inWorld() ? "no own name" : "not in a world"); return; }
+        step = "write";
+        exporter.write(document, api.save);
     }
     function removed(_:Event):Void {
         disposed = true;

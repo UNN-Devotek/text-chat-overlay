@@ -269,7 +269,7 @@ On Server the relay uses the last [`joinServer`](#joinserver) and [`serverList`]
 | `tag` | string | No (null allowed) | Flair, with HTML markup in live messages | Client treats omission as null and [removes the markup](../chat/chat-functionality.md#safe-text-and-media) |
 | `tagColor` | string | No (null allowed) | Hex color of the tag | Client treats omission as null |
 | `color` | string | No (null allowed) | Hex color of the sender | Client treats omission as null |
-| `msgColor` | string | No (null allowed) | Hex color of the message text, for warnings and command errors | Not sent yet ([OQ-API-33](../plan/open-questions.md#questions-with-working-defaults)). Client treats omission as null |
+| `msgColor` | string | No (null allowed) | Hex color with a leading `#` | Replaces the channel color for the whole message text. Client treats omission as null |
 | `sender` | string | Yes | Sender name without markup | No player ID supplied |
 | `channel` | integer | Yes | 0–8 | See channel table |
 | `message` | string | Yes | May contain `b`, `i`, `u` and `font` with `color` | Color `[[MENTION_COLOR]]` stands for the mention color of the player |

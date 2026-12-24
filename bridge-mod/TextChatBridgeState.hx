@@ -4,11 +4,11 @@ import TextChatHudRosterReader.TextChatMenuObservation;
 /** What the HUD shows in one sample. */
 class TextChatBridgeState {
     static inline var NEARBY:String = "TeamMarkers";
-    public static var LISTS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData"];
+    public static var KEYS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData", "CharacterInfoData"];
 
     public var worldId:String = "";
-    /** Null if the HUD does not tell. */
-    public var wanted:Null<Bool> = null;
+    /** The value of the HUD. Null if it does not tell. */
+    public var wanted:Dynamic = null;
     var lists:Array<TextChatRosterObservation> = [];
     var menuRead:Bool = false;
     var allowed:Bool = false;
@@ -28,11 +28,12 @@ class TextChatBridgeState {
         allowed = observation.allowed;
         playing = allowed && !observation.loading;
         // The game keeps the lists of the world before the main menu, and the nearby players of the place before a loading screen.
-        if (wasAllowed && !allowed) stale = LISTS.copy();
+        if (wasAllowed && !allowed) stale = KEYS.copy();
         else if (wasPlaying && !playing && stale.indexOf(NEARBY) < 0) stale.push(NEARBY);
     }
     public function published(key:String):Void {
-        stale.remove(key);
+        // Array.remove calls removeAt, which the script runtime of the game lacks.
+        if (stale.indexOf(key) >= 0) stale = [for (entry in stale) if (entry != key) entry];
     }
     public function inWorld():Bool return menuRead && playing;
 
@@ -71,10 +72,18 @@ class TextChatBridgeState {
         // The JSON writer of the game writes null as {}.
         if (accountId != "") result.id = accountId;
         if (worldId != "") result.worldId = worldId;
-        if (wanted != null) result.wanted = wanted;
-        for (entry in [{key:"server", list:server()}, {key:"party", list:find("PartyMenuList")}, {key:"nearby", list:find(NEARBY)}])
-            if (entry.list != null) Reflect.setField(result, entry.key,
-                [for (name in entry.list.names) if (name.toLowerCase() != own.toLowerCase()) name]);
+        if (wanted != null) result.wanted = wanted == true;
+        var players = server();
+        var party = find("PartyMenuList");
+        var nearby = find(NEARBY);
+        if (players != null) result.server = others(players.names, own);
+        if (party != null) result.party = others(party.names, own);
+        if (nearby != null) result.nearby = others(nearby.names, own);
+        return result;
+    }
+    static function others(names:Array<String>, own:String):Array<String> {
+        var result:Array<String> = [];
+        for (name in names) if (name.toLowerCase() != own.toLowerCase()) result.push(name);
         return result;
     }
 }

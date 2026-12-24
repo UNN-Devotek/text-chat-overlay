@@ -1,4 +1,5 @@
 class TextChatHudRosterReader {
+    public function new() {}
     static function sideList(key:String):Bool return key == "PartyMenuList" || key == "TeamMarkers";
     public static function field(value:Dynamic, key:String):Dynamic return TextChatRoster.field(value, key);
     public static function providerReason(provider:Dynamic):String {
@@ -27,7 +28,7 @@ class TextChatHudRosterReader {
         result.valid = true;
         return result;
     }
-    public static function provider(key:String, value:Dynamic, localName:String):TextChatRosterObservation {
+    public function provider(key:String, value:Dynamic, localName:String):TextChatRosterObservation {
         // The game fills side lists that it still flags as test data. Its placeholder has no list.
         var reason = sideList(key) ? "" : providerReason(value);
         if (reason != "") return new TextChatRosterObservation(key, reason);
@@ -35,7 +36,7 @@ class TextChatHudRosterReader {
     }
 
     // GFx rejects a unified map, team and auxiliary decoder at method entry.
-    static function payload(key:String, data:Dynamic, localName:String):TextChatRosterObservation {
+    function payload(key:String, data:Dynamic, localName:String):TextChatRosterObservation {
         var result = new TextChatRosterObservation(key);
         var rows:Dynamic = null;
         var names:Array<String> = null;
@@ -68,7 +69,7 @@ class TextChatHudRosterReader {
         return result;
     }
 
-    static function readAuxiliary(rows:Dynamic, n:Int, localName:String, labels:Array<String>):{names:Array<String>, selfName:String} {
+    function readAuxiliary(rows:Dynamic, n:Int, localName:String, labels:Array<String>):{names:Array<String>, selfName:String} {
         var names:Array<String> = [];
         var local = TextChatRoster.cleanName(localName).toLowerCase();
         var damaged = false;
