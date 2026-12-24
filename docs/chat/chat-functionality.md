@@ -1,121 +1,162 @@
 # Chat functionality
 
-The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust owns the authenticated socket. The webview receives display state and submits typed intents. The dashboard LiveFeed, public polling, website settings and standalone HUD controls are out of scope.
+The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust owns the socket, all chat state and every send decision (`src-tauri/src/chat/`, `src-tauri/src/format.rs`). The page (`src/chat/`, `src/shell/`) shows a projection and submits typed intents. `src/shared/commands.json` lists the commands, event calls and lookup pages for both sides.
 
 ## Channel model
 
-Default tabs are Fallout 76, Clan and PM. Fallout 76 opens Global and shows Global, Trade and Event in order.
+The main tabs are Fallout 76, Clan and PM. Fallout 76 opens Global and shows Global, Trade and Event in this order. Local, Party and Server follow once revealed.
 
-- Place 0, 4 and 7 after Event. Render every delivered row in its channel.
-- The [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) controls visibility and sending. Receiving never enables Send.
-- Keep tabs readable on route loss.
+- The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) reveals a game channel (0, 4, 7) when it supplies a send route. The first row that is not ignored reveals it too. A revealed channel stays until the account changes, so its tab stays readable when the route is lost.
+- The bridge send rule controls sending on game channels. Receiving never enables Send.
+- Every delivered row appears in its own channel. Never infer Discord, Raid or Infest channels from text. Guild means Clan, never Party. The [API spec](../api/backend-api-spec.md#channels-and-limits) owns IDs and limits.
 
-| Id | Destination | Limit | Initial presentation and mapping |
-| --- | --- | --- | --- |
-| 0 | Local | 500 | Initially hidden. No former equivalent |
-| 1 | Global | 300 | General, combined view and default send destination |
-| 2 | Alert | 1000 | Read-only system rows in combined feed and transient notice in other views. No composer or tab |
-| 3 | Trade | 300 | Trading |
-| 4 | Party | 500 | Initially hidden. Current game team only |
-| 5 | Clan | 1000 | Guild chat, subject to relay access. No membership inference from an empty feed |
-| 6 | Event | 300 | Events |
-| 7 | Server | 500 | Initially hidden. Current world only |
-| 8 | DM | 1000 | PM inbox and individual whisper threads |
+| Id | Name | Presentation |
+| --- | --- | --- |
+| 0 | Local | Hidden until revealed |
+| 1 | Global | First tab, default destination |
+| 2 | Alert | Read-only system rows. A toast outside the Global and combined views. No composer, no tab |
+| 3 | Trade | Tab |
+| 4 | Party | Hidden until revealed. Current game team only |
+| 5 | Clan | Own main tab. The relay enforces membership. An empty feed does not show membership |
+| 6 | Event | Tab |
+| 7 | Server | Hidden until revealed. Current world only |
+| 8 | PM | Inbox and threads. See [whispers](#whispers) |
 
-- Global combines visible 1, 3, 6, delivered Clan chat, Alert and eligible visible game channels in order. Exclude ignored senders and DMs.
-- The read-only parent shows the same rows. Keep original channel chips.
-- Never infer Discord, Raid or Infest channels from text. Guild means Clan, never Party.
+- The Global view and the combined view show the same rows: every visible tab, Clan unless hidden, Alert, in arrival order, with channel chips. They exclude ignored senders and whispers. The combined view has no composer. It opens from the layout dialog, or when no tab is visible.
+- Played-back Server rows older than the oldest row of the other shown channels stay out of these views. Server rows go when the game exits.
 
 ### Default channel
 
 Server becomes available with its first row or bridge route after the overlay starts, and again after each game exit. A default of Server is then selected from any view, unless Server is hidden or the current view holds a draft.
 
-Persist channel colors by relay, account and integer id through [settings](../settings/settings-reference.md). Seed Global with `#C8A840`, Trade with `#4A9FE0`, Event with `#50C878` and remaining channels with the theme accent. Changes and reset must repaint existing rows.
+Until the player selects a view or types, the selected view follows the default as channels appear. The startup view is the saved default if eligible, else Global, else the first visible tab, else the combined view. [Settings](../settings/settings-reference.md) owns the saved default and its repair.
 
-Enter or Space selects a focused tab. Shift+F10 or the context-menu key opens its menu. Drag must preserve the draft selection and suppress the following click. Cancel on pointer loss or scope change.
+## Tabs and layout
+
+- Fallout 76 reopens the last game view. Clan opens channel 5. PM opens the inbox. The Clan tab is absent while Clan is hidden.
+- A badge shows unseen mentions, `9+` above nine. Fallout 76 adds up its visible tabs. PM shows unread whispers. A click opens the channel with the most mentions at its oldest match, or the inbox for PM.
+- Sub-tabs follow the saved account order. Channels without a tab keep their slot. The tab menu (right click, context-menu key or Shift+F10) offers Hide channel, Set as default, Move left, Move right and Channel layout settings. It is absent on Clan and without an account. Enter or Space selects a focused tab.
+- A drag starts after 5 px. The dragged tab takes the place of the drop target. It does not select a view and suppresses the click that ends it. Escape, pointer loss or a change of the tab set cancels it.
+- Hiding a channel removes it from tabs, the combined view, cycling and badges. Hiding the selected channel selects the fallback view. [Settings](../settings/settings-reference.md) owns the rule for a hidden default.
+- The `⋯` button opens the layout dialog: default channel (Automatic or a channel), visibility and color of each channel with a color reset, Open combined feed, and Reset layout and defaults. Reset restores order, hidden channels and default together. Escape closes it.
+- Next and previous channel keys cycle the visible tabs, then Clan if visible, then PM. A thread counts as PM. The Global key selects Global, or the fallback when Global is hidden. The Clan key selects Clan.
+- Colors persist per account and channel through [settings](../settings/settings-reference.md). Seed Global with `#C8A840`, Trade with `#4A9FE0`, Event with `#50C878`, the rest with the theme accent. Row chips use the channel color, sub-tabs the theme accent, message text the theme foreground. Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
 
 ## Command routing
 
-- Remove outer whitespace from every message. Match the first token of a command case-insensitively.
-- Forward other slash commands with unchanged arguments on the active route.
-- Require a nonempty body. Reject nested commands. Keep malformed shortcuts with usage help.
-- Never change a PM draft’s audience.
+A message is a command when it starts with `/` after Rust trims it. The first token matches case-insensitively. Rust resolves the route of each draft while the player types.
 
-| Trigger | Local action |
+- An unknown command goes to the relay unchanged on the route of the selected view, with its whisper target.
+- A channel shortcut needs a body that does not start with `/`. A malformed shortcut fails with “Not sent. Check the command. /help lists them.”
+- In a whisper view, a shortcut or `/w` naming another peer fails with “Not sent. The destination changed. Check it and send again.” A PM draft never changes its audience.
+
+| Trigger | Action |
 | --- | --- |
-| `/help` | Show local commands |
-| `/keybinds` | Show current bindings |
-| `/hide` | Hide the overlay under the [window rules](../overlay/window-and-rendering.md) |
-| `/g`, `/t`, `/e`, `/c`, `/s`, `/p`, `/l` | Strip the shortcut and send to Global, Trade, Event, Clan, Server, Party or Local. Show the destination and preserve selection |
-| `/w`, `/pm`, `/msg`, `/whisper` | Require a single name or double-quoted name, a separating space and a body. Show the peer before sending |
-| `/re`, `/reply` | Whisper to the last live peer |
-| `/wiki`, `/camp`, `/serverstatus`, `/server-status`, `/nukecodes`, `/codes`, `/minerva` | Open the corresponding compiled public page from CHAT-081–087 in the browser. Omit in-overlay cards |
+| `/help`, `/keybinds` | Popup with the local commands or the current bindings, headed “Only you can see this.” No argument |
+| `/hide` | Hide under the [window rules](../overlay/window-and-rendering.md). No argument |
+| `/g`, `/t`, `/e`, `/c`, `/s`, `/p`, `/l` | Send the body to Global, Trade, Event, Clan, Server, Party or Local. The composer shows the destination and the selected view stays. `/s`, `/p` and `/l` follow the [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) and never redirect |
+| `/w`, `/pm`, `/msg`, `/whisper` | One name or a double-quoted name, a space, a body. The composer shows the peer. A malformed command is never forwarded |
+| `/re`, `/reply` | Whisper to the last live whisper peer. Without one: “Not sent. No one has whispered to you yet.” The draft stays |
+| `/wiki [term]`, `/camp`, `/serverstatus` (`/server-status`), `/nukecodes` (`/codes`), `/minerva` | Open a public page in the browser. No cards, no share action. Send a link as an ordinary message |
 
-Expand these shortcuts to `<event> event on this server.` on channel 6. Forward relay-owned triggers unchanged.
+| Page | Address |
+| --- | --- |
+| Wiki | `https://fallout.wiki` |
+| Wiki search | `https://fallout.wiki/wiki/Special:Search/<term>`. Rust encodes every byte of the term except ASCII letters, digits and `-._~` as `%XX`. A term of `.` or `..`, or with a control character, is refused |
+| CAMP database | `https://mrsblobby.github.io/76-CAMPDatabase/Live/` |
+| Server status | `https://bethesda.net/en/status` |
+| Silo codes | `https://nukacrypt.com` |
+| Minerva | `https://www.falloutbuilds.com/fo76/minerva` |
 
-| Trigger | Event | Trigger | Event |
-| --- | --- | --- | --- |
-| /acp | A Colossal Problem | /bob | Beasts of Burden |
-| /ct | Campfire Tales | /dc | Dropped Connections |
-| /dg | Distinguished Guests | /dpt | Dangerous Pastimes |
-| /en | Eviction Notice | /enc | Encryptid |
-| /fr | Free Range | /ftp | Feed the People |
-| /gm | Guided Meditation | /gu | Gearing Up |
-| /hots | Heart of the Swamp | /jb | Jailbreak |
-| /lb | Lode Baring | /lits | Line in the Sand |
-| /mj | Moonshine Jamboree | /mw | Most Wanted |
-| /nw | Neurological Warfare | /ovn | One Violent Night |
-| /pp | Project Paradise | /pte | The Path to Enlightenment |
-| /rr | Radiation Rumble | /rs | Riding Shotgun |
-| /sa | Seismic Activity | /sas | Safe and Sound |
-| /sbq | Scorched Earth | /sos | Swarm of Suitors |
-| /ss | Sinkhole Solutions | /sts | Surface to Air |
-| /tol | Tunnel of Love | /tt | Tea Time |
-| /tym | Test Your Metal | /uf | Uranium Fever |
+Only `/wiki` takes an argument. An event call expands to `<event> event on this server.` and goes to Event (6). It takes no argument and never adds a player count. Other triggers, relay-owned ones included, go out unchanged.
+
+The 34 event shortcuts (`/acp` A Colossal Problem, `/bob` Beasts of Burden and so on) are the `events` map of `src/shared/commands.json`, which owns the names.
 
 ## Send lifecycle
 
-1. Resolve the account, route, peer and final body. Ignore empty input.
-2. Count Unicode scalar values without normalization. Show used and allowed counts, amber from `ceil(limit × 200 / 255)`, red from `ceil(limit × 241 / 255)`. Allow correction of overlong text. Disable submission above the limit and show the excess. Do not truncate pasted text or split a token.
-3. Rust must check the account, connection, destination, recipient and final length before writing. Use the table above for both counter and validation. Ignore `config` until CHAT-131 is defined.
-4. Write one `message` with `whisperTarget` set to the peer for channel 8 and null otherwise. Never insert a local echo. Clear only the submitted draft after writing or queueing. Otherwise keep it and show “Not sent”. For a forwarded command show “Sent command to server” and the verb only after writing.
-5. Remember the last written chat message for 10 seconds. Clear it silently on a row with the same channel and decoded text or on timeout. If the socket closes first, show “Delivery unconfirmed. Check chat before sending again.” Restore the text only to its original empty composer. A match does not prove delivery.
+1. Rust trims the text and resolves account, route, peer and final body. It ignores empty input. Only the selected view submits.
+2. The count is the number of Unicode scalar values of the final body, without normalization. The counter shows used and allowed counts for every route that sends a message. It turns amber from `ceil(limit × 200 / 255)` and red from `ceil(limit × 241 / 255)`. Overlong text stays editable and the counter shows the excess. Rust refuses to send it, with “Not sent. The message is too long.”, and keeps the draft. It never truncates or splits a token.
+3. Before writing, Rust checks account, connection, destination, recipient and final length. The limits are fixed. Rust ignores per-channel limits in `config`.
+4. Rust writes one `message` with `whisperTarget` set to the peer for channel 8 and null otherwise. There is no local echo. After the write or queue insertion only the submitted draft clears. On failure the draft stays and the player sees the reason, or “Not sent” for an unwritten message. After a forwarded command is written the player sees “Sent command to server: {verb}”.
+5. Rust remembers a written chat message for 10 seconds. A live row with the same channel, decoded text and, for a whisper, target clears it silently, and so does the timeout. A match does not prove delivery. If the socket closes first, the player sees “Delivery unconfirmed. Check chat before sending again.” and the text returns to its composer, but only if that composer is empty. Commands are not remembered.
+6. After a write or queue insertion on any channel except PM, Rust asks the window to return focus to the game under the [window rules](../overlay/window-and-rendering.md). A whisper keeps the input focused.
+
+Other refusals: “Still working on the last request. Try again.” (another send in flight), “Not sent. Start Fallout 76 first.”, “Not sent. No live data from the server bridge mod.”, “Not sent. No other player found.” and “Not sent. This channel needs a connection.” (game channels), “Not sent. Only plain Global, Trade and Event messages wait for a connection.” (offline, not queueable), “Not sent. Chat is disconnected.” (not connected at write time).
+
+While a game channel cannot send, the composer also shows the [bridge messages](../bridge/server-bridge.md#overlay-state-and-send-rule). The draft stays and sending resumes without reselection.
 
 ### Offline queue
 
-- While disconnected accept only ordinary plain text for channels 1, 3 and 6. Keep commands, shortcuts and all other channels as drafts.
-- Hold at most 50 entries in memory. Drop the oldest first and discard entries older than five minutes, including time asleep.
-- Clear the queue on sign-out or account switch.
-
-After `connected`, drain in order at one message per second. Until the queue is empty, append new queueable messages to it. Remove each entry when its write returns. Stop on a failed write and retain only definitely unwritten entries. Restore an entry of uncertain delivery to its original empty composer. Never requeue written messages.
+- While disconnected, only ordinary plain text for Global, Trade and Event is queued. Commands, shortcuts and other channels stay drafts.
+- The queue holds 50 entries in memory. The oldest goes first when full. An entry older than five minutes is dropped, time asleep included. The header shows `<n> queued` while the queue is not empty. Sign-out and account switch clear it.
+- After `connected`, the queue drains in order at one message per second. New queueable messages join its end until it is empty. A failed write stops the drain. Only entries that were definitely not written stay. An entry of uncertain delivery returns to its composer if that is empty. A written message is never queued again.
 
 ## Receive lifecycle
 
-Process `connected.oldMsgs` in supplied order before live arrivals. Drop a playback row when a stored row matches `timestamp`, `channel`, `sender` and `message`.
+Rust processes `connected.oldMsgs` in the supplied order before live arrivals. It drops a playback row that a stored row matches under the [playback cursor rule](../api/backend-api-spec.md#playback-cursor), which also governs the resume point. No older history exists than playback and the rows in memory.
 
-Append every live occurrence in socket order. Reject stale sockets. Use one increasing local sequence per account and one stored row across views. Resume with the greatest accepted timestamp under the [cursor contract](../api/backend-api-spec.md#playback-cursor). Playback must never ping, restore the window, increment badges or advance quick reply.
+Live rows append in socket order. Rows from a stale socket are rejected. One increasing sequence per account numbers the rows, and one stored row serves every view. Playback never pings, restores the window, raises badges or sets the quick-reply peer.
 
-Display Alert as a system row even when `sender` is empty. Disable ignore and reply for it. Keep local notices outside history. Use one replaceable toast for 3.5 seconds, drawn above open popups and hidden while the overlay is collapsed. Only authentication failure persists. Warn about missed messages on recovery only after a sleep of the computer or more than 30 seconds offline.
+Alert rows show as system rows even when `sender` is empty. They have no ignore and no reply.
 
-### Whispers
+After a sleep of the computer or more than 30 seconds offline, a reconnect shows “Reconnected. Some messages may be missing.”
+
+## Whispers
 
 `sender` wrote the whisper and `whisperTarget` receives it. If the sender is this player, the peer is the target and the row starts with “to {peer}:”. Otherwise the peer is the sender and the row starts with “{peer}:”.
 
-The relay does not tell players their own name (OQ-CHAT-02). Take it from the bridge or from the sender of an echo: a live row that repeats the channel, text and target of the last sent message. Another player can send the same public text, so a public echo gives the name only if the previous public echo has the same sender. The name in the game can differ from the name on the relay. Keep both. If sender and target are two own names, the sender of the last proven echo is the name of this account. Without one treat the whisper as received. Compare names trimmed and ignoring case. Ignore an own name that is neither sender nor target of a whisper. Without an own name treat a whisper as received. Correct the stored whispers when the name becomes known.
+The relay does not tell players their own name ([open question](../plan/open-questions.md#questions-with-working-defaults)). The overlay takes it from the bridge or from the sender of an echo: a live row that repeats channel, text and target of the last sent message. Another player can send the same public text, so a public echo gives the name only if the previous public echo has the same sender. The name in the game can differ from the name on the relay, and the overlay keeps both. If sender and target are two own names, the sender of the last proven echo is the name of this account. Without one the whisper counts as received. Names compare trimmed and ignoring case. An own name that is neither sender nor target has no effect. Without an own name a whisper counts as received. Stored whispers are corrected when the name becomes known.
 
-Keep peers with different spelling separate. Never expose whisper text in public suggestions, notices or combined history. Clear account state on sign-out or identity change.
+Peers with different spelling stay separate. Whisper text never appears in suggestions, notices or the combined view.
 
-### Attention and ignore rules
+- The inbox lists one thread per exact peer, newest first, with the peer, an unread badge, the time of the last row and a preview “{speaker}: {text on one line}”. The search field (“Type to search...”) matches peer, preview and every message of the thread.
+- A typed name offers “New whisper to {name}” for the name as typed and for up to four recent matching public senders that have no thread. An empty inbox says “No Private Messages Yet...”.
+- A thread opens with a “< BACK TO INBOX” button and the peer name above the shared feed. It sends only on channel 8 to that peer. The row menu item Message opens it and focuses the composer. The peer keeps its directional controls so that a reply reaches the right player. The display strips them.
+- Threads and unread counts live in memory on this device. Opening a thread clears its count.
+- A live whisper, sent or received, sets the `/re` peer. A draft that starts with `/re` follows it. The peer clears when its sender becomes ignored.
 
-- Apply the local ignore list before feed projection, search, badges, sound and auto-appear. Match the trimmed sender name as the feed shows it, without directional controls. Explain that a rename bypasses this filter and namesakes can be hidden. Preserve system notices. A name cannot prove ownership or authority.
-- For eligible live chat, skip known self, ignored, hidden and stale rows. Distinguish sender identity from matching a pending body. With unknown identity, trust the viewer-specific mention flag and allow keyword matches with possible self matches. DMs use their own unread counts. Alert does not trigger keyword notifications.
-- Accent visible `@[A-Za-z0-9_.-]{2,32}` tokens. Use a 2 px accent left border and 7% accent fill once when `hasMention` is true or a keyword matches. Trim and lowercase each keyword and lowercase decoded text. Require at least two characters and start of text or a preceding character outside ASCII letters and digits. No trailing boundary is required. A keyword of `fix` matches `fixer` and fails on `prefix`.
-- A selected sub-tab never gains a dot even when hidden in the tray. Clear its dot on selection. The combined view covers its projected rows for mention counts only. An eligible in-view match can still sound and restore the window. Apply the sound cooldown globally across views.
-- A badge opens its channel. The central action chooses the main tab with most unseen mentions, then its highest-count child, breaking ties by display order. Capture the target before clearing counts. Center the oldest undismissed match, then cycle chronologically. Stop bottom following and discard dismissal keys on eviction.
+## Attention and ignore rules
+
+- The ignore list applies before feed projection, search, badges, sound and auto-appear. It matches the trimmed sender as the feed shows it, without directional controls. A rename bypasses it and namesakes can be hidden. Alert rows are exempt. A name proves neither ownership nor authority. The row menu adds a name. [Settings](../settings/settings-reference.md) lists and removes names.
+- For eligible live chat, skip known self, ignored, hidden and stale rows. Sender identity differs from matching a pending body. With unknown identity, trust the viewer-specific mention flag and allow keyword matches with possible self matches. Whisper rows use their own unread counts and trigger neither sound nor auto-appear. Alert triggers no keyword notification.
+- Only `hasMention` marks a personal mention. A plain `@name` token matching `@[A-Za-z0-9_.-]{2,32}` is only bold.
+- A row gets a 2 px accent left border and a 7% accent fill when `hasMention` is true or a keyword matches. Keywords are trimmed, lowercased and at least two characters. A keyword matches the lowercased decoded text at its start or after a character outside ASCII letters and digits. No trailing boundary is needed: `fix` matches `fixer` and fails on `prefix`. [Settings](../settings/settings-reference.md) owns keywords, sound switch and volume.
+- Every eligible match asks the [lifecycle](../overlay/game-lifecycle.md) to show the overlay without focus or channel change, and plays the bundled `notify.wav` if sound is on. The sound has a 3-second cooldown across views. One player is reused and restarts on each ping. A volume is clamped to 0 to 1. An audio error does not stop chat. A match in a view that does not show it also raises its channel's mention count.
+- The unread dot is 6 px and static. It marks a sub-tab, or the Clan tab, that is not selected, when a live row arrives there and the setting is on. Selecting a view clears its dot. Switching the setting off clears all dots. The combined view leaves sibling dots intact.
+- A badge opens its channel. The Jump to mention button chooses the main tab with the most unseen mentions, then its channel with the highest count, ties by display order. Rust takes the target before it clears counts. The jump centers the oldest match and stops bottom following. Further jumps cycle through that channel's matches in time order. Opening a channel clears its mention counts.
+
+## Composition and feed
+
+### Composer
+
+- Enter sends. Shift+Enter adds a line. Enter during IME composition is ignored. The box grows to 90 px, then scrolls. Pasted text is plain.
+- The placeholder is “Type a message...”. Without an account the box is disabled and says “Sign in to chat.” or “No account selected.”.
+- When the route leads elsewhere than the selected view, a line “To {channel or peer}” or “Command to {channel or peer}” shows the destination, and the input takes its color.
+- The page keeps one draft per channel and per whisper peer, in memory. Edits reach Rust one at a time, newest only, and Rust returns route and count. A change from Rust never replaces text that Rust has not seen. A send clears only the submitted text. There is no input log and no arrow recall.
+- After `@` and 1 to 32 name characters, the box suggests up to four recent public senders whose name starts with them. A `/` at the start suggests commands and event calls by case-insensitive prefix. The list opens upward, with the last entry or the exact match selected. Arrows wrap. Enter or Tab inserts the choice and a space. Escape dismisses.
+- A click on a sender name inserts `@name ` at the caret, but not in the combined view. Reply in the row menu puts `@name ` once at the start of the draft.
+
+### Feed rows
+
+- A row shows in line: channel chip `[Name]`, time, tag `[tag]`, sender and colon, body. Whisper rows have no chip. The Alert chip is plain text. Another chip opens its channel.
+- The time is local, 12-hour or 24-hour, hours and minutes, at 0.82 em. An invalid timestamp shows nothing. [Settings](../settings/settings-reference.md) owns the switches.
+- Flair grants no permission.
+- The row menu (right click) offers what applies: Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. Alert has Copy Message only. Reply is absent without a composer. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
+- An empty feed says “No Radio Signals Detected...”, or “No Private Messages Yet...” in a thread.
+
+### Feed bounds
+
+| Resource | Bound and behavior |
+| --- | --- |
+| History | At most 2,000 accepted rows per active account, whisper and playback rows included, and at most 16 MiB of their message text. The oldest arrival goes first, with its dependent indexes, badge targets and empty threads. Transcripts are not persisted |
+| Rendering | Start with the newest 100 matching rows. Shift by 100, at most 300 mounted. Measured spacers stand in for unmounted rows. The first visible row and its pixel offset stay fixed across reflow and prepends. If that row is evicted, the nearest survivor anchors |
+| Scrolling | Within 60 px of the top, reveal the older cached page. Following resumes within 80 px of the bottom. An upward scroll in that range keeps the reader's place. Every scroll that neither the overlay nor a layout change caused is the reader's, also from middle-click scrolling, text selection and keyboard focus. After a layout change the feed re-pins only while following. A focus request for the composer always returns to the newest rows. The reader's anchor is restored after hide and reveal |
+| Formatting | Rust parses each row once. Composer keystrokes do not rebuild rows |
+| Jumps | Move at once. An eviction would stop a smooth scroll before its target |
 
 ## Safe text and media
 
-Rust must tokenize only the incoming message body as an inert HTML fragment without executing code, building a browser document or fetching resources. Emit a flat `Vec<ChatSpan>` and derive plain text from those same spans. This is an internal display type.
+Rust tokenizes only the incoming message body as an inert HTML fragment. It runs no code, builds no browser document and fetches nothing. It emits a flat `Vec<ChatSpan>` and derives plain text from the same spans.
 
 ```rust
 enum ChatSpan {
@@ -127,32 +168,32 @@ enum ChatSpan {
 
 | Input | Output |
 | --- | --- |
-| Text nodes | Decode HTML named and numeric character references once during tokenization. Normalize CRLF and CR to LF. Emit Break for each LF |
+| Text nodes | Decode HTML named and numeric references once. Normalize CRLF and CR to LF. Emit Break for each LF. Drop control characters except tab |
 | `br` | One Break |
-| `script`, `style`, `template`, `iframe`, `object`, `svg`, `math` | Discard entire subtree, including text |
-| Other elements, including anchors, fonts, images and mention wrappers | Strip tags and every attribute. Keep ordinary descendant text. Ignore comments and declarations |
-| Plain HTTP(S) URL in decoded text | Emit Link after validation. Ignore supplied anchor destinations. Keep trailing punctuation as text |
+| `script`, `style`, `template`, `iframe`, `object`, `svg`, `math` | Discard the whole subtree, text included |
+| Other elements, including anchors, fonts, images and mention wrappers | Strip tags and every attribute. Keep descendant text. Ignore comments and declarations |
+| Plain HTTP(S) URL in decoded text | Emit Link after validation. Ignore supplied anchor destinations. Trailing `.,!?:;)]}` stay text |
 
-Use case-insensitive HTML tag names. Never parse decoded text again. Preserve literal angle-bracket text and apply CHAT-073 to Discord tokens. Render only trusted components and text nodes, including in the composer. Never inject HTML, styles, event handlers, class names or resource addresses from markup.
+Tag names match case-insensitively. Decoded text is never parsed again. Literal angle-bracket text stays literal. The page renders only trusted components and text nodes, in the composer too, and never injects HTML, styles, handlers, class names or resource addresses from markup. The directional controls U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F and U+061C are removed from text, sender and tag. All sender and status fields are literal text.
 
-For example, `<b>A &amp; B</b><br>&lt;i&gt;` yields “A & B”, a break and literal `<i>`. All sender and status fields are literal text.
+The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Rust removes the markup with the same parser and ignores its color. A blank tag is omitted. `¬` shows as “★”, because the font of the Text Chat mod draws it as a star.
 
-The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Remove the markup with the same parser and ignore its color. Show `¬` as “★”, because the font of the Text Chat mod draws it as a star.
+A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whitespace, backslash, control or directional character. The label is the host without a leading `www.`, plus `/…` for a path, query or fragment, capped at 32 characters including the ellipsis. The full address shows on hover. A click, Enter or Space opens it in the browser after Rust revalidates it against a retained row that is not ignored. The chat window never navigates.
 
-Copy joins text and full link destinations with LF for breaks.
+`color` and `tagColor` take six hexadecimal digits with an optional leading `#`, apply independently to the sender and to a nonempty tag, and fall back to the local default. Arbitrary CSS is never accepted.
 
-Links must parse as absolute HTTP or HTTPS with a host, without credentials or control characters. Display hostname without leading `www.`, append a path indicator for path, query or fragment, cap the label at 32 characters including ellipsis and show the full destination on hover. Revalidate in Rust before opening externally. Never navigate the chat window.
+Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background. The page tries the configured color, then the theme foreground, then the higher-contrast black or white. Text keeps a dark outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
 
-Use six hexadecimal RGB digits with optional leading `#` for `color` and `tagColor`. Apply independently to sender and optional nonempty tag. Omit missing flair. Reject arbitrary CSS.
+## Emoji and media
 
-All foregrounds, including channel preferences, require relative luminance contrast of at least 4.5 to 1 against the nominal opaque chat background. Try the configured color, theme foreground, then the higher-contrast black or white. Keep the dark text outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
+- The picker is a 340 by 360 popup inside the viewport. It focuses its search field, which matches emoji keywords. Escape or a click outside closes it. A selection inserts the emoji at the caret and closes it.
+- Recent holds 16 distinct native emoji per account, newest first. A pick and the emoji of a written or queued message move to the front. [Settings](../settings/settings-reference.md) stores them and rejects non-emoji values.
+- A Discord token `<:name:id>` or `<a:name:id>` (name of letters, digits and `_`, numeric id) shows as `:name:`. There is no custom emoji catalog and no GIF search.
+- There are no embed cards.
 
-## Feed bounds
+## Status and notices
 
-| Resource | Required bound and behavior |
-| --- | --- |
-| History | Keep at most 2,000 accepted rows combined per active account, including private and playback rows, and at most 16 MiB of their message text. Evict oldest arrival first. Remove dependent indexes, badge targets and empty threads. Do not persist transcripts |
-| Rendering | Start with newest 100 matching rows. Shift by 100 with at most 300 mounted. Use measured spacers and preserve first visible row and pixel offset across reflow and prepends. If evicted, anchor nearest survivor |
-| Scrolling | Within 60 px of top reveal older cached page. Resume follow when the user scrolls down to within 80 px of bottom. An upward scroll in that range keeps the reader's place. Treat every scroll that neither the overlay nor a layout change caused as the user's, also from middle-click scrolling, text selection and keyboard focus. Re-pin after layout only while following. Restore the reader's anchor after hide and reveal |
-| Formatting | Parse once per accepted row. Reuse spans across views. Composer keystrokes must not rebuild feed rows |
-| Jumps | Move at once. An eviction would stop a smooth scroll before its target |
+- The header shows “Live” after `connected`, else “Offline”. Hover, focus or click opens the connection text, then “{n} observed on Server” with the names, or “Server players: unavailable”. The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) supplies them. With pinned server statistics on and live data, the header also shows `{n} Server`.
+- The actions menu offers Refresh while not connected, Settings, Minimize and, without a tray, Quit. The close button hides the overlay.
+- A local notice is one replaceable toast of 3.5 seconds, drawn above open popups and hidden while the overlay is collapsed. It never enters the feed. Below the toast these states stay as a line with their action until they end: no usable account, an unsaved renewal, a connection problem and an expiry within 5 minutes.
+- The footer shows the bound keys, `/help` and `v{version}`, plus ` [DEV]` in a Dev build. [Settings](../settings/settings-reference.md) can turn it off.

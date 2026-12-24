@@ -1,82 +1,72 @@
 # Overlay architecture
 
-One resident Rust process owns the Tauri 2 `overlay` window on Windows and Linux x64. React panels share its system webview. Only Rust accesses credentials, files, desktop and [relay](../api/backend-api-spec.md). IPC is internal.
+One resident Rust process owns the Tauri 2 `overlay` window on Windows and Linux x64. React panels share its system webview (WebView2 or WebKitGTK 4.1). Only Rust accesses credentials, files, the desktop and the [relay](../api/backend-api-spec.md). IPC is internal.
 
 ## Execution and ownership
 
-- Use one `src-tauri` Cargo package with library and thin desktop entry point. Gate Tauri, plugins, platform bindings and build setup behind `desktop`.
-- Pure library tests require no desktop features, display, network or filesystem fixtures.
+`src-tauri` is one Cargo package: a library and a thin entry point. The `desktop` feature (default) gates Tauri, its plugins and the platform bindings, so the domain modules build without a display.
 
-The main-thread coordinator owns application state and native handles. `dispatch(event)` runs nonblocking reducers, then window effects. Queue reentrant events and drain them before the outer call returns.
+The coordinator `app::App` runs on the main thread and owns all state and native handles. It queues every input, applies it, then publishes changed state and arms one timer for the earliest reducer deadline. On a tick the bridge runs before chat, so the relay knows the server before a message to it.
 
-- Dispatch commands and Windows shortcut callbacks directly. Workers and X11 shortcuts use `run_on_main_thread`.
-- Windows main thread owns the shortcut manager.
-- On Linux one `shortcuts` thread waits for key presses on its own X11 connection. Workers register one key at a time.
-
-- Workers parse and handle files, helpers and sockets. Serialize writes per file. Use one nonoverlapping sampler.
-- One transport task handles control frames through authentication and playback. Preserve receive and write-result order.
-- Bound queues. Coalesce layouts and samples. Reject excess submissions. Reconnect on transport overload. Never silently drop accepted traffic.
+- Commands and Windows shortcut presses run directly on the main thread. Workers and X11 shortcuts use `run_on_main_thread`.
+- Workers handle files, helpers and links. Credential access blocks, so it runs on a worker, one operation at a time.
+- Two sampler threads watch the game: `presence` every 2.5 s and the foreground sampler. On Linux a `shortcuts` thread waits for key presses on its own X11 connection.
+- One transport task handles control frames through authentication and playback. Each accepted frame gets one write result, in order, before `Closed`. A full write queue returns `busy`. A full output queue closes the connection, which reconnects.
 
 | Sole owner | State and flow |
 | --- | --- |
-| `account` | Installation, sign-in, choices, selected account, credential, rejected secret, refresh baseline and account generation. Fence commits before switching. |
-| `session` | Authentication exchange, connection phase, socket generation, deadlines, retry and playback cursor. |
-| `chat` | Ordered feed, row keys, view, revealed channels, attention, last peer, drafts, queue, echo hint, missed-messages notice and 3000 ms sound gap. |
-| `settings` | Validated preferences, layouts, ignores, recent emoji and dirty state. A completed write clears only its own edits. |
-| `desktop` | Registered shortcuts, registration status, capture suspension and tray availability. |
-| `lifecycle` | Setup and other phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand and grace deadline. Consume window outcomes as events. |
-| `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. Compute same-output once for lifecycle and stacking. Derive the setup panel from lifecycle. |
-| `bridge` | Snapshot and cursor. Pass [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat for sending only. |
-| React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus and audio. Play every `ping`. |
+| `account` | Installation, sign-in, choices, selected account, credential, rejected secret, refresh baseline, account generation. Commits are fenced before a switch. |
+| `session` | Authentication exchange, connection phase, socket generation, deadlines, retry, playback cursor. |
+| `chat` | Ordered feed, row keys, view, revealed channels, attention, last peer, drafts, queue, echo hint, missed-messages notice, 3 s sound gap. |
+| `settings` | Validated preferences, layouts, ignores, recent emoji, dirty state. A completed write clears only its own edits. |
+| `desktop` | Registered shortcuts, registration status, capture suspension, tray availability. |
+| `lifecycle` | Phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand, grace deadline. |
+| `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. |
+| `bridge` | Snapshot and cursor. It passes the [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat, for sending only. |
+| React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus, audio. It plays every `ping`. |
 
-Tag completions with applicable account, socket, game and operation generations. Discard stale work. The coordinator owns deadlines under the [activation contract](../overlay/window-and-rendering.md#platform-boundary).
+A completion carries its account, socket, game or operation generation. Stale completions are discarded. Deadlines follow the [activation contract](../overlay/window-and-rendering.md#platform-boundary).
 
 ## Repository and dependency rule
 
-Only `app` wires concrete adapters. Only adapters import Tauri, platform or transport libraries. Domain modules take values and return decisions.
+Only `app` wires adapters. Only adapters import Tauri, platform or transport libraries. Domain modules take values and return decisions.
 
-| Rust module under `src-tauri/src/` | Responsibility |
+| Module under `src-tauri/src/` | Responsibility |
 | --- | --- |
-| `main.rs`, `lib.rs` | Bootstrap and expose the pure domain. |
-| `app` | Coordinate events, startup and exit. |
-| `ipc` | Validate invokes and stream sanitized projections. |
-| `account` | Sign in, select accounts, sign out and coordinate renewal. |
-| `session` | Reduce demand, authentication, playback and retry events. |
-| `chat` | Apply [chat rules](../chat/chat-functionality.md). |
-| `bridge` | Locate exports, validate snapshots, advance the cursor and schedule the server and player list messages. |
-| `settings` | Validate, migrate and merge edits. |
-| `lifecycle` | Derive visibility and connection demand. |
-| `window` | Compute logical bounds, input regions and transitions. |
-| `relay` | Handle TLS, WebSocket framing and directional JSON codecs. |
-| `format` | Convert message bodies to inert spans. |
-| `storage/files.rs` | Bounded reads and atomic writes. |
-| `storage/credentials.rs` | Read and write both [credential sources](../auth/auth-and-token-storage.md#credential-sources). Poll the mod file every 2 s while no account is usable. Reread it before each connection attempt. Execute the [refresh transaction](../auth/auth-and-token-storage.md#refresh-transaction). |
-| `storage/installations.rs` | Share platform discovery via `fn discover(game: Option<&GameSample>, roots: &Roots) -> Vec<Installation>`. |
-| `desktop` | Integrate tray, shortcuts, notifications, picker, opener, login launch and the [sign-in listener](../auth/auth-and-token-storage.md#sign-in-with-the-service). |
-| `platform/windows`, `platform/linux` | Sample the desktop, control windows and recover desktop state. |
-| `diagnostics` | Filter logs and capture optional numeric probes. |
+| `main.rs`, `lib.rs` | Entry point and pure domain. `prod` with `loopback-relay` fails to compile. |
+| `config`, `ids` | Compile-time values (channel, relay and sign-in URL, token file name). Decimal-string IDs, `Channel`, `Now`. |
+| `app` | Events, startup and exit (`desktop` feature). |
+| `ipc` | Receives invokes, sends the projection, holds the contract types. |
+| `account`, `session`, `chat`, `settings`, `lifecycle`, `window` | The owners above. |
+| `bridge` | Exports, snapshots, cursor, mod installation, server and player list messages. |
+| `relay`, `format` | TLS, WebSocket framing and JSON codecs. Message bodies to inert spans. |
+| `storage` | Bounded reads and atomic writes (`files.rs`). Both [credential sources](../auth/auth-and-token-storage.md#credential-sources), polled every 2 s while no account is usable and reread before each connection attempt, and the [refresh transaction](../auth/auth-and-token-storage.md#refresh-transaction) (`credentials`). `fn discover(game: Option<&GameSample>, roots: &Roots) -> Vec<Installation>` (`installations`). |
+| `desktop` | Tray, shortcuts, notifications, picker, opener, login registration, [sign-in listener](../auth/auth-and-token-storage.md#sign-in-with-the-service). |
+| `platform` | The traits below, and `windows` and `linux` implementations that sample the desktop, control windows and recover desktop state. |
+| `diagnostics` | The log and the profiling probes. |
 
-Under `src/`, invoke and subscribe only through `ipc/`. Use `shell/` for layout and focus, `chat/` for chat, `settings/` for preferences and setup, `styles/` for bundled styles.
+The page invokes and subscribes only through `src/ipc/`, and only `src/ipc/backend.ts` calls Tauri. `src/shared/commands.json` holds the chat command and event tables once: Rust reads it with `include_str!`, TypeScript imports it. `dev/` is the [browser harness](#test-seams), `tests/` holds fixtures and the mock relay, `packaging/` the distribution scripts and `bridge-mod/` the Haxe source of the [bridge mod](../bridge/server-bridge.md#bridge-mod).
 
-Store chat command and event tables once in `src/shared/commands.json`. Rust uses `include_str!` and TypeScript imports the file. Keep fixtures and the loopback harness in `tests/`, distribution scripts in `packaging/` and the Haxe source of the [bridge mod](../bridge/server-bridge.md#bridge-mod) in `bridge-mod/`.
+`build.rs` stops the build when a dev URL breaks the [build variables](../build/build-and-packaging.md#build-variables) or names `relay.fo76.chat`, when the channel feature does not match the Tauri identifier, name and pre-release version (`prod`: `text-chat-overlay`, `Text Chat Overlay`, none; Dev: `text-chat-overlay.dev`, `Text Chat Overlay Dev`, pre-release), or when the Tauri version before its first `-` differs from the crate version, which the relay headers carry. It copies `TCO_BRIDGE_ARCHIVE` to `bridge.ba2` (empty means no mod) and registers the commands below, `probe` only with `perf-probes`.
 
 ## Edge contracts
 
 | Traits | Owner | Implementations |
 | --- | --- | --- |
-| `GameDetector` | [Lifecycle](../overlay/game-lifecycle.md#rust-state-machine) | Tool Help, procfs or scripted samples |
+| `GameDetector` | [Lifecycle](../overlay/game-lifecycle.md#rust-state-machine) | Tool Help, procfs, scripted samples in tests |
 | `ForegroundSampler`, `OverlayWindow`, `OutputStacking` | [Platform boundary](../overlay/window-and-rendering.md#platform-boundary) | Win32 and X11 sampling and windows, KWin and Hyprland stacking |
 
-The sampling worker supplies `GameSample { pids: Vec<u32>, input_grab: Option<InputGrab> }` for discovery and cursor diagnostics. Nonempty PIDs mean running. Sampling errors remain unknown.
+The presence sampler supplies `GameSample { pids: Vec<u32>, input_grab: Option<InputGrab> }`. Nonempty PIDs mean running. A sampling error leaves the state unknown.
 
 ## IPC contract
 
-Follow the [trust boundary](../auth/auth-and-token-storage.md#tauri-2-trust-boundary). Import Channel from `@tauri-apps/api/core` and `tauri::ipc`. Reject stale account generations before dispatch.
+Follow the [trust boundary](../auth/auth-and-token-storage.md#tauri-2-trust-boundary). `src-tauri/src/ipc/types.rs` and `src/ipc/types.ts` implement the types below.
 
-- One handler in `ipc/commands.rs` receives every command on the main thread in call order, after the Tauri permission check. Do not generate async handlers. They run on a thread pool, which can reorder gestures, drafts and slider edits.
+- One handler (`ipc::commands::handle`) receives every command on the main thread, in call order, after the Tauri permission check. There are no generated async handlers, because a thread pool can reorder gestures, drafts and slider edits.
+- An argument that does not parse rejects with `invalid`. The parser message is dropped, because it can quote the submitted value.
+- A command with `accountGeneration` rejects with `stale` on a different generation. After shutdown starts, and for a dropped reply, a command answers `closing`.
 - A command resolves on the listed completion. The main thread never waits for it.
-- Rust `Result<T, Fault>` resolves with T or rejects with `Fault`. Map `()` to `null`.
-- Exclude raw errors and submitted values from faults. Report later failures via state or notices.
+- `Result<T, Fault>` resolves with `T` or rejects with `Fault`. `()` is `null`. Raw errors and submitted values never enter a fault. Later failures arrive as state or notices.
 
 | Command | Arguments | Result | Completion |
 | --- | --- | --- | --- |
@@ -91,25 +81,20 @@ Follow the [trust boundary](../auth/auth-and-token-storage.md#tauri-2-trust-boun
 | `submit` | `{accountGeneration: Id, input: {view: View, text: string, route: Route}}` | `Submission` | Write returned, queue accepted or local action complete |
 | `surface` | `{input: SurfaceOp}` | `Bounds \| null` | Actual bounds on matching size event or 250 ms readback for size, otherwise null on acceptance |
 | `layout` | `{input: Measurement}` | `null` | Regions applied |
-| `gesture` | `{input: Gesture}` | `"native" \| "captured" \| null` | Mode on begin, otherwise null |
+| `gesture` | `{input: Gesture}` | `"native" \| "captured" \| null` | Mode on begin (`denied` if none), otherwise null |
 | `open_link` | `{input: LinkOp}` | `null` | Opener returned |
-| `probe` | `{input: Probe}` | `number` | Monotonic host milliseconds |
+| `probe` | `{input: Probe}` | `number` | Monotonic host milliseconds. [Profiling builds](#capabilities-and-content-policy) only |
 
 ### Serialization
 
-Use the strict TypeScript shapes below. Rust structs serialize camelCase keys.
+Rust structs serialize camelCase keys. The TypeScript shapes are the contract.
 
-- Literal unions are string enums. Objects distinguished by `kind` use `#[serde(tag = "kind")]` except `Section` and `Change`, which use `#[serde(tag = "kind", content = "value")]`. Expand grouped tags to separate variants.
-- Put `deny_unknown_fields` on every input struct and enum. Fieldless variants still ignore extra keys.
-- Require nullable input keys with `#[serde(deserialize_with = "Option::deserialize")]`. Include separate rejection fixtures for an extra key and a missing nullable key.
-
-Map object intersections to flat structs, strings to `String`, booleans to `bool`, arrays to `Vec`, records to `BTreeMap` and numbers to `u32`.
-
-Use finite `f64` for Rect coordinates and dimensions, Measurement dimensions, gesture deltas, collapse height and probe times in both directions. Size and modalSize take whole logical pixels.
-
-Settings retain their [storage types and ranges](../settings/settings-reference.md#persistence-contract), with sets as arrays and map keys as strings. Bounds positions use signed i32, opacity, intensity and volume use f32, and font size and idle seconds use u8. Presets occupy eight slots in order.
-
-Encode IDs, generations and wire timestamps as decimal strings. Match JSON fixtures for every variant in both languages.
+- Literal unions are string enums. Objects distinguished by `kind` use `#[serde(tag = "kind")]`, except `Section` and `Change`, which use `tag = "kind", content = "value"`. `Update` flattens `accountGeneration` beside its tagged body.
+- Every input struct and enum has `deny_unknown_fields`. Fieldless variants still ignore extra keys. Nullable input keys are required (`deserialize_with = "Option::deserialize"`).
+- Rect, Measurement, gesture, collapse and probe numbers are `f64`. `size` and `modalSize` are whole logical pixels (`u32`). Counts are `u32`.
+- Settings keep their [storage types and ranges](../settings/settings-reference.md#persistence-contract), with sets as arrays and map keys as strings. Bounds positions are `i32` or null, sizes `u32`. Opacity, intensity and volume are `f32`. Font size and idle seconds are `u8`. Presets are eight slots in order.
+- IDs, generations and wire timestamps are decimal strings.
+- `tests/fixtures/ipc.json` has one fixture per input, result, fault code and update variant. `src/ipc/fixtures.ts` generates it (`vitest -u`). Rust tests round-trip it.
 
 ```ts
 type Id = string
@@ -162,9 +147,10 @@ type PreferenceOp = {kind: "edit", change: Change}
   | {kind: "savePreset" | "recallPreset", slot: number}
 ```
 
-- Recheck offered accounts and zero-based root indices. Slots run from 1 through 8.
-- Commit setup bindings together. Require explicit warning acceptance. Only conflicts set fault owner.
-- Suspend grabs through capture until completion, cancellation, blur or a page reload.
+
+- Rust rechecks offered accounts and zero-based root indices. Preset slots run from 1 through 8.
+- Setup bindings commit together. A binding on `Tab`, `Space`, `E`, `R`, `Q`, `F`, `C`, `V`, `T`, `W`, `A`, `S` or `D` needs `accepted: true`, or the commit fails with `warning`. Only conflicts set the fault owner.
+- Capture suspends grabs until completion, cancellation, blur or a page reload.
 
 ```ts
 type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
@@ -191,11 +177,12 @@ type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocu
   time: number, first: Id | null, last: Id | null, count: number}
 ```
 
-Serialize edits by view and coalesce pending input. Preserve newer DOM text. Rust resolves the submitted text again and rejects any route or peer mismatch with `wrongTarget`. Resolve chat links from retained spans.
 
-- First CSS pixel layout signals readiness. On Linux it has width and height 0, because a window without a first map has no size. The page measures again after the map. Request remeasurement on stale layouts. Shrink only on matching settlement.
-- Only composer focus sets `editor`. Header double-click requests `toggleMaximize`.
-- Send move, end and cancel only during capture. Rust ends gestures on `WM_EXITSIZEMOVE` or first X11 sample without pressed buttons. On Windows it starts no move if the button is already released.
+The page serializes edits by view, coalesces pending input and keeps newer DOM text. Rust resolves the submitted text again and rejects a route or peer mismatch with `wrongTarget`. Chat links resolve from retained spans.
+
+- The first CSS pixel layout signals readiness. On Linux it has width and height 0, because an unmapped window has no size, so the page measures again after the map. Stale layouts get a new measurement request. The window shrinks only on a matching settlement.
+- Context `editor` applies while an editable element has focus and no menu or picker is open. A double click on a drag area requests `toggleMaximize`.
+- The page sends `move`, `end` and `cancel` only during capture. Rust ends a gesture on `WM_EXITSIZEMOVE` or at the first X11 sample without a pressed button. On Windows it starts no move if the button is already released.
 
 ### Stream events
 
@@ -236,87 +223,67 @@ type Update = {accountGeneration: Id} & (
 )
 ```
 
-`canSignIn` is false in a build without a sign-in page. Roots are offered display labels. The selected root is its pinned display label. React derives expiry warnings from the selected choice’s decimal Unix milliseconds. A saved renewal emits a `renewed` notice. Only `sentCommand` carries a verb, without arguments.
-
-Layout is null without an account. Match layout to `window.generation` and settlement to `window.collapseGeneration`. Dots and revealed tabs use channel IDs. Unread keys identify PM rows.
-
-Use [live bridge names](../bridge/server-bridge.md#overlay-state-and-send-rule) including `ownName` (maximum 24). Count 0 without a live export.
-
-- Subscribe only on load or `stale`. Replace the ordered stream atomically. Ignore superseded replies.
-- Reset gestures, temporary constraints and callbacks on load. Replace projection before enabling input. Clear DOM state on account change.
+- `canSignIn` is false in a build without a sign-in page (`config::SIGN_IN_URL`), which includes every Prod build.
+- `roots` and `selectedRoot` are display labels, not paths.
+- React derives expiry warnings from the selected choice's decimal Unix milliseconds. A saved renewal emits a `renewed` notice. Only `sentCommand` carries a verb, without arguments.
+- `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
+- `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule), at most 24 in all. `count` is their number. Both are empty and 0 without a live export.
+- The page subscribes only on load or after `stale`, replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
+- Nothing is sent before the snapshot. After it, each changed section is sent once.
 
 | Update | Emission |
 | --- | --- |
-| snapshot | Subscription, account reset, ignore or keyword change. Keep ignored rows in Rust only. Replay without side effects. |
-| state | Replace one complete section after a transition. |
-| feed | Remove evicted or purged keys before appending an ordered batch. |
+| snapshot | Subscription, account reset, ignore or keyword change. Ignored rows stay in Rust only. Replay has no side effects. |
+| state | One complete section, after a transition. |
+| feed | Evicted or purged keys to remove, then an ordered batch to append. |
 | draft | Restore, clear or reroute outside an edit reply. |
-| action | One-shot UI request or feedback. Reissue focus only under WIN-015. |
+| action | One-shot UI request or feedback. |
 
 ## Capabilities and content policy
 
-Select `overlay` in `app.security.capabilities`. Generate one allow permission per command in `src-tauri/capabilities/overlay.json` using kebab case. Register matching handlers and `tauri_build::AppManifest::commands`.
+`app.security.capabilities` selects `overlay`. `capabilities/overlay.json` grants window and webview `overlay` one `allow-<command>` permission per command, in kebab case, matching the commands that `build.rs` registers. `permissions/default.toml` grants nothing. It exists because Tauri checks app commands only when an app permission file exists.
 
-Exclude `probe` from that file. Only builds with the `perf-probes` Cargo feature register it and use `tauri.perf.conf.json` to add an inline capability granting `allow-probe`. Require `TCO_PROFILE_LOCAL=1` for capture. Exclude probes from releases.
+`tauri.conf.json` sets `freezePrototype: true`, the isolation pattern (hook in `src-tauri/isolation/`), `devtools: false` and `browserAcceleratorKeys: false`. The window is created in code, hidden, transparent, without decorations, shadow or focus. The CSP is:
 
-The hook in `src-tauri/isolation/` permits the command table and `plugin:__TAURI_CHANNEL__|fetch`. It may list probe in every build. The ACL rejects unregistered commands. For any other name, return the message with `cmd` replaced by unregistered `denied` so the promise rejects. Never throw.
+```text
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'
+```
 
-Renderer code makes no plugin invokes. Notification and dialog inject scripts that cannot be disabled. Deny their calls. Expect one denied `is_permission_granted` per Linux page load. Packaged isolation compatibility is **Unverified**.
+The window navigates only to its own pages: `tauri://localhost`, `isolation-*` frames, `about:blank`, `about:srcdoc`, and on Windows `http://tauri.localhost` and `http://isolation-*.localhost` without a port. Downloads and new windows are denied. Links open in the browser through `open_link`.
+
+`probe` is not in `overlay.json`. A build with `perf-probes` and without `prod` handles it, and `tauri.perf.conf.json` adds the inline capability `local-performance` with `allow-probe`. Capture needs `TCO_PROFILE_LOCAL=1`. Releases carry no probe.
+
+The isolation hook passes the commands, `probe` in every build and `plugin:__TAURI_CHANNEL__|fetch`. For any other name it replaces `cmd` with `denied`, so the promise rejects. It never throws. The page makes no plugin invokes. The notification and dialog plugins inject scripts that cannot be disabled, and their calls are denied. Expect one denied `is_permission_granted` per Linux page load.
 
 ## Direct Rust dependencies
 
-Commit the resolved lockfile and verify feature compatibility during Phase 0. Use platform-specific menu bindings for WIN-040.
+Versions are exact (`=`). The lockfile is committed. The `desktop` feature enables the optional crates.
 
-| Crate | Purpose |
-| --- | --- |
-| [tauri 2.13.1](https://docs.rs/crate/tauri/2.13.1) | Desktop event loop, webview, tray-icon, menus, isolation and IPC |
-| [tauri-build 2.8.1](https://docs.rs/crate/tauri-build/2.8.1) | Build script, isolation assets and command permissions |
-| [tauri-plugin-single-instance 2.5.5](https://docs.rs/crate/tauri-plugin-single-instance/2.5.5) | Register first for launch recovery |
-| [auto-launch 0.6.1](https://docs.rs/crate/auto-launch/0.6.1) | Windows login registration. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. |
-| [global-hotkey 0.8.0](https://docs.rs/crate/global-hotkey/0.8.0) | Global key registration on Windows. It is not used on Linux, because it ignores the next press after a lost key release. |
-| [tauri-plugin-notification 2.8.1](https://docs.rs/crate/tauri-plugin-notification/2.8.1) | Setup and cursor notices |
-| [tauri-plugin-dialog 2.9.0](https://docs.rs/crate/tauri-plugin-dialog/2.9.0) | Native picker for the installation folder |
-| [tauri-plugin-opener 2.7.3](https://docs.rs/crate/tauri-plugin-opener/2.7.3) | Open the fixed log folder and validated external links on Windows. Call it as a library and register no plugin. Linux starts `xdg-open`, then `gio open`, without the library paths of the AppImage. |
-| [log 0.4.35](https://docs.rs/crate/log/0.4.35) | Enable `release_max_level_debug` |
-| [serde 1.0.230](https://docs.rs/crate/serde/1.0.230) | Typed wire, file and IPC serialization |
-| [serde_json 1.0.157](https://docs.rs/crate/serde_json/1.0.157) | JSON decoding and credential updates |
-| [tokio 1.55.0](https://docs.rs/crate/tokio/1.55.0) | Select over socket, deadlines and bounded queues on the existing runtime |
-| [tokio-tungstenite 0.30.0](https://docs.rs/crate/tokio-tungstenite/0.30.0) | One async WebSocket with rustls-tls-native-roots and automatic Pong handling |
-| [rustls 0.23.49](https://docs.rs/crate/rustls/0.23.49) | Disable defaults. Enable `ring`, `std`, `tls12` to select the crypto provider and TLS support. |
-| [futures-util 0.3.34](https://docs.rs/crate/futures-util/0.3.34) | Stream and sink extension methods for the socket |
-| [rand 0.10.5](https://docs.rs/crate/rand/0.10.5) | Full jitter samples, sign-in `state` and PKCE verifier |
-| [sha2 0.11.3](https://docs.rs/crate/sha2/0.11.3) | PKCE challenge |
-| [base64 0.23.1](https://docs.rs/crate/base64/0.23.1) | URL-safe encoding of the PKCE values |
-| [secrecy 0.10.3](https://docs.rs/crate/secrecy/0.10.3) | SecretString for selected and rejected secrets |
-| [html5ever 0.40.1](https://docs.rs/crate/html5ever/0.40.1) | Inert HTML tokenization and character reference decoding |
-| [url 2.5.9](https://docs.rs/crate/url/2.5.9) | Link validation. Tauri uses the same version. |
-| [windows 0.62.2](https://docs.rs/crate/windows/0.62.2) | Windows process, focus, stacking, pointer, file and credential encryption APIs. Tauri, Tao and Wry use the same release series. |
-| [gtk 0.19.0](https://docs.rs/crate/gtk/0.19.0) | GTK 3, GDK input shaping and window class on the UI thread, D-Bus calls to KWin |
-| [gdkx11 0.19.0](https://docs.rs/crate/gdkx11/0.19.0) | Resolve the GTK top-level XID |
-| [x11-dl 2.21.0](https://docs.rs/crate/x11-dl/2.21.0) | X11 activation requests |
-| [x11rb 0.13.2](https://docs.rs/crate/x11rb/0.13.2) | Global key grabs on Linux |
-| [webkit2gtk 3.1.0](https://docs.rs/crate/webkit2gtk/3.1.0) | Transparent webview events, renderer recovery and the Linux editing menu |
-| [webview2-com 0.39.1](https://docs.rs/crate/webview2-com/0.39.1) | Renderer recovery and the Windows editing menu |
+- All platforms: tauri 2.13.1 (`tray-icon`, `isolation`), tauri-plugin-single-instance 2.5.5 (registered first, for launch recovery), tauri-plugin-notification 2.8.1, tauri-plugin-dialog 2.9.0, log 0.4.35 (`kv`, `release_max_level_debug`), serde 1.0.230 (`derive`), serde_json 1.0.157, tokio 1.55.0 (`macros`, `time`, `sync`, `net`, `io-util`), tokio-tungstenite 0.30.0 (`rustls-tls-native-roots`), rustls 0.23.49 (no defaults; `ring`, `std`, `tls12`), futures-util 0.3.34 (`sink`), rand 0.10.5, sha2 0.11.3, base64 0.23.1, secrecy 0.10.3, html5ever 0.40.1, url 2.5.9.
+- Build: tauri-build 2.8.1 (`isolation`), serde_json 1.0.157. Development: `mock-relay` (`tests/relay`).
+- Windows: windows 0.62.2 (`Win32_Foundation`, `Win32_Graphics_Dwm`, `Win32_Graphics_Gdi`, `Win32_Security_Cryptography`, `Win32_System_Com`, `Win32_System_Diagnostics_ToolHelp`, `Win32_System_Registry`, `Win32_System_Threading`, `Win32_UI_Accessibility`, `Win32_UI_Input_KeyboardAndMouse`, `Win32_UI_Shell`, `Win32_UI_WindowsAndMessaging`), webview2-com 0.39.1, global-hotkey 0.8.0, auto-launch 0.6.1, tauri-plugin-opener 2.7.3.
+- Linux: gtk 0.19.0, gdkx11 0.19.0, x11-dl 2.21.0, x11rb 0.13.2 (`xkb`), webkit2gtk 3.1.0, tokio `signal`.
 
-Use standard file, process, collection and time primitives where sufficient. Use Tauri's path resolver, runtime and tray. Omit a second runtime, HTTP client, store, keyring, updater, process inventory library, generic shell plugin and JS filesystem access. Use direct platform bindings only for operations missing from Tauri.
+Choices:
+
+- `auto-launch` registers for the current user only. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. Linux writes its own autostart entry.
+- `global-hotkey` is not used on Linux, because it ignores the next press after a lost key release. Linux grabs keys with `x11rb`.
+- `tauri-plugin-opener` is called as a library with no plugin registered. Linux starts `xdg-open`, then `gio open`, without the library paths of the AppImage.
+- The package has no second runtime, HTTP client, store, keyring, updater, process inventory library, generic shell plugin or JavaScript file access.
 
 ## Failure, exit and restart
 
-Follow [connection and retry rules](../api/backend-api-spec.md#connection-lifecycle), including whole-second `Retry-After`. Never derive Debug or Serialize on account storage. Offer Retry for storage failures.
+Connection and retry follow the [connection lifecycle](../api/backend-api-spec.md#connection-lifecycle), including whole-second `Retry-After`. Account storage never derives `Debug` or `Serialize` for the secret. Storage failures offer Retry. The log takes only records whose target starts with the crate name. The [log rules](../overlay/game-lifecycle.md#desktop-integration-and-failure-handling) own its content.
 
-Accept only log targets starting with the application crate name. Use one `diagnostics` implementation of `log::Log` and one file under [LIFE-046–051](../overlay/game-lifecycle.md). Test renewal at maximum verbosity. Neither token may appear.
-
-1. Select channel, profile and Linux backend. Before `Builder::build`, portable builds set `context.config_mut().identifier` to the channel identifier plus a hash of the canonical folder. Use only `TCOData/<channel>/` and set the webview data directory explicitly. Verify coexistence in Phase 2.
-2. Restore pending panel modes from `panel-recovery.json`, reconcile owned rules, load settings and account state, create the hidden surface and install tray and input policy. Queue early launch recovery until layout. Start detection.
-3. Close hides. Quit once under [shutdown rules](../overlay/game-lifecycle.md#desktop-integration-and-failure-handling). Cancel probes and helpers, settle credential commits before clearing secrets, abort transport if needed and retain failed recovery data. Flush diagnostics before final tray disposal.
-4. Restart only by fresh launch. Revalidate disk and recover desktop state before mutations. Page reload preserves the socket.
+1. A failed startup exits with code 1, a message on stderr and, on Windows, a dialog (not in a portable build with `TCO_PORTABLE_NO_DIALOG=1`). Messages: `An X11 or XWayland display is required.`, `WebKitGTK 4.1 is not installed.`, and on Windows `Microsoft Edge WebView2 is not installed.` with the download address.
+2. A portable build keeps all data in `TCOData/<channel>/` beside the executable, webview data in `Session` there. The folder must be writable and no link may lead out of it. Before `Builder::build`, the identifier becomes the channel identifier, a dot and the first 8 bytes of the SHA-256 of the canonical folder in hex. An installed build uses the Tauri app config and log folders.
+3. Setup loads settings, installs the log, creates the hidden window and clears desktop state that a crash left (`panel-recovery.json`, owned window rules). Then it starts the account, login registration and samplers. Early launch recovery waits for the first layout.
+4. Close hides. Quit runs the [shutdown rules](../overlay/game-lifecycle.md#desktop-integration-and-failure-handling) once. The account closes after the connection, because the relay can renew the token until then. The process exits when settings are saved and shortcuts, account and desktop are done, or after 12 s. The log is flushed before the tray is disposed. When Windows ends the session, the exit event saves unsaved settings.
+5. Restart is a fresh launch. The disk is revalidated and desktop state recovered before any change. A page reload keeps the socket.
 
 ## Test seams
 
-Drive pure reducers with monotonic time, wall-clock skew, jitter and scripted samples. Check effect order and stale completions. Exercise concurrent replacements in disposable roots. Pass parsed snapshots to the bridge cursor.
+Reducers take time and input as values: `handle(now, event)` with `Now { mono, unix_ms }` (`mono` never goes back, `unix_ms` can), jitter inside the event and scripted `GameSample` values. The bridge cursor takes parsed `Export` documents with monotonic start and current time, not files.
 
-- `src/ipc/backend.ts` is the only frontend module that calls Tauri. `npm run dev` serves `/dev/` with an in-browser replacement of the Rust process. It is not part of a build.
-- Dev-only `loopback-relay` embeds `wss://localhost:18443`, loopback sign-in and test CA. Use `compile_error!` with Prod. Reject releases containing the CA. No runtime override.
-- Test framing, Pong, playback, ambiguous writes, sign-in and renewal with synthetic accounts.
-
-Verify denied labels, redaction, large snapshots and reload during playback in both packaged webviews. Test CHAT-038 in Phase 1. Only if browser copying fails, add `{kind: "copy", key: Id, part: "body" | "sender"}` to Navigation and write retained plain text in Rust. Native trials establish focus, transparency and compositor support.
+- `npm run dev` serves `/dev/`: the shell with an in-browser replacement of the Rust process behind the `Backend` interface. It is not part of a build.
+- The Dev-only `loopback-relay` feature compiles in `wss://localhost:18443`, the sign-in page `https://localhost:18443/signin` and the test CA of `tests/relay/tls`. With `prod` it fails with `compile_error!`. There is no runtime override. A release must not contain the CA ([build rules](../build/build-and-packaging.md)). The transport tests run only with this feature, against the [mock relay](../api/mock-relay.md).

@@ -1,6 +1,6 @@
 # Performance sessions
 
-Follow the [comparison protocol](../../docs/performance/performance-comparison.md). Use Python 3.10+ x64 and Node 24+. Run commands here. Replace R with a new result directory for each system and display session. Create D under R as BLOCK/ARM for each launch. Use UTF-8 files. Windows PowerShell 5.1 redirection writes UTF-16.
+Follow the [comparison protocol](../../docs/plan/performance-comparison.md). Use Python 3.10+ x64 and Node 24+. Run commands here. Replace R with a new result directory for each system and display session. Create D under R as BLOCK/ARM for each launch. Use UTF-8 files. Windows PowerShell 5.1 redirection writes UTF-16.
 
 ## Prepare once
 

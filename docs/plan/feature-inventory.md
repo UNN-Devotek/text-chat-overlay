@@ -507,7 +507,7 @@ The tab also offers the [installation of the bridge mod](../bridge/server-bridge
 
 Owner: [server-bridge.md](../bridge/server-bridge.md).
 
-Paths in this table refer to the [reference repository](../bridge/server-bridge.md#references) unless prefixed with `docs/api/`.
+Paths in this table refer to the [reference repository](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6) unless prefixed with `docs/api/`.
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |

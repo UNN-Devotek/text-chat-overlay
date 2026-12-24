@@ -15,6 +15,7 @@ The mod `TextChatServerBridge` is written in Haxe in `bridge-mod/`. It started a
 - It needs [HUDModLoader](https://www.nexusmods.com/fallout76/mods/3144) 72 or later and exactly one script extender, ZFE with `zfe-storage-v1` or xScal 0.2.17 or later.
 - It must read only data that the game gives its HUD and the [world ID](#world-id) of xScal. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
 - It works beside FCMServerBridge and with or without the in-game Text Chat mod.
+- Keep the order and split of its reading methods. The script runtime of the game rejects some equivalent code.
 - Only one copy works at a time. A second copy checks every two seconds whether it can take over, because the game can replace the HUD.
 
 ### Installation

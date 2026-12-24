@@ -1,181 +1,252 @@
 # Overlay window and rendering
 
-Rust owns one Tauri 2 chat window over composited borderless windowed Fallout 76 on Windows and Linux x64. Support requires the feasibility tests below. See [lifecycle](game-lifecycle.md), [settings](../settings/settings-reference.md) and [chat](../chat/chat-functionality.md).
+Rust owns one Tauri 2 window, labelled `overlay`, over Fallout 76 in windowed or borderless windowed mode on Windows and Linux x64. Exclusive fullscreen and exclusive input grabs are not supported. On Linux the window runs on X11 or XWayland. [Lifecycle](game-lifecycle.md) decides when the window shows. See also [settings](../settings/settings-reference.md) and [chat](../chat/chat-functionality.md).
 
-## Surface contract
+Windows 10, the Game Pass edition, Linux GPUs other than NVIDIA, plain X11, KWin before 6.5, Hyprland, GNOME and Steam Deck are untested and have automated tests only. See the [test systems](../plan/implementation-plan.md#test-systems).
+
+## Surface
 
 Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry 0.58.2.
 
-- After platform initialization create the window hidden. Map after layout acknowledgement and input setup.
-- Keep html, body, root and webview transparent from first paint. Only panels paint backgrounds at WIN-035 alpha.
-- Reset temporary constraints on reload. Suppress the menu bar and deny new windows. Disable the browser keys of WebView2, such as print, find and reload.
+- The window starts hidden, unfocused and below topmost. It is transparent, resizable, minimizable and maximizable, with no decorations, shadow or menu bar. Developer tools and the browser accelerator keys (print, find, reload) are off.
+- It keeps its taskbar entry, icon and Alt+Tab access. The overlay never sets `WS_EX_TOOLWINDOW`.
+- The window shows only after the page reports its first layout and the account state is read.
+- html, body, `#root` and the webview are transparent from first paint. The chat root paints the window opacity. The native window opacity is never used.
+- The window denies new windows and downloads. It navigates only to its own pages.
 
-| Platform | Required setup | Evidence and failure handling |
+| Platform | Setup | Reason |
 | --- | --- | --- |
-| Windows | Log the WebView2 runtime version at startup. Use transparent black for DefaultBackgroundColor (alpha 0 or 255 only). Compose partial alpha in CSS. Set `no_redirection_bitmap(true)` so that no opaque window surface can flash through. Set DWMWA_BORDER_COLOR to DWMWA_COLOR_NONE to remove the Windows 11 border. | Issue 5752 reports opaque output on runtime 154 in dark mode. Issues 15947 and 16341 report black regions after style changes or prolonged use. |
-| Linux | Verify RGBA visual and app-paintable GTK 3 parent before realization, composition and transparent WebKitGTK 4.1 background. | An opaque page masks the background. Without composition use a normal opaque window. |
-| NVIDIA or blank Linux surface | With the NVIDIA driver (`/proc/driver/nvidia/version` exists) default to WEBKIT_FORCE_DMABUF_RENDERER=1 and WEBKIT_DMABUF_RENDERER_FORCE_SHM=1. WebKitGTK 2.50.4 of the AppImage turns its renderer off on NVIDIA, and new text then appears over old text. WebKitGTK cannot create GBM buffers there. Compare this with separate runs of WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1 and no switch. Also test both disable switches together. | Issue 14924 reports lost transparency or ghosting with DMA-BUF disabled. Limit switches to the overlay before GTK startup. Preserve user overrides. |
+| Windows | The WebView2 runtime version is logged at startup. `no_redirection_bitmap(true)` is set. `DWMWA_BORDER_COLOR` is `DWMWA_COLOR_NONE`, which removes the Windows 11 border. Windows 10 rejects that attribute and the overlay ignores it. | WebView2 accepts only alpha 0 or 255 for `DefaultBackgroundColor`. The page is transparent black and CSS composes partial alpha. Without `no_redirection_bitmap` an opaque surface can show. Runtime 154 renders opaque in dark mode (WebView2Feedback 5752). Tauri reports black regions after style changes or long use (15947, 16341). |
+| Linux | The WebKitGTK 4.1 background has alpha 0 on a composited screen, else alpha 1. | Without composition the surface cannot be transparent. |
+| Linux, NVIDIA driver | If `/proc/driver/nvidia/version` exists and none of `WEBKIT_FORCE_DMABUF_RENDERER`, `WEBKIT_DMABUF_RENDERER_FORCE_SHM`, `WEBKIT_DISABLE_DMABUF_RENDERER` and `WEBKIT_DISABLE_COMPOSITING_MODE` is set, the overlay sets the first two to `1` before GTK starts. | WebKitGTK 2.50.4 of the AppImage turns its renderer off on NVIDIA, and new text then paints over old text. It cannot create GBM buffers there, so the renderer uses shared memory. With DMA-BUF disabled, transparency is lost or ghosting appears (Tauri 14924). |
 
-Reload when the render process ends. Wait until 5 s after the previous reload. On XWayland, enable discrete scroll events and disable smooth ones on the webview’s GDK window. The first smooth step can read zero.
+When the render process ends, the window expands, ends gestures and size requests, restores the normal size limits and discards the input regions. It reloads the page, but not within 5 s of the previous reload. On Windows the exit of the WebView2 browser process quits the overlay. The exit of the GPU process only raises the window.
 
-Full fade must include portals and pseudo-elements through body opacity. Transparent pixels do not determine input routing.
+Under XWayland the webview's GDK window uses discrete scroll events, because the first smooth step can read zero.
+
+The full hide fades through the body opacity, so portals and pseudo-elements fade with the page.
+
+### Appearance
+
+| Value | Rule |
+| --- | --- |
+| Window opacity | `--tco-chrome-alpha`, 0 to 1, step 0.01, default 0.9. It applies to the chat root background only. Popups and toasts use at least 0.96 and settings panels 0.985, so they stay readable. |
+| Text opacity | `--tco-text-alpha`, 0.3 to 1, step 0.01, default 1. It is independent of the window opacity. |
+| Chat scale | CSS `zoom` on the chat root: `fontSize / 14`, clamped to 0.5 to 2.5, unset within 0.005 of 1. Settings and onboarding keep the native scale. |
+| Scanlines | A static layer behind the content at z-index 0, below the root at z-index 1: one black pixel at 30% alpha per three CSS pixels, scaled by the intensity setting (0 to 1, step 0.01, default 0.08). The Vault-Tec green and amber themes add a fixed layer over the chat: one black pixel at 6% alpha per two CSS pixels. Intensity 0 removes both. Both layers and the body pseudo-elements are hidden in both collapse modes. |
+| Motion | No decorative animation repeats. The unread dot is static. Transitions end at once under the reduced-motion preference. |
 
 ## Input routing
 
-Rust must own one policy per window. Apply the first matching state. Cache successful applications only. A webview must never supply an OS handle or a desktop-wide capture rectangle.
+Rust owns one policy per window. The first matching state applies. Only successful applications are cached. The webview never supplies an OS handle or a desktop-wide capture rectangle.
 
 | Priority | Condition | Input surface |
 | --- | --- | --- |
-| 1 | Hidden, minimized or destroyed | Stop sampling and discard regions. |
-| 2 | Settings or onboarding open, or active captured gesture | Whole client until last close, release, cancellation or lost capture. |
-| 3 | Manual ignore | Empty. Insert and Home clear it. |
-| 4 | Automatic hover | Union of visible UI rectangles. Full hide retains only the wake strip. |
-| 5 | Game foreground and overlay blurred outside the guard | Empty. |
-| 6 | Otherwise | Client clipped to visible height, or wake strip for full hide. |
+| 1 | Hidden or minimized | Sampling stops and the regions are discarded. |
+| 2 | Settings or onboarding open, or a captured gesture active | Whole client. |
+| 3 | Manual click-through | Empty. Insert and Home clear it. |
+| 4 | Automatic hover | Union of the visible UI rectangles, or empty without a valid report. A fully hidden window keeps only the wake strip. |
+| 5 | Game has the foreground, overlay not focused, 800 ms focus guard not running | Empty. |
+| 6 | Otherwise | Whole client. A collapsed window gets the client clipped to the strip height, which is 1 logical pixel for the full hide. |
 
-Manual ignore must also block focus. A game may hold the pointer until the overlay gains focus.
+- Each active show starts the focus guard for 800 ms.
+- On Linux without foreground detection, a running game counts as having the foreground.
+- Manual click-through also makes the window not focusable, so a click or Alt+Tab cannot focus it. Manual click-through and automatic hover replace each other. Both are off by default. Toggling manual click-through shows "Click-through on." or "Click-through off." for 1500 ms.
+- Turning manual click-through off while the game has the foreground activates the overlay. Turning it on while the overlay is focused starts the return to the game.
 
-- Turning ignore off with the game in front activates the overlay.
-- Turning it on with the overlay focused starts the return to the game.
+The page reports the chat root and each open popup, menu and picker, clipped to the viewport and, while collapsed, to the strip height.
 
-- Send short lists of clipped CSS rectangles for the entire host (even clear), bar, open portals and active handles.
-- Include generation and viewport size. Send layout changes including scroll, zoom and transitions at most once per frame.
-- Reject stale, nonfinite or invalid lists. On missing layout pass through and request a snapshot.
-- Scale once by client extent divided by viewport extent. Round outward.
+- A report carries the layout generation and viewport size. The page sends a changed report at most once per animation frame, also after scroll, zoom and transitions, or after 100 ms if the page draws no frame.
+- Rust rejects a stale generation or a nonfinite, empty or out-of-viewport rectangle, and asks for a new report. On Linux the page has no size before the first map and reports again after it.
+- Rust scales by client extent divided by viewport extent and rounds outward.
 
-| Adapter | Mechanism | Proposed budget under game load |
-| --- | --- | --- |
-| Windows | In visible hover mode only, convert GetCursorPos with ScreenToClient. Test cached physical rectangles locally. Change ignore styles only on boundary crossings. Wake once on strip entry. | Sample every 8 ms, ≤125/s, no per-sample IPC. Crossing to applied state p99 ≤16 ms. Immediate clicks can miss. Never replay them. |
-| X11 and XWayland | After realization use only GDK input_shape_combine_region on the GTK thread. Supply a Cairo region in window coordinates or null for default. Verify resize and remap. | One update per changed layout, no polling. Layout to effective shape p99 ≤33 ms at 60 Hz. |
+| Adapter | Mechanism |
+| --- | --- |
+| Windows | Whole and empty set `WS_EX_TRANSPARENT` through `set_ignore_cursor_events`. In hover mode a worker reads `GetCursorPos`, converts with `ScreenToClient` and tests the cached physical rectangles every 8 ms. It posts to the window only for the first sample and at a boundary crossing, and only then the ignore style changes. No sample causes IPC. Entering the strip wakes the chat. A click within one interval of a crossing can reach the game and is never replayed. |
+| X11 and XWayland | After realization the overlay calls GDK `input_shape_combine_region` on the GTK thread: null for whole, an empty region for empty, otherwise the rectangles in window coordinates rounded outward by the scale factor. It updates once per changed layout and does not poll. |
 
 ## Visibility, activation and stacking
 
-Apply lifecycle eligibility before automatic presentation. Never poll to trigger activation.
+[Lifecycle](game-lifecycle.md) applies eligibility before every automatic presentation. The window never polls to trigger an activation.
 
-Use [LIFE-014–016](game-lifecycle.md) for foreground sampling, fallback and focus thresholds. Windows tracks foreground HWND and PID. The reference refreshes unchanged ownership every 1 s.
+| Show | Used for | Effect |
+| --- | --- | --- |
+| Passive | Automatic show, an eligible mention on a hidden window, Delete while the game runs, jumps to Clan or Global | Restores a minimized window, shows it without activation and raises it. DOM input keeps its state. |
+| Active | Tray Show, second launch, Delete while no game runs | Passive steps, then activation. |
+| Interactive | Opening Settings or onboarding | Active steps, and clears manual click-through. |
+| Composer | Insert, channel navigation | Interactive steps, then focus on the composer, or on the search field of the whisper inbox. |
 
-- Linux gates visibility only with detection and confirmed shared output. Accept game, overlay or unreadable foreground. When a game starts, the first foreground sample alone decides. Until then the overlay stays visible. Without detection use game presence for mouse policy.
-- Windows keeps the visible overlay above other apps.
+Each show except Passive cancels a pending return to the game, starts the focus guard, expands the window and restores the input surface. No activation happens while manual click-through makes the window not focusable. The Settings key closes Settings that are already shown.
+
+The visible overlay stays above other windows: `HWND_TOPMOST` on Windows, GTK keep-above on Linux. The coordinator samples the foreground every 50 ms for at most 4 s to decide each activation: activated, denied, timed out or superseded. A denied activation shows "Could not take keyboard focus. Click the overlay." On Windows a failed `SetForegroundWindow` also requests user attention. The overlay never attaches thread input, never changes the foreground timeout and never synthesizes keys.
 
 ### Windows
 
-Declare PerMonitorV2 before HWND creation. Preserve WS_EX_APPWINDOW and native resize. Verify restored placement. Never call ClipCursor.
+Tao declares PerMonitorV2 before the window exists. The overlay never calls `ClipCursor`.
 
-- Guard visible style changes against Tao’s activating ShowWindow(SW_SHOW). Temporarily subclass the window to add SWP_NOACTIVATE to WM_WINDOWPOSCHANGING.
-- Within one guard call `set_focusable(false)`, `show`, `unminimize` if minimized, then restore `set_focusable`. In the other order Tao shows a hidden window, hides it and shows it again.
-
-- Raise with SetWindowPos(HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE). Tao skips repeated topmost requests.
-- Only while visible, install an out-of-context SetWinEventHook for EVENT_SYSTEM_FOREGROUND on the main thread.
+- Tao ends each style change of a visible window with an activating `ShowWindow`, and keeps its own visible flag that it applies at the next style change. Every change therefore runs under a guard: a window subclass adds `SWP_NOACTIVATE` to `WM_WINDOWPOSCHANGING`. The guard also corrects Tao's minimized flag, which Tao misses when the shell minimizes or restores the window. A stale flag makes Tao write styles that leave a minimized window unrestorable.
+- Only the Win32 adapter calls the Tauri window methods for visibility, minimize, restore, maximize, topmost, `WS_EX_TRANSPARENT`, `WS_EX_LAYERED` and activation, inside the guard. Nobody shows or hides the window handle directly. Nobody calls the window method `set_focus`, because Tao can send a synthetic Alt key.
+- A passive show calls `set_focusable(false)`, `show`, `unminimize` if minimized, and restores `set_focusable` last. In another order Tao shows a hidden window, hides it and shows it again.
+- Raise: `SetWindowPos(HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)`, because Tao skips a repeated topmost request. It does not run during a native move or resize.
+- While the window is visible and not minimized, an out-of-context `SetWinEventHook` for `EVENT_SYSTEM_FOREGROUND` runs on the main thread. A raise follows 50 ms after each foreground change, restore, completed move or resize, finished page load and exit of the WebView2 GPU process. A burst makes one raise.
+- The foreground owner is the root window of `GetForegroundWindow`, identified by process ID. The overlay's own ID is Overlay. `Fallout76.exe` and `Project76_GamePass.exe` are Game. An unchanged window is identified again every 1 s.
 
 **Chat key**
 
-1. In the global shortcut callback cancel pending return, clear userHidden and manual ignore, start the focus guard, expand, restore input and raise using passive presentation.
-2. Call SetForegroundWindow synchronously before any async work or webview round trip. Check the foreground root HWND. On refusal request attention and allow click or Alt+Tab. Never change the foreground timeout or synthesize keys.
-3. Call `Webview::set_focus` on the child webview, verify keyboard focus and run the composer retries. Check that the game released the cursor.
+1. Cancel a pending return, clear manual click-through, start the focus guard, expand, restore input and raise with a passive show.
+2. In the same step, before any await or webview round trip, call `SetForegroundWindow` and check that the overlay owns the foreground.
+3. Call `Webview::set_focus` on the child webview and start the composer focus attempts.
 
 **Return to game**
 
-1. Require a running game and focused overlay. Otherwise complete any requested hide immediately and stop. Start a 3000 ms deadline, cancel composer retries and request DOM composer blur now and after 100 ms unless superseded.
-2. Revalidate foreground and the main HWND of Fallout76.exe or Project76_GamePass.exe. Restore with SW_RESTORE only if minimized. Call SetForegroundWindow before any native blur or hide.
-3. On explicit hide, hide immediately without waiting for success, including on validation failure. Verify game foreground and cursor lock. Stop on denial, another app, new activation, game exit or deadline. Never retry in a loop.
+1. It needs a running game and a focused overlay. Otherwise a requested hide completes at once. Cancel the composer attempts, blur the composer now and after 100 ms, and start a 3000 ms deadline.
+2. Revalidate the foreground and the main window of the game. Restore the game with `SW_RESTORE` only if it is minimized. Call `SetForegroundWindow` before any blur or hide. Refuse unless the overlay owns the foreground or the game has it already.
+3. An explicit hide hides at once and does not wait, also after a failed validation. The return stops on a denial, another application, a new activation, the exit of the game or the deadline. It never retries in a loop.
+
+Escape without modifiers outside a panel blurs the focused element and requests the return. A send that returns focus requests it too, as the [settings](../settings/settings-reference.md) describe.
 
 ### Linux
 
-- Wayland requires XWayland and DISPLAY. Otherwise report backend unavailable. Set GDK_BACKEND=x11 before GTK or other threads, also over a value of the user. Start other programs with the original value. Preserve desktop and session identity.
-- Map passively with GTK set_focus_on_map(false). To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Before each map or unmap wait up to 200 ms until `WM_STATE` shows that the window manager handled the last one. Otherwise KWin can leave the window visible but unmanaged, without focus or stacking. Never use Tauri window focus or cursor-ignore calls on Linux.
-- For either activation send `_NET_ACTIVE_WINDOW` to root with source 2 and current X server timestamp. Verify target XID via root property within 500 ms.
+- Wayland needs XWayland and `DISPLAY`. Without `DISPLAY` the backend is unavailable. Before GTK or any other thread starts, the process sets `GDK_BACKEND=x11`, also over a user value. Programs that the overlay starts get the original values and the desktop and session variables.
+- The window sticks to all workspaces. `set_focus_on_map(false)` makes every map passive. Tauri's window focus and cursor-ignore calls are never used on Linux.
+- To show a minimized window passively, hide it first and map it again, because window managers may focus a restored window. Before each map or unmap wait up to 200 ms until `WM_STATE` shows that the window manager handled the previous one. Otherwise KWin can leave the window visible but unmanaged, without focus or stacking. A hide remembers the position and sets it again, because window managers place a window anew on each map.
+- Each activation sends `_NET_ACTIVE_WINDOW` to the root window with source 2 and the current X server time. The target must show in the root property within 500 ms.
+- Keep-above and a raise apply on each map and restore. A heartbeat raises the visible window every 3 s unless it is minimized or a pointer button is pressed. It stops when the window is hidden. It does not run on KWin Wayland, where the [script](#kwin-fullscreen-script) or the [rule](#kwin-window-rule) keeps the order.
+- The overlay's own window is read from the X11 root property. For other windows a helper reads the class of the active window: `kdotool` then `xdotool` on KWin Wayland, `xdotool` then `kdotool` on X11, `hyprctl activewindow -j` on Hyprland. The sampler runs on a worker every 300 ms with a 500 ms limit per call. Three crashes in a row drop a helper. Without a helper the overlay logs that the active window is unknown and runs without foreground detection. GNOME and Gamescope have no helper.
 
 **Chat key**
 
-1. Cancel pending return, clear userHidden and manual ignore, start the guard, expand, restore input, map and raise.
-2. Request overlay activation. On failed readback report refusal and allow a click.
-3. Focus the webview and run composer retries. Verify cursor release and reachability.
+1. Cancel a pending return, clear manual click-through, start the guard, expand, restore input, map and raise.
+2. Request the activation of the overlay. The player can click if it is denied.
+3. Focus the webview and start the composer focus attempts.
 
 **Return to game**
 
-1. Require a running game and active overlay. Otherwise complete any requested hide immediately and stop. Cancel composer retries and blur the DOM composer now and after 100 ms unless superseded.
-2. Revalidate the game XID and active overlay. Send and flush the game activation request before unmapping.
-3. On explicit hide unmap immediately even on failure. Check readback and game cursor lock. Stop on another app, new activation, exit or the 500 ms deadline.
+1. It needs a running game and the active overlay. Otherwise a requested hide completes at once. Cancel the composer attempts and blur the composer now and after 100 ms.
+2. Revalidate the game window and the active overlay. Send and flush the game activation request before the unmap.
+3. An explicit hide unmaps at once, also on failure. The return stops on another application, a new activation, the exit of the game or a 500 ms deadline.
 
 ### Linux desktops
 
-- Use one class constant for detection, manual and managed rules and Hyprland. Proposed WM_CLASS instance and class are text-chat-overlay. Never match the old overlay.
-- After hidden GTK realization, set WM_CLASS via `gdk::property_change` before first map. Repeat on native recreation.
-- Check xprop and compositor class per package. If overwritten, set GDK program class and GLib program name before window creation and retest.
+`XDG_CURRENT_DESKTOP` (else `XDG_SESSION_DESKTOP`), split at colons, and the session variables select the desktop. Wayland means `XDG_SESSION_TYPE=wayland` or a set `WAYLAND_DISPLAY`.
 
-- Probe Fallout76, Project76_GamePass or steam_app_1151340 geometry within 2 s. The KWin script compares outputs itself without probing.
-- Compare game-origin output to greatest overlay intersection in common coordinates. Resolve compositor output identities before comparing scaled XWayland and native geometry.
-- Withdraw special stacking on pending, unknown, ambiguous or failed probes. Ignore obsolete results.
-- Subscribe to monitor and overlay move completion events. Compare the game window position with each [presence sample](game-lifecycle.md#sampling-budget). Reconcile on launch, game exit and shutdown.
+| Desktop | Detected when | Behavior |
+| --- | --- | --- |
+| Gamescope | `gamescope` in the desktop name, or `GAMESCOPE_WAYLAND_DISPLAY` set | Not supported, including Steam Deck game mode and nested Gamescope sessions. Steam Deck Desktop Mode is supported and untested. The player gets the one-time warning "The game holds the mouse. Use borderless windowed mode." See [lifecycle](game-lifecycle.md). |
+| Hyprland | `HYPRLAND_INSTANCE_SIGNATURE` set | The [pin](#hyprland-pin). |
+| X11 | Not Wayland | Ordinary keep-above and the 3 s heartbeat. No compositor changes. Input shapes need composition. |
+| KWin Wayland | KDE or Plasma, Wayland | The [fullscreen script](#kwin-fullscreen-script). If KWin has no window constraints, the [window rule](#kwin-window-rule). |
+| Other Wayland, such as GNOME | Everything else | XWayland with ordinary stacking. No managed elevation. The player plays windowed or on a second display. |
 
-| Desktop | Required behavior |
-| --- | --- |
-| KWin Wayland | Run the [fullscreen script](#kwin-fullscreen-script). If KWin has no window constraints, use the [window rule](#kwin-window-rule). |
-| Hyprland | Read hyprctl clients -j. Require matching class and PID, unique hexadecimal address, floating client and known pin state. On mismatch use `hyprctl dispatch pin address:ADDRESS`. If the pin does not change, use `hl.dsp.window.pin({ action = "enable", window = "address:ADDRESS" })`, or `"disable"` to unpin, for a Lua configuration. Limit calls to 2 s. Verify client and state or stop and show the manual window rule. |
-| X11 | Use ordinary keep-above, workspace request and heartbeat. Validate compositor and input-shape availability. No KWin Wayland edits. |
-| GNOME Wayland and others | No managed elevation. The reference suggests PROTON_NO_WM_DECORATION=1 %command% outside KDE. Effect is **Unverified**. Do not change launch options automatically. |
-| Gamescope | Steam Deck game mode and any nested Gamescope session are unsupported. Steam Deck Desktop Mode is supported but untested. |
+- The constant `text-chat-overlay` is the WM_CLASS instance and class. Game detection, the KWin script and rule and Hyprland use it. It never matches the old overlay. The overlay sets it with `gdk::property_change` on each realization of the GTK window, before the first map.
+- Game classes are `Fallout76`, `Project76_GamePass` (each with an optional `.exe`) and `steam_app_1151340`. Classes compare without regard to case.
+- The game window is the largest managed X11 window of those classes. The game output is the monitor that holds its origin. The overlay output is the monitor with the greatest overlap. The outputs are shared if both are the same monitor. A pending, unknown, ambiguous or failed probe withdraws special stacking, and obsolete results are ignored. The KWin script compares outputs itself without a probe.
+- The shared output is recomputed when the game starts or exits, when a monitor changes, when the overlay finishes a move, and when the game window position differs at a [presence sample](game-lifecycle.md#sampling-budget). It is computed once for KWin and Hyprland, and an unknown output clears the wanted stacking.
+- A worker applies the latest stacking target one step at a time and retries a failure after 2.5, 5, 10, 30 and 60 s. A new target or game launch restarts the retries. After the last failure the overlay keeps ordinary stacking and shows once per run the notice "Chat behind the game": "The game can cover the chat. Add a window rule to your desktop that keeps the chat above other windows. The Linux ZIP file contains one for KDE."
 
 #### KWin fullscreen script
 
-KWin 6.5+ supports `workspace.constrain(below, above)`. Preserve taskbar entry and controls.
+KWin 6.5 and later have `workspace.constrain(below, above)`. The script keeps the taskbar entry and controls of the game.
 
-1. After each map of the overlay write the bundled script to a private file, preceded by the process ID, the window class and a unique script name. Call `org.kde.kwin.Scripting.loadScript` at `/Scripting`, call `run` on `/Scripting/Script<id>`, then delete the file.
-2. Match by process ID and class. Keep fullscreen windows on its output below it only while the overlay is keep-above and neither window is hidden or minimized. Remove the constraint when any condition ends.
-3. Unload the script on unmap and on Quit. Finish unloading before the next load. Self-unload when the overlay window closes, when it finds no overlay within 3000 ms and when `workspace.constrain` is missing.
-4. After `run`, call `isScriptLoaded`. On the first load poll it for 500 ms, because KWin removes the script asynchronously. If the script is gone while the overlay is still in the same map, use the window rule until the next launch. After an unmap wait for the next map instead.
-5. Send all calls to the bus owner found at the start, so that a restarted KWin never receives an old ID. Limit each load or unload to 3000 ms in total and never start KWin through D-Bus. Refuse a script ID whose object existed before the load, because KWin can reuse IDs.
+1. After each map of the overlay, write the bundled script to a private file (mode 0600) in the runtime directory. The file begins with the process ID, the window class and a unique script name. Call `org.kde.kwin.Scripting.loadScript` at `/Scripting`, call `run` on `/Scripting/Script<id>` and delete the file.
+2. The script matches the overlay by process ID and class. It keeps each fullscreen window on the overlay's output below the overlay, only while the overlay is keep-above and neither window is hidden or minimized. It removes the constraint when any condition ends.
+3. The overlay unloads the script on unmap and on Quit, and finishes an unload before the next load. The script unloads itself when the overlay window closes, when it finds no overlay within 3000 ms and when `workspace.constrain` is missing.
+4. After `run`, call `isScriptLoaded`. On the first load poll for 500 ms, because KWin removes a self-unloaded script only after its next event loop turn. If the script is gone while the overlay is still in the same map, use the window rule until the next launch. After an unmap wait for the next map instead.
+5. Send all calls to the bus owner found at the start, so a restarted KWin never receives an old ID. A load or unload takes at most 3000 ms. Never start KWin through D-Bus. Refuse a script ID whose object existed before the load, because KWin can reuse IDs.
 
 #### KWin window rule
 
-Desired rule equals game running AND confirmed same output, independent of overlay visibility. Use kreadconfig6 and kwriteconfig6 with kwinrulesrc. Preserve unrelated groups, ordering and General/rules entries. Add one owned text-chat-overlay-keepabove group, update count, then call org.kde.KWin /KWin reconfigure over D-Bus. Remove only that group and list entry when undesired. Reconcile stale state at startup and remove on quit.
+The rule is wanted while the game runs and shares the overlay's output, whether or not the overlay is visible. The overlay edits `kwinrulesrc` with `kreadconfig6` and `kwriteconfig6`, keeps unrelated groups, their order and the `General` entries, adds the group `text-chat-overlay-keepabove`, updates the count and calls `org.kde.KWin /KWin reconfigure`. When unwanted it removes only that group and its list entry.
 
-Set wmclass=text-chat-overlay, wmclassmatch=2, wmclasscomplete=false, above=true, aboverule=3, layer=overlay and layerrule=2. Test unintended matches, live reconfiguration and layer priority. Leave game rules untouched.
+The group holds `Description`, `wmclass=text-chat-overlay`, `wmclassmatch=2`, `wmclasscomplete=false`, `above=true`, `aboverule=3`, `layer=overlay` and `layerrule=2`. Game rules stay untouched.
 
-Bound apply and removal to 8 s each and quit cleanup to 5 s. The cleanup shares one deadline and removes the rule before it unloads the script, because the script also ends with the window. Serialize mutations, coalesce to latest desired state and verify readback. Retry after 2.5, 5, 10, 30 and 60 s. Cancel on target change. After the last failure retain ordinary stacking and offer manual import. Retry on the next game launch or output change.
+- Applying and removing take at most 8 s each. Changes are serialized, only the latest wanted state applies, and the file is read back. Startup removes a stale group.
+- Quit cleanup has one 5 s deadline. It removes the rule before it unloads the script, because the script also ends with the window.
+- The Linux ZIP contains the same rule as `text-chat-overlay-keepabove.kwinrule` for KWin before 6.5. The player imports it in System Settings, Window Management, Window Rules. It applies, whether or not the game runs, until the player deletes it there.
+
+#### Hyprland pin
+
+`hyprctl clients -j` must list exactly one client with the overlay's process ID, the class `text-chat-overlay` and a hexadecimal address (`0x` and digits). The pin is wanted while the game runs on the overlay's output and the overlay is mapped. It needs a floating XWayland client and a reported pin state. Then:
+
+1. Run `hyprctl dispatch pin address:ADDRESS`, which toggles the pin.
+2. If the state did not change as wanted, run `hl.dsp.window.pin({ action = "enable", window = "address:ADDRESS" })` (`"disable"` to unpin), for a Lua configuration.
+
+Each call takes at most 2 s, and the client is read again after each. If the state still differs, the pin fails. The pin ends with the window. Quit and an unwanted state unpin.
 
 #### Plasma panels
 
-For optional panel hiding, use org.kde.plasmashell at /PlasmaShell with org.kde.PlasmaShell.evaluateScript and a 6 s timeout. In `panel-recovery.json` persist original none, autohide, dodgewindows or windowsgobelow values by panel ID before mutation. Never overwrite a pending restore snapshot with temporary values. Skip locked panels. Treat rule cleanup and panel restoration independently.
+The setting `kdePanelHideInGame` is off by default. While it is on, the game runs, and the overlay is visible and not minimized, every unlocked Plasma panel is set to auto-hide. This applies only in a Plasma session that is not nested.
+
+- The overlay calls `org.kde.PlasmaShell.evaluateScript` at `/PlasmaShell` of `org.kde.plasmashell` with a 6 s limit.
+- `panel-recovery.json` in the profile holds the original modes (`none`, `autohide`, `dodgewindows`, `windowsgobelow`) by panel ID. It exists exactly while originals wait for restoration, is at most 64 KiB and is written before any change. Temporary values never replace an existing record. Panels that already auto-hide are not recorded.
+- The overlay restores the panels when the condition ends, the setting turns off, on exit, on Quit and at startup. It deletes the record after each panel reports its original mode. A failed restore keeps the record and retries with the stacking delays. Quit waits at most 6 s.
 
 ### Proton cursor lock
 
-On Wayland game exit inspect `steamapps/compatdata/1151340/pfx/user.reg` in each library found by the [shared Steam discovery](../auth/auth-and-token-storage.md#locate-the-file), including Flatpak Steam. Read only GrabFullscreen and GrabPointer in Software\Wine\X11 Driver. Accept Y or y. Leave the prompt pending without a prefix. Once inspected, mark prompted even if both values are enabled. Only the user selecting the notification or Linux tray repair may start changes.
+On a Wayland session the overlay inspects the Proton prefix when the game exits. It reads `steamapps/compatdata/1151340/pfx/user.reg` in each Steam library that the [shared Steam discovery](../auth/auth-and-token-storage.md#locate-the-file) finds, including Flatpak Steam. It reads only `GrabFullscreen` and `GrabPointer` in `Software\Wine\X11 Driver`, accepts `Y` or `y`, and reads at most 64 MiB.
 
-Prefer protontricks on PATH, then flatpak run com.github.Matoking.protontricks. Recheck game absence, run the following fixed argument sequences in order and stop on failure. Each has a 120 s timeout. No renderer strings may enter these commands.
+- Without a readable prefix the prompt stays pending. After a read, `cursorLockPrompted` is set, also if both values are enabled, and the prompt does not return. A missing or disabled value shows the notice "Select Fix FO76 cursor lock (Wayland) in the tray menu to fix mouse capture." Only selecting the notification or the Linux tray entry starts the repair.
+- The repair prefers `protontricks` on `PATH`, then `flatpak run com.github.Matoking.protontricks`. It runs on a worker. Before each step it checks that the game is not running. It runs the two fixed argument sequences in order, stops at a failure, and allows 120 s per step. No text from the renderer enters these commands. The overlay never changes game files.
 
 ```text
 1151340 grabfullscreen=y
 -c 'wine reg add "HKCU\Software\Wine\X11 Driver" /v GrabPointer /t REG_SZ /d Y /f && wineserver -w' 1151340
 ```
 
-Report fo76-running, no-protontricks, no-prefix, error or applied. If the second operation fails, report possible partial application. Verify persistence after Wine flush and test after relaunch. Effectiveness for a given Proton version is **Unverified**.
-
-## Geometry and transition contract
-
-Persist desktop logical bounds. Use physical monitor rectangles for selection and monitor-relative offsets for conversion. Never scale a global desktop origin by a single factor. Keep fractional accumulated deltas until rounding the final rectangle.
-
-On Moved, Resized, ScaleFactorChanged or WM_DPICHANGED, reconcile the destination work area and converted size once. For 500 ms after an owned write or after the window appears, ignore ordinary bounds that differ from the requested ones, then read the bounds once. Do not read the bounds of a hidden window. Apply size before final origin, or use one native placement transaction. On hot unplug, choose the nearest surviving work area. If it cannot hold the ordinary bounds, keep the saved ones until the player moves or resizes the window, and restore them when their display returns. During a native drag, apply a display change at its end. Invalidate old input regions.
-
-Drag only from the shell bar, designated chat drag areas and settings or onboarding headers. Exclude controls, editable content, no-drag regions, resize handles and backdrop surfaces. Expand a collapsed strip before anchoring. During resize hold the opposite edges fixed until clamping. End on release, cancel, lost capture or blur.
-
-Reassert topmost, update output and debounce persistence. Keep separate last-good sizes for modal growth and ordinary saves. Explicit size changes reset both baselines. Save expanded size on quit even during an animation.
-
-| Phase | Requirement |
+| Result | Notice |
 | --- | --- |
-| Idle | Reset on mouse movement, press, keydown, wheel, visible show, channel navigation, active message and mention. Coalesce observed message-list additions for 1500 ms. Exclude typing, menus, settings, onboarding, blocking setup and movement. |
-| Measure | Convert subtab bottom minus host top to visual units, including visible child overhang up to 8 px. Detect CSS zoom scaling with a probe. Accept 24–160, else use 62. Target is round(bar height + ceil(measurement)) + 1. Retain matching chrome behind both tab rows. |
-| Hide | Clip below the tabs and fade following siblings, or fade the entire body. CSS duration 240 ms ease. On the next animation frame await matching body getAnimations().finished promises with allSettled. No transition means immediate completion. A superseded generation must never shrink. |
-| Native shrink | Snapshot expanded height once, using the pending expansion target if interrupted. Lower minimum to 320 × target, freeze maximum width, then animate height over 240 ms at 12 ms intervals using 1 − (1 − t)³ and current origin. Snap differences under 2 directly. Cap final height at target. |
-| Expand | Release maximum, use minimum height min(current, 280), then restore remembered height ≥280 or 500. Restore normal minimum after completion. Ordinary reveal follows at 260 ms. Force-expand immediately clears all hidden classes and pending callbacks. |
-| Recovery | Debounce unexpected collapsed resize 60 ms, skip within 550 ms of transition. Reset host and document scroll offsets, remeasure and repair constraints without replacing the expanded snapshot. |
-| Focus | Try immediately, next animation frame and at 50, 150, 300 and 600 ms. Stop on success, modal, supersession or blur. Reissue after explicit expansion. Restore previously focused input after reload at 800 ms only if ownership remains. Scroll on next frame and again after 120 and 350 ms. |
+| Applied | The cursor lock fix is applied. Start Fallout 76 again. |
+| Game running | Close Fallout 76 first, then try again. |
+| No protontricks | Install protontricks first, then try again. |
+| No prefix | Start Fallout 76 once through Steam, then try again. |
+| Partial (the second step failed, so the first value may be written) | Only a part of the fix is applied. Try again. |
+| Failed | The fix failed. Your game files are unchanged. |
+
+## Geometry and collapse
+
+Settings keep desktop logical bounds. The overlay selects monitors by physical rectangles and converts with monitor-relative offsets. It never scales a global desktop origin by one factor, and it rounds only the final rectangle.
+
+- The default size is 520 × 500. The minimum is 320 × 280, capped to the work area. Expansion releases the maximum size.
+- The first placement uses the monitor nearest to the saved origin, else the primary monitor. A missing coordinate defaults to the work-area origin plus 60 per axis. Negative origins stay. The whole rectangle is clamped into the work area.
+- On a display change (topology, work area or scale) the overlay reconciles the work area and size once and invalidates the old input regions. During a native move the change applies at its end. On a hot unplug the window moves to the nearest surviving work area. If that area cannot hold the ordinary bounds, the saved bounds stay until the player moves or resizes the window, and they return with their display.
+- For 500 ms after an owned placement or after the window appears, ordinary bounds that differ from the requested ones are ignored, then the bounds are read once. The bounds of a hidden window are never read. The position applies first, then the size.
+- A move or resize saves after 400 ms of quiet. The saved size changes only if a dimension differs by more than 2 logical pixels. Minimized, maximized and snapped geometry is never saved. Quit saves the expanded size, also during an animation.
+- A modal panel grows each axis smaller than 560 × 720, within the work area. The size before growth is recorded once, only if the growth happens outside a collapse or animation. The temporary size is excluded from saves and presets. Closing the panel restores the recorded size at the current position. An explicit resize or a preset replaces the record.
+- A position preset restores x, y, width and height, clamped to the nearest work area, replaces the modal record and is saved.
+- A numeric size request from the appearance settings is validated on both sides. Rust places the clamped size and finishes at the first matching resize or after a 250 ms readback. It reports the observed size or a failure, never an unobserved size. It fails while the window is minimized, maximized or snapped.
+
+### Moving and resizing
+
+- A gesture starts from any `data-drag` area. Controls, links, inputs and `data-no-drag` areas never start one. Windows uses `start_dragging` and keeps native Snap. A double click on a drag area toggles maximize. On Linux the page captures the primary pointer and sends screen deltas once per animation frame, and Rust places the window.
+- A collapsed strip expands before a gesture anchors. During the gesture the logical size is fixed and the destination scale converts it. Idle collapse is off until the release.
+- A drag of a maximized or snapped window restores its ordinary size after 4 logical pixels of travel.
+- Windows resizes at the native edges. On Linux the page draws eight handles, edges of 6 px and corners of 14 px, off while the window is collapsed or a panel is open. A resize holds the opposite edges fixed until clamping. On Linux the 5 px edge handlers of Tauri are disconnected, because they hide the events from the page and a native resize under KWin 6.8 ends after its first step.
+- A captured gesture ends at release, cancellation, lost pointer capture or blur. Rust also ends it 500 ms after it sees no pressed button.
+- After a gesture the window reasserts topmost, updates its output and debounces the save.
+
+### Collapse and wake
+
+Collapse is off by default (`fadeWhenIdle`). The idle time is `idleCollapseSeconds`, 5 to 120, default 25. The page ticks every 1 s and Rust owns the geometry.
+
+| Phase | Rule |
+| --- | --- |
+| Idle | The timer resets on mouse movement to a new screen position, press, key, wheel, a visible show, channel navigation, and an active message or mention. Typing, open popups and menus, settings, onboarding, blocking setup and movement keep it reset. |
+| Allowed | Rust collapses only a visible, expanded window that is not minimized, maximized or snapped, not in a gesture, size request or panel, and taller than the strip. |
+| Measure | The strip is the bottom of the last tab row minus the top of the chat root, in visual pixels, including a visible child that hangs below the row by up to 8 px. A probe detects whether the browser reports rectangles after CSS zoom. A measurement from 24 to 160 is used, any other becomes 62. The strip height is `ceil(measurement) + 1`. The full hide uses 1. |
+| Hide | The subtabs mode clips the body below the strip and fades the content after it. The full mode fades the entire body. Both take 240 ms with `ease`. On the next animation frame the page awaits the matching `body` transitions with `Promise.allSettled`. Without a transition it completes at once. A superseded generation never shrinks the window. |
+| Native shrink | Rust snapshots the expanded height once, using the pending expansion target if one was interrupted. It lowers the minimum to 320 × the strip height, freezes the maximum width and animates the height over 240 ms in 12 ms steps with `1 − (1 − t)³` at the current origin. A difference under 2 jumps to the end. The final height is the strip height. |
+| Expand | Rust releases the maximum, sets the minimum height to `min(current, 280)`, restores the remembered height (at least 280, default 500) and then the normal minimum. The page reveals the content 260 ms after the expansion starts. A forced expansion clears the hidden state and pending callbacks at once. |
+| Wake | Interaction, an active message, a mention, a show, a focus request and a change of view expand the window. A mention that needs a show shows the window passively. |
+| Recovery | A resize of a collapsed window that the overlay did not cause is debounced for 60 ms and ignored within 550 ms of a transition. The page then resets the scroll offsets of host and document, measures again and restores the constraints. It does not replace the expanded snapshot. |
+| Focus | The page tries to focus the composer at 0, 16, 50, 150, 300 and 600 ms. It stops on success, an open panel, a newer request or a blur request. The caret goes to the end of the text. The feed scrolls to the newest message at 16, 120 and 350 ms. After a reload, a window that has focus and an unfocused body tries again at 800 ms. |
+
+After a `focus` request the content shows at once, without waiting for the native animation.
+
+Before the chat mounts, and on error screens, a draggable strip shows a status text and the buttons Settings, Minimize and Quit. A native close request hides the overlay, and so does the header Close button.
 
 ## Platform boundary
 
-One Win32 adapter owns visibility, minimize, restore, maximize, topmost, WS_EX_TRANSPARENT, WS_EX_LAYERED and activation for the overlay HWND. Only this adapter may call the Tauri window methods for these operations, inside the [activation guard](#windows). Never show or hide the HWND directly, because Tao keeps its own visible flag and applies it at the next style change. Never call the window method `set_focus`, because Tao can send a synthetic Alt key.
-
-Windows and X11 implement OverlayWindow. Keep handles private and run GTK and webview operations on their UI thread. The coordinator owns deadlines and drops stale snapshots before apply. Window logic computes shared_output once for KWin and Hyprland. Unknown output clears wanted stacking.
+Windows and X11 implement `OverlayWindow`. Handles stay private. GTK and webview operations run on their UI thread. The coordinator owns the deadlines and drops stale snapshots before it applies them.
 
 ```rust
 trait OverlayWindow {
@@ -197,4 +268,4 @@ trait OutputStacking {
 }
 ```
 
-InputSurface selects empty, whole or regions. Manual click-through makes the window not focusable. `activate` returns once the request is dispatched. The coordinator keeps the deadline and decides activated, denied, expired or superseded from later foreground samples. `ForegroundSampler` runs on a worker because its Linux helpers can block for 500 ms. KWin and Hyprland return verified stacking state. Propagate OS errors.
+`InputSurface` is empty, whole or regions. `activate` returns once the request is dispatched. The coordinator decides activated, denied, expired or superseded from later foreground samples. A Windows activation of the overlay has no wait: a sample that does not show the overlay is a denial. `ForegroundSampler` runs on a worker because its Linux helpers can block for 500 ms. KWin and Hyprland return verified stacking state. OS errors propagate.

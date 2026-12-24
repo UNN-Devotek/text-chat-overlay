@@ -1,21 +1,28 @@
 # Build and packaging
 
-The reference is Fallout Chat Mod 1.4.5 at commit `22b24032333aa7d5d247210d861126e7c6f0f6a6`. For Windows x64 and Linux x64, use stable Tauri 2, stable Rust and a strict TypeScript React frontend built by Vite.
+The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchain pinned in `rust-toolchain.toml` and a strict TypeScript React frontend built by Vite. CI builds each system natively.
 
-## Build identity and routing
+## Build identity and channels
 
-Use `build.beforeBuildCommand` for the locked frontend build and `build.frontendDist` for its output. Set `productName`, `identifier`, `version`, `mainBinaryName`, `bundle.targets`, icons and `bundle.resources` per platform and channel. Produce Windows MSVC and Linux GNU x86_64 builds separately. Stage guides and the Linux rule as resources. Build each edition in a clean staging directory.
+`src-tauri/tauri.conf.json` is the Dev configuration. `src-tauri/tauri.prod.conf.json` overrides product name, identifier, binary name, version and icons for Prod.
 
-| Channel | Rust host selection | Identity and distribution |
+| | Prod | Dev |
 | --- | --- | --- |
-| Prod | `wss://relay.fo76.chat`, compiled in per the [API contract](../api/backend-api-spec.md). | Identifier `text-chat-overlay` without a domain, name `Text Chat Overlay`, package `text-chat-overlay`. Public stable versions only. |
-| Dev | [Build variable](#build-variables) `TCO_DEV_RELAY_URL`. | Append `.dev`, ` Dev` and `-dev`. Use a separate [token file](../auth/auth-and-token-storage.md#locate-the-file). Use `X.Y.Z-dev.YYYYMMDDhhmmss` UTC. Internal use only. Never published. |
+| Cargo feature | `prod` | none |
+| Product name | `Text Chat Overlay` | `Text Chat Overlay Dev` |
+| Identifier | `text-chat-overlay` | `text-chat-overlay.dev` |
+| Binary and Debian package | `text-chat-overlay` | `text-chat-overlay-dev` |
+| Relay | `wss://relay.fo76.chat`, compiled in per the [API contract](../api/backend-api-spec.md) | [Build variable](#build-variables) `TCO_DEV_RELAY_URL` |
+| Token file | `textchat.json` | `textchat-dev.json`, see [token file](../auth/auth-and-token-storage.md#locate-the-file) |
+| Version | `X.Y.Z` | `X.Y.Z-dev.YYYYMMDDhhmmss` (UTC stamp of the build) |
+| Distribution | Public releases | Internal. Never published |
 
-The first public release is 1.0.0 for the overlay and for the bridge mod.
-
-Dev and Prod must be installable side by side. A Dev build without a relay URL must build and run without connecting and must show "Dev backend not configured". It must never fall back to Prod. Rust owns routing. The UI must display the same version as Rust. Use one stamp per coordinated build. Raise the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `src-tauri/tauri.prod.conf.json` together, then run `cargo update -p text-chat-overlay --offline` in `src-tauri` for the lockfile. The build stops if they differ, because the relay headers carry the crate version. Keep the full prerelease string in application metadata and filenames even where native version fields require numeric components.
-
-Separate settings, logs, webview storage, credentials, single-instance locks, shortcuts, autostart and package registration by identity. Installers must never migrate Electron data. Portable builds must also distinguish edition and canonical folder. Follow [authentication storage](../auth/auth-and-token-storage.md) for credential ownership. Never copy tokens into release assets.
+- Dev and Prod install side by side. Each identity has its own settings, logs, webview storage, credentials, single-instance lock, shortcuts, autostart and package registration. Installers never read or migrate data of the Electron overlay. Never copy tokens into release assets.
+- Rust owns the routing. A Dev build without a relay URL runs without connecting and shows "Dev backend not configured." It never falls back to Prod.
+- `build.rs` fails the build if the channel feature and the Tauri identifier, product name or prerelease form disagree. It also fails if the Tauri version without its prerelease part differs from the crate version, because the relay headers carry the crate version. Raise the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `src-tauri/tauri.prod.conf.json` together, then run `cargo update -p text-chat-overlay --offline` in `src-tauri`.
+- `npm run package` replaces the Dev version `X.Y.Z-dev.0` with the stamp. Names of Dev packages keep the full prerelease string.
+- Test builds use the Cargo features `loopback-relay` (Dev only, a compile error with `prod`) and `perf-probes`. See the [architecture](../architecture/architecture.md#test-seams). The feature `portable` builds the portable EXE.
+- `bundle.createUpdaterArtifacts` is false. The overlay has no updater plugin and no update feed.
 
 ### Build variables
 
@@ -28,7 +35,7 @@ Separate settings, logs, webview storage, credentials, single-instance locks, sh
 
 - The Rust build compiles the addresses in and fails on an invalid value or on the Prod host. The error names the variable, never its value. The running overlay reads no address from its environment.
 - Prod ignores both addresses. `loopback-relay` replaces them with the local mock relay.
-- `npm run package` also reads the variables from an uncommitted `.env` file. `.env.example` lists the names. CI reads `TCO_DEV_RELAY_URL` from the repository secret of the same name. The build `mock` uses the secrets `TCO_MOCK_RELAY_URL` and `TCO_MOCK_SIGN_IN_URL` instead.
+- `npm run package` also reads an uncommitted `.env` file. `.env.example` lists the names. CI reads `TCO_DEV_RELAY_URL` from the repository secret of the same name. The build `mock` uses the secrets `TCO_MOCK_RELAY_URL` and `TCO_MOCK_SIGN_IN_URL` instead.
 - Dev packages contain the addresses in readable form, also as public CI artifacts. A Dev backend must not rely on a hidden address.
 
 ### Icon
@@ -40,50 +47,83 @@ Separate settings, logs, webview storage, credentials, single-instance locks, sh
 | `text-chat-overlay-dev.svg`, `text-chat-overlay-dev-small.svg` | The same sizes for Dev, in amber and with a DEV plate at large sizes |
 | `text-chat-overlay.png`, `text-chat-overlay-dev.png` | 1024-pixel renders for web pages |
 
-The SVG files are the source of every application, installer, tray and package icon. The build renders them to PNG and to one ICO with 16, 24, 32, 48, 64 and 256 pixels. Keep the background transparent. Never use the icon of the reference overlay.
+The SVG files are the source of every application, installer, tray and package icon. `npm run icons` renders them to `src-tauri/icons/<channel>/` as PNG files and one `icon.ico` with 16, 24, 32, 48, 64 and 256 pixels. That folder is not committed, so run the command before Cargo. The background is transparent.
+
+## Packages
+
+`npm run package` builds Dev, `npm run package -- --prod` builds Prod, into `artifacts/`. The steps:
+
+1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. A component without a license fails the build.
+2. Extract the BA2 of the channel from the [bridge mod](../bridge/server-bridge.md#bridge-mod) ZIP and pass it as `TCO_BRIDGE_ARCHIVE`.
+3. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
+4. Copy each output to the name below.
+
+`P` is the product name, `V` the version and `B` the bridge mod version. Dev builds produce only the four raw packages. Prod releases also produce the seven ZIP archives (`packaging/archives/build.mjs`). Each archive keeps the install, update and removal rules of its package. The user extracts it first.
+
+| Package | File name | Contents | Install, update, remove |
+| --- | --- | --- | --- |
+| Windows setup | `P Setup V.exe` | NSIS installer with app, icon, `INSTALL-WINDOWS.txt`, notices and the WebView2 bootstrapper | Run it. Run a newer setup to update. Remove in Settings > Apps > Installed apps. Settings stay. |
+| Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own | Run it from a writable folder. Quit from the tray and replace the EXE to update. Delete the folder to remove the app and its data. |
+| Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins | Save, allow execution, run. Quit from the tray and replace the file to update. Turn off Start at login, quit and delete the file to remove it. Settings stay. |
+| Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices | `sudo apt install ./<file>`, repeat to update, `sudo apt remove text-chat-overlay` (`text-chat-overlay-dev` for Dev). Settings stay. |
+| Bridge mod | `TextChatServerBridge-B-prod.zip` | `Data/TextChatServerBridge.ba2`, `INSTALL.txt` | The overlay installs, updates and removes it on request. |
+| Windows setup ZIP | `P Setup V (Windows).zip` | Setup EXE, `INSTALL-WINDOWS.txt` | As the setup |
+| Portable ZIP | `P Portable V.zip` | Folder `P Portable V` with the portable EXE, `README.txt` and `TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt` | As the portable EXE |
+| Linux ZIP | `P-V.AppImage (Linux).zip` | AppImage, deb, `text-chat-overlay-keepabove.kwinrule`, `INSTALL-LINUX.txt` | Choose one format |
+| Nexus setup ZIP | `P Setup V (Windows)-Nexus.zip` | Setup EXE, `INSTALL-WINDOWS-NEXUS.txt` | As the setup |
+| Nexus portable ZIP | `P Portable V (Windows)-Nexus.zip` | The files of the portable folder at the archive root | As the portable EXE |
+| Nexus AppImage ZIP | `P V (Linux AppImage)-Nexus.zip` | AppImage, KWin rule, `INSTALL-LINUX-APPIMAGE-NEXUS.txt` | As the AppImage |
+| Nexus deb ZIP | `P V (Linux .deb)-Nexus.zip` | Deb, `INSTALL-LINUX-DEB-NEXUS.txt` | As the deb |
+
+- `README.txt` is the line `Text Chat Overlay Portable V` followed by the text of `INSTALL-WINDOWS-PORTABLE.txt`. Both portable ZIPs hold the same signed EXE bytes.
+- Every archive also holds `Optional Server Bridge/TextChatServerBridge-B-prod.zip` for a manual installation, `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file). Entries have the timestamp 1980-01-01 and no extra fields. The Nexus archives are for [Nexus Mods](publishing.md#nexus-mods).
+- Linux has no portable edition. The AppImage keeps its profile in the standard user folders.
+- An installer or package never writes to the game. Only the running overlay does, and only the files that [AGENTS.md](../../AGENTS.md#security-rules) names. The guides list the mods that the bridge mod needs.
 
 ## Windows installation and portability
 
-Use the [built-in NSIS template](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi) with `bundle.windows.nsis.installMode` set to `currentUser`. Default to `%LOCALAPPDATA%\P` and reuse the prior installation directory. Keep directory selection, Desktop and Start Menu shortcuts and per-user uninstall registration. Reject directories owned by another product.
+The setup uses the built-in Tauri NSIS template with `bundle.windows.nsis.installMode` set to `currentUser`. It installs to `%LOCALAPPDATA%\<product name>` by default, reuses a registered folder, and keeps the folder choice, Desktop and Start Menu shortcuts and the per-user uninstall entry.
 
-Use `bundle.windows.nsis.installerHooks` with `NSIS_HOOK_PREINSTALL` and `NSIS_HOOK_PREUNINSTALL` to request tray exit, verify process ownership and executable path, then wait for file release. Offer retry or cancellation if locked. Silent mode must fail on unresolved locks.
+`packaging/windows/hooks.nsh` runs `release.ps1` before install and before uninstall:
 
-Preserve settings on replacement and ordinary removal. Remove owned shortcuts and autostart on uninstall.
+- A folder with an EXE must be the folder and binary registered under the per-user uninstall key. Any other such folder belongs to another product, and the script exits with 1.
+- The script closes a running overlay with the session-end request that Restart Manager uses, because the tray intercepts `WM_CLOSE`. It acts only on a process with the exact executable path and the SID of the current user. It waits up to 10 seconds for the exit, then up to 5 seconds for the file to open exclusively. Otherwise it exits with 1.
+- On exit 1 the setup shows "Choose an empty folder or the registered `<product>` folder. Close the installed overlay from the tray and retry." with Retry and Cancel. Silent mode aborts with error level 1.
 
-Never terminate processes by image name, run the legacy uninstaller or patch the manifest separately for elevation.
+Replacement and removal keep the settings. Uninstall removes the shortcuts and the start-at-login entry. An installation of the Electron overlay stays as it is.
 
-Tauri 2 has no portable bundler target. Build a separate release binary with `tauri build --no-bundle` and a compiled portable flag. Embed required resources, sign the finished EXE separately and verify it runs from an otherwise empty directory. Never infer edition from the filename. Do not register startup, shortcuts or an uninstaller.
+The portable EXE registers no startup entry, shortcut or uninstaller and writes nothing outside its folder. At startup it:
 
-Resolve the real EXE parent. Reject missing, read-only or redirected roots before webview creation. Use adjacent `TCOData/<channel>/` as the portable root containing `settings.json`, `credential.dat`, `Session/` and `logs/`. Reject links escaping the root. Never fall back to an installed profile. Keep the directory when replacing binaries. Portable credentials remain subject to the authentication contract.
+- Creates `TCOData/<channel>/` beside the real EXE with `settings.json`, `credential.dat`, `panel-recovery.json`, `Session/` (webview storage) and `logs/`.
+- Fails before the webview exists with "The folder of the app must be writable and hold its own TCOData folder." if the folder is missing, read-only, or if one of these paths resolves outside it.
+- Appends `.` and the first 16 hex digits of the SHA-256 of the canonical folder path to the Tauri identifier, so copies in different folders have separate identities.
+
+It never uses an installed profile. Replacing the EXE keeps `TCOData`. Credentials follow the [authentication contract](../auth/auth-and-token-storage.md). `TCO_PORTABLE_NO_DIALOG=1` suppresses the startup error dialog for scripts.
 
 ### WebView2
 
-Tauri 2 estimates below are added installer sizes. Network need assumes the runtime is absent. Set `bundle.windows.webviewInstallMode.type` on NSIS builds.
+The setup sets `bundle.windows.webviewInstallMode.type` to `embedBootstrapper`. It adds about 1.8 MB. If the runtime is missing, the bootstrapper downloads the Evergreen runtime, so setup needs a network then.
 
-| Mode | Added size | Offline first launch | Recommendation |
-| --- | --- | --- | --- |
-| `downloadBootstrapper` | 0 MB | No | Small online alternative. |
-| `embedBootstrapper` | About 1.8 MB | No, bootstrapper downloads Evergreen | Default for all setup editions, including CLI and ZIP delivery. |
-| `offlineInstaller` | About 127 MB | Yes | Use only if offline setup becomes required. |
-| `fixedVersion` | About 180 MB | Yes | Publisher must redistribute security fixes with the runtime. Avoid for standard downloads. |
-| Existing Evergreen | 0 MB | Only if installed | All portable EXEs must check before startup and offer the official Evergreen download if absent. Never install silently. |
+Every Windows edition checks the runtime at startup. If it is missing, a native error shows "Microsoft Edge WebView2 is not installed. Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2" and the overlay exits. The portable EXE never installs the runtime.
 
-A fixed runtime would need a custom sidecar directory for the portable path. A standalone EXE with a missing runtime must display a native error and exit.
+## Linux baseline and command-line installers
 
-## Linux baseline and CLI
+CI builds on Ubuntu 22.04 x64 with glibc 2.35 and the WebKitGTK 4.1 development packages. No ELF file in the AppImage or the deb may need a GLIBC symbol above 2.35. Older distributions are unsupported, and a newer build host raises the floor. The tray needs the Tauri `tray-icon` feature.
 
-Build on Ubuntu 22.04 x64 with glibc 2.35 and WebKitGTK 4.1 development packages. Test on that floor and Debian 12. Check required GLIBC symbol versions of the executable and bundled libraries. Reject requirements above 2.35. Older distributions are unsupported. A newer build host can raise the floor.
+The AppImage must bundle the GStreamer plugins `coreelements`, `playback`, `typefindfunctions`, `wavparse`, `audioconvert`, `audioresample`, `autodetect` and `pulseaudio`. WebKitGTK plays the notification sound only with them. The deb `Depends` must name `libgtk-3-0`, `libwebkit2gtk-4.1-0` and `libayatana-appindicator3-1`. The deb recommends `kdotool` and `xdotool` for the [focus detection](../overlay/game-lifecycle.md). Glibc, graphics driver, compositor and tray support remain the host's, see [window and rendering](../overlay/window-and-rendering.md).
 
-Enable Tauri tray support. Install `libwebkit2gtk-4.1-dev` and `libayatana-appindicator3-dev` for the build. Verify the generated deb dependencies include GTK 3, `libwebkit2gtk-4.1-0` and `libayatana-appindicator3-1` or compatible distribution providers. Use `bundle.linux.deb.depends` as needed. Recommend `kdotool` and `xdotool` for the [focus detection](../overlay/game-lifecycle.md).
+On Steam Deck use the native AppImage in Desktop Mode. [Game mode and nested Gamescope sessions are unsupported](../overlay/window-and-rendering.md#linux-desktops).
 
-Set `bundleMediaFramework` for the AppImage, because WebKitGTK plays the notification sound only with the bundled GStreamer plugins. Fail the package check if a needed plugin is missing. Check the AppImage for bundled libraries and unresolved host dependencies on a clean system. The image does not guarantee glibc, graphics driver, compositor or tray compatibility. Verify tray visibility and window behavior in [window and rendering](../overlay/window-and-rendering.md).
+### Command-line installers
 
-On Steam Deck use the native AppImage in Desktop Mode. It has no [test system](../plan/implementation-plan.md#test-systems). [Steam Deck game mode and nested Gamescope sessions are unsupported](../overlay/window-and-rendering.md#linux-desktops). Do not require changes to the system image.
+`install.ps1`, `install.sh` and `uninstall.sh` in `packaging/cli/` are release assets. They manage Prod only. A user starts them. They read `releases/latest/download/index.json` over HTTPS, take URL, size and SHA-256 from it, and refuse a URL outside `releases/download/`. They never register a login entry. The [app](../overlay/game-lifecycle.md) does that for both Linux formats.
 
-- Preserve `--print-plan` without download and `--format auto|appimage|deb`. Detect distribution, package manager, compositor, session and FUSE. Default to auto.
-- Prefer AppImage. The AppImage runtime includes libfuse and needs `/dev/fuse` and a `fusermount3` or `fusermount` program. Without them, use `--appimage-extract-and-run`. On Debian-family hosts with apt-get and a terminal, auto offers deb first with default yes. Declining or lacking a terminal selects AppImage. Explicit deb requires Debian-family apt and visible privilege handling.
-- For AppImage, install `$XDG_DATA_HOME/TextChatOverlay/Text Chat Overlay.AppImage` and sibling `.tco-version`. Default data home to `~/.local/share`. Maintain `text-chat-overlay.desktop`, `text-chat-overlay.png`, guide and optional KWin rule. Preserve user rules. Remove only owned groups with KWin 5 or 6 tools.
-- Both scripts must resolve the current version from a static HTTPS release index, verify SHA-256 before execution and check Windows signatures. Prompt for reinstall when current and cancel without an answer. Stop only the owned app before replacement. Use a staged download and retain the prior working file on failure. Update the marker after success.
+- If the installed version is equal or newer, they ask "Install it again? [y/N]". No terminal or no `y` ends the script.
+- `install.ps1` needs one `windows-setup` entry. It checks size, SHA-256 and an Authenticode status of `Valid`, then runs the setup with `/S` and, for an installed copy, `/D=<registered folder>`. The exit code must be 0.
+- `install.sh [--print-plan] [--format auto|appimage|deb]` detects distribution, package manager, compositor, session and FUSE (`/dev/fuse` and `fusermount3` or `fusermount`). `--print-plan` prints the result and exits before any download. `auto` chooses AppImage. On a Debian-family host with `apt-get` and a terminal it asks "Install system-wide with apt-get? [Y/n]" and chooses deb unless the answer is no. `--format deb` needs such a host, a terminal and `sudo`.
+- The AppImage goes to `$XDG_DATA_HOME/TextChatOverlay/` (default `~/.local/share`) as `Text Chat Overlay.AppImage` with the marker `.tco-version`, the guide, the KWin rule, `text-chat-overlay.png` and `text-chat-overlay.desktop`. The desktop entry adds `--appimage-extract-and-run` without FUSE. The script links the desktop file and icon into the user's `applications/` and `icons/` folders, and refuses a file that is not its own link or a link inside the installation folder. It does not import the KWin rule.
+- Before replacing a file, `install.sh` sends `TERM` to the overlay process of the current user that runs this installation. If it is still running after 15 seconds, the script stops with "Quit Text Chat Overlay and retry." It restores the previous AppImage if the marker cannot be written.
+- `uninstall.sh [--purge]` stops with "Quit Text Chat Overlay from the tray and retry." while the overlay runs. For a managed AppImage it removes the file, its siblings, the links and the autostart entry that launches it. It removes only the `text-chat-overlay-keepabove` group of `kwinrulesrc` with `kreadconfig` and `kwriteconfig` 6 or 5. `--purge` also deletes the `text-chat-overlay` folders in the config, data and cache homes. For the deb it prints the apt command.
 
 ## Branches
 
@@ -96,16 +136,41 @@ GitHub protects both branches, also from administrators: changes only through a 
 
 ## CI and release gates
 
-1. **Check** every pull request, `dev` and `main`: locked dependencies, lint, Rust formatting, Clippy with warnings denied, strict TypeScript, unit tests and archive contract tests. Cache package downloads and Cargo dependencies by OS, target, toolchain and lockfiles. Never cache signing material or reuse signed outputs across versions.
-2. **Build** the packages of the branch after each merge and the build `dev`, `mock` or `prod` on request, on native Windows x64 and Ubuntu 22.04 x64 in parallel. Run the smoke test of step 4 on the unsigned packages. Keep CI artifacts for 90 days as in the source workflows. Anyone signed in to GitHub can download them, so they must contain no credentials. Restrict signing and publication to authorized production jobs. Verify channel, version and target before promotion. Reject any Prod artifact that contains the `loopback-relay` test certificate or the `probe` command.
-3. **Sign and verify** only a commit of `main` whose own CI run succeeded, using the existing Azure Trusted Signing account with a separate CI identity limited to this repository. Sign through `bundle.windows.signCommand`. Pass `%1` to a wrapper invoking Microsoft's signing client with SHA-256 and a trusted timestamp. Use the same wrapper for portable. Verify installed binary, uninstaller, setup and portable with `Get-AuthenticodeSignature`, status `Valid` and expected publisher. No subsequent binary edits.
-4. **Smoke test** the packaged outputs in disposable profiles. Install, launch, upgrade and uninstall setup with Electron present. Upgrade and uninstall while the overlay runs, and refuse a locked file. Launch portable independently. Check fresh Rust startup and UI-ready evidence within 60 seconds, process health, absence of fatal errors and correct profile paths. Exercise both Linux formats and the no-FUSE path. Fail on missing evidence. Remove only test-owned state.
-5. **Scan** final production setup and portable EXEs separately. Require completed VirusTotal results with zero malicious and at most three suspicious verdicts. Poll every 15 seconds for up to 720 seconds and retry reads after HTTP 429 or a server error. Fail closed on errors, missing results or timeout. Bind scan and launch receipts to SHA-256.
-6. **Package** only after both platforms pass. Validate ZIP paths, expected files, payload hashes and absence of personal data. Generate SHA256SUMS.txt for raw files, scripts and archives. Upload all files to a draft GitHub release of the source repository. GitHub renames files with spaces, so read the final names back before writing and uploading the index. Attach the signing, launch and scan receipts. Verify sizes and hashes. [Publishing](publishing.md) covers everything after the draft.
+### ci.yml
 
-Start `release.yml` manually on `main`. It stops at a draft for `vX.Y.Z`. Set repository variables `NEXUS_GAME_DOMAIN`, `NEXUS_MOD_ID` as in [publishing](publishing.md#settings), `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `SIGNING_ACCOUNT`, `SIGNING_PROFILE`, `SIGNING_ENDPOINT` (regional URL), `SIGNING_TIMESTAMP_URL` (Microsoft timestamp URL) and `SIGNING_PUBLISHER` (exact certificate subject). Federate the CI identity with GitHub OIDC for this repository’s `main` branch and grant Artifact Signing Certificate Profile Signer on that profile. Set repository secret `VT_API_KEY`. GitHub supplies `GITHUB_TOKEN` as `GH_TOKEN`, `GITHUB_REPOSITORY` and `GITHUB_SHA`. The owner must review the draft and add notes before publishing.
+Runs on every pull request, on pushes to `dev` and `main`, and on request. A manual run takes `build` (`dev`, `mock` or `prod`, default `dev`) and runs only the bridge and package jobs. Rust caches are saved only on `dev`.
 
-`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. Write one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, `website-windows-setup`, `website-windows-portable`, `website-linux`, `nexus-windows-setup`, `nexus-windows-portable`, `nexus-linux-appimage`, `nexus-linux-deb`, `bridge-mod`, `install-ps1`, `install-sh` and `uninstall-sh`.
-`receipt-signing.json` and `receipt-scan.json` cover both raw EXEs. `receipt-launch.json` covers all four raw packages. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file.
+| Job | Work |
+| --- | --- |
+| `Lint (Windows)`, `Lint (Linux)` | `npm run lint`, formatting, Clippy with warnings denied for the Dev and `prod,portable` builds. Linux also lints the test builds. |
+| `Type check` | `npm run typecheck` |
+| `Unit tests (Windows)`, `Unit tests (Linux)` | Frontend and Rust tests. Linux also runs the packaging tests and checks that the build fails for `prod` with `loopback-relay` and for `TCO_DEV_RELAY_URL=wss://relay.fo76.chat`. |
+| `Mock relay` | Format, Clippy and tests of `tests/relay` |
+| `Bridge mod` | Haxe 4.3.7 (checked by SHA-256), the bridge tests, then `package.py` for both channels. Uploads artifact `bridge-mod`. |
+| `Package (Windows)`, `Package (Linux)` | After a push or a manual run: `npm run package` (Prod for `main` or `build=prod`), then the smoke test on the unsigned packages. Uploads `artifacts/` as `<build>-<OS>-x64` for 90 days. |
 
-Scripts read the index from the `releases/latest/download/` path. The index must map version and platform to artifact URL, size and SHA-256. Only user-invoked scripts read it. Do not call the old release API, register releases with chat, install an updater plugin, generate updater feeds or poll for updates. Set `bundle.createUpdaterArtifacts` to false.
+Anyone signed in to GitHub can download CI artifacts, so they hold no credentials.
+
+The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.py`. It runs in a disposable profile on a clean runner. It rejects a package that contains the `loopback-relay` test certificate or the `probe` command. The overlay must log ` started <version> <system>` and ` page ready <version> <system>` in `logs/main.log` within 60 seconds, stay alive, and log no ` ERROR `, `panic` or `fatal`.
+
+- Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
+- Linux: the AppImage starts, also with `--appimage-extract-and-run`. The deb installs and is removed with apt, and the app exits with 0 on `SIGTERM`.
+
+### release.yml
+
+Started manually on `main` as "Prepare draft". It stops at a draft GitHub release `vX.Y.Z`. The jobs, in order:
+
+1. `checked`: a successful `ci.yml` push run exists for the commit.
+2. `bridge`: build the Prod bridge mod ZIP. Then `sign` (Windows) and `linux` build the Prod packages.
+3. `sign`: log in to Azure with OIDC and run `npm run package -- --prod`. `bundle.windows.signCommand` runs `packaging/release/sign.ps1` with `%1`, which calls `signtool` from the Microsoft signing client with SHA-256 and a timestamp. The same script signs the portable EXE. The signing client is downloaded by NuGet version and SHA-256.
+4. `windows-smoke`, `linux-smoke`: the smoke test. The job fails if a file hash changes during it.
+5. `scan`: VirusTotal scan of both Windows EXEs. It polls every 15 seconds for up to 720 seconds per file and retries a read after HTTP 429 or a server error. Any other error or a timeout fails. A file passes if the analysis is complete, the SHA-256 matches, no verdict is malicious and at most 3 are suspicious.
+6. `package`: build the notices and archives, check their contents and checksums (`packaging/release/archives.py`), then run `packaging/release/draft.mjs`. It refuses an existing release `vX.Y.Z`, uploads every file, reads back the final asset names (GitHub renames files with spaces), uploads the metadata and checks state, size and SHA-256 of every asset.
+
+The draft holds the four raw packages, the bridge ZIP, the seven archives, the three scripts and the metadata below. [Publishing](publishing.md#pipeline) covers everything after the draft. The owner reviews the draft and adds notes.
+
+`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. It holds one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, `website-windows-setup`, `website-windows-portable`, `website-linux`, `nexus-windows-setup`, `nexus-windows-portable`, `nexus-linux-appimage`, `nexus-linux-deb`, `bridge-mod`, `install-ps1`, `install-sh` and `uninstall-sh`.
+
+`receipt-signing.json` and `receipt-scan.json` cover both Windows EXEs. `receipt-launch.json` covers the four raw packages. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file. A receipt hash must equal the hash of the uploaded file. `SHA256SUMS.txt` lists every other asset.
+
+Repository variables: `NEXUS_GAME_DOMAIN`, `NEXUS_MOD_ID` as in [publishing](publishing.md#settings), `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `SIGNING_ACCOUNT`, `SIGNING_PROFILE`, `SIGNING_ENDPOINT` (regional URL), `SIGNING_TIMESTAMP_URL` (Microsoft timestamp URL) and `SIGNING_PUBLISHER` (exact certificate subject). `sign` stops if one is empty. Repository secret: `VT_API_KEY`. The Azure identity is federated with GitHub OIDC for the `main` branch of this repository and holds the role Artifact Signing Certificate Profile Signer on the profile. GitHub supplies `GITHUB_TOKEN` as `GH_TOKEN`, `GITHUB_REPOSITORY` and `GITHUB_SHA`. Release artifacts between jobs live one day. No signing material is cached.
