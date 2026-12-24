@@ -20,14 +20,14 @@ class TestTextChatBridgeExport {
             && Math.abs(saved[0].time - Date.now().getTime()) < 60000, "one complete object with the time in milliseconds");
         var times = [for (step in 1...31) if (write(step * 2000, "Player_B")) step * 2000];
         check(times.join(",") == "10000,20000,30000,40000,50000,60000", "a write every 10 seconds without a change");
-        check(write(62000, "Player_C") && !write(62999, "Player_D") && write(63000, "Player_D"), "a change, once per second");
+        check(!write(64999, "Player_C") && write(65000, "Player_C") && !write(69999, "Player_D") && write(70000, "Player_D"), "a change, five seconds after a write");
         duration = 700;
-        check(write(70000, "Player_B") && !write(71699, "Player_C") && write(71700, "Player_C"), "the pause starts at the end of a write");
+        check(write(75000, "Player_B") && !write(80699, "Player_C") && write(80700, "Player_C"), "the pause starts at the end of a write");
         duration = 0;
         ok = false;
-        check(write(80000, "Player_B") && !write(80999, "Player_B") && write(81000, "Player_B"), "a failed write is repeated");
+        check(write(90000, "Player_B") && !write(94999, "Player_B") && write(95000, "Player_B"), "a failed write is repeated");
         ok = true;
-        check(write(82000, "Player_B") && !write(84000, "Player_B"), "until it succeeds");
+        check(write(100000, "Player_B") && !write(105000, "Player_B"), "until it succeeds");
     }
 
     static function size():Void {
@@ -85,7 +85,7 @@ class TestTextChatBridgeExport {
         var calls:Array<String> = [];
         var reply:Dynamic = '{"inWorld":true,"worldId":"00AB54A98CEB1F0A"}';
         var xscal = {version:{runtime:"xScal", value:"0.2.16"},
-            modStorage:{load:function() {}, save:function(key:String, _:String) { name = key; return true; }},
+            modStorage:{save:function(key:String, _:String) { name = key; return true; }},
             call:function(verb:String):Dynamic { calls.push(verb); return verb == "Server.GetWorldId" ? reply : null; }};
         check(TextChatBridgeStorage.discover({__SFCodeObj:xscal}) == null && calls.length == 0, "an old xScal is not used and gets no ZFE call");
         xscal.version.value = "0.2.17";

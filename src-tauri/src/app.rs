@@ -237,6 +237,7 @@ impl App {
             Event::Resumed => {
                 self.chat(crate::chat::Event::Resumed);
                 self.event(Event::Account(crate::account::Event::Resumed));
+                self.bridge(crate::bridge::Event::Resumed);
                 self.session(crate::session::Event::Resumed);
             }
             Event::Tick => self.tick(),

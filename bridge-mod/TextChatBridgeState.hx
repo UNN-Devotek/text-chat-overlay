@@ -4,14 +4,17 @@ import TextChatHudRosterReader.TextChatMenuObservation;
 /** What the HUD shows in one sample. */
 class TextChatBridgeState {
     static inline var NEARBY:String = "TeamMarkers";
+    public static var LISTS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData"];
 
     public var worldId:String = "";
     /** Null if the HUD does not tell. */
     public var wanted:Null<Bool> = null;
     var lists:Array<TextChatRosterObservation> = [];
     var menuRead:Bool = false;
+    var allowed:Bool = false;
     var playing:Bool = false;
-    var nearbyBlocked:Bool = false;
+    /** Lists of the earlier place, which the game has not published since. */
+    var stale:Array<String> = [];
     public function new() {}
 
     public function beginSample():Void {
@@ -20,18 +23,21 @@ class TextChatBridgeState {
     public function menu(observation:TextChatMenuObservation):Void {
         if (!observation.valid) return;
         menuRead = true;
+        var wasAllowed = allowed;
         var wasPlaying = playing;
-        playing = observation.allowed && !observation.loading;
-        // The game keeps the nearby players of the place before a loading screen.
-        if (wasPlaying && !playing) nearbyBlocked = true;
+        allowed = observation.allowed;
+        playing = allowed && !observation.loading;
+        // The game keeps the lists of the world before the main menu, and the nearby players of the place before a loading screen.
+        if (wasAllowed && !allowed) stale = LISTS.copy();
+        else if (wasPlaying && !playing && stale.indexOf(NEARBY) < 0) stale.push(NEARBY);
     }
     public function published(key:String):Void {
-        if (key == NEARBY) nearbyBlocked = false;
+        stale.remove(key);
     }
     public function inWorld():Bool return menuRead && playing;
 
     public function observe(observation:TextChatRosterObservation):Void {
-        if (observation.reason != "" || observation.key == NEARBY && nearbyBlocked) return;
+        if (observation.reason != "" || stale.indexOf(observation.key) >= 0) return;
         lists.push(observation);
     }
     function find(key:String):TextChatRosterObservation {
@@ -44,7 +50,8 @@ class TextChatBridgeState {
         for (key in ["MapMenuData", "PlayerListData", "PublicTeamsData"]) {
             var list = find(key);
             if (list != null && list.names.length > 0) return list;
-            if (empty == null) empty = list;
+            // Public teams leave out the players without one.
+            if (empty == null && key != "PublicTeamsData") empty = list;
         }
         return empty;
     }

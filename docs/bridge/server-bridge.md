@@ -52,8 +52,9 @@ An archive list is a line `key=a.ba2,b.ba2` of `Fallout76Custom.ini`, or of `Pro
 - `party` is empty outside a team. `nearby` holds the players whose nameplate the game shows.
 - The game can fill `PartyMenuList` and `TeamMarkers` while their provider reports `isTest` and not `dataReady`. For them the mod ignores both flags and requires the array. A placeholder without it is not an empty list. `server` requires a ready provider.
 - Use the provider of the last HUD event for a source. Read the cache of the game only before the first event, because it can be older.
-- After a loading screen or the main menu, leave out `nearby` until the game publishes it again. The cached list belongs to the earlier place.
-- Take one sample every two seconds and keep nothing of the one before. Read a source that fails less often, down to once in 30 seconds.
+- After a loading screen leave out `nearby`, and after the main menu leave out every list, until the game publishes it again. The cached list belongs to the earlier place.
+- An empty `PublicTeamsData` does not make an empty `server`, because it leaves out the players without a team.
+- Take one sample every two seconds. Keep no list, world ID or `wanted` of the one before. Read a source that fails less often, down to once in 30 seconds.
 
 ### World ID
 
@@ -88,13 +89,19 @@ Any mod may write this file. The Dev and the Prod overlay read the same one.
 | Script extender | File below the `Data` folder of the game | Call |
 | --- | --- | --- |
 | xScal | `modsdata/textchatbridge.json` | `modStorage.save("textchatbridge", text)` |
-| ZFE | `ZFE/Storage/TextChatServerBridge/state.json` | `writeStorage` with vendor `TextChatServerBridge` and path `state.json` |
+| ZFE | `ZFE/Storage/TextChatServerBridge/state.json` | `call("writeStorage", request)` |
+
+`modStorage` belongs to the object `__SFCodeObj`, and `text` is the JSON text of the document. ZFE provides `call` on `__ZFE`, `ZFECodeObj`, `__SFCodeObj` or `BRG_OBJ`. Its `request` is a JSON text with the document as a string in `text`. The reply is a JSON text with `"success":true` and `"status":"saved"`.
+
+```json
+{"vendor":"TextChatServerBridge","path":"state.json","text":"{\"time\":1800000000000,\"name\":\"PlayerA\"}"}
+```
 
 Rules for the writer:
 
 1. Write one complete JSON object in UTF-8 of at most 16,384 bytes.
 2. Write only in a world, without a loading screen and with a known `name`. Otherwise write nothing. Do not mark the end of a world or of the game.
-3. Write every 10 seconds, also without a change. Write a change at once, but leave one second between the end of a write and the next one, because a write can stall the HUD.
+3. Write every 10 seconds, also without a change. Write a change earlier, but leave five seconds between the end of a write and the next one, because a write can stall the HUD.
 4. Leave out a field that cannot be read. Never write null. The JSON writer of the game turns it into `{}`.
 5. Write `[]` only for a list that was read as empty.
 6. Write at most 24 names per list, each 1 to 64 UTF-16 units long and without the name of the player.
@@ -126,12 +133,12 @@ A file above 16,384 bytes, or one without a valid `time` and `name`, changes not
 An Expedition, a Daily Op and a Raid replace the HUD for one to two minutes. The overlay holds the values of the file, so that sending continues.
 
 - The first document after a game start, overlay start or account change is only a starting point, because it can come from an earlier game. The file counts from its next different `time`.
-- A present value replaces the held one. A missing world ID or list stays for 300 seconds after it was last present. After 300 seconds without a new document nothing counts.
+- A present value replaces the held one. A missing world ID, `server` or `party` stays for 300 seconds after it was last present. A missing `nearby` counts as empty, because the player moves. After 300 seconds without a new document nothing counts.
 - An empty list replaces held names only after the documents have shown it as empty for 15 seconds, because a new HUD can show empty lists before the game fills them. The 15 seconds start again after a document without the list and after a pause of 15 seconds between two documents.
-- A world is new if its ID differs from the last known one. If either ID is missing, it is new if the held and the present `server` list have names and share none. This comparison leaves out the members of the team, who can change the world together.
+- A world is new if its ID differs from the last known one. If either ID is missing, it is new if the last `server` list with names and the present one share none. This comparison leaves out the members of the team, who can change the world together.
 - In a new world drop the held `server`, `nearby` and world ID. Keep `party`.
 - The first file that counts, in the order of discovery, supplies all values.
-- Game exit and an account change clear everything. A reconnect clears nothing.
+- Game exit, an account change and the end of a sleep of the computer clear everything. A reconnect clears nothing.
 
 ## Overlay state and send rule
 

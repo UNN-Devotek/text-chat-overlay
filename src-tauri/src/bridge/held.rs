@@ -42,6 +42,8 @@ struct Held {
     world: u64,
     /// With the time when it ends.
     world_id: Option<(u64, Duration)>,
+    /// The last names of `server`, also after an empty list.
+    known: BTreeSet<String>,
     server: List,
     party: List,
     nearby: List,
@@ -52,15 +54,20 @@ impl Held {
         if self.is_another_world(&doc) {
             self.world += 1;
             self.world_id = None;
+            self.known.clear();
             self.server = List::default();
             self.nearby = List::default();
+        }
+        if let Some(names) = doc.server.as_ref().filter(|names| !names.is_empty()) {
+            self.known = lowercase(names);
         }
         // After a pause the lists can come from a new HUD.
         let paused = now.saturating_sub(self.updated) >= SETTLE;
         for (list, names) in [
             (&mut self.server, doc.server),
             (&mut self.party, doc.party),
-            (&mut self.nearby, doc.nearby),
+            // The player moves, so an unknown list does not stand for the earlier place.
+            (&mut self.nearby, doc.nearby.or_else(|| Some(vec![]))),
         ] {
             if paused {
                 list.empty_since = None;
@@ -82,7 +89,7 @@ impl Held {
         }
         // The party stays together, so its names do not tell worlds apart.
         let party = lowercase(self.party.names.iter().chain(doc.party.iter().flatten()));
-        let known = &lowercase(&self.server.names) - &party;
+        let known = &self.known - &party;
         let shown = &lowercase(doc.server.iter().flatten()) - &party;
         !known.is_empty() && !shown.is_empty() && known.is_disjoint(&shown)
     }
@@ -134,7 +141,7 @@ impl List {
             self.empty_since = None;
             return;
         };
-        if names.is_empty() && !self.at(now).is_empty() {
+        if names.is_empty() {
             let since = *self.empty_since.get_or_insert(now);
             if now.saturating_sub(since) < SETTLE {
                 return;

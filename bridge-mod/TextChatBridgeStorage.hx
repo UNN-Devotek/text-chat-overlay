@@ -17,7 +17,7 @@ class TextChatBridgeStorage {
     static function isXscal(root:Dynamic):Bool return field(field(root, "version"), "runtime") == "xScal";
     public static function xscal(root:Dynamic):TextChatBridgeStorage {
         var storage = field(root, "modStorage");
-        if (!isXscal(root) || !callable(storage, "save") || !callable(storage, "load")) return null;
+        if (!isXscal(root) || !callable(storage, "save")) return null;
         return versionAtLeast(field(field(root, "version"), "value"), 0, 2, 17) ? new TextChatBridgeStorage(root, storage) : null;
     }
     public static function zfe(root:Dynamic):TextChatBridgeStorage {

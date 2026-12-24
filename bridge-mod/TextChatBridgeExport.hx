@@ -1,6 +1,8 @@
 class TextChatBridgeExport {
     // The mod takes a sample every 2 seconds, so this gives a write every 10 seconds.
     static inline var REPEAT:Float = 9000;
+    // A synchronous extender write can stall the HUD.
+    static inline var PAUSE:Float = 5000;
     var clock:Void->Float;
     var saved:String = "";
     var endedAt:Float = -REPEAT;
@@ -9,9 +11,8 @@ class TextChatBridgeExport {
     public function write(document:Dynamic, save:String->Bool):Void {
         var content = haxe.Json.stringify(document);
         var pause = clock() - endedAt;
-        if (pause < 1000 || content == saved && pause < REPEAT) return;
+        if (pause < PAUSE || content == saved && pause < REPEAT) return;
         saved = save('{"time":' + Date.now().getTime() + "," + content.substr(1)) ? content : "";
-        // A synchronous extender write can stall the HUD.
         endedAt = clock();
     }
 }

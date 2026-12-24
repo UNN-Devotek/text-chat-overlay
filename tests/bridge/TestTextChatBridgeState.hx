@@ -70,7 +70,7 @@ class TestTextChatBridgeState {
             "server") == "[Player_B]", "the map comes first");
         check(first({PublicTeamsData:teams(["Player_D"]), MapMenuData:map([])}, "server") == "[Player_D]",
             "public teams stand in for an empty map");
-        check(first({PublicTeamsData:teams([]), MapMenuData:null}, "server") == "[]", "empty teams beside an unread map");
+        check(first({PublicTeamsData:teams([]), MapMenuData:null}, "server") == "missing", "empty teams do not make an empty server");
         check(first({PartyMenuList:party(["Player_B"]), TeamMarkers:nearby(["Player_C"])}, "server") == "missing",
             "the party and the nearby players do not make a server list");
     }
@@ -87,17 +87,22 @@ class TestTextChatBridgeState {
         check(state.document("Player_A", "").wanted == false, "not wanted");
     }
 
-    static function nearbyBlock():Void {
+    static function staleLists():Void {
         var hud = {MapMenuData:map(["Player_B"]), PartyMenuList:party(["Player_C"]), TeamMarkers:nearby(["Player_D"])};
         for (away in ["LoadingMenu", "MainMenu"]) {
             var state = new TextChatBridgeState();
             check(list(sample(state, menus([]), hud), "nearby") == "[Player_D]", "a first list counts");
             sample(state, menus([away]), hud);
+            sample(state, menus(["LoadingMenu"]), hud);
             for (_ in 0...3) {
                 var document = sample(state, menus([]), hud);
-                check(list(document, "nearby") == "missing" && list(document, "party") == "[Player_C]" && list(document, "server") == "[Player_B]",
-                    "only the nearby list waits for the game");
+                var kept = away == "LoadingMenu";
+                check(list(document, "nearby") == "missing" && list(document, "party") == (kept ? "[Player_C]" : "missing")
+                    && list(document, "server") == (kept ? "[Player_B]" : "missing"),
+                    "nearby waits for the game after a loading screen, and every list after the main menu");
             }
+            state.published("MapMenuData");
+            check(list(sample(state, menus([]), hud), "server") == "[Player_B]", "a published list counts again");
             state.published("PartyMenuList");
             check(list(sample(state, menus([]), hud), "nearby") == "missing", "another list does not end the wait");
             state.published("TeamMarkers");
@@ -118,7 +123,7 @@ class TestTextChatBridgeState {
         missingAndEmpty();
         serverSources();
         noMemory();
-        nearbyBlock();
+        staleLists();
         Sys.println("PASS TextChatBridgeState: " + checks + " checks");
     }
 }

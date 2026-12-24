@@ -143,26 +143,29 @@ fn an_empty_list_counts_after_fifteen_seconds() {
     let party = |b: &Bridge, ms| b.players(now(ms), Channel::Party).is_some();
 
     pass(&mut b, 2000, empty(3));
-    pass(&mut b, 12_000, empty(4));
+    pass(&mut b, 16_999, empty(4));
     assert!(party(&b, 16_999));
-    pass(&mut b, 17_000, empty(5));
-    assert!(b.projection(now(17_000)).names == ["Self"]);
-    assert_eq!(b.projection(now(17_000)).sendable, [Channel::Server]);
+    pass(&mut b, 18_000, empty(5));
+    assert_eq!(b.projection(now(18_000)).names, ["Self"]);
+    assert_eq!(b.projection(now(18_000)).sendable, [Channel::Server]);
 
-    pass(&mut b, 18_000, with(6, json!({"party": ["Other"]})));
-    assert!(party(&b, 18_000));
+    pass(&mut b, 19_000, with(6, json!({"party": ["Other"]})));
+    assert!(party(&b, 19_000));
 }
 
 #[test]
-fn an_empty_list_starts_again_after_a_name_or_a_pause() {
-    let mut b = in_world();
+fn an_empty_list_starts_again_after_a_name_a_gap_or_a_pause() {
     let empty = |time| with(time, json!({"party": []}));
     let party = |b: &Bridge, ms| b.players(now(ms), Channel::Party).is_some();
 
-    pass(&mut b, 2000, empty(3));
-    pass(&mut b, 12_000, with(4, json!({"party": ["Mate"]})));
-    pass(&mut b, 22_000, empty(5));
-    assert!(party(&b, 22_000));
+    let mut b = in_world();
+    for between in [json!(["Mate"]), Value::Null] {
+        b = in_world();
+        pass(&mut b, 2000, empty(3));
+        pass(&mut b, 12_000, with(4, json!({"party": between})));
+        pass(&mut b, 22_000, empty(5));
+        assert!(party(&b, 22_000));
+    }
     // The old HUD ended with an empty list and the new one starts with one.
     pass(&mut b, 100_000, empty(6));
     pass(&mut b, 110_000, empty(7));
@@ -174,13 +177,13 @@ fn an_empty_list_starts_again_after_a_name_or_a_pause() {
 #[test]
 fn another_world_id_drops_the_server_and_keeps_the_party() {
     let mut b = in_world();
-    let unknown = json!({"worldId": SECOND, "server": null, "party": null});
+    let unknown = json!({"worldId": SECOND, "server": null, "party": null, "wanted": true});
     let frames = pass(&mut b, 60_000, with(3, unknown));
     assert!(matches!(
         &frames[..],
         [
             ClientFrame::JoinServer { server_id: 0xB2 },
-            ClientFrame::ServerList { players, .. }
+            ClientFrame::ServerList { wanted: true, players }
         ] if players == &["Mate"]
     ));
     assert_eq!(
@@ -194,12 +197,9 @@ fn without_an_id_a_world_without_a_known_player_is_new() {
     let mut b = in_world();
     let before = b.snapshot(now(1000)).unwrap();
     let unknown = with(3, json!({"server": null}));
-    let same = with(4, json!({"server": ["peer", "Late"]}));
+    let same = with(4, json!({"server": ["peer", "Mate"], "nearby": ["Near"]}));
     // The party spans worlds.
-    let other = with(
-        5,
-        json!({"server": ["Stranger", "Mate"], "party": ["Mate"]}),
-    );
+    let other = with(5, json!({"server": ["Stranger", "Mate"], "party": null}));
 
     pass(&mut b, 2000, unknown);
     pass(&mut b, 3000, same);
@@ -217,6 +217,35 @@ fn without_an_id_a_world_without_a_known_player_is_new() {
     assert_eq!(snapshot.world_id, None);
     assert_eq!(snapshot.server, ["Stranger", "Mate"]);
     assert!(snapshot.nearby.is_empty());
+}
+
+#[test]
+fn an_empty_list_does_not_hide_a_new_world() {
+    let mut b = in_world();
+    for second in 0..=20 {
+        pass(
+            &mut b,
+            60_000 + second * 1000,
+            with(3 + second, json!({"server": []})),
+        );
+    }
+    let frames = pass(&mut b, 82_000, with(30, json!({"server": ["Stranger"]})));
+    assert!(matches!(
+        &frames[..],
+        [ClientFrame::ServerList { players, .. }] if players == &["Stranger"]
+    ));
+    assert_eq!(b.snapshot(now(82_000)).unwrap().world_id, None);
+}
+
+#[test]
+fn nearby_players_end_when_the_hud_stops_telling_them() {
+    let mut b = in_world();
+    let local = |b: &Bridge, ms| b.players(now(ms), Channel::Local).is_some();
+    pass(&mut b, 60_000, sample(3));
+    pass(&mut b, 70_000, sample(4));
+    assert!(local(&b, 70_000));
+    pass(&mut b, 80_000, sample(5));
+    assert!(!local(&b, 80_000));
 }
 
 #[test]
@@ -288,6 +317,11 @@ fn the_player_list_follows_the_schedule() {
         jitter: Some(Duration::ZERO),
     };
     assert_eq!(lists(Some(faster), 7), [1, 41, 82, 123]);
+    let flood = PlayerListSchedule {
+        period: Some(Duration::ZERO),
+        jitter: Some(Duration::ZERO),
+    };
+    assert_eq!(lists(Some(flood), 0)[..3], [1, 6, 12]);
 }
 
 #[test]
@@ -335,22 +369,30 @@ fn the_first_file_that_counts_supplies_the_data() {
 }
 
 #[test]
-fn a_game_exit_or_another_account_clears_the_data() {
+fn a_game_exit_another_account_or_a_sleep_clears_the_data() {
     let mut b = in_world();
     b.handle(now(2000), Event::Stop);
     assert_eq!(b.projection(now(2000)).status, BridgeStatus::Waiting);
     assert_eq!(b.players(now(2000), Channel::Party), None);
 
-    let mut b = in_world();
-    b.handle(now(2000), Event::AccountChanged);
-    assert!(b.snapshot(now(2000)).is_none());
-    connect(&mut b, 2000, 6);
-    assert!(pass(&mut b, 3000, with(2, json!({"worldId": FIRST}))).is_empty());
-    assert!(b.snapshot(now(3000)).is_none());
-    assert_eq!(
-        pass(&mut b, 4000, with(3, json!({"worldId": FIRST}))).len(),
-        2
-    );
+    for reset in [Event::AccountChanged, Event::Resumed] {
+        let mut b = in_world();
+        b.handle(now(2000), Event::Tick);
+        let outstanding = b.generation;
+        b.handle(now(2000), reset);
+        assert!(b.snapshot(now(2000)).is_none());
+        connect(&mut b, 2000, 6);
+        b.handle(
+            now(2000),
+            Event::Read(outstanding, vec![read_back(&sample(1))]),
+        );
+        assert!(pass(&mut b, 3000, with(2, json!({"worldId": FIRST}))).is_empty());
+        assert!(b.snapshot(now(3000)).is_none());
+        assert_eq!(
+            pass(&mut b, 4000, with(3, json!({"worldId": FIRST}))).len(),
+            2
+        );
+    }
 }
 
 #[test]

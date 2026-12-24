@@ -404,7 +404,7 @@
 | BRG-007 | Done | `src-tauri/src/bridge.rs` | `the_first_file_that_counts_supplies_the_data` |
 | BRG-008 | Done | `src-tauri/src/bridge/held.rs` | `values_last_through_a_reload_and_end_after_five_minutes` |
 | BRG-009 | Done | `src-tauri/src/bridge/export.rs` | `an_unreadable_file_changes_nothing` |
-| BRG-010 | Done | `src-tauri/src/bridge.rs` | `a_game_exit_or_another_account_clears_the_data` |
+| BRG-010 | Done | `src-tauri/src/bridge.rs` | `a_game_exit_another_account_or_a_sleep_clears_the_data` |
 | BRG-011 | Done | `src-tauri/src/bridge/sender.rs` | `a_server_is_joined_once_per_connection` |
 | BRG-012 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
 | BRG-013 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |

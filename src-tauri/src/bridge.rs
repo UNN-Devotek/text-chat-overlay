@@ -53,6 +53,8 @@ impl Snapshot {
 pub enum Event {
     Start,
     AccountChanged,
+    /// The computer slept, which the clock of the held values may leave out.
+    Resumed,
     Stop,
     Tick,
     Discovered(Id, Vec<PathBuf>),
@@ -101,7 +103,7 @@ impl Bridge {
                 self.files.clear();
                 self.restart(time);
             }
-            Event::AccountChanged => {
+            Event::AccountChanged | Event::Resumed => {
                 for (_, file) in &mut self.files {
                     *file = File::default();
                 }

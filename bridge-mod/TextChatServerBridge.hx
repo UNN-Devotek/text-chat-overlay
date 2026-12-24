@@ -5,7 +5,6 @@ import flash.events.TimerEvent;
 import flash.utils.Timer;
 
 class TextChatServerBridge extends MovieClip {
-    static var LISTS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData"];
     public var textChatServerBridgeMarker:Bool = false;
     var api:TextChatBridgeStorage = null;
     var exporter:TextChatBridgeExport = new TextChatBridgeExport(function() return flash.Lib.getTimer());
@@ -141,13 +140,13 @@ class TextChatServerBridge extends MovieClip {
         if (disposed || next == manager) return;
         detach();
         manager = next;
-        for (key in ["MenuStackData", "AccountInfoData", "CharacterInfoData"].concat(LISTS)) subscribe(key);
+        for (key in ["MenuStackData", "AccountInfoData", "CharacterInfoData"].concat(TextChatBridgeState.LISTS)) subscribe(key);
     }
     function sample():Void {
         state.beginSample();
         observe("MenuStackData");
         observe("AccountInfoData");
-        for (key in ["CharacterInfoData"].concat(LISTS)) observeWithRetry(key);
+        for (key in ["CharacterInfoData"].concat(TextChatBridgeState.LISTS)) observeWithRetry(key);
     }
     function findExtender():Void {
         var now = flash.Lib.getTimer();
