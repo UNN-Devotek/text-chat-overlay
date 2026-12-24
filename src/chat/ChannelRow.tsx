@@ -37,8 +37,9 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
   const active = Math.max(0, tabs.findIndex(tab => sameView(tab.view, current)))
   const { list, collapsed } = useOverflow(tabs.map(({ label }) => label).join(), active)
   const hidden = collapsed.flatMap(index => tabs[index] ?? [])
+  if (menu && !hidden.length) setMenu(null)
   const waiting = hidden.reduce((sum, { count }) => sum + count, 0)
-  const { drop, dragged, handlers } = useTabDrag(channels, (source, target) =>
+  const { drop, handlers } = useTabDrag(channels, (source, target) =>
     navigate.editLayout(saved => moveTab(saved, source, target)))
 
   const mark = ({ count, dot, open }: Omit<Tab, 'label' | 'view'>) => <>
@@ -54,7 +55,7 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
           return (
             <button key={label} type="button" aria-current={index === active} data-tab={fits ? id : undefined}
               className={`tab${index === active ? ' active' : ''}${fits ? '' : ' collapsed'}${drop && drop.target === id ? ` drop-${drop.side}` : ''}`}
-              onClick={() => { if (!dragged()) navigate.select(tab.view) }}>
+              onClick={() => navigate.select(tab.view)}>
               {mark({ ...tab, dot: tab.dot && index !== active })}
               {label}
             </button>
@@ -68,7 +69,7 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
         </button>
       </div>
       {controls}
-      {menu && hidden.length > 0 && (
+      {menu && (
         <Menu at={{ x: visualRect(menu).left, y: visualRect(menu).bottom }} opener={menu} label="More channels"
           onClose={() => setMenu(null)} items={hidden.map(tab => ({
             label: tab.label, mark: mark({ ...tab, open: undefined }), run: () => navigate.select(tab.view),
