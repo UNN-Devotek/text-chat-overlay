@@ -57,16 +57,16 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 | `party` | `PartyMenuList` | Its meaning as the party is **Unverified** |
 | `nearby` | `VoiceChatAreaData` | The reference mod parses it. Its range and its dependence on voice chat settings are **Unverified** |
 
-The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` and `VoiceChatAreaData` again after fast travel, a HUD rebuild and the main menu, whether an unchanged party list stays readable for five minutes, and whether other players see the account name in these lists. If a list has no reliable source, the mod exports null for it and its channel stays receive-only.
+The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` and `VoiceChatAreaData` again after fast travel, a HUD rebuild and the main menu, whether an unchanged party list stays readable for five minutes, and whether other players see the account name in these lists. If a list has no reliable source, the mod leaves it out and its channel stays receive-only.
 
 ### Export timing
 
-- Observe the sources every two seconds and on HUD events. Export `server` while its data is younger than 30 seconds, and `party` and `nearby` while theirs is younger than 24 seconds, otherwise null. The lower limit leaves time to write and read the document before its oldest list expires.
+- Observe the sources every two seconds and on HUD events. Export `server` while its data is younger than 30 seconds, and `party` and `nearby` while theirs is younger than 24 seconds. Leave out an older list. The lower limit leaves time to write and read the document before its oldest list expires.
 - A failed read of a list or of the menu does not clear a list. The list expires at its own limit and an expired `server` or `nearby` list returns only when the game publishes it again.
 - The game publishes a list only when it changes. Apply the reference rule for quiet worlds (`continueEvidence`) to `server` and `nearby`, so that an unchanged list does not expire while the player stays in the world.
 - A party does not depend on the world. Continue `party` after every clean read of the list and the menu in a world, also if the mod did not see the game publish it. A new world keeps it.
 - A loading screen blocks `nearby` until its content changes or the game publishes it again, also behind that screen. The main menu blocks every list in the same way. After a loading screen `server` can show the earlier world for at most 30 seconds, as in the reference mod.
-- Write at most once per second. Write a change of world, state, own name, own ID, `server` or `party` at once, and also when `nearby` becomes null or available. Write the second active document of a HUD movie at once, because the reader accepts a movie only after it. Write other changes of `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
+- Write at most once per second. Write a change of world, state, own name, own ID, `server` or `party` at once, and also when `nearby` disappears or becomes available. Write the second active document of a HUD movie at once, because the reader accepts a movie only after it. Write other changes of `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
 - During loading or empty-roster recovery, pin the last settled observation. If it is still fresh and unsaved, publish it once as `active` before writing `holding`. Increase its age without changing the lists or observation sequence. If `party` or `nearby` reaches 24 seconds, publish the observation without it once as `active` under a new sequence, then hold again. If the larger age or counter makes a holding write exceed the size limit, skip that write. Write `inactive` when it expires or the player enters the main menu.
 
 ## Discovery and bounded reads
@@ -89,7 +89,7 @@ Open files read-only and nonblocking. Require a regular file. Reject more than 8
 
 ### Schema 2
 
-The mod passes one JSON document to provider storage. Writer and reader cap it at 8,192 UTF-8 bytes. If a document is larger, the mod sets `nearby` to null, then `party`. The reader requires an object with exactly these keys. String limits count UTF-16 units.
+The mod passes one JSON document to provider storage. Writer and reader cap it at 8,192 UTF-8 bytes. If a document is larger, the mod leaves out `nearby`, then `party`. The reader rejects other keys and, except for the three lists, missing keys. The mod must not write null, because the JSON writer of the game writes it as `{}`. String limits count UTF-16 units.
 
 | Field | Type and validation | Meaning |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ The mod passes one JSON document to provider storage. Writer and reader cap it a
 | state | active, holding or inactive | Settled fresh sample, pinned transition or loss of evidence |
 | ownName | string 0–64 | Account name of the HUD, otherwise the name of the local player in the roster. Nonblank while active |
 | ownId | empty or a canonical decimal integer | Account ID, equal to the key in the [token file](../auth/auth-and-token-storage.md#read-and-observe). Join `accountId.hi` and `accountId.lo` of the HUD as decimal text. Empty if unknown |
-| server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. A clean empty read gives `[]`. Null means missing, blocked, expired or omitted for size. `server` is never null while active |
+| server, party, nearby | Absent or a sorted array of 0–24 distinct strings of 1–64 | Other players only. A clean empty read gives `[]`. An absent list is missing, blocked, expired or omitted for size. `server` is always present while active |
 
 ### Cursor rules
 
@@ -189,7 +189,7 @@ Keep the current live snapshot. Clear it on game exit or account change. Keep th
 | Bridge name that another account received from the game | Both accounts keep their names. No match and no delivery |
 | A near B, B near C, A not near C | A message from A on Local reaches B but not C |
 | Party members in different worlds | Party works. Server and Local do not connect them |
-| `party` or `nearby` is null | Only Party or Local is unavailable |
+| `party` or `nearby` is absent | Only Party or Local is unavailable |
 | Expiry or disconnect during composition | Disable the channel until live data and the connection return, and retain the text |
 
 ## Open questions

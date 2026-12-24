@@ -82,13 +82,16 @@ class TextChatBridgeExport {
 
     function encode(now:Float, provider:String, mode:String, observation:Int):String {
         var fresh = mode != "inactive";
-        return haxe.Json.stringify({schemaVersion:2, environment:environment, provider:provider,
+        var document:Dynamic = {schemaVersion:2, environment:environment, provider:provider,
             build:VERSION, sessionId:sessionId, worldGeneration:world,
             sequence:sequence + 1, observationSequence:observation,
             observationAgeMs:Std.int(Math.min(60000, Math.max(0, now - oldest()))),
-            state:mode, ownName:fresh ? ownName : "", ownId:fresh ? ownId : "", server:fresh ? server.names : null,
-            party:fresh && party != null ? party.names : null,
-            nearby:fresh && nearby != null ? nearby.names : null});
+            state:mode, ownName:fresh ? ownName : "", ownId:fresh ? ownId : ""};
+        // The JSON writer of the game writes null as {}.
+        if (fresh) document.server = server.names;
+        if (fresh && party != null) document.party = party.names;
+        if (fresh && nearby != null) document.nearby = nearby.names;
+        return haxe.Json.stringify(document);
     }
 
     function writeKey(mode:String, fresh:Bool):String {
