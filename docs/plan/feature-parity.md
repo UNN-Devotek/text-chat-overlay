@@ -20,7 +20,7 @@
 
 ## Status
 
-Seen in the game on both [test systems](implementation-plan.md#test-systems): the overlay over the running game, typing and sending, Global messages and whispers in both directions, playback after a reconnect, and the bridge mod on Windows and Linux. Not yet seen: Party and Local between both systems, installed packages, the performance sessions, and signing and publishing. The open trials are in the [task list](task-list.md), and [parity acceptance](acceptance.md#parity) defines the checks.
+Seen in the game on both [test systems](implementation-plan.md#test-systems): the overlay over the running game, typing and sending, Global, Server, Party and Local messages and whispers in both directions, playback after a reconnect, and the bridge mod on Windows and Linux. Not yet seen: installed packages, the performance sessions, and signing and publishing. The open trials are in the [task list](task-list.md), and [parity acceptance](acceptance.md#parity) defines the checks.
 
 ## Features in the first release
 
