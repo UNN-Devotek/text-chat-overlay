@@ -5,6 +5,8 @@ use std::time::Duration;
 pub struct Snapshot {
     pub world: String,
     pub own_name: String,
+    /// Tells which account of the token file the name belongs to.
+    pub own_id: Option<PlayerId>,
     pub server: Vec<String>,
     pub party: Option<Vec<String>>,
     pub nearby: Option<Vec<String>>,
@@ -31,7 +33,7 @@ mod export;
 mod paths;
 mod sender;
 use crate::{
-    ids::{Channel, Id, Now},
+    ids::{Channel, Id, Now, PlayerId},
     ipc::types::{self, BridgeStatus},
     relay::wire::GameContext,
 };

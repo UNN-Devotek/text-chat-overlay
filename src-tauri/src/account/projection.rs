@@ -26,6 +26,7 @@ impl Account {
                 .selected
                 .filter(|_| self.held.is_some() || status == AccountStatus::Unreadable),
             status,
+            name_entry: self.name_entry(status),
             can_sign_in: self.sign_in_page.is_some(),
             sign_in_failed: self.sign_in_failed,
             refresh_unsaved: self.disk.save == Save::Failed,
@@ -40,13 +41,19 @@ impl Account {
         if self.signed_out {
             return AccountStatus::SignedOut;
         }
-        match &self.held {
-            Some(held) => self.rejected_status(held).unwrap_or(AccountStatus::Ready),
+        match self.named() {
+            Some(held) => self.obstacle(&held).unwrap_or(AccountStatus::Ready),
             None if self.selects(Source::Mod) && self.disk.file == TokenFile::Unreadable => {
                 AccountStatus::Unreadable
             }
             None => AccountStatus::None,
         }
+    }
+
+    fn name_entry(&self, status: AccountStatus) -> Option<String> {
+        let id = self.unnamed()?;
+        matches!(status, AccountStatus::NameNeeded | AccountStatus::Invalid)
+            .then(|| self.names.get(&id).cloned().unwrap_or_default())
     }
 
     fn choices(&self) -> Vec<Choice> {

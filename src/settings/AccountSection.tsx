@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { AccountOp, Choice, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
@@ -138,6 +138,40 @@ export function FolderControls({ onError }: { onError: OnError }) {
   )
 }
 
+function NameEntry({ saved, busy, onSave }: { saved: string, busy: boolean, onSave: (name: string) => void }) {
+  const inputId = useId()
+  const [draft, setDraft] = useState(saved)
+  const name = draft.trim()
+  return (
+    <form
+      className="tco-row"
+      onSubmit={event => {
+        event.preventDefault()
+        onSave(name)
+      }}
+    >
+      <label className="tco-lbl" htmlFor={inputId}>In-game name</label>
+      <div className="tco-line">
+        <input
+          id={inputId}
+          type="text"
+          className="tco-input"
+          maxLength={64}
+          value={draft}
+          onChange={event => setDraft(event.target.value)}
+        />
+        <button type="submit" className="tco-btn" disabled={busy || !name || name === saved}>
+          Save name
+        </button>
+      </div>
+      <p className="tco-note">
+        Use the exact name of the Fallout 76 account that signed in with the Text Chat mod. With the
+        server bridge mod, enter a world once and the overlay takes the name from the game.
+      </p>
+    </form>
+  )
+}
+
 export function AccountSection({ showFolder, onError }: { showFolder: boolean, onError: OnError }) {
   const store = useStore()
   const account = useProjection(({ state }) => state.account)
@@ -215,12 +249,21 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
         </div>
       )}
 
+      {account.nameEntry !== null && (
+        <NameEntry
+          key={`${account.selected?.id}:${account.nameEntry}`}
+          saved={account.nameEntry}
+          busy={busy}
+          onSave={name => void run({ kind: 'setName', name })}
+        />
+      )}
+
       {account.signInFailed && (
         <div className="tco-inline-err" role="alert">{codeMessage('signInFailed')}</div>
       )}
 
       {mustChoose && <p className="tco-note">Choose an account below.</p>}
-      {!mustChoose && !account.canSignIn && !['ready', 'signingIn'].includes(account.status) && (
+      {!mustChoose && !account.canSignIn && !['ready', 'signingIn', 'nameNeeded'].includes(account.status) && (
         <p className="tco-note">
           Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
             ? 'Then choose the account here.'

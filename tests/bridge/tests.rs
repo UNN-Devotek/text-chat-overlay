@@ -6,7 +6,7 @@ use crate::{
 use serde_json::{Value, json};
 
 fn sample(sequence: u64) -> Value {
-    json!({"schemaVersion":2,"environment":CHANNEL,"provider":"xscal","build":"1.0.0","sessionId":"movie-quiet","worldGeneration":"world-quiet","sequence":sequence,"observationSequence":1,"observationAgeMs":100,"state":"active","ownName":"Self","server":["Peer"],"party":[],"nearby":null})
+    json!({"schemaVersion":2,"environment":CHANNEL,"provider":"xscal","build":"1.0.0","sessionId":"movie-quiet","worldGeneration":"world-quiet","sequence":sequence,"observationSequence":1,"observationAgeMs":100,"state":"active","ownName":"Self","ownId":"42","server":["Peer"],"party":[],"nearby":null})
 }
 fn doc(v: Value) -> Export {
     parse(v.to_string().as_bytes(), Provider::Xscal).unwrap()
@@ -43,6 +43,8 @@ fn exact_schema_and_bounded_reader() {
         ("nearby", json!(["Z", "A"])),
         ("environment", json!("other")),
         ("schemaVersion", json!(1)),
+        ("ownId", json!("042")),
+        ("ownId", json!(42)),
     ] {
         let mut v = sample(1);
         v[key] = value;

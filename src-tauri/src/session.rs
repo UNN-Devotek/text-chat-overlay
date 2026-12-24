@@ -11,7 +11,7 @@ use crate::{
         wire::{AuthErrorCode, ClientFrame, IncomingMessage, OutgoingMessage},
     },
 };
-use secrecy::{ExposeSecret, SecretString};
+use secrecy::SecretString;
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
@@ -328,9 +328,7 @@ impl Session {
             .rejected
             .as_ref()
             .zip(self.credential.as_ref())
-            .is_some_and(|(a, b)| {
-                a.id == b.id && a.token.expose_secret() == b.token.expose_secret()
-            });
+            .is_some_and(|(rejected, new)| rejected.same_sign_in(new));
         let (phase, problem) = if !self.demand {
             (Phase::Stopped, None)
         } else if self.credential.is_none() || rejected {

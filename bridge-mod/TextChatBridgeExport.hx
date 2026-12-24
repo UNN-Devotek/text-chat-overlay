@@ -15,6 +15,7 @@ class TextChatBridgeExport {
     var lastObservation:String = "";
     var world:String = "";
     var ownName:String = "";
+    var ownId:String = "";
     var server:TextChatList;
     var party:TextChatList;
     var nearby:TextChatList;
@@ -28,13 +29,14 @@ class TextChatBridgeExport {
         #end
     }
 
-    public function update(now:Float, state:TextChatBridgeState, own:String, provider:String,
+    public function update(now:Float, state:TextChatBridgeState, own:String, id:String, provider:String,
         save:String->Bool, inactive:Bool = false):Bool {
         holding = state.holding(now);
         if (inactive || !state.fresh(now) || (holding && world != state.session.requestId)) {
             server = null;
         } else if (!holding) {
             ownName = own.substr(0, 64);
+            ownId = id;
             server = ownName == "" ? null : state.list(state.rosterSource(now), now, ownName);
             party = state.list("PartyMenuList", now, ownName);
             nearby = state.list("VoiceChatAreaData", now, ownName);
@@ -52,18 +54,20 @@ class TextChatBridgeExport {
         if (expired(party, now)) party = null;
         if (nearby != null && tooLarge(now, provider)) nearby = null;
         if (party != null && nearby == null && tooLarge(now, provider)) party = null;
-        var observation = haxe.Json.stringify([world, ownName, server, party, nearby]);
+        var observation = observed();
         if (observation != lastObservation) {
             observationSequence++;
             lastObservation = observation;
         }
     }
 
+    function observed():String return haxe.Json.stringify([world, ownName, ownId, server, party, nearby]);
+
     static function expired(list:TextChatList, now:Float):Bool
         return list != null && now - list.at >= TextChatBridgeState.SIDE_LIST_LIMIT;
 
     function tooLarge(now:Float, provider:String):Bool {
-        var changed = haxe.Json.stringify([world, ownName, server, party, nearby]) != lastObservation;
+        var changed = observed() != lastObservation;
         var next = changed ? observationSequence + 1 : observationSequence;
         return haxe.io.Bytes.ofString(encode(now, provider, "active", next)).length > 8192;
     }
@@ -82,13 +86,13 @@ class TextChatBridgeExport {
             build:VERSION, sessionId:sessionId, worldGeneration:world,
             sequence:sequence + 1, observationSequence:observation,
             observationAgeMs:Std.int(Math.min(60000, Math.max(0, now - oldest()))),
-            state:mode, ownName:fresh ? ownName : "", server:fresh ? server.names : null,
+            state:mode, ownName:fresh ? ownName : "", ownId:fresh ? ownId : "", server:fresh ? server.names : null,
             party:fresh && party != null ? party.names : null,
             nearby:fresh && nearby != null ? nearby.names : null});
     }
 
     function writeKey(mode:String, fresh:Bool):String {
-        return fresh ? haxe.Json.stringify([mode, world, ownName, server.names, party == null ? null : party.names, nearby == null])
+        return fresh ? haxe.Json.stringify([mode, world, ownName, ownId, server.names, party == null ? null : party.names, nearby == null])
             : "inactive:" + world;
     }
 

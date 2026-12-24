@@ -251,6 +251,30 @@ describe('Panels', () => {
     expect(r5.host.textContent).toContain('Sign-in failed. Try again.')
   })
 
+  test('a missing name is entered once and a rejected one is corrected', async () => {
+    const missing = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'nameNeeded'
+      s.account.nameEntry = ''
+      s.account.canSignIn = false
+      s.account.selected = { source: 'mod', id: '42' }
+    })
+    expect(missing.host.textContent).toContain('Enter your in-game name to connect.')
+    expect(missing.host.textContent).not.toContain('Sign in with the Text Chat mod in the game.')
+    const save = () => [...missing.host.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Save name')!
+    expect(save().disabled).toBe(true)
+    fireEvent.change(missing.host.querySelector('input[type="text"]')!, { target: { value: ' PlayerA ' } })
+    await act(async () => save().click())
+    expect(missing.calls).toContainEqual({ command: 'account', input: { kind: 'setName', name: 'PlayerA' } })
+
+    const rejected = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'invalid'
+      s.account.nameEntry = 'Wrong'
+    })
+    expect(rejected.host.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe('Wrong')
+  })
+
   test('setup wizard gates step 1 on usable account and submits bindings on finish', async () => {
     const blocked = renderPanels(s => {
       s.window.panel = 'setup'

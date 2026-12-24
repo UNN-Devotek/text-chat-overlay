@@ -18,6 +18,7 @@ class TextChatServerBridge extends MovieClip {
     var callbacks:Array<{key:String, callback:Dynamic}> = [];
     var disposed:Bool = false;
     var displayName:String = "";
+    var accountId:String = "";
     var nextProvider:Float = 0;
     var nextWorld:Float = 0;
     var tickBusy:Bool = false;
@@ -150,6 +151,7 @@ class TextChatServerBridge extends MovieClip {
                 if (displayName.length > 0) identityChanged = true;
                 displayName = name;
             }
+            if (name.length > 0) accountId = TextChatIdentity.accountId(field(data, "accountId"));
         } else {
             var gate = state.rosterGate();
             if (gate != "") {
@@ -186,7 +188,7 @@ class TextChatServerBridge extends MovieClip {
     function exportState(now:Float, inactive:Bool = false, sampled:Bool = true):Void {
         if (api == null) return;
         var save = api.save;
-        if (sampled) exporter.update(now, state, state.ownName(now, displayName), api.provider, save, inactive);
+        if (sampled) exporter.update(now, state, state.ownName(now, displayName), accountId, api.provider, save, inactive);
         else exporter.heartbeat(now, api.provider, save);
     }
     function tick(_:TimerEvent):Void {

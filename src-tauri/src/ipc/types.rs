@@ -85,6 +85,7 @@ pub enum AccountOp {
     SignOut,
     ChooseRoot { index: u32 },
     ChooseAccount { account: AccountRef },
+    SetName { name: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -444,6 +445,8 @@ pub struct Account {
     pub choices: Vec<Choice>,
     pub selected: Option<AccountRef>,
     pub status: AccountStatus,
+    /// The name to correct. Present only while the player must enter one.
+    pub name_entry: Option<String>,
     pub can_sign_in: bool,
     pub sign_in_failed: bool,
     pub refresh_unsaved: bool,
@@ -469,6 +472,8 @@ pub enum AccountStatus {
     Ready,
     Expired,
     Invalid,
+    /// The relay compares a name that no source supplies.
+    NameNeeded,
     SignedOut,
 }
 

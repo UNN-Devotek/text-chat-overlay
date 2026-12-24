@@ -1,6 +1,6 @@
 use super::Snapshot;
-use crate::config::CHANNEL;
-use serde::{Deserialize, Deserializer};
+use crate::{config::CHANNEL, ids::PlayerId};
+use serde::{Deserialize, Deserializer, de};
 use std::{collections::BTreeSet, time::Duration};
 
 pub const LIMIT: usize = 8192;
@@ -34,6 +34,8 @@ pub struct Export {
     pub(super) observation_age_ms: f64,
     pub(super) state: State,
     own_name: String,
+    #[serde(deserialize_with = "own_id")]
+    own_id: Option<PlayerId>,
     #[serde(deserialize_with = "list")]
     server: Option<Vec<String>>,
     #[serde(deserialize_with = "list")]
@@ -44,6 +46,14 @@ pub struct Export {
 
 fn list<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
     Option::deserialize(d)
+}
+
+fn own_id<'de, D: Deserializer<'de>>(d: D) -> Result<Option<PlayerId>, D::Error> {
+    let text = String::deserialize(d)?;
+    if text.is_empty() {
+        return Ok(None);
+    }
+    text.parse().map(Some).map_err(de::Error::custom)
 }
 
 fn identifier(s: &str) -> bool {
@@ -102,6 +112,7 @@ impl Export {
         self.provider == other.provider
             && self.world_generation == other.world_generation
             && normalized(&self.own_name) == normalized(&other.own_name)
+            && self.own_id == other.own_id
             && roster(&self.server) == roster(&other.server)
             && roster(&self.party) == roster(&other.party)
             && roster(&self.nearby) == roster(&other.nearby)
@@ -111,6 +122,7 @@ impl Export {
         Some(Snapshot {
             world: self.world_generation.clone(),
             own_name: self.own_name.clone(),
+            own_id: self.own_id,
             server: self.server.clone()?,
             party: self.party.clone(),
             nearby: self.nearby.clone(),
@@ -123,6 +135,7 @@ impl Snapshot {
     pub(super) fn same_content(&self, other: &Self) -> bool {
         self.world == other.world
             && normalized(&self.own_name) == normalized(&other.own_name)
+            && self.own_id == other.own_id
             && self
                 .server
                 .iter()

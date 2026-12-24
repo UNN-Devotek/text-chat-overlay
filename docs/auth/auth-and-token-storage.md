@@ -16,7 +16,7 @@ Source paths in this table are relative to `cross-platform-overlay/` in the [ref
 | AUTH-006 | Unlink Steam | Unlink ends session. | No Steam binding. | Dropped | `main.js` `requestSteamUnlink`, `finishProviderUnlink` |
 | AUTH-007 | QA login | Browser authorization and relay polling for Discord QA. | Remove the old relay gate. | Dropped | `main.js` `startQaLogin`, `pollQaStatus` |
 | AUTH-008 | Development personas | Local or hosted personas in unpackaged builds. | Remove the old development endpoint and secret. | Dropped | `main.js` `overlay:dev-login-as` |
-| AUTH-009 | Change display name | Onboarding and Save Name re-register the installation and handle name conflicts. | Omit editing until the backend defines an authenticated rename operation and conflict response. | Follow-up | `src/onboarding-core.ts` `runFinish`, `main.js` `identity:set-name` |
+| AUTH-009 | Change display name | Onboarding and Save Name re-register the installation and handle name conflicts. | Enter the [name for the sign-in](#name-for-the-sign-in) only while it is missing or rejected. Omit renaming until the backend defines an authenticated operation and conflict response. | Follow-up | `src/onboarding-core.ts` `runFinish`, `main.js` `identity:set-name` |
 | AUTH-010 | Sign out | Unlink returns to login. | Local Sign out deletes only the overlay credential. | Adapted | `main.js` `finishProviderUnlink` |
 | AUTH-011 | Refresh status | Manual provider checks. | Retry must rediscover and reread the credential. | Adapted | `src/onboarding.ts` `buildStepDiscord` |
 | AUTH-012 | Identity change | Changing users resets chat. | Reset on account change. Show the selected ID without inferring roles or linked profiles. | Adapted | `src/auth-identity.ts` `reconcileIdentity` |
@@ -35,7 +35,7 @@ Source paths in this table are relative to `cross-platform-overlay/` in the [ref
 - `credential.dat` holds one account as JSON with `id`, `token` and `expiresAt`. A new sign-in replaces it. On Windows encrypt the JSON with `CryptProtectData` for the current user and without a prompt. On Linux create the file with mode `0600`.
 - A `credential.dat` that cannot be read or decrypted counts as no account. Keep the file until the next sign-in.
 - Do not use an OS keyring. On Linux it can be missing or locked, and after unlocking it does not protect against programs of the same user. Do not use Stronghold, because the overlay would have to store its key.
-- Settings may store the game root, the source and ID of the selected account and the signed-out flag. They must exclude credentials, fingerprints and file contents.
+- Settings may store the game root, the source and ID of the selected account, the signed-out flag and the in-game name of each mod account. They must exclude credentials, fingerprints and file contents.
 
 ## Sign in with the service
 
@@ -103,6 +103,16 @@ These rules apply to the token file of the mod.
 - Read the file at the start of every connection attempt, on manual Retry and on resume. While no account is usable, read it every 2 seconds. Retry unstable, incomplete or temporarily inaccessible reads after 100, 300 and 900 ms. Never repair a partial file. Coalesce overlapping reads and ignore unchanged results.
 - A file change or file error must never close a healthy socket. Ignore unrelated edits and unchanged credentials. A different token for the selected account becomes the next connection's credential. If the file is missing or invalid, reconnect with the token in memory and show `unreadable` only when no token is held. When disconnected or awaiting reauthentication, a changed token starts a fresh attempt if sign-in is requested and retry limits allow.
 
+## Name for the sign-in
+
+The relay requires the in-game name of the registration in [`auth.name`](../api/backend-api-spec.md#auth). Use the first available source for a mod account.
+
+1. `name` of the account in the token file. The in-game mod does not write it yet.
+2. The last name in settings for the account ID. The [server bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) sets it when `ownId` is known and replaces an entered name.
+3. The player, once. Offer the field in the account panel while no name is known, and after `authError` code `invalid` unless the token file has the name.
+
+Trim names. Accept 1 to 64 UTF-16 units without control characters. Without a name do not connect. A new name counts as a changed credential: it ends a rejection and never closes a healthy socket. Service accounts need no name.
+
 ## Account and session states
 
 Use the saved selection. Auto-select only when there is no saved selection and the overlay is not signed out. Choose the service account first, then a sole mod account if no service account exists.
@@ -121,6 +131,7 @@ Rust must bind each socket, pending write and callback to the installation, sele
 | ready | None. `session` supplies the status. | Allow connection attempts. |
 | expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token and offer Retry. The local clock alone must not end a session or block an attempt. |
 | invalid | “Sign-in rejected. Sign in again.” | On `authError` code `invalid`, stop using the token and offer Retry. |
+| nameNeeded | “Enter your in-game name to connect.” | Only for a selected mod account. Do not connect until a [source supplies the name](#name-for-the-sign-in). |
 | signedOut | “Signed out of the overlay. Sign in to reconnect.” Without a sign-in page only the first sentence. | Select no account automatically, also after a restart, until the player signs in or chooses an account. |
 
 A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired or rejected account of the mod, a renewal by the in-game mod also restores the session. A build without a sign-in page tells the player to sign in with the in-game mod.

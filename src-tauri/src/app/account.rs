@@ -83,12 +83,14 @@ impl App {
                 last_game_directory,
                 active_account,
                 signed_out,
+                names,
             } => {
                 let setup = Setup {
                     game_directory,
                     last_game_directory,
                     active_account,
                     signed_out,
+                    names,
                     ..self.settings.settings().setup.clone()
                 };
                 self.event(Event::Settings(settings::Event::Setup(setup)));

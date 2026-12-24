@@ -28,7 +28,7 @@ fn save(effects: Vec<Effect>) -> (Id, Write) {
 fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let dir = TestDir::new();
     let path=dir.write("settings.json",&json!({
-        "setup":{"activeAccount":{"source":"mod","id":"-1"}},
+        "setup":{"activeAccount":{"source":"mod","id":"-1"},"names":{"-1":" PlayerA ","7":"","x":"B"}},
         "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"future":17},
         "window":{"bounds":{"x":-45,"height":800}},
         "shortcuts":{"keybinds":{"focus":"","toggle":"Shift+F1"},"presets":[{"bounds":{"x":4,"width":400,"height":500}},{"keybind":""}]},
@@ -46,6 +46,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
         }
     );
     assert_eq!(s.window.bounds.x, Some(-45));
+    assert_eq!(s.setup.names, [(PlayerId(-1), "PlayerA".into())].into());
     assert_eq!(s.accounts.len(), 1);
     let layout = &s.accounts[&PlayerId(-1)];
     assert_eq!(

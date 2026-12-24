@@ -18,7 +18,7 @@ class TestTextChatBridgeExport {
             var times:Array<Float> = [];
             var now = 1000.0;
             var save = function(text:String):Bool { documents.push(haxe.Json.parse(text)); times.push(now); return true; };
-            exporter.update(now, state, "Self", provider, save);
+            exporter.update(now, state, "Self", "42", provider, save);
             observation.at = 3000; observation.revision++;
             state.observe(observation);
             var inWorldMenu = TextChatHudRosterReader.menu({dataReady:true,isTest:false,data:{menuStackA:[]}});
@@ -26,7 +26,7 @@ class TestTextChatBridgeExport {
                 now = 3000 + step * 500;
                 if (step % 4 == 0) {
                     state.menu(inWorldMenu); state.observe(observation);
-                    state.settle(now); exporter.update(now, state, "Self", provider, save);
+                    state.settle(now); exporter.update(now, state, "Self", "42", provider, save);
                 }
                 else exporter.heartbeat(now, provider, save);
             }
@@ -48,7 +48,7 @@ class TestTextChatBridgeExport {
             var count = documents.length;
             for (step in 1...81) {
                 now = 123000 + step * 500;
-                if (step % 4 == 0) { state.settle(now); exporter.update(now, state, "Self", provider, save); }
+                if (step % 4 == 0) { state.settle(now); exporter.update(now, state, "Self", "42", provider, save); }
                 else exporter.heartbeat(now, provider, save);
             }
             check(documents[documents.length - 1].state == "inactive",
@@ -91,7 +91,7 @@ class TestTextChatBridgeExport {
         var doc:Dynamic = null;
         var ok = true;
         var save = function(text:String):Bool { doc = haxe.Json.parse(text); return ok; };
-        var update = function(now:Int) return writer.update(now, state, "Player_A", provider, save);
+        var update = function(now:Int) return writer.update(now, state, "Player_A", "42", provider, save);
         put(state, "PartyMenuList", [], 100);
         put(state, "PlayerListData", ["Player_A", "Player_B"], 1000);
         state.settle(1000);
@@ -99,8 +99,9 @@ class TestTextChatBridgeExport {
             && doc.observationAgeMs == 900, "oldest list, self exclusion and empty versus missing");
         var fields = Reflect.fields(doc);
         fields.sort(Reflect.compare);
-        check(fields.join(",") == "build,environment,nearby,observationAgeMs,observationSequence,ownName,party,provider,schemaVersion,sequence,server,sessionId,state,worldGeneration"
-            && doc.schemaVersion == 2 && doc.build == "1.0.0" && doc.observationSequence == 1, "schema");
+        check(fields.join(",") == "build,environment,nearby,observationAgeMs,observationSequence,ownId,ownName,party,provider,schemaVersion,sequence,server,sessionId,state,worldGeneration"
+            && doc.schemaVersion == 2 && doc.build == "1.0.0" && doc.observationSequence == 1
+            && doc.ownId == "42", "schema");
         put(state, "VoiceChatAreaData", ["Player_C"], 2000);
         check(update(2000) && doc.nearby[0] == "Player_C" && doc.observationAgeMs == 1900,
             "nearby becomes available at once without renewing party");
@@ -125,7 +126,24 @@ class TestTextChatBridgeExport {
         check(writer.heartbeat(25100, provider, save) && doc.state == "holding" && doc.server.length == 1,
             "an old party does not end holding");
         state.menu(TextChatHudRosterReader.menu({dataReady:true,data:{menuStackA:[{menuName:"MainMenu"}]}}));
-        check(update(26100) && doc.state == "inactive" && doc.server == null && doc.nearby == null, "menu");
+        check(update(26100) && doc.state == "inactive" && doc.server == null && doc.nearby == null && doc.ownId == "", "menu");
+    }
+
+    static function accountIds():Void {
+        check(TextChatIdentity.accountId({hi:0x12345678, lo:0x9ABCDEF0}) == "1311768467463790320", "both halves");
+        check(TextChatIdentity.accountId({hi:0, lo:-1}) == "4294967295", "a high bit in the lower half");
+        for (bad in ([null, {}, {hi:1}, {hi:"1", lo:"2"}, {hi:0, lo:0}]:Array<Dynamic>))
+            check(TextChatIdentity.accountId(bad) == "", "incomplete account ID");
+        var state = inWorld("late-id");
+        put(state, "PlayerListData", ["Player_B"], 1000);
+        state.settle(1000);
+        var writer = new TextChatBridgeExport("movie", "dev");
+        var doc:Dynamic = null;
+        var save = function(text:String):Bool { doc = haxe.Json.parse(text); return true; };
+        writer.update(1000, state, "Player_A", "", "xscal", save);
+        var first = doc.observationSequence;
+        check(writer.update(2000, state, "Player_A", "42", "xscal", save) && doc.ownId == "42"
+            && doc.observationSequence == first + 1, "a late account ID is a new observation");
     }
 
     static function expiry():Void {
@@ -138,9 +156,9 @@ class TestTextChatBridgeExport {
         put(state, "VoiceChatAreaData", ["Player_C"], 5000);
         put(state, "PlayerListData", [], 10000);
         state.settle(10000);
-        writer.update(10000, state, "Player_A", "xscal", save);
+        writer.update(10000, state, "Player_A", "42", "xscal", save);
         put(state, "PartyMenuList", ["Player_D"], 11000);
-        check(!writer.update(11999, state, "Player_A", "xscal", save), "budget starts at completion");
+        check(!writer.update(11999, state, "Player_A", "42", "xscal", save), "budget starts at completion");
         check(writer.heartbeat(12000, "xscal", save) && doc.party[0] == "Player_D", "party change is urgent");
         check(writer.heartbeat(29000, "xscal", save) && doc.nearby == null && doc.party.length == 1
             && doc.server.length == 0 && doc.observationAgeMs == 19000, "side lists leave before the document expires");
@@ -156,7 +174,7 @@ class TestTextChatBridgeExport {
         var writer = new TextChatBridgeExport("movie", "dev");
         var ok = false;
         var save = function(_:String):Bool return ok;
-        check(writer.update(1000, state, "Player_A", "xscal", save), "first write fails");
+        check(writer.update(1000, state, "Player_A", "42", "xscal", save), "first write fails");
         ok = true;
         check(writer.heartbeat(2000, "xscal", save) && !writer.heartbeat(2500, "xscal", save)
             && writer.heartbeat(3000, "xscal", save), "a rebuilt HUD confirms itself inside the handoff");
@@ -172,7 +190,7 @@ class TestTextChatBridgeExport {
             put(state, "PartyMenuList", full ? large : ["Player_B"], 2000);
             put(state, "VoiceChatAreaData", large, 1000);
             var writer = new TextChatBridgeExport("movie", "dev");
-            writer.update(3000, state, "Player_A", "zfe", function(text) {
+            writer.update(3000, state, "Player_A", "42", "zfe", function(text) {
                 var doc:Dynamic = haxe.Json.parse(text);
                 check(haxe.io.Bytes.ofString(text).length <= 8192 && doc.server.length == 24
                     && doc.nearby == null && (doc.party == null) == full
@@ -208,6 +226,7 @@ class TestTextChatBridgeExport {
         boundedResponses();
         quietWorld();
         for (provider in ["xscal", "zfe"]) lists(provider);
+        accountIds();
         expiry();
         confirmation();
         size();

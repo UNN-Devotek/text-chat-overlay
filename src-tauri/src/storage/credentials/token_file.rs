@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::{MAX_BYTES, Pause, Stage, StoreError};
 use crate::{
     account::{Credential, ModAccount, SaveOutcome, Ticket},
-    ids::PlayerId,
+    ids::{PlayerId, player_name},
     storage::{
         files::{FileError, read_bounded},
         installations::token_file,
@@ -193,7 +193,10 @@ fn credential(id: PlayerId, entry: &Value) -> Option<Credential> {
     }
     Some(Credential {
         id,
-        name: entry.get("name").and_then(Value::as_str).map(Into::into),
+        name: entry
+            .get("name")
+            .and_then(Value::as_str)
+            .and_then(player_name),
         token: token.into(),
         expires_ms,
     })

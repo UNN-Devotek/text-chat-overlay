@@ -124,9 +124,34 @@ fn attempt_of(effects: &[Effect]) -> Id {
 fn pair(id: i64, token: &str) -> Credential {
     Credential {
         id: PlayerId(id),
-        name: None,
+        name: Some("PlayerA".into()),
         token: token.into(),
         expires_ms: 100,
+    }
+}
+
+fn unnamed(id: i64, token: &str) -> ModAccount {
+    let credential = Credential {
+        name: None,
+        ..pair(id, token)
+    };
+    ModAccount {
+        id: PlayerId(id),
+        credential: Some(credential),
+    }
+}
+
+fn offered_name(effects: &[Effect]) -> Option<String> {
+    effects.iter().find_map(|effect| match effect {
+        Effect::Credential { credential, .. } => credential.as_ref()?.name.clone(),
+        _ => None,
+    })
+}
+
+fn named(id: i64, name: &str) -> Event {
+    Event::Named {
+        id: PlayerId(id),
+        name: name.into(),
     }
 }
 
@@ -254,6 +279,93 @@ fn several_mod_accounts_need_a_choice() {
     assert!(effects.iter().any(
         |effect| matches!(effect, Effect::SaveSetup { active_account, signed_out: false, .. } if *active_account == Some(chosen))
     ));
+}
+
+#[test]
+fn a_mod_account_connects_only_with_a_name() {
+    let mut harness = Harness::started(&Setup::default(), None, vec![unnamed(42, "token-old")]);
+    assert_eq!(harness.status(), AccountStatus::NameNeeded);
+    let entry = |harness: &Harness| harness.account.projection(true).name_entry;
+    assert_eq!(entry(&harness), Some(String::new()));
+
+    let other = harness.send(named(7, "Alt"));
+    assert_eq!(offered(&other), None);
+    let blank = harness.op(AccountOp::SetName { name: " ".into() });
+    assert_eq!(answer(&blank), Some(Err(Code::Invalid)));
+
+    let typed = harness.op(AccountOp::SetName {
+        name: " PlayerB ".into(),
+    });
+    assert_eq!(offered_name(&typed).as_deref(), Some("PlayerB"));
+    assert_eq!(answer(&typed), Some(Ok(())));
+    assert_eq!(harness.status(), AccountStatus::Ready);
+    assert_eq!(entry(&harness), None);
+    let closed = harness.op(AccountOp::Retry);
+    harness.finish_read(&closed, None, Some(vec![unnamed(42, "token-old")]));
+
+    let seen = harness.send(named(42, "PlayerA"));
+    assert_eq!(offered_name(&seen).as_deref(), Some("PlayerA"));
+    let names = seen.iter().find_map(|effect| match effect {
+        Effect::SaveSetup { names, .. } => Some(names.clone()),
+        _ => None,
+    });
+    let expected = [
+        (PlayerId(7), "Alt".into()),
+        (PlayerId(42), "PlayerA".into()),
+    ];
+    assert_eq!(names, Some(expected.into()));
+    assert!(harness.send(named(42, "PlayerA")).is_empty());
+
+    // The renewal carries the name of the connection, which must not hide a later one.
+    harness.renew(42, "token-new");
+    let changed = harness.send(named(42, "PlayerC"));
+    assert_eq!(offered_name(&changed).as_deref(), Some("PlayerC"));
+}
+
+#[test]
+fn a_rejected_name_can_be_corrected_unless_the_token_file_has_it() {
+    let reject = |harness: &mut Harness, name: &str| {
+        let credential = Credential {
+            name: Some(name.into()),
+            ..pair(42, "token-old")
+        };
+        harness.send(Event::Rejected {
+            generation: harness.account.generation(),
+            credential,
+            code: AuthErrorCode::Invalid,
+        });
+        harness.account.projection(true)
+    };
+    let setup = Setup {
+        names: [(PlayerId(42), "Wrong".into())].into(),
+        ..Setup::default()
+    };
+    let mut harness = Harness::started(&setup, None, vec![unnamed(42, "token-old")]);
+    let rejected = reject(&mut harness, "Wrong");
+    assert_eq!(rejected.status, AccountStatus::Invalid);
+    assert_eq!(rejected.name_entry.as_deref(), Some("Wrong"));
+    let corrected = harness.op(AccountOp::SetName {
+        name: "PlayerA".into(),
+    });
+    assert_eq!(offered_name(&corrected).as_deref(), Some("PlayerA"));
+
+    let mut harness = Harness::with_mod_account();
+    let rejected = reject(&mut harness, "PlayerA");
+    assert_eq!(rejected.status, AccountStatus::Invalid);
+    assert_eq!(rejected.name_entry, None);
+    let refused = harness.op(AccountOp::SetName {
+        name: "PlayerB".into(),
+    });
+    assert_eq!(answer(&refused), Some(Err(Code::Stale)));
+}
+
+#[test]
+fn a_name_that_appears_in_the_token_file_wins() {
+    let mut harness = Harness::started(&Setup::default(), None, vec![unnamed(42, "token-old")]);
+    let resumed = harness.send(Event::Resumed);
+    let read = harness.finish_read(&resumed, None, Some(vec![entry(42, "token-old")]));
+    assert_eq!(offered_name(&read).as_deref(), Some("PlayerA"));
+    assert_eq!(offered(&harness.send(named(42, "PlayerB"))), None);
 }
 
 #[test]

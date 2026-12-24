@@ -222,7 +222,7 @@ Rust must own one UTF-8 JSON file per profile. Use camelCase field names and int
 | Installed Linux | `$XDG_CONFIG_HOME/<bundle-identifier>/settings.json`, falling back to `$HOME/.config/<bundle-identifier>/settings.json` |
 | Portable | `TCOData/<channel>/settings.json` beside the executable. Windows only. Refuse unsafe or unwritable roots. Never fall back to installed settings. |
 
-An account map key is a canonical decimal player ID. Never copy a token, a [credential file](../auth/auth-and-token-storage.md#credential-sources), an authentication response, old provider data or token fingerprints into settings, diagnostics, recovery copies or IPC.
+An account map key is a canonical decimal player ID. `names` holds the [names for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in). Never copy a token, a [credential file](../auth/auth-and-token-storage.md#credential-sources), an authentication response, old provider data or token fingerprints into settings, diagnostics, recovery copies or IPC.
 
 ```rust
 struct Settings {
@@ -239,6 +239,7 @@ struct Setup {
     game_directory: Option<PathBuf>, last_game_directory: Option<PathBuf>,
     active_account: Option<AccountRef>,
     onboarded: bool, signed_out: bool,
+    names: BTreeMap<PlayerId, String>,
 }
 struct AccountRef { source: Source, id: PlayerId }
 struct WindowPrefs { bounds: Bounds, fade_when_idle: bool, auto_hide_mode: HideMode, idle_collapse_seconds: u8 }

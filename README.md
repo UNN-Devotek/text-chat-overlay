@@ -51,10 +51,11 @@ curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/dow
 ## First start
 
 Register once with the in-game Text Chat mod. The overlay then uses that account and renews
-its sign-in by itself. Review the server bridge step, choose your chat keys and select **Finish**.
+its sign-in by itself. It also needs your in-game name. Enter it once, or install the optional
+bridge mod and enter a world once. Review the server bridge step, choose your chat keys and select **Finish**.
 
 Sending on Local, Party and Server awaits support in the chat service. Keep the in-game mod until then.
-Afterwards sending there requires the optional bridge mod, which replaces the in-game mod.
+Afterwards sending there requires the bridge mod. It works with and without the in-game mod.
 Install HUDModLoader 72 or later and exactly one script extender, xScal 0.2.17 or later
 or the latest ZFE. Follow the [bridge guide](bridge-mod/INSTALL.txt) to install the
 archive in `Optional Server Bridge` and add `TextChatServerBridge` to `Data/hudmodloader.ini`.
@@ -98,7 +99,7 @@ The browser warns about the test certificate.
 
 ## Privacy
 
-The overlay sends the account ID, the sign-in token, its version and the player's messages to
+The overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to
 the relay. Once the chat service supports Local, Party and Server, it also sends the names that the optional
 bridge mod provides: of the player and of the players on the server, in the party and nearby.
 It collects nothing else. Logs and crash records stay on the computer.

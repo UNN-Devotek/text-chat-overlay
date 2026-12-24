@@ -37,6 +37,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
     { kind: 'signIn' }, { kind: 'cancelSignIn' }, { kind: 'signOut' },
     { kind: 'chooseRoot', index: 0 },
     { kind: 'chooseAccount', account: { source: 'mod', id: '42' } },
+    { kind: 'setName', name: 'PlayerA' },
   ],
   panel: [
     { kind: 'openSettings' }, { kind: 'openAccount' }, { kind: 'close' },
@@ -127,7 +128,7 @@ export const state: State = {
     roots: ['Fallout 76 (Steam)'], selectedRoot: 'Fallout 76 (Steam)',
     choices: [{ account: { source: 'service', id: '42' }, expiryMs: '1900000000000', available: true },
       { account: { source: 'mod', id: '43' }, expiryMs: null, available: false }],
-    selected: { source: 'service', id: '42' }, status: 'ready', canSignIn: true,
+    selected: { source: 'service', id: '42' }, status: 'ready', nameEntry: null, canSignIn: true,
     signInFailed: false, refreshUnsaved: false, onboarded: true,
   },
   session: { phase: 'connected', problem: null },

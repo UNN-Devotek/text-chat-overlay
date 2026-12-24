@@ -67,6 +67,13 @@ decimal_string!(
     Millis(i64)
 );
 
+/// `None` if the trimmed text cannot be the name of a player.
+pub fn player_name(text: &str) -> Option<String> {
+    let name = text.trim();
+    ((1..=64).contains(&name.encode_utf16().count()) && !name.contains(char::is_control))
+        .then(|| name.to_owned())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 #[repr(u8)]

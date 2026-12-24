@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     path::PathBuf,
     sync::{
         Arc,
@@ -128,6 +129,11 @@ pub enum Event {
         generation: Id,
         credential: Credential,
     },
+    /// The server bridge read the name of the account in the game.
+    Named {
+        id: PlayerId,
+        name: String,
+    },
     BrowserOpened {
         attempt: Id,
         opened: bool,
@@ -174,6 +180,7 @@ pub enum Effect {
         last_game_directory: Option<PathBuf>,
         active_account: Option<AccountRef>,
         signed_out: bool,
+        names: BTreeMap<PlayerId, String>,
     },
     /// Clear chat, drafts, queue and cursor before anything else. `keep_socket` marks the
     /// connection that just signed in.

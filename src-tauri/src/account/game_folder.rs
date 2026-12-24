@@ -34,8 +34,7 @@ impl Account {
                 .or_else(|| at(self.last.as_ref()?)),
         }
         .cloned();
-        let is_accepted = |held| self.rejected_status(held).is_none();
-        let is_bound = self.selects(Source::Mod) && self.held.as_ref().is_some_and(is_accepted);
+        let is_bound = self.selects(Source::Mod) && self.usable().is_some();
         let pinned = self
             .installations
             .iter()

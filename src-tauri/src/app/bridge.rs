@@ -2,9 +2,10 @@ use tauri::Manager;
 
 use super::{App, Event};
 use crate::{
+    account,
     bridge::{self, Effect, Fallback, Reading, Snapshot},
     chat,
-    ids::{Channel, Id},
+    ids::{Channel, Id, player_name},
     relay::wire::ClientFrame,
     storage::installations::{self, Roots},
 };
@@ -82,7 +83,14 @@ impl App {
                     ))
                 });
             }
-            Effect::Updated { snapshot, .. } => self.bridge_view.snapshot = Some(snapshot),
+            Effect::Updated { snapshot, .. } => {
+                if let Some(id) = snapshot.own_id
+                    && let Some(name) = player_name(&snapshot.own_name)
+                {
+                    self.account(account::Event::Named { id, name });
+                }
+                self.bridge_view.snapshot = Some(snapshot);
+            }
             Effect::Cleared => self.bridge_view.snapshot = None,
             Effect::Context {
                 socket, context, ..
