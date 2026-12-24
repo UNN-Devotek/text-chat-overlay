@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     ids::{Channel, PlayerId},
-    ipc::types::Change,
+    ipc::types::{Change, LayoutEdit},
     storage::files::testing::TestDir,
 };
 use serde_json::json;
@@ -173,6 +173,30 @@ fn coalesce_latest_edit_serialize_and_retry_only_unsaved_changes() {
     assert!(!s.projection(vec![]).dirty);
     assert_eq!(s.settled(now(670).mono), Some(Ok(())));
     assert!(s.handle(now(680), Event::Flush).is_empty());
+}
+
+#[test]
+fn the_steps_of_a_channel_color_are_written_once() {
+    let mut s = Store::default();
+    let account = Setup {
+        active_account: Some(AccountRef {
+            id: PlayerId(1),
+            source: Source::Service,
+        }),
+        ..Setup::default()
+    };
+    let (id, _) = save(s.handle(now(0), Event::Setup(account)));
+    s.handle(now(0), Event::Written(id, Ok(())));
+    for (ms, blue) in [(10, 1), (20, 2)] {
+        let layout = LayoutEdit {
+            order: vec![],
+            hidden: [].into(),
+            default_key: None,
+            colors: [(Channel::Trade, Rgb(blue))].into(),
+        };
+        assert!(s.handle(now(ms), edit(Change::Layout(layout))).is_empty());
+    }
+    save(s.handle(now(420), Event::Tick));
 }
 
 #[test]

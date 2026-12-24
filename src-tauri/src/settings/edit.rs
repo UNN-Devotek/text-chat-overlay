@@ -86,6 +86,8 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
             | Change::NotifySoundVolume(_)
             | Change::IdleCollapseSeconds(_)
             | Change::MentionColor(_)
+            // The picker of a channel color sends each step.
+            | Change::Layout(_)
     );
     let a = &mut s.appearance;
     let n = &mut s.notifications;
