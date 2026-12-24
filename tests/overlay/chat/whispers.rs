@@ -90,6 +90,30 @@ fn an_echo_teaches_a_relay_name_that_differs_from_the_name_in_the_game() {
 }
 
 #[test]
+fn another_sender_cannot_acknowledge_a_write_after_the_relay_name_is_known() {
+    for (draft, other) in [
+        ("same public text", msg(Global, "same public text")),
+        (
+            "/w Friend same private text",
+            whisper("Other", "Friend", "same private text"),
+        ),
+    ] {
+        let mut c = account();
+        c.handle(now(0), connect(1, vec![]));
+        send(&mut c, 1, "/w Friend establish");
+        c.handle(now(1), live(whisper("Me", "Friend", "establish")));
+        send(&mut c, 2, draft);
+        c.handle(now(2), live(other));
+        assert!(has_notice(
+            &c.handle(now(3), lost()),
+            Code::DeliveryUnconfirmed
+        ));
+        assert_eq!(c.draft(&c.view).text, draft);
+        assert!(!c.is_own("Other"));
+    }
+}
+
+#[test]
 fn an_echo_matches_the_sent_text_with_and_without_its_markup() {
     for text in ["a <b>b</b>", "wave <:wave:12>", "I <3 it"] {
         let mut c = account();
@@ -126,6 +150,34 @@ fn each_of_several_sent_messages_waits_for_its_own_echo() {
         Code::DeliveryUnconfirmed
     ));
     assert_eq!(c.draft(&c.view).text, "three");
+}
+
+#[test]
+fn disconnect_restores_the_latest_unconfirmed_draft_in_each_empty_composer() {
+    let mut c = account();
+    c.handle(now(0), connect(1, vec![]));
+    send(&mut c, 1, "older");
+    send(&mut c, 2, "newer");
+    let trade = View::Channel { id: Trade };
+    c.handle(now(3), select(trade.clone()));
+    send(&mut c, 4, "trade draft");
+    let clan = View::Channel { id: Clan };
+    c.handle(now(5), select(clan.clone()));
+    send(&mut c, 6, "clan draft");
+    c.handle(
+        now(7),
+        Event::Edit(DraftEdit {
+            view: clan.clone(),
+            text: "keep editing".into(),
+        }),
+    );
+    assert!(has_notice(
+        &c.handle(now(8), lost()),
+        Code::DeliveryUnconfirmed
+    ));
+    assert_eq!(c.draft(&View::Combined).text, "newer");
+    assert_eq!(c.draft(&trade).text, "trade draft");
+    assert_eq!(c.draft(&clan).text, "keep editing");
 }
 
 #[test]

@@ -110,7 +110,9 @@ impl Chat {
                 }
             }
             self.sequence += 1;
-            let echo = !playback && self.is_echo(msg.channel, &text, target.as_deref());
+            let echo = !playback
+                && self.own_names.may_echo(&msg.sender)
+                && self.is_echo(msg.channel, &text, target.as_deref());
             if echo && (msg.channel == Dm || self.own_names.is_repeated(&msg.sender)) {
                 corrected |= self.learn_name(&msg.sender, true, effects);
             }
