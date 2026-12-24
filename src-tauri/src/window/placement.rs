@@ -78,7 +78,7 @@ impl Window {
             self.position();
         }
     }
-    fn position(&mut self) {
+    pub(super) fn position(&mut self) {
         if self.temporary {
             return;
         }

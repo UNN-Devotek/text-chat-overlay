@@ -63,12 +63,18 @@ impl Window {
         self.collapse = self.id();
         self.mode = WindowMode::Expanding;
         self.limits(e);
-        let target = self.monitor.fit(self.saved, 280).height;
+        let target = self.monitor.fit(self.saved, 280);
+        if !self.temporary {
+            // The desktop can move the strip to a place where the whole window has no room.
+            self.bounds.x = target.x;
+            self.bounds.y = target.y;
+            self.position();
+        }
         if force {
-            self.finish(now, target, e);
+            self.finish(now, target.height, e);
             e.push(Effect::Wake)
         } else {
-            self.start(now, target, e)
+            self.start(now, target.height, e)
         }
     }
     fn height(&mut self, height: u32, e: &mut Vec<Effect>) {

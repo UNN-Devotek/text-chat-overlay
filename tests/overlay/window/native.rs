@@ -395,3 +395,21 @@ fn an_exit_of_the_page_ends_and_saves_a_resize() {
     let effects = w.handle(at(403), Event::Deadline);
     assert!(effects.contains(&Effect::Persist(w.bounds)));
 }
+#[test]
+fn a_strip_near_the_bottom_expands_inside_the_work_area() {
+    for forced in [false, true] {
+        let mut w = window(Host::Linux);
+        w.handle(at(0), visible(true));
+        w.handle(at(0), Event::Collapse(40));
+        w.handle(at(1), Event::Settled(w.collapse));
+        w.handle(at(241), Event::Deadline);
+        let moved = PhysicalRect {
+            y: 1030,
+            ..w.placement()
+        };
+        w.handle(at(800), observed(moved));
+        w.handle(at(900), if forced { Event::Wake } else { Event::Expand });
+        w.handle(at(1140), Event::Deadline);
+        assert_eq!((w.bounds.y, w.bounds.height), (Some(580), 500));
+    }
+}
