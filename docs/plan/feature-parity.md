@@ -12,9 +12,9 @@
 | [WIN](../overlay/window-and-rendering.md) | 32 | 21 | 0 | 0 | 53 |
 | [LIFE](../overlay/game-lifecycle.md) | 20 | 26 | 2 | 8 | 56 |
 | [SET](../settings/settings-reference.md) | 36 | 33 | 2 | 28 | 99 |
-| [BRG](../bridge/server-bridge.md) | 4 | 16 | 0 | 3 | 23 |
+| [BRG](../bridge/server-bridge.md) | 3 | 17 | 0 | 3 | 23 |
 | [BLD](../build/build-and-packaging.md), [publishing](../build/publishing.md) | 2 | 21 | 1 | 1 | 25 |
-| **Total** | 111 | 193 | 26 | 77 | 407 |
+| **Total** | 110 | 194 | 26 | 77 | 407 |
 
 **Parity** works as before. **Adapted** does the same job another way. **Follow-up** needs a backend change. **Dropped** is not built. [Performance](performance-comparison.md) uses workloads, not IDs.
 
@@ -128,8 +128,8 @@ Seen in the game on both [test systems](implementation-plan.md#test-systems): th
 
 - Bridge mod and distribution: BRG-001, BLD-020
 - Export discovery (Proton, Windows): BRG-003, BRG-002
-- ZFE and xScal, loading and HUD handoff: BRG-004, BRG-005, BRG-008
-- Reader recovery, conflicts and expiry, local bridge status: BRG-006, BRG-007, BRG-009, BRG-010, BRG-015
+- ZFE and xScal, loading and HUD replacement: BRG-004, BRG-005, BRG-008
+- Reader recovery, order of files and expiry, local bridge status: BRG-006, BRG-007, BRG-009, BRG-010, BRG-015
 - Server shortcut `/s`, room and sending: CHAT-130, BRG-011, BRG-012, CHAT-015
 - Party and Local sending: BRG-013, CHAT-017, BRG-014, CHAT-016
 - Session transcript, game channel rows and playback: BRG-018, CHAT-014, BRG-016, BRG-017

@@ -106,7 +106,7 @@ the released state and receives only pull requests from `dev`. Both are [protect
 
 - Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, and tests for changed behavior.
 - TypeScript: `npm run typecheck`, `npm run lint`, no `any`, and tests for changed behavior.
-- Haxe: a build of the bridge mod for both channels, and tests for changed behavior.
+- Haxe: a build of the bridge mod, and tests for changed behavior.
 - Test files go to `tests/` in the layout of the source: `app`, `overlay`, `bridge` or `packaging`. Small Rust `mod tests` blocks stay inline.
 - Previews, trials and measurement scripts go to `experiments/`. The overlay and its packages must not depend on them.
 
@@ -125,7 +125,7 @@ the released state and receives only pull requests from `dev`. Both are [protect
   - The three files that [install the bridge mod](docs/bridge/server-bridge.md#installation), and only
     when the player selects it.
 - The bridge mod reads only data that the game gives its HUD and the world ID that xScal reports. It
-  writes only its export file. It uses no network, credentials or input.
+  writes only the [bridge file](docs/bridge/server-bridge.md#bridge-file). It uses no network, credentials or input.
 
 ## Documentation rules
 

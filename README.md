@@ -54,7 +54,7 @@ its sign-in by itself. It also needs your in-game name. Enter it once, or instal
 and enter a world once. Review the server bridge step, choose your chat keys and select **Finish**.
 
 Sending on Local, Party and Server needs the bridge mod. It works with and without the in-game mod.
-First install HUDModLoader 72 or later and exactly one script extender: xScal 0.2.17 or later,
+First install HUDModLoader 72 or later and a script extender: xScal 0.2.17 or later,
 or ZFE with `zfe-storage-v1`. Close the game and select **Install server bridge mod** in the setup
 or under **Settings**, **Identity**. The overlay adds one file to the `Data` folder of the game, one entry to
 `hudmodloader.ini` and one entry to the archive list of the game's custom INI file. **Remove** undoes this.

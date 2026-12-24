@@ -53,11 +53,9 @@ function bridgeStatusLabel(bridge: State['bridge']): string {
     case 'live':
       return `Bridge live (${bridge.count} observed)`
     case 'waiting':
-      return 'Waiting for server bridge export'
+      return 'Waiting for the server bridge'
     case 'expired':
-      return 'Server bridge export expired'
-    case 'conflicting':
-      return 'Multiple bridge exports detected — keep only one script extender active'
+      return 'No recent data from the server bridge'
   }
 }
 

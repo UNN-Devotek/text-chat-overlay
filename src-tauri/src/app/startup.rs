@@ -165,7 +165,7 @@ fn install(
         taken_keys: Vec::new(),
         sign_in: Default::default(),
         chat_settings: None,
-        bridge_view: Default::default(),
+        bridge_shared: Default::default(),
         game: GameSample::default(),
         samplers: Samplers::default(),
         waiting: Waiting::default(),

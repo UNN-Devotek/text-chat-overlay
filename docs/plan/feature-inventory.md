@@ -412,7 +412,7 @@ The tab also offers the [installation of the bridge mod](../bridge/server-bridge
 | SET-027 | Width (px) · bounds.width | R integer 520. Positive step 1. Apply size. | Clamp to work area and 320 minimum. Show actual width. | Parity | O/src/shell.ts buildSettingsPanel |
 | SET-028 | Height (px) · bounds.height | R integer 500. Positive step 1. Apply size. | Clamp to work area and 280 minimum. Show actual expanded height. | Parity | O/src/shell.ts buildSettingsPanel |
 | SET-029 | Always show FCM online count · alwaysShowOnlineStats | Pinned online count. | Protocol excludes counts. Keep only connection status. | Dropped | C/OverlayHeaderControls.tsx alwaysOnline |
-| SET-030 | Always show observed server players · alwaysShowServerStats | S W bool true. Pins observed count when bound. | Pin the observed count from the [local export](../bridge/server-bridge.md) while available. Show observed names on demand. | Adapted | C/OverlayHeaderControls.tsx alwaysServer |
+| SET-030 | Always show observed server players · alwaysShowServerStats | S W bool true. Pins observed count when bound. | Pin the observed count from the [bridge file](../bridge/server-bridge.md#bridge-file) while available. Show observed names on demand. | Adapted | C/OverlayHeaderControls.tsx alwaysServer |
 | SET-031 | Show unread channel dots · showUnreadDots | S W bool true. Live unread badges. | Toggle dots on visible channels. | Parity | O/src/shell.ts buildSettingsPanel |
 | SET-032 | Theme · themeId | S W ID fo76-wasteland (Fallout 76 amber), vault-tec-green, amber or white. First is default. | Retint chat and shell on selection. | Parity | O/src/shell.ts THEMES |
 | SET-033 | Font · fontId | S W ID theme (default), system, arial, verdana or mono. Live picker. | Preview local fonts. Invalid IDs use theme. | Parity | C/overlayFonts.ts FONT_OPTIONS |
@@ -517,9 +517,9 @@ Paths in this table refer to the [reference repository](https://github.com/UNN-D
 | BRG-004 | ZFE support | Scoped storage and fallback locations | Read the same locations under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx save |
 | BRG-005 | xScal support | Named or registered mod storage | Use named storage with xScal 0.2.17 or later | Adapted | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx xscal |
 | BRG-006 | Startup and recovery | Waits for advancing files | Require liveness. Retry discovery without live data | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
-| BRG-007 | Multiple providers | Selection clears | Report conflict. Select neither | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
-| BRG-008 | Loading and HUD rebuild | Briefly retain prior evidence | Keep live evidence during holding and the bounded HUD handoff | Parity | cross-platform-overlay/local-bridge-files.js ExportCursor |
-| BRG-009 | Expiry and damaged files | Evidence expires | Retain valid samples until expiry | Adapted | cross-platform-overlay/local-bridge-files.js readBoundedFile |
+| BRG-007 | Multiple providers | Selection clears | Use the first live file, xScal before ZFE | Adapted | cross-platform-overlay/local-bridge-files.js watchExports |
+| BRG-008 | Loading and HUD rebuild | Briefly retain prior evidence | [Hold the values](../bridge/server-bridge.md#held-values) for 300 seconds | Adapted | cross-platform-overlay/local-bridge-files.js ExportCursor |
+| BRG-009 | Expiry and damaged files | Evidence expires | Ignore damaged files. End held values after 300 seconds | Adapted | cross-platform-overlay/local-bridge-files.js readBoundedFile |
 | BRG-010 | Game exit and account changes | Leave and clear ownership | Clear local state and discard pending reads | Adapted | cross-platform-overlay/local-bridge-relay.js LocalBridgeRelay.clear |
 | BRG-011 | Shared Server room | Reciprocal sightings | Send the server ID and the [player list](../bridge/server-bridge.md#overlay-state-and-send-rule). The relay groups the players | Adapted | backend/src/services/relay/worldRosterService.ts computeRooms |
 | BRG-012 | Server composer | Requires exact live binding | Enable channel 7 under the [send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) | Adapted | admin-dashboard/src/features/chat/bridgeFeed.ts bridgeSendPayload |
@@ -572,7 +572,7 @@ Every Nexus ZIP includes a root `SHA256SUMS.txt` covering all staged files with 
 
 Portable variants differ in archive layout and upload eligibility. Both ZIPs must contain identical signed EXE bytes. Exact unstamped source filenames for nonproduction EXEs are **Unverified**.
 
-The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler, once for Dev and once for Prod. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Packaging takes the BA2 of its channel from this archive and rejects the other channel. An installer must never write to the game. Only the running overlay does.
+The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Packaging takes the BA2 from this archive. An installer must never write to the game. Only the running overlay does.
 
 Source paths refer to the [reference repository](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6).
 

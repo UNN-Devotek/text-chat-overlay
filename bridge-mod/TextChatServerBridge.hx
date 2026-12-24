@@ -5,48 +5,36 @@ import flash.events.TimerEvent;
 import flash.utils.Timer;
 
 class TextChatServerBridge extends MovieClip {
-    public static inline var VERSION:String = TextChatBridgeExport.VERSION;
     public var textChatServerBridgeMarker:Bool = false;
     var api:TextChatBridgeStorage = null;
-    var exporter:TextChatBridgeExport;
-    var movieSession:String;
-    static inline var ENVIRONMENT:String = #if bridge_dev "dev" #else "prod" #end;
+    var exporter:TextChatBridgeExport = new TextChatBridgeExport(function() return flash.Lib.getTimer());
     var manager:Dynamic = null;
     var timer:Timer;
-    var state:TextChatBridgeState;
-    var rosterReader:TextChatHudRosterReader = new TextChatHudRosterReader();
+    var state:TextChatBridgeState = new TextChatBridgeState();
     var callbacks:Array<{key:String, callback:Dynamic}> = [];
     var disposed:Bool = false;
     var displayName:String = "";
     var accountId:String = "";
-    var nextProvider:Float = 0;
-    var nextWorld:Float = 0;
+    var nextDiscovery:Float = 0;
     var tickBusy:Bool = false;
-    var identityChanged:Bool = false;
-    var pushes:Array<{key:String, provider:Dynamic, at:Float}> = [];
+    var pushes:Array<{key:String, provider:Dynamic}> = [];
     var readRetries:Array<{key:String, failures:Int, after:Float}> = [];
-    static var KEYS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData", "CharacterInfoData"];
 
     public function new() {
         super();
         mouseEnabled = false;
         mouseChildren = false;
-        state = new TextChatBridgeState(function() return Std.string(flash.Lib.getTimer()) + "-" + Std.string(Std.random(1000000000)));
-        movieSession = Std.string(Std.random(1000000000)) + "-" + Std.string(Std.random(1000000000))
-            + "-" + Std.string(Std.random(1000000000)) + "-" + Std.string(Std.random(1000000000));
-        exporter = new TextChatBridgeExport(movieSession, ENVIRONMENT);
         addEventListener(Event.REMOVED_FROM_STAGE, removed);
         if (stage != null) start(null); else addEventListener(Event.ADDED_TO_STAGE, start);
     }
     static function main():Void { flash.Lib.current.addChild(new TextChatServerBridge()); }
     function start(_:Event):Void {
         removeEventListener(Event.ADDED_TO_STAGE, start);
-        timer = new Timer(500);
+        timer = new Timer(2000);
         timer.addEventListener(TimerEvent.TIMER, tick);
         timer.start();
     }
     static function field(value:Dynamic, key:String):Dynamic { return TextChatRoster.field(value, key); }
-    static function text(value:Dynamic):String { return value == null ? "" : Std.string(value); }
 
     function competingMod():Bool {
         if (stage == null) return false;
@@ -83,7 +71,7 @@ class TextChatServerBridge extends MovieClip {
         callbacks = [];
         pushes = [];
         readRetries = [];
-        rosterReader.clear();
+        state = new TextChatBridgeState();
     }
     function subscribe(key:String):Void {
         if (disposed || manager == null) return;
@@ -94,11 +82,11 @@ class TextChatServerBridge extends MovieClip {
             var provider = field(event, "fromClient");
             if (provider == null) provider = field(event, "target");
             if (provider == null || field(provider, "dataReady") == null) return;
-            var entry = null;
-            for (item in pushes) if (item.key == key) entry = item;
-            if (entry == null) { entry = {key:key, provider:provider, at:flash.Lib.getTimer()}; pushes.push(entry); }
-            else { entry.provider = provider; entry.at = flash.Lib.getTimer(); }
-            try { observe(key, true, provider); } catch (_:Dynamic) {}
+            pushes = [for (entry in pushes) if (entry.key != key) entry];
+            pushes.push({key:key, provider:provider});
+            state.published(key);
+            // A loading screen can be shorter than the time between two samples.
+            if (key == "MenuStackData") try { observe(key); } catch (_:Dynamic) {}
         };
         try {
             owner.Subscribe(key, callback);
@@ -110,125 +98,83 @@ class TextChatServerBridge extends MovieClip {
         }
         catch (_:Dynamic) {}
     }
-    function observe(key:String, pushed:Bool, provider:Dynamic = null):Void {
-        if (disposed || manager == null) return;
+    function observe(key:String):Void {
+        var owner = manager;
+        var provider:Dynamic = null;
+        for (entry in pushes) if (entry.key == key) provider = entry.provider;
+        if (provider == null) provider = owner.GetDataFromClient(key);
+        if (disposed || manager != owner) return;
+        if (key == "MenuStackData") state.menu(TextChatHudRosterReader.menu(provider));
+        else if (key == "AccountInfoData") account(provider);
+        else if (!state.inWorld()) return;
+        else if (key == "CharacterInfoData") {
+            var wanted = field(field(provider, "data"), "wanted");
+            if (wanted != null) state.wanted = wanted == true;
+        } else state.observe(TextChatHudRosterReader.provider(key, provider, displayName));
+    }
+    function account(provider:Dynamic):Void {
+        if (TextChatHudRosterReader.providerReason(provider) != "") return;
+        var data = field(provider, "data");
+        var name = TextChatIdentity.normalizeDisplayName(TextChatRoster.cleanName(field(data, "name")));
+        if (name == "") name = TextChatIdentity.normalizeDisplayName(TextChatRoster.cleanName(field(field(data, "account"), "name")));
+        if (name == "") return;
+        displayName = name;
+        accountId = TextChatIdentity.accountId(field(data, "accountId"));
+    }
+    /** A source that fails repeatedly is read less often. */
+    function observeWithRetry(key:String):Void {
         var retry = null;
         for (entry in readRetries) if (entry.key == key) retry = entry;
         if (retry != null && flash.Lib.getTimer() < retry.after) return;
-
         try {
-            observeAttempt(key, pushed, provider);
+            observe(key);
             if (retry != null) readRetries.remove(retry);
-        } catch (error:Dynamic) {
-            if (KEYS.indexOf(key) >= 0) {
-                if (retry == null) { retry = {key:key, failures:0, after:0.0}; readRetries.push(retry); }
-                retry.failures = Std.int(Math.min(5, retry.failures + 1));
-                retry.after = flash.Lib.getTimer() + TextChatBridgeRead.retryDelay(retry.failures);
-            }
-            state.readProblem(key); throw error;
+        } catch (_:Dynamic) {
+            if (retry == null) { retry = {key:key, failures:0, after:0.0}; readRetries.push(retry); }
+            retry.failures = Std.int(Math.min(5, retry.failures + 1));
+            retry.after = flash.Lib.getTimer() + TextChatBridgeRead.retryDelay(retry.failures);
         }
     }
-    function observeAttempt(key:String, pushed:Bool, provider:Dynamic):Void {
-        var observedAt:Float = flash.Lib.getTimer();
-        if (!pushed) {
-            var owner = manager;
-            provider = owner.GetDataFromClient(key);
-            if (disposed || manager != owner) return;
-            for (entry in pushes) if (entry.key == key && provider != entry.provider) {
-                // The getter's older cache is not fresh evidence, even after the push expires.
-                if (observedAt - entry.at >= 30000) { state.readProblem(key); return; }
-                provider = entry.provider;
-                observedAt = entry.at;
-            }
-        }
-        if (key == "MenuStackData") state.menu(TextChatHudRosterReader.menu(provider));
-        else if (key == "AccountInfoData") {
-            if (TextChatHudRosterReader.providerReason(provider) != "") return;
-            var data = field(provider, "data");
-            var name = TextChatIdentity.normalizeDisplayName(TextChatBridgeState.cleanName(text(field(data, "name"))));
-            if (name.length == 0) name = TextChatIdentity.normalizeDisplayName(text(field(field(data, "account"), "name")));
-            if (name.length > 0 && name != displayName) {
-                if (displayName.length > 0) identityChanged = true;
-                displayName = name;
-            }
-            if (name.length > 0) accountId = TextChatIdentity.accountId(field(data, "accountId"));
-        } else if (key == "CharacterInfoData") {
-            state.wanted = field(field(provider, "data"), "wanted") == true;
-        } else {
-            var gate = state.rosterGate();
-            if (gate != "") {
-                if (pushed) rosterReader.missed(key);
-                state.observe(new TextChatHudRosterReader.TextChatRosterObservation(key, observedAt, gate));
-                return;
-            }
-            var observation:TextChatHudRosterReader.TextChatRosterObservation;
-            observation = rosterReader.provider(key, provider, displayName, observedAt, pushed);
-            state.observe(observation);
-        }
-    }
-    function world(now:Float):Void {
+    function connect():Void {
         var next = findManager();
-        if (disposed) return;
-        if (next != manager) {
-            detach(); state.restart(); manager = next;
-            if (manager != null) {
-                subscribe("MenuStackData"); subscribe("AccountInfoData");
-                for (key in KEYS) subscribe(key);
-            }
-        }
-        if (disposed) return;
-        if (manager == null) { return; }
-        observe("MenuStackData", false);
-        if (disposed) return;
-        observe("AccountInfoData", false);
-        if (disposed) return;
-        for (key in KEYS) try { observe(key, false); } catch (_:Dynamic) {}
-        if (disposed) return;
-        if (identityChanged) { identityChanged = false; state.restart(); rosterReader.clear(); return; }
-        state.settle(now);
+        if (disposed || next == manager) return;
+        detach();
+        manager = next;
+        for (key in ["MenuStackData", "AccountInfoData", "CharacterInfoData"].concat(TextChatBridgeState.LISTS)) subscribe(key);
     }
-    function exportState(now:Float, inactive:Bool = false, sampled:Bool = true):Void {
-        if (api == null) return;
-        var save = api.save;
-        if (sampled) try { state.worldId = api.worldId(); } catch (_:Dynamic) { state.worldId = ""; }
-        if (sampled) exporter.update(now, state, state.ownName(now, displayName), accountId, api.provider, save, inactive);
-        else exporter.heartbeat(now, api.provider, save);
+    function sample():Void {
+        state.beginSample();
+        observe("MenuStackData");
+        observe("AccountInfoData");
+        for (key in ["CharacterInfoData"].concat(TextChatBridgeState.LISTS)) observeWithRetry(key);
+    }
+    function findExtender():Void {
+        var now = flash.Lib.getTimer();
+        if (api != null || now < nextDiscovery) return;
+        nextDiscovery = now + 5000;
+        api = TextChatBridgeStorage.discover(this);
     }
     function tick(_:TimerEvent):Void {
         if (disposed || tickBusy) return;
         tickBusy = true;
-        tickOnce();
+        try { tickOnce(); } catch (_:Dynamic) {}
         tickBusy = false;
     }
     function tickOnce():Void {
-        var now = flash.Lib.getTimer();
-        var sampled = false;
-        try {
-            if (now >= nextWorld) {
-                nextWorld = now + 2000;
-                if (!textChatServerBridgeMarker && competingMod()) return;
-                textChatServerBridgeMarker = true;
-                world(now);
-                if (disposed) return;
-                sampled = true;
-            }
-            if (!textChatServerBridgeMarker) return;
-            if (api == null && now >= nextProvider) {
-                nextProvider = now + 5000;
-                var discovered = TextChatBridgeStorage.discover(this, ENVIRONMENT);
-                if (disposed) return;
-                api = discovered;
-            }
-            if (api != null) exportState(now, false, sampled);
-        } catch (error:Dynamic) {
-        }
+        if (!textChatServerBridgeMarker && competingMod()) return;
+        textChatServerBridgeMarker = true;
+        connect();
+        if (manager == null) return;
+        findExtender();
+        if (api == null) return;
+        sample();
+        try { state.worldId = api.worldId(); } catch (_:Dynamic) {}
+        var document = state.document(displayName, accountId);
+        if (!disposed && document != null) exporter.write(document, api.save);
     }
-    function removed(_:Event):Void { shutdown(); }
-    public function shutdown():Void {
-        if (disposed) return;
+    function removed(_:Event):Void {
         disposed = true;
         textChatServerBridgeMarker = false;
-        try { exportState(flash.Lib.getTimer(), true); } catch (_:Dynamic) {}
         if (timer != null) { timer.stop(); timer.removeEventListener(TimerEvent.TIMER, tick); }
         removeEventListener(Event.ADDED_TO_STAGE, start);
         removeEventListener(Event.REMOVED_FROM_STAGE, removed);

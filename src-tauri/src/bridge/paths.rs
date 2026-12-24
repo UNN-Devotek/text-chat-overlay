@@ -1,5 +1,4 @@
-use super::Provider;
-use crate::{config::CHANNEL, storage::installations::Installation};
+use crate::storage::installations::Installation;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -8,11 +7,8 @@ use std::{
 /// The user folder of the game's Proton prefix, relative to a Steam library.
 pub(super) const PROTON_USER: &str = "steamapps/compatdata/1151340/pfx/drive_c/users/steamuser";
 
-#[derive(Clone)]
-pub struct Candidate {
-    pub path: PathBuf,
-    pub provider: Provider,
-}
+const XSCAL_FILE: &str = "textchatbridge.json";
+const ZFE_FILE: &str = "Storage/TextChatServerBridge/state.json";
 
 pub enum Fallback<'a> {
     Windows {
@@ -24,35 +20,30 @@ pub enum Fallback<'a> {
     },
 }
 
-pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<Candidate> {
+/// In the order in which they supply the data.
+pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<PathBuf> {
     let running = installs.iter().any(|i| i.running);
     let mut paths = vec![];
-    let mut add = |base: PathBuf, provider: Provider| {
-        let path = match provider {
-            Provider::Xscal => base.join(format!("textchatserverbridge-{CHANNEL}.json")),
-            Provider::Zfe => {
-                base.join(format!("Storage/TextChatServerBridge/{CHANNEL}-state.json"))
-            }
-        };
+    let mut add = |path: PathBuf| {
         let path = resolve(&path);
-        if paths.len() < 64 && !paths.iter().any(|p: &Candidate| p.path == path) {
-            paths.push(Candidate { path, provider });
+        if paths.len() < 64 && !paths.contains(&path) {
+            paths.push(path);
         }
     };
-    for install in installs.iter().filter(|i| !running || i.running) {
-        for (folder, provider) in [("modsdata", Provider::Xscal), ("ZFE", Provider::Zfe)] {
+    for (folder, file) in [("modsdata", XSCAL_FILE), ("ZFE", ZFE_FILE)] {
+        for install in installs.iter().filter(|i| !running || i.running) {
             for base in folders(&install.root, folder) {
-                add(base, provider)
+                add(base.join(file))
             }
         }
     }
     match fallback {
         Fallback::Windows { documents, local } => {
             if let Some(dir) = documents {
-                add(dir.join("My Games/Fallout 76/ZFE"), Provider::Zfe)
+                add(dir.join("My Games/Fallout 76/ZFE").join(ZFE_FILE))
             }
             if let Some(dir) = local {
-                add(dir.join("ZFE"), Provider::Zfe)
+                add(dir.join("ZFE").join(ZFE_FILE))
             }
         }
         Fallback::Proton { libraries } => {
@@ -70,7 +61,7 @@ pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<Candid
                     "My Documents/My Games/Fallout 76",
                     "AppData/Local",
                 ] {
-                    add(user.join(folder).join("ZFE"), Provider::Zfe);
+                    add(user.join(folder).join("ZFE").join(ZFE_FILE));
                 }
             }
         }
@@ -124,7 +115,7 @@ fn matching(root: &Path, name: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-pub fn read(candidate: &Candidate) -> Option<super::Export> {
-    let bytes = crate::storage::files::read_bounded(&candidate.path, super::export::LIMIT).ok()?;
-    super::parse(&bytes, candidate.provider)
+pub fn read(path: &Path) -> Option<super::Export> {
+    let bytes = crate::storage::files::read_bounded(path, super::export::LIMIT).ok()?;
+    super::parse(&bytes)
 }

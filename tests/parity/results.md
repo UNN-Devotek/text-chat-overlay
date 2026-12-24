@@ -395,16 +395,16 @@
 
 | ID | Result | Code | Check |
 | --- | --- | --- | --- |
-| BRG-001 | Done | `bridge-mod/package.py` | `test_targets_and_background_payload` |
+| BRG-001 | Done | `bridge-mod/package.py` | `test_build_is_reproducible_and_complete` |
 | BRG-002 | Done | `src-tauri/src/bridge/paths.rs` | `discovery_deduplicates_aliases_before_the_first_export` |
 | BRG-003 | Done | `src-tauri/src/app/bridge.rs` | `finds_the_game_in_every_steam_library` |
 | BRG-004 | Done | `bridge-mod/TextChatBridgeStorage.hx` | `test_storage_responses_use_gfx_reader` |
 | BRG-005 | Done | `bridge-mod/TextChatBridgeStorage.hx` | `test_storage_responses_use_gfx_reader` |
-| BRG-006 | Done | `src-tauri/src/bridge.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
-| BRG-007 | Done | `src-tauri/src/bridge.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
-| BRG-008 | Done | `src-tauri/src/bridge/cursor.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
-| BRG-009 | Done | `src-tauri/src/bridge/export.rs` | `exact_schema_and_bounded_reader` |
-| BRG-010 | Done | `src-tauri/src/bridge.rs` | Reading |
+| BRG-006 | Done | `src-tauri/src/bridge.rs` | `discovery_repeats_until_a_file_counts_and_keeps_known_files` |
+| BRG-007 | Done | `src-tauri/src/bridge.rs` | `the_first_file_that_counts_supplies_the_data` |
+| BRG-008 | Done | `src-tauri/src/bridge/held.rs` | `values_last_through_a_reload_and_end_after_five_minutes` |
+| BRG-009 | Done | `src-tauri/src/bridge/export.rs` | `an_unreadable_file_changes_nothing` |
+| BRG-010 | Done | `src-tauri/src/bridge.rs` | `a_game_exit_another_account_or_a_sleep_clears_the_data` |
 | BRG-011 | Done | `src-tauri/src/bridge/sender.rs` | `a_server_is_joined_once_per_connection` |
 | BRG-012 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
 | BRG-013 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |

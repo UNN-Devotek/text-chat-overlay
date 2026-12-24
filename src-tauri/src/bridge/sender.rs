@@ -1,4 +1,4 @@
-use super::{ClientFrame, Duration, Effect, Id, Live, PlayerListSchedule};
+use super::{ClientFrame, Duration, Effect, Id, PlayerListSchedule, Snapshot};
 
 const PERIOD: Duration = Duration::from_secs(60);
 const JITTER: Duration = Duration::from_secs(5);
@@ -11,7 +11,8 @@ pub(super) struct Sender {
     random: u32,
     schedule: PlayerListSchedule,
     joined: Option<u64>,
-    world: String,
+    /// The world of the last list. `None` if nothing counted since.
+    world: Option<u64>,
     list_due: Duration,
 }
 
@@ -40,12 +41,12 @@ impl Sender {
             .clamp(Duration::from_secs(5), Duration::from_secs(3600))
     }
 
-    pub fn deadline(&self, live: Option<&Live>) -> Option<Duration> {
-        self.socket.and(live).map(|_| self.list_due)
-    }
-
-    pub fn send(&mut self, now: Duration, live: Option<&Live>, effects: &mut Vec<Effect>) {
-        let (Some(socket), Some(Live { snapshot, .. })) = (self.socket, live) else {
+    pub fn send(&mut self, now: Duration, snapshot: Option<&Snapshot>, effects: &mut Vec<Effect>) {
+        let Some(snapshot) = snapshot else {
+            self.world = None;
+            return;
+        };
+        let Some(socket) = self.socket else {
             return;
         };
         if let Some(server_id) = snapshot.world_id
@@ -55,8 +56,7 @@ impl Sender {
             self.list_due = now;
             effects.push(Effect::Send(socket, ClientFrame::JoinServer { server_id }));
         }
-        if self.world != snapshot.world {
-            self.world.clone_from(&snapshot.world);
+        if self.world.replace(snapshot.world) != Some(snapshot.world) {
             self.list_due = now;
         }
         if now >= self.list_due {

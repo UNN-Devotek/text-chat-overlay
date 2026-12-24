@@ -81,7 +81,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - Apply size clamps to the work area and a minimum of 320 by 280. The fields show the size that applied. The position restores on a usable monitor. Only expanded bounds are saved.
-- Always show observed server players pins the observed count of the [local export](../bridge/server-bridge.md) while available.
+- Always show observed server players pins the observed count of the [bridge file](../bridge/server-bridge.md#bridge-file) while available.
 - Mention color applies to `@name` tokens, to marked rows and to text that the relay sends in the [mention color](../chat/chat-functionality.md#safe-text-and-media). Reset returns to the theme accent.
 - Background Opacity sets the alpha of the chrome, independent of text. Popovers keep at least 0.96. Scanline Intensity 0 turns the [scanlines](../overlay/window-and-rendering.md) off.
 - Scale zooms only the chat root by `fontSize / 14`, clamped to 0.5 to 2.5. A factor within 0.005 of 1 clears the zoom. Settings and setup keep native scale.

@@ -206,7 +206,7 @@ struct App {
     taken_keys: Vec<String>,
     sign_in: account::SignIn,
     chat_settings: chat::Applied,
-    bridge_view: bridge::View,
+    bridge_shared: bridge::Shared,
     game: GameSample,
     samplers: samplers::Samplers,
     waiting: Waiting,
@@ -237,6 +237,7 @@ impl App {
             Event::Resumed => {
                 self.chat(crate::chat::Event::Resumed);
                 self.event(Event::Account(crate::account::Event::Resumed));
+                self.bridge(crate::bridge::Event::Resumed);
                 self.session(crate::session::Event::Resumed);
             }
             Event::Tick => self.tick(),

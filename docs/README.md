@@ -10,7 +10,7 @@
 | [Window and rendering](overlay/window-and-rendering.md) | Display over the game, stacking, click-through, focus, geometry |
 | [Game lifecycle](overlay/game-lifecycle.md) | Game detection and visibility, startup, tray, shutdown, logs |
 | [Settings reference](settings/settings-reference.md) | Settings, keybinds, persistence, onboarding |
-| [Server bridge](bridge/server-bridge.md) | Mod, installation, export format and reads, Local, Party and Server sends |
+| [Server bridge](bridge/server-bridge.md) | Mod, installation, file format and reads, Local, Party and Server sends |
 | [Build and packaging](build/build-and-packaging.md) | Package types, signing, installers, channels, branches, release gates |
 | [Publishing](build/publishing.md) | Release to Nexus Mods, GitHub and Discord, environment variables |
 | [Architecture](architecture/architecture.md) | Modules, crates, IPC contract |
