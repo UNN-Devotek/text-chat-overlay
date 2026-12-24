@@ -46,7 +46,7 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 - HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The install guide must tell the player to add the line `TextChatServerBridge` to `Data/hudmodloader.ini` until HUDModLoader lists it.
 - The mod must read only data that the game gives its HUD. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
 - While a marked copy of the mod runs, a second copy must not read, write or mark itself. It checks again every two seconds, so that it takes over when the game replaces the HUD. The files are separate from those of FCMServerBridge, so both mods may be installed.
-- The mod must work with and without the in-game Text Chat mod. Only the first registration of an account needs the Text Chat mod.
+- The mod must work with and without the in-game Text Chat mod. Both load when `HUDModLoader.ba2` stands before `ChatMod.ba2` in the archive list. Only the first registration of an account needs the Text Chat mod.
 - Dev and Prod are separate builds with separate files.
 
 ### HUD data
@@ -57,7 +57,9 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 | `party` | `PartyMenuList` | Its meaning as the party is **Unverified** |
 | `nearby` | `VoiceChatAreaData` | The reference mod parses it. Its range and its dependence on voice chat settings are **Unverified** |
 
-The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` and `VoiceChatAreaData` again after fast travel, a HUD rebuild and the main menu, whether an unchanged party list stays readable for five minutes, and whether other players see the account name in these lists. If a list has no reliable source, the mod leaves it out and its channel stays receive-only.
+The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-bridge) settles the unverified sources. It must also record whether the game publishes `PartyMenuList` again after fast travel, and both `PartyMenuList` and `VoiceChatAreaData` after a HUD rebuild and the main menu, whether an unchanged party list stays readable for five minutes, and whether other players see the account name in these lists. If a list has no reliable source, the mod leaves it out and its channel stays receive-only.
+
+Verified in the game on Windows with xScal: `server` is current after fast travel and after ten minutes without input, `nearby` is empty or absent while no player is near, and `party` is absent outside a team.
 
 ### Export timing
 

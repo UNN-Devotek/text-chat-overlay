@@ -61,7 +61,6 @@ Every question has a working default.
 
 | Question | Source IDs | Default | Recommendation |
 | --- | --- | --- | --- |
-| Can the in-game Text Chat mod run alongside HUDModLoader, which loads the bridge mod? | OQ-BRG-08 | A player uses either the in-game mod or the overlay with the bridge mod. | Ship the mod as a HUDModLoader child widget. HUDModLoader and the older Text Chat version inspected in the reference repository both replace `interface/HUDMenu.swf`, so only one of them can load. Check whether the current version still does. |
 | Does the mod run on the Game Pass edition, and where does it write the token file there? | OQ-AUTH-06 | Search the game folder only. A Game Pass player whose token file is elsewhere cannot use the overlay. | Confirm the path. Game Pass folders can be read-only, and the ZFE script extender then writes below `Documents/My Games/Fallout 76`. |
 | Does the mod provide a shared writer lock or completion signal for `textchat.json` updates? | OQ-AUTH-01 | Compare again before replacement. A race remains. | Do not add a lock. Ask the mod to reread the file before each write, change only its own entry and replace the file by rename. The remaining race lasts milliseconds and costs one renewal if the old token stays valid (OQ-API-11). |
 | Which key opens the in-game chat by default, and can the player change it? | OQ-SET-01 | Assume Insert, as in an older version of the mod. | Publish the default key and where to change it. Setup can then warn when the overlay uses the same key. |
