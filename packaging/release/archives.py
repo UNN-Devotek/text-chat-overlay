@@ -37,7 +37,7 @@ def verify(name, payload, guide=None, prefix=''):
 
 version = json.loads(Path('src-tauri/tauri.prod.conf.json').read_text())['version']
 raw = Path('artifacts')
-bridge = raw / f'TextChatServerBridge-{package.VERSION}-prod.zip'
+bridge = raw / f'TextChatServerBridge-{package.VERSION}.zip'
 setup = raw / f'Text Chat Overlay Setup {version}.exe'
 portable = raw / f'Text Chat Overlay Portable {version}.exe'
 image = raw / f'Text Chat Overlay-{version}.AppImage'

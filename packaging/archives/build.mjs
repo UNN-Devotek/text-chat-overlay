@@ -20,7 +20,7 @@ const image = raw(/\.AppImage$/i, `${product}-${version}.AppImage`)
 const deb = raw(/\.deb$/i, `${product}-${version}.deb`)
 const bridgeFiles = raw(/^TextChatServerBridge-.*\.zip$/i, bridge)
 execFileSync('python3', ['-B', '-c',
-  'import sys, package; package.validate_zip(sys.argv[1], "prod")', resolve(bridgeFiles[bridge]),
+  'import sys, package; package.validate_zip(sys.argv[1])', resolve(bridgeFiles[bridge]),
 ], { cwd: join(import.meta.dirname, '../../bridge-mod') })
 const rule = 'text-chat-overlay-keepabove.kwinrule'
 const linux = { ...image, [rule]: join('packaging/linux', rule) }

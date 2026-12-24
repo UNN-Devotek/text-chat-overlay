@@ -41,12 +41,12 @@ test('release ZIPs contain only the expected payload and reproducible checksums'
   fixture('packaging/generated', notices)
   const build = () => execFileSync(process.execPath, [join(import.meta.dirname, 'build.mjs'), 'raw', 'out'],
     { cwd, stdio: 'pipe', timeout: 15000 })
-  const makeBridge = channel => execFileSync('python3', [
-    '-B', join(import.meta.dirname, 'fixture.py'), join(cwd, 'raw', bridge), channel,
+  const makeBridge = symbol => execFileSync('python3', [
+    '-B', join(import.meta.dirname, 'fixture.py'), join(cwd, 'raw', bridge), symbol,
   ], { timeout: 5000 })
-  makeBridge('dev')
-  assert.throws(build, /Unexpected bridge channel/)
-  makeBridge('prod')
+  makeBridge('URLLoader')
+  assert.throws(build, /unexpectedly contains/)
+  makeBridge('TextChatServerBridge')
   build()
   const outputs = () => Object.keys(expected).map(name => readFileSync(join(cwd, 'out', name + '.zip')))
   const first = outputs()

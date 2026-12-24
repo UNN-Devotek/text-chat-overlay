@@ -49,7 +49,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: bridge-mod
-          path: bridge-mod/*-prod.zip
+          path: bridge-mod/*.zip
           if-no-files-found: error
           retention-days: 1
 
@@ -198,7 +198,7 @@ jobs:
       - *linux
       - *bridge-mod
       - run: |
-          cp bridge-mod/*-prod.zip artifacts/
+          cp bridge-mod/*.zip artifacts/
           npm ci --ignore-scripts
           node packaging/notices.mjs
           node packaging/archives/build.mjs artifacts archives

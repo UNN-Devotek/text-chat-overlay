@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:f
 import { resolve } from 'node:path'
 import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
-import { bridgeOf } from './release/files.mjs'
+import { bridge } from './release/files.mjs'
 import './icons.mjs'
 
 execFileSync(process.execPath, ['packaging/notices.mjs'], { stdio: 'inherit' })
@@ -16,14 +16,12 @@ const stamp = process.env.TCO_STAMP ?? new Date().toISOString().replace(/\D/g, '
 const config = production ? prod : { ...dev, version: `${prod.version}-dev.${stamp}` }
 const { productName, version, mainBinaryName } = config
 
-const channel = production ? 'prod' : 'dev'
-const bridge = bridgeOf(channel)
 if (!existsSync(`bridge-mod/${bridge}`)) {
   throw new Error(`Missing bridge-mod/${bridge}. Build it with python3 package.py in bridge-mod`)
 }
 process.env.TCO_BRIDGE_ARCHIVE = resolve('packaging/generated/TextChatServerBridge.ba2')
 execFileSync(windows ? 'python' : 'python3', ['-B', '-c',
-  'import sys, package; package.extract(*sys.argv[1:])', bridge, channel, process.env.TCO_BRIDGE_ARCHIVE,
+  'import sys, package; package.extract(*sys.argv[1:])', bridge, process.env.TCO_BRIDGE_ARCHIVE,
 ], { cwd: 'bridge-mod', stdio: 'inherit' })
 
 const notices = 'THIRD-PARTY-NOTICES.txt'
