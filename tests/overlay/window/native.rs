@@ -372,3 +372,13 @@ fn a_captured_drag_follows_the_pointer_to_a_scaled_display() {
     assert_eq!(to(2600.), 2100);
     assert_eq!(to(502.), 2);
 }
+#[test]
+fn an_unchanged_display_report_keeps_a_resize() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    let monitors = w.monitors.clone();
+    assert_eq!(w.handle(at(2), Event::Monitors(monitors)), []);
+    drag(&mut w, at(3), 60., 40.);
+    assert_eq!((w.bounds.width, w.bounds.height), (580, 540));
+}

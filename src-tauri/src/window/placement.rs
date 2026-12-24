@@ -123,16 +123,12 @@ impl Window {
     }
     pub(super) fn displays(&mut self, now: Duration, monitors: Vec<Monitor>, e: &mut Vec<Effect>) {
         // Windows also reports changes that leave every monitor as it was.
-        if self.temporary && self.monitors == monitors {
+        if self.monitors == monitors && (self.temporary || self.drag.is_some()) {
             return;
         }
         let client = self.client();
         self.monitors = monitors;
-        if self
-            .drag
-            .as_ref()
-            .is_some_and(|d| d.mode == GestureMode::Native)
-        {
+        if self.drag.as_ref().is_some_and(|d| !d.is_captured()) {
             // The system moves the window. The end of the gesture places it for the new scale.
             self.monitor = geometry::nearest(&self.monitors, client.x, client.y, true);
             self.bounds = self.monitor.bounds(client);
@@ -388,11 +384,11 @@ impl Window {
                     mode,
                     origin: self.bounds,
                     start: Bounds {
-                    monitor: self.monitor,
                         width: size.width,
                         height: size.height,
                         ..self.bounds
                     },
+                    monitor: self.monitor,
                     pointer: None,
                 });
                 self.input(true, e);
