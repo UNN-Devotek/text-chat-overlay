@@ -30,6 +30,19 @@ class TestTextChatBridgeExport {
         check(write(100000, "Player_B") && !write(105000, "Player_B"), "until it succeeds");
     }
 
+    static function explains():Void {
+        var now = 0.0;
+        var saved:Array<String> = [];
+        var exporter = new TextChatBridgeExport(function() return now);
+        var explain = function(at:Float, reason:String):Void { now = at; exporter.explain(reason, function(text) { saved.push(text); return true; }); };
+        explain(0, 'write: "Error"'); explain(6000, 'write: "Error"'); explain(6001, "other"); explain(6002, "third");
+        check(saved.join("") == '{"error":"write: \\"Error\\""}{"error":"other"}', "each reason once, with a pause between two writes");
+        now = 20000;
+        exporter.write({name:"Player_A"}, function(_) return true);
+        explain(40000, "late");
+        check(saved.length == 2, "a reason never replaces a document");
+    }
+
     static function size():Void {
         var names = [for (i in 0...30) {name:StringTools.rpad("Player_" + i, "界", 80)}];
         var state = new TextChatBridgeState();
@@ -118,6 +131,7 @@ class TestTextChatBridgeExport {
 
     static function main():Void {
         writes();
+        explains();
         size();
         boundedResponses();
         accountIds();

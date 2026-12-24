@@ -7,7 +7,7 @@ import flash.utils.Timer;
 class TextChatServerBridge extends MovieClip {
     public var textChatServerBridgeMarker:Bool = false;
     var api:TextChatBridgeStorage = null;
-    var exporter:TextChatBridgeExport = new TextChatBridgeExport(function() return flash.Lib.getTimer());
+    var exporter:TextChatBridgeExport;
     var manager:Dynamic = null;
     var timer:Timer;
     var state:TextChatBridgeState = new TextChatBridgeState();
@@ -17,6 +17,7 @@ class TextChatServerBridge extends MovieClip {
     var accountId:String = "";
     var nextDiscovery:Float = 0;
     var tickBusy:Bool = false;
+    var step:String = "";
     var pushes:Array<{key:String, provider:Dynamic}> = [];
     var readRetries:Array<{key:String, failures:Int, after:Float}> = [];
 
@@ -24,6 +25,7 @@ class TextChatServerBridge extends MovieClip {
         super();
         mouseEnabled = false;
         mouseChildren = false;
+        exporter = new TextChatBridgeExport(function() return flash.Lib.getTimer());
         addEventListener(Event.REMOVED_FROM_STAGE, removed);
         if (stage != null) start(null); else addEventListener(Event.ADDED_TO_STAGE, start);
     }
@@ -82,8 +84,9 @@ class TextChatServerBridge extends MovieClip {
             var provider = field(event, "fromClient");
             if (provider == null) provider = field(event, "target");
             if (provider == null || field(provider, "dataReady") == null) return;
-            pushes = [for (entry in pushes) if (entry.key != key) entry];
-            pushes.push({key:key, provider:provider});
+            var entry = null;
+            for (item in pushes) if (item.key == key) entry = item;
+            if (entry == null) pushes.push({key:key, provider:provider}); else entry.provider = provider;
             state.published(key);
             // A loading screen can be shorter than the time between two samples.
             if (key == "MenuStackData") try { observe(key); } catch (_:Dynamic) {}
@@ -99,6 +102,7 @@ class TextChatServerBridge extends MovieClip {
         catch (_:Dynamic) {}
     }
     function observe(key:String):Void {
+        step = key;
         var owner = manager;
         var provider:Dynamic = null;
         for (entry in pushes) if (entry.key == key) provider = entry.provider;
@@ -128,7 +132,7 @@ class TextChatServerBridge extends MovieClip {
         if (retry != null && flash.Lib.getTimer() < retry.after) return;
         try {
             observe(key);
-            if (retry != null) readRetries.remove(retry);
+            if (retry != null) readRetries = [for (entry in readRetries) if (entry.key != key) entry];
         } catch (_:Dynamic) {
             if (retry == null) { retry = {key:key, failures:0, after:0.0}; readRetries.push(retry); }
             retry.failures = Std.int(Math.min(5, retry.failures + 1));
@@ -140,13 +144,15 @@ class TextChatServerBridge extends MovieClip {
         if (disposed || next == manager) return;
         detach();
         manager = next;
-        for (key in ["MenuStackData", "AccountInfoData", "CharacterInfoData"].concat(TextChatBridgeState.LISTS)) subscribe(key);
+        subscribe("MenuStackData");
+        subscribe("AccountInfoData");
+        for (key in TextChatBridgeState.KEYS) subscribe(key);
     }
     function sample():Void {
         state.beginSample();
         observe("MenuStackData");
         observe("AccountInfoData");
-        for (key in ["CharacterInfoData"].concat(TextChatBridgeState.LISTS)) observeWithRetry(key);
+        for (key in TextChatBridgeState.KEYS) observeWithRetry(key);
     }
     function findExtender():Void {
         var now = flash.Lib.getTimer();
@@ -157,20 +163,29 @@ class TextChatServerBridge extends MovieClip {
     function tick(_:TimerEvent):Void {
         if (disposed || tickBusy) return;
         tickBusy = true;
-        try { tickOnce(); } catch (_:Dynamic) {}
+        try { tickOnce(); } catch (error:Dynamic) { explain(Std.string(error)); }
         tickBusy = false;
+    }
+    /** The game shows no script error, so the file tells why it has no data. */
+    function explain(reason:String):Void {
+        if (!disposed && api != null) try { exporter.explain(step + ": " + reason, api.save); } catch (_:Dynamic) {}
     }
     function tickOnce():Void {
         if (!textChatServerBridgeMarker && competingMod()) return;
         textChatServerBridgeMarker = true;
-        connect();
-        if (manager == null) return;
         findExtender();
         if (api == null) return;
+        step = "HUD data";
+        connect();
+        if (manager == null) { explain("missing"); return; }
         sample();
+        if (disposed) return;
         try { state.worldId = api.worldId(); } catch (_:Dynamic) {}
+        step = "document";
         var document = state.document(displayName, accountId);
-        if (!disposed && document != null) exporter.write(document, api.save);
+        if (document == null) { explain(state.inWorld() ? "no own name" : "not in a world"); return; }
+        step = "write";
+        exporter.write(document, api.save);
     }
     function removed(_:Event):Void {
         disposed = true;
