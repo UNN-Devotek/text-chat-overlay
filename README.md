@@ -57,9 +57,9 @@ bridge mod and enter a world once. Review the server bridge step, choose your ch
 Sending on Local, Party and Server awaits support in the chat service. Keep the in-game mod until then.
 Afterwards sending there requires the bridge mod. It works with and without the in-game mod.
 Install HUDModLoader 72 or later and exactly one script extender, xScal 0.2.17 or later
-or the latest ZFE. Follow the [bridge guide](bridge-mod/INSTALL.txt) to install the
-archive in `Optional Server Bridge` and add `TextChatServerBridge` to `Data/hudmodloader.ini`.
-The overlay never installs the mod.
+or the latest ZFE. Then close the game and select **Install server bridge mod** in the setup or in the account panel.
+The overlay adds one file to the `Data` folder of the game and one entry to each of its two mod lists. **Remove** undoes this.
+Remove the mod before you remove the overlay. The [bridge guide](bridge-mod/INSTALL.txt) describes the same steps by hand.
 
 ## Building from source
 
@@ -68,6 +68,8 @@ On Windows x64 install the MSVC C++ build tools, Windows SDK and WebView2.
 On Ubuntu 22.04 x64 install build-essential, pkg-config, libwebkit2gtk-4.1-dev,
 libayatana-appindicator3-dev, librsvg2-dev, patchelf, xdg-utils, libfuse2,
 gstreamer1.0-plugins-base, gstreamer1.0-plugins-good and gstreamer1.0-pulseaudio.
+
+Packaging needs the [bridge mod](docs/bridge/server-bridge.md#bridge-mod). Install Haxe 4.3 and Python 3 and run `python3 package.py` in `bridge-mod`.
 
 Run these commands from the repository root. Generate the icons and frontend before running Cargo.
 

@@ -9,6 +9,7 @@
   "permissions": [
     "allow-subscribe",
     "allow-account",
+    "allow-bridge-mod",
     "allow-panel",
     "allow-preferences",
     "allow-binding",

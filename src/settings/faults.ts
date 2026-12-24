@@ -49,6 +49,7 @@ const CODE_MESSAGES: Record<Code, string> = {
   noGameRoute: 'Game channel is not currently available.',
   noGameChannels: 'The chat service does not accept this channel from the overlay yet.',
   gameNotRunning: 'Fallout 76 is not running.',
+  gameRunning: 'Close Fallout 76 first.',
   notQueueable: 'Cannot queue this message while offline.',
   unconfigured: 'Dev backend not configured.',
   slowSignIn: 'Sign-in is taking longer than expected. You can retry.',

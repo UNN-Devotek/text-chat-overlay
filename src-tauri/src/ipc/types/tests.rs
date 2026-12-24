@@ -23,6 +23,7 @@ fn fixtures_match_every_type() {
     let all = fixtures();
     let inputs = &all["inputs"];
     round_trip::<AccountOp>(&inputs["account"]);
+    round_trip::<BridgeModOp>(&inputs["bridge_mod"]);
     round_trip::<PanelOp>(&inputs["panel"]);
     round_trip::<PreferenceOp>(&inputs["preferences"]);
     round_trip::<BindingOp>(&inputs["binding"]);
@@ -34,12 +35,13 @@ fn fixtures_match_every_type() {
     round_trip::<Gesture>(&inputs["gesture"]);
     round_trip::<LinkOp>(&inputs["open_link"]);
     round_trip::<Probe>(&inputs["probe"]);
-    assert_eq!(inputs.as_object().unwrap().len(), 12);
+    assert_eq!(inputs.as_object().unwrap().len(), 13);
 
     let results = &all["results"];
     round_trip::<Draft>(&results["draft"]);
     round_trip::<Submission>(&results["submit"]);
     round_trip::<GestureMode>(&results["gesture"]);
+    round_trip::<BridgeMod>(&results["bridge_mod"]);
     round_trip::<Fault>(&results["fault"]);
     round_trip::<Update>(&all["updates"]);
 }

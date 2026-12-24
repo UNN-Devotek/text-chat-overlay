@@ -116,12 +116,14 @@ the released state and receives only pull requests from `dev`. Both are [protect
 - Treat all backend text as untrusted. Never render it as raw HTML.
 - Grant each window only the Tauri capabilities it uses.
 - Do not read game memory, inject code, modify game code or assets, or scan networks.
-- The overlay may write one file of the game or its mods: the token file of its channel, and only to
-  store a token received in `newAuthToken`. The file is `data/modsdata/textchat.json` in Prod and
-  `data/modsdata/textchat-dev.json` in Dev. All other game files are read-only. A Dev build must never
-  open `textchat.json`.
+- The overlay may write only these files of the game or its mods. All other game files are read-only.
+  - The token file of its channel, and only to store a token received in `newAuthToken`. The file is
+    `data/modsdata/textchat.json` in Prod and `data/modsdata/textchat-dev.json` in Dev. A Dev build must
+    never open `textchat.json`.
+  - The three files that [install the bridge mod](docs/bridge/server-bridge.md#installation), and only
+    when the player selects it.
 - The bridge mod reads only data that the game gives its HUD and writes only its export file. It uses no
-  network, credentials or input. The overlay never installs it.
+  network, credentials or input.
 
 ## Documentation rules
 

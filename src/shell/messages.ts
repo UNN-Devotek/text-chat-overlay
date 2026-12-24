@@ -24,6 +24,7 @@ const MESSAGES: Record<Code, string | null> = {
   noGameRoute: 'Not sent. No other player found.',
   noGameChannels: 'Not sent. The chat service does not accept this channel from the overlay yet.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
+  gameRunning: 'Close Fallout 76 first.',
   notQueueable: 'Not sent. Only plain Global, Trade and Event messages wait for a connection.',
   unconfigured: 'Dev backend not configured.',
   slowSignIn: 'Sign-in is taking longer than usual.',

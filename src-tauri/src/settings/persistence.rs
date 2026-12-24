@@ -51,15 +51,7 @@ impl Write {
         if bytes.len() > LIMIT {
             return Err(Code::Storage);
         }
-        files::replace(&file(profile), &bytes).map_err(problem)
-    }
-}
-
-fn problem(error: FileError) -> Code {
-    if error == FileError::ReadOnly {
-        Code::ReadOnly
-    } else {
-        Code::Storage
+        Ok(files::replace(&file(profile), &bytes)?)
     }
 }
 
@@ -96,7 +88,7 @@ pub fn load(profile: &Path, unix_ms: i64) -> Store {
         {
             return Store::default();
         }
-        Err(error) => return Store::blocked(problem(error)),
+        Err(error) => return Store::blocked(error.into()),
     };
     // Some Windows editors add a byte order mark.
     let json = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);

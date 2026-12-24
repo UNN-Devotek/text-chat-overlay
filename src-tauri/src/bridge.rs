@@ -30,6 +30,7 @@ impl Snapshot {
 
 mod cursor;
 mod export;
+pub mod install;
 mod paths;
 mod sender;
 use crate::{

@@ -11,6 +11,10 @@ timing to a file. The file stays on your computer. The overlay signs in with
 your name. Once the chat service supports it, the overlay also sends names and
 world context there to choose who receives messages.
 
+The overlay can install, update and remove the mod for you in its setup and in
+its account panel. You still need HUDModLoader and a script extender. The steps
+below do the same by hand.
+
 Install
 Close Fallout 76. Install HUDModLoader 72 or later from
 https://www.nexusmods.com/fallout76/mods/3144

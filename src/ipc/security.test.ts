@@ -4,7 +4,7 @@ import capability from '../../src-tauri/capabilities/overlay.json'
 import isolation from '../../src-tauri/isolation/index.html?raw'
 
 const commands = [
-  'subscribe', 'account', 'panel', 'preferences', 'binding', 'navigate', 'draft', 'submit',
+  'subscribe', 'account', 'bridge_mod', 'panel', 'preferences', 'binding', 'navigate', 'draft', 'submit',
   'surface', 'layout', 'gesture', 'open_link',
 ]
 

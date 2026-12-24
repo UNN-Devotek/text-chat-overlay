@@ -29,7 +29,7 @@ Each ZIP inherits the enclosed artifact's installation, replacement and removal 
 | BLD-017 | Packaged dev | Local builds use production profiles. | Produce setup, portable, AppImage and deb with `P Dev` and stamped V, locally or as CI artifacts. Apply normal format lifecycle in separate roots. | Adapted | `cross-platform-overlay/scripts/build-dev.mjs` passthrough, BUILD_CHANNEL |
 | BLD-018 | Experimental portable | Experimental portable EXE or AppImage. | Use Dev portable EXE. No adjacent AppImage data. | Adapted | `cross-platform-overlay/scripts/build-portable-experimental.mjs` common, fcmExperimental |
 | BLD-019 | Installer coexistence | Assisted per-user setup with directory choice, desktop and Start menu shortcuts. | Keep wizard and shortcuts. Limit upgrades and shutdown to selected Tauri product. Preserve Electron installs. | Adapted | `cross-platform-overlay/assets/install/installer.nsh` customInit, `cross-platform-overlay/package.json` build.nsis |
-| BLD-020 | Optional bridge payload | Optional bundled bridge. | Include [mod archive](../bridge/server-bridge.md#bridge-mod) under `Optional Server Bridge` for manual installation. List required mods and the `hudmodloader.ini` entry in the guide. Explain that only Local, Party and Server sends need the mod. | Adapted | `Packaging/package-downloads.ps1` Expand-OptionalBridge, `Packaging/qc2-package-contract.py` validate_overlay |
+| BLD-020 | Optional bridge payload | Optional bundled bridge. | Carry the mod in every overlay for the [installation on request](../bridge/server-bridge.md#installation). Also include the [mod archive](../bridge/server-bridge.md#bridge-mod) under `Optional Server Bridge` for a manual installation. List the required mods in the guide. | Adapted | `Packaging/package-downloads.ps1` Expand-OptionalBridge, `Packaging/qc2-package-contract.py` validate_overlay |
 | BLD-021 | Update notice | Electron receives app:update-available over chat and offers manual download. | Needs release metadata from the backend. See LIFE-043 in [game lifecycle](../overlay/game-lifecycle.md). Until then omit the notice and keep manual replacement and CLI upgrades. | Follow-up | `docs/overlay/auto-update.md` app:update-available |
 | BLD-022 | Signed releases | Both Windows outputs signed. | Require signature, hash, launch and scan evidence for the exact distributed files. | Adapted | `.github/workflows/build-windows.yml` build-windows, `Packaging/release.ps1` $portableVtExit |
 
@@ -37,7 +37,7 @@ Every Nexus ZIP includes a root `SHA256SUMS.txt` covering all staged files with 
 
 Portable variants differ in archive layout and upload eligibility. Both ZIPs must contain identical signed EXE bytes. Exact unstamped source filenames for nonproduction EXEs are **Unverified**.
 
-The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler, once for Dev and once for Prod. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Reject a Prod archive that contains the Dev build. The overlay must never install game files.
+The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler, once for Dev and once for Prod. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Packaging takes the BA2 of its channel from this archive and rejects the other channel. An installer must never write to the game. Only the running overlay does.
 
 ## Build identity and routing
 
@@ -61,6 +61,7 @@ Separate settings, logs, webview storage, credentials, single-instance locks, sh
 | `TCO_DEV_RELAY_URL` | `wss://` host with an optional port and no path. Empty means not configured. | Dev only |
 | `TCO_DEV_SIGN_IN_URL` | `https://` page of the mock relay without credentials, query or fragment. Leave it empty for any other relay. Empty hides **Sign in** and disables the [proposed frames](../plan/open-questions.md#proposed-relay-additions). | Dev only |
 | `TCO_STAMP` | UTC time of a coordinated build as `YYYYMMDDhhmmss`. Default: the current time. | Dev packages |
+| `TCO_BRIDGE_ARCHIVE` | Path of the BA2 that the overlay carries. `npm run package` sets it. Without it the overlay does not offer the mod. | Rust build |
 
 - The Rust build compiles the addresses in and fails on an invalid value or on the Prod host. The error names the variable, never its value. The running overlay reads no address from its environment.
 - Prod ignores both addresses. `loopback-relay` replaces them with the local mock relay.

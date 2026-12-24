@@ -82,6 +82,7 @@ Follow the [trust boundary](../auth/auth-and-token-storage.md#tauri-2-trust-boun
 | --- | --- | --- | --- |
 | `subscribe` | `{stream: Channel<Update>}` | `null` | Initial snapshot sent |
 | `account` | `{input: AccountOp}` | `null` | Requested discovery, picker or account transaction complete. `signIn` returns when the browser is open |
+| `bridge_mod` | `{input: BridgeModOp}` | `BridgeMod` | [State of the mod](../bridge/server-bridge.md#installation) after the operation |
 | `panel` | `{input: PanelOp}` | `null` | Open applied, close flushed or setup committed |
 | `preferences` | `{accountGeneration: Id, input: PreferenceOp}` | `null` | Continuous edit accepted, discrete commit or recall complete |
 | `binding` | `{input: BindingOp}` | `null` | Capture applied or registration plan and save complete |
@@ -116,7 +117,7 @@ type Code =
   | "denied" | "invalid" | "stale" | "busy" | "closing" | "disconnected"
   | "unavailable" | "storage" | "cancelled" | "conflict" | "warning" | "native"
   | "offline" | "tooLong" | "wrongTarget" | "unwritten" | "uncertain"
-  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "noGameChannels" | "gameNotRunning" | "notQueueable"
+  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "noGameChannels" | "gameNotRunning" | "gameRunning" | "notQueueable"
   | "unconfigured" | "slowSignIn" | "rateLimited" | "transport" | "certificate"
   | "protocol" | "unsupportedMessage" | "readOnly" | "corrupt" | "incompatible"
   | "focusDenied" | "inputGrab" | "renewed" | "sentCommand" | "deliveryUnconfirmed"
@@ -126,6 +127,9 @@ type AccountRef = {source: "service" | "mod", id: Id}
 type AccountOp =
   | {kind: "discover" | "pickFolder" | "retry" | "retrySave" | "signIn" | "cancelSignIn" | "signOut"}
   | {kind: "chooseRoot", index: number} | {kind: "chooseAccount", account: AccountRef}
+  | {kind: "setName", name: string}
+type BridgeModOp = {kind: "check" | "install" | "remove"}
+type BridgeMod = "unavailable" | "needsLoader" | "absent" | "outdated" | "installed"
 type PanelOp = {kind: "openSettings" | "openAccount" | "close"}
   | {kind: "finish", bindings: Binding[]}
 type Action = "focus" | "toggle" | "settings" | "nextChannel" | "prevChannel"
@@ -168,7 +172,7 @@ type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 |
 type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 type Target = {kind: "wiki", term: string | null}
-  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates"}
+  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader"}
 type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target}
 type Route = {kind: "message" | "command", channel: number, peer: string | null}
   | {kind: "help" | "keybinds" | "hide"} | {kind: "lookup", target: Target}
@@ -202,7 +206,7 @@ type State = {
     portable: boolean, profiling: boolean, gameChannels: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "signedOut", canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}

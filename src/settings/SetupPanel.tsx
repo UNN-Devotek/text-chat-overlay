@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Binding, BindingTarget } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { AccountSection, FolderControls } from './AccountSection'
+import { BridgeModSection } from './BridgeModSection'
 import { ShortcutButton } from './controls'
 import { Dialog } from './Dialog'
 import { ACTION_META, bindingTargetLabel, formatFault } from './faults'
@@ -112,6 +113,7 @@ export function SetupPanel() {
                 : 'The chat service does not accept Local, Party and Server messages from the overlay yet. You can read them and skip this step.'}
             </p>
             <FolderControls onError={setError} />
+            <BridgeModSection onError={setError} />
             {needsRootChoice && (
               <div className="tco-inline-warn" role="alert">
                 Multiple Fallout 76 installations were found. Select one above or skip this step.

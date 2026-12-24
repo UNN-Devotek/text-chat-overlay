@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import type { Backend } from '../ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../ipc/store'
-import type { Command, Commands, Fault, State } from '../ipc/types'
+import type { BridgeMod, Command, Commands, Fault, State } from '../ipc/types'
 import { ShellContext, createSurface } from '../shell/surface'
 import { Panels } from './Panels'
 
@@ -298,6 +298,33 @@ describe('Panels', () => {
     })
     const finishCall = ready.calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
     expect(finishCall).toBeDefined()
+  })
+
+  test('the server bridge mod is offered, installed and removed on request', async () => {
+    let status: BridgeMod = 'needsLoader'
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'account'
+    }, (command, input) => {
+      if (command !== 'bridge_mod') return null as never
+      const { kind } = input as Commands['bridge_mod'][0]
+      if (kind === 'install') status = 'installed'
+      if (kind === 'remove') throw { code: 'gameRunning', owner: null } satisfies Fault
+      return status as never
+    })
+    const press = (label: string) => act(async () => {
+      clickButton(host, label)
+    })
+    await act(async () => {})
+    expect(host.textContent).toContain('needs HUDModLoader 72 or later')
+
+    status = 'absent'
+    await press('Check again')
+    await press('Install server bridge mod')
+    expect(host.textContent).toContain('The server bridge mod is installed.')
+    await press('Remove')
+    expect(host.textContent).toContain('Close Fallout 76 first.')
+    const kinds = calls.filter(c => c.command === 'bridge_mod').map(c => (c.input as { kind: string }).kind)
+    expect(kinds).toEqual(['check', 'check', 'install', 'remove'])
   })
 
   test('the native capture ends after a conflict, when another button starts and when the tab closes', async () => {

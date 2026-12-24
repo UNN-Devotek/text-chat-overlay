@@ -4,7 +4,7 @@ export type Code =
   | "denied" | "invalid" | "stale" | "busy" | "closing" | "disconnected"
   | "unavailable" | "storage" | "cancelled" | "conflict" | "warning" | "native"
   | "offline" | "tooLong" | "wrongTarget" | "unwritten" | "uncertain"
-  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "noGameChannels" | "gameNotRunning" | "notQueueable"
+  | "usage" | "noReplyPeer" | "noBridge" | "noGameRoute" | "noGameChannels" | "gameNotRunning" | "gameRunning" | "notQueueable"
   | "unconfigured" | "slowSignIn" | "rateLimited" | "transport" | "certificate"
   | "protocol" | "unsupportedMessage" | "readOnly" | "corrupt" | "incompatible"
   | "focusDenied" | "inputGrab" | "renewed" | "sentCommand" | "deliveryUnconfirmed"
@@ -15,6 +15,8 @@ export type AccountOp =
   | {kind: "discover" | "pickFolder" | "retry" | "retrySave" | "signIn" | "cancelSignIn" | "signOut"}
   | {kind: "chooseRoot", index: number} | {kind: "chooseAccount", account: AccountRef}
   | {kind: "setName", name: string}
+export type BridgeModOp = {kind: "check" | "install" | "remove"}
+export type BridgeMod = "unavailable" | "needsLoader" | "absent" | "outdated" | "installed"
 export type PanelOp = {kind: "openSettings" | "openAccount" | "close"}
   | {kind: "finish", bindings: Binding[]}
 export type Action = "focus" | "toggle" | "settings" | "nextChannel" | "prevChannel"
@@ -51,7 +53,7 @@ export type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 
 export type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 export type Target = {kind: "wiki", term: string | null}
-  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates"}
+  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader"}
 export type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target}
 export type Route = {kind: "message" | "command", channel: number, peer: string | null}
   | {kind: "help" | "keybinds" | "hide"} | {kind: "lookup", target: Target}
@@ -110,6 +112,7 @@ export type GestureMode = "native" | "captured"
 
 export type Commands = {
   account: [AccountOp, null]
+  bridge_mod: [BridgeModOp, BridgeMod]
   panel: [PanelOp, null]
   preferences: [PreferenceOp, null]
   binding: [BindingOp, null]
