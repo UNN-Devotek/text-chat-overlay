@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import type { Backend } from '../ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../ipc/store'
-import type { Command, Commands, Fault, State } from '../ipc/types'
+import type { BridgeMod, Command, Commands, Fault, State } from '../ipc/types'
 import { ShellContext, createSurface } from '../shell/surface'
 import { Panels } from './Panels'
 
@@ -300,6 +300,33 @@ describe('Panels', () => {
     expect(finishCall).toBeDefined()
   })
 
+  test('the server bridge mod is offered, installed and removed on request', async () => {
+    let status: BridgeMod = 'needsLoader'
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+    }, (command, input) => {
+      if (command !== 'bridge_mod') return null as never
+      const { kind } = input as Commands['bridge_mod'][0]
+      if (kind === 'install') status = 'installed'
+      if (kind === 'remove') throw { code: 'gameRunning', owner: null } satisfies Fault
+      return status as never
+    })
+    const press = (label: string) => act(async () => {
+      clickButton(host, label)
+    })
+    await press('Identity')
+    expect(host.textContent).toContain('needs HUDModLoader 72 or later')
+
+    status = 'absent'
+    await press('Check again')
+    await press('Install server bridge mod')
+    expect(host.textContent).toContain('The server bridge mod is installed.')
+    await press('Remove')
+    expect(host.textContent).toContain('Close Fallout 76 first.')
+    const kinds = calls.filter(c => c.command === 'bridge_mod').map(c => (c.input as { kind: string }).kind)
+    expect(kinds).toEqual(['check', 'check', 'install', 'remove'])
+  })
+
   test('the native capture ends after a conflict, when another button starts and when the tab closes', async () => {
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
@@ -312,7 +339,7 @@ describe('Panels', () => {
     const press = (label: string) => act(async () => {
       host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!.click()
     })
-    const kinds = () => calls.splice(0).map(c => (c.input as { kind: string }).kind)
+    const kinds = () => calls.splice(0).filter(c => c.command === 'binding').map(c => (c.input as { kind: string }).kind)
     clickButton(host, 'Keybinds')
 
     await press('Open chat input')
@@ -334,14 +361,14 @@ describe('Panels', () => {
 
   test('a second shortcut button waits for the first capture to start and end', async () => {
     let began: () => void = () => {}
+    const kinds = () => calls.filter(c => c.command === 'binding').map(c => (c.input as { kind: string }).kind)
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
-    }, () => calls.length === 1
+    }, (_, input) => (input as { kind: string }).kind === 'begin' && kinds().length === 1
       ? new Promise<never>(resolve => { began = () => resolve(null as never) })
       : null as never)
     const button = (label: string) =>
       host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!
-    const kinds = () => calls.map(c => (c.input as { kind: string }).kind)
     clickButton(host, 'Keybinds')
 
     await act(async () => {

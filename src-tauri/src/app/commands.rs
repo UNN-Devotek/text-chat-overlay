@@ -41,6 +41,7 @@ impl App {
                 reply.send(Ok(()));
             }
             Request::Account(op, reply) => self.account_command(op, reply),
+            Request::BridgeMod(op, reply) => self.bridge_mod(op, reply),
             Request::Panel(op, reply) => self.panel(op, reply),
             Request::Preferences(op, reply) => self.preferences(op, reply),
             Request::Binding(op, reply) => self.binding(op, reply),
@@ -194,6 +195,7 @@ impl Request {
             | Self::Navigate(_, reply)
             | Self::Layout(_, reply)
             | Self::OpenLink(_, reply) => answer(reply, code),
+            Self::BridgeMod(_, reply) => answer(reply, code),
             Self::Draft(_, reply) => answer(reply, code),
             Self::Submit(_, reply) => answer(reply, code),
             Self::Surface(_, reply) => answer(reply, code),

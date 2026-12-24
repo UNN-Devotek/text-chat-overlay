@@ -38,6 +38,7 @@ pub enum Code {
     NoGameRoute,
     NoGameChannels,
     GameNotRunning,
+    GameRunning,
     NotQueueable,
     Unconfigured,
     SlowSignIn,
@@ -86,6 +87,14 @@ pub enum AccountOp {
     ChooseRoot { index: u32 },
     ChooseAccount { account: AccountRef },
     SetName { name: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum BridgeModOp {
+    Check,
+    Install,
+    Remove,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -223,6 +232,8 @@ pub enum Target {
     #[serde(rename = "serverstatus")]
     ServerStatus,
     Updates,
+    #[serde(rename = "hudmodloader")]
+    HudModLoader,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -384,6 +395,20 @@ pub enum Submission {
     Keybinds,
     Opened,
     Hidden,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub enum BridgeMod {
+    /// This build carries no mod.
+    Unavailable,
+    /// The game does not load HUDModLoader.
+    NeedsLoader,
+    Absent,
+    /// Another version, or an entry in a mod list is missing.
+    Outdated,
+    Installed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

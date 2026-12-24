@@ -52,6 +52,7 @@ pub fn page(target: &Target) -> Option<String> {
         Target::NukeCodes => "nukecodes",
         Target::Minerva => "minerva",
         Target::ServerStatus => "serverstatus",
+        Target::HudModLoader => "hudmodloader",
         Target::Updates => {
             let id = option_env!("NEXUS_MOD_ID")
                 .and_then(|id| id.parse::<u64>().ok())

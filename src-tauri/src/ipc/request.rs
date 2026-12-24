@@ -3,8 +3,9 @@ use serde_json::Value;
 use super::{
     stream::Sink,
     types::{
-        AccountOp, BindingOp, Code, Draft, DraftEdit, Fault, Gesture, GestureMode, LinkOp,
-        Measurement, Navigation, PanelOp, PreferenceOp, Submission, Submit, SurfaceOp,
+        AccountOp, BindingOp, BridgeMod, BridgeModOp, Code, Draft, DraftEdit, Fault, Gesture,
+        GestureMode, LinkOp, Measurement, Navigation, PanelOp, PreferenceOp, Submission, Submit,
+        SurfaceOp,
     },
 };
 use crate::{ids::Id, settings::model::Bounds};
@@ -39,6 +40,7 @@ impl<T> Drop for Reply<T> {
 pub enum Request {
     Subscribe(Sink, Reply<()>),
     Account(AccountOp, Reply<()>),
+    BridgeMod(BridgeModOp, Reply<BridgeMod>),
     Panel(PanelOp, Reply<()>),
     Preferences(PreferenceOp, Reply<()>),
     Binding(BindingOp, Reply<()>),

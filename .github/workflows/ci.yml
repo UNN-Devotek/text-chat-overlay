@@ -136,7 +136,7 @@ jobs:
 
   package:
     name: Package (${{ matrix.os }})
-    needs: stamp
+    needs: [stamp, bridge]
     strategy: *both-systems
     runs-on: ${{ matrix.image }}
     timeout-minutes: 60
@@ -149,6 +149,10 @@ jobs:
       - *rust-cache
       - *linux-packages
       - run: npm ci
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: bridge-mod
+          path: bridge-mod
       - name: Build unsigned packages
         run: npm run package -- ${{ env.CHANNEL == 'prod' && '--prod' || '' }}
         env:

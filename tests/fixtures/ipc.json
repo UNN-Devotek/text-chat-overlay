@@ -38,6 +38,17 @@
     "name": "PlayerA"
    }
   ],
+  "bridge_mod": [
+   {
+    "kind": "check"
+   },
+   {
+    "kind": "install"
+   },
+   {
+    "kind": "remove"
+   }
+  ],
   "panel": [
    {
     "kind": "openSettings"
@@ -584,6 +595,12 @@
     "target": {
      "kind": "updates"
     }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "hudmodloader"
+    }
    }
   ],
   "probe": [
@@ -664,6 +681,13 @@
   "gesture": [
    "native",
    "captured"
+  ],
+  "bridge_mod": [
+   "unavailable",
+   "needsLoader",
+   "absent",
+   "outdated",
+   "installed"
   ],
   "fault": [
    {
@@ -756,6 +780,10 @@
    },
    {
     "code": "gameNotRunning",
+    "owner": null
+   },
+   {
+    "code": "gameRunning",
     "owner": null
    },
    {

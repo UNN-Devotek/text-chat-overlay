@@ -4,6 +4,11 @@ use super::{Account, Effect};
 use crate::{ids::Id, settings::model::Source, storage::installations::Installation};
 
 impl Account {
+    pub fn installation(&self) -> Option<&Installation> {
+        let root = self.root.as_ref()?;
+        self.installations.iter().find(|found| found.root == *root)
+    }
+
     pub(super) fn discover(&mut self, out: &mut Vec<Effect>) {
         if self.discovery.is_none() {
             let tag = self.tag();

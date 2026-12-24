@@ -1,5 +1,5 @@
 import type {
-  Change, Code, Command, Commands, Draft, Fault, GestureMode, Row, State, Submission, Update, View,
+  BridgeMod, Change, Code, Command, Commands, Draft, Fault, GestureMode, Row, State, Submission, Update, View,
 } from './types'
 
 const bounds = { x: -1200, y: 60, width: 520, height: 500 }
@@ -39,6 +39,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
     { kind: 'chooseAccount', account: { source: 'mod', id: '42' } },
     { kind: 'setName', name: 'PlayerA' },
   ],
+  bridge_mod: [{ kind: 'check' }, { kind: 'install' }, { kind: 'remove' }],
   panel: [
     { kind: 'openSettings' }, { kind: 'openAccount' }, { kind: 'close' },
     { kind: 'finish', bindings: [{ action: 'focus', keybind: 'Insert', accepted: true }] },
@@ -86,7 +87,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
   open_link: [
     { kind: 'chat', key: '7', span: 1 },
     { kind: 'app', target: { kind: 'wiki', term: 'Mothman' } },
-    ...(['camp', 'minerva', 'nukecodes', 'serverstatus', 'updates'] as const)
+    ...(['camp', 'minerva', 'nukecodes', 'serverstatus', 'updates', 'hudmodloader'] as const)
       .map(kind => ({ kind: 'app', target: { kind } }) as const),
   ],
   probe: (['shellCommit', 'inputReady', 'rangeCommit', 'composerFocus', 'sync'] as const)
@@ -97,7 +98,8 @@ const codes: { [K in Code]: true } = {
   denied: true, invalid: true, stale: true, busy: true, closing: true, disconnected: true,
   unavailable: true, storage: true, cancelled: true, conflict: true, warning: true, native: true,
   offline: true, tooLong: true, wrongTarget: true, unwritten: true, uncertain: true, usage: true,
-  noReplyPeer: true, noBridge: true, noGameRoute: true, noGameChannels: true, gameNotRunning: true, notQueueable: true,
+  noReplyPeer: true, noBridge: true, noGameRoute: true, noGameChannels: true, gameNotRunning: true, gameRunning: true,
+  notQueueable: true,
   unconfigured: true, slowSignIn: true, rateLimited: true, transport: true, certificate: true,
   protocol: true, unsupportedMessage: true, readOnly: true, corrupt: true, incompatible: true,
   focusDenied: true, inputGrab: true, renewed: true, sentCommand: true, deliveryUnconfirmed: true,
@@ -109,11 +111,12 @@ const draft: Draft = {
 }
 
 export const results: {
-  draft: Draft[], submit: Submission[], gesture: GestureMode[], fault: Fault[]
+  draft: Draft[], submit: Submission[], gesture: GestureMode[], bridge_mod: BridgeMod[], fault: Fault[]
 } = {
   draft: [draft, { view: { kind: 'inbox' }, text: '', route: { kind: 'unavailable', reason: 'usage' }, used: 0, limit: null }],
   submit: ['written', 'queued', 'help', 'keybinds', 'opened', 'hidden'],
   gesture: ['native', 'captured'],
+  bridge_mod: ['unavailable', 'needsLoader', 'absent', 'outdated', 'installed'],
   fault: [
     ...(Object.keys(codes) as Code[]).map(code => ({ code, owner: null })),
     { code: 'conflict', owner: 'preset1' },

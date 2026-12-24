@@ -4,6 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::ipc::types::Code;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileError {
     Missing,
@@ -21,6 +23,15 @@ impl From<io::Error> for FileError {
         match error.kind() {
             io::ErrorKind::NotFound => Self::Missing,
             kind => Self::Io(kind),
+        }
+    }
+}
+
+impl From<FileError> for Code {
+    fn from(error: FileError) -> Self {
+        match error {
+            FileError::ReadOnly => Self::ReadOnly,
+            _ => Self::Storage,
         }
     }
 }

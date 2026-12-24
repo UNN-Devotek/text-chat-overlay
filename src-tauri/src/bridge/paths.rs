@@ -5,6 +5,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// The user folder of the game's Proton prefix, relative to a Steam library.
+pub(super) const PROTON_USER: &str = "steamapps/compatdata/1151340/pfx/drive_c/users/steamuser";
+
 #[derive(Clone)]
 pub struct Candidate {
     pub path: PathBuf,
@@ -61,7 +64,7 @@ pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<Candid
                 .into_iter()
                 .chain(libraries.iter().filter(|_| known.is_none()).take(16))
             {
-                let user = library.join("steamapps/compatdata/1151340/pfx/drive_c/users/steamuser");
+                let user = library.join(PROTON_USER);
                 for folder in [
                     "Documents/My Games/Fallout 76",
                     "My Documents/My Games/Fallout 76",

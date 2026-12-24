@@ -129,7 +129,7 @@ pub fn data_folders(root: &Path, name: &str) -> Vec<PathBuf> {
     )
 }
 
-fn entries_ignoring_case(folder: &Path, name: &str) -> Vec<PathBuf> {
+pub fn entries_ignoring_case(folder: &Path, name: &str) -> Vec<PathBuf> {
     fs::read_dir(folder)
         .into_iter()
         .flatten()

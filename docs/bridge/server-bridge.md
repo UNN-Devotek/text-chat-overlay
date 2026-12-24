@@ -43,11 +43,31 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 - Remove nameplates, native chat, the native prototype and the diagnostic builds.
 
 - HUDModLoader 72 or later loads `Interface/TextChatServerBridge.swf` from `Data/TextChatServerBridge.ba2`. The player installs HUDModLoader and exactly one script extender, ZFE with `zfe-storage-v1` or xScal 0.2.17 or later.
-- HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The install guide must tell the player to add the line `TextChatServerBridge` to `Data/hudmodloader.ini` until HUDModLoader lists it.
+- HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The [installation](#installation) adds it.
 - The mod must read only data that the game gives its HUD. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
 - While a marked copy of the mod runs, a second copy must not read, write or mark itself. It checks again every two seconds, so that it takes over when the game replaces the HUD. The files are separate from those of FCMServerBridge, so both mods may be installed.
 - The mod must work with and without the in-game Text Chat mod. Both load when `HUDModLoader.ba2` stands before `ChatMod.ba2` in the archive list. Only the first registration of an account needs the Text Chat mod.
-- Dev and Prod are separate builds with separate files.
+- Dev and Prod are separate builds with separate export files. Both use the same BA2 name, so the game holds one of them.
+
+### Installation
+
+Every package carries the BA2 of its channel. Setup and the Identity tab of the settings show its state in the selected game folder. The overlay writes only when the player selects Install, Update or Remove there.
+
+| State | Condition | Actions |
+| --- | --- | --- |
+| Needs HUDModLoader | `Data/HUDModLoader.ba2` or `Data/hudmodloader.ini` is missing, or no archive list names `HUDModLoader.ba2` | Open the HUDModLoader page, check again |
+| Absent | `Data/TextChatServerBridge.ba2` is missing | Install |
+| Outdated | The BA2 differs from the carried one, or an entry is missing | Update, Remove |
+| Installed | The BA2 is equal and every entry exists | Remove |
+
+An archive list is a line `key=a.ba2,b.ba2` of `Fallout76Custom.ini`, or of `Project76Custom.ini` in the Game Pass edition. The file is in `My Games/Fallout 76` under the system Documents folder on Windows and under `Documents` or `My Documents` of the [Proton user folder](#discovery-and-bounded-reads) on Linux.
+
+- Install and Update write the BA2, then add the line `TextChatServerBridge` to `hudmodloader.ini`, then insert `TextChatServerBridge.ba2` directly after `HUDModLoader.ba2` in each archive list that names it. Remove deletes both entries, then the BA2.
+- Refuse Install, Update and Remove while the game runs.
+- Add an entry only once. Keep all other bytes of both lists, except that a last line without a line end gets one. Never create a list.
+- Replace each file in one step. A read-only file stops the operation. A repetition completes an interrupted one.
+- State both requirements that the overlay does not check: the version of HUDModLoader and exactly one script extender.
+- Removing the overlay keeps the mod.
 
 ### HUD data
 
@@ -192,11 +212,12 @@ Keep the current live snapshot. Clear it on game exit or account change. Keep th
 | A near B, B near C, A not near C | A message from A on Local reaches B but not C |
 | Party members in different worlds | Party works. Server and Local do not connect them |
 | `party` or `nearby` is absent | Only Party or Local is unavailable |
+| Installation beside other mods, repeated and removed | The mod appears once in both lists. After the removal all other entries are unchanged |
 | Expiry or disconnect during composition | Disable the channel until live data and the connection return, and retain the text |
 
 ## Open questions
 
-[Open questions](../plan/open-questions.md) holds OQ-BRG-03, 05, 08 with the default that applies until the author answers.
+[Open questions](../plan/open-questions.md) holds OQ-BRG-03 and OQ-BRG-05 with the default that applies until the author answers.
 
 ## References
 

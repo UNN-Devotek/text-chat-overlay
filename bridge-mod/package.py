@@ -52,6 +52,13 @@ def validate_zip(path: Path, target: str):
         validate_pair(swf, archive, target)
 
 
+def extract(path: str, target: str, output: str):
+    """Writes the archive that an overlay of the same channel carries."""
+    validate_zip(path, target)
+    with ZipFile(path) as package:
+        Path(output).write_bytes(package.read(ARCHIVE))
+
+
 def build(target: str, output: Path):
     if target not in CHANNELS:
         raise ValueError("Unknown channel")

@@ -1,8 +1,25 @@
 fn main() {
     check_dev_url("TCO_DEV_RELAY_URL", "wss://", false);
     check_dev_url("TCO_DEV_SIGN_IN_URL", "https://", true);
+    bridge_archive();
     #[cfg(feature = "desktop")]
     desktop();
+}
+
+/// An empty copy tells the overlay that this build carries no mod.
+fn bridge_archive() {
+    const NAME: &str = "TCO_BRIDGE_ARCHIVE";
+    println!("cargo:rerun-if-env-changed={NAME}");
+    let source = std::env::var(NAME).unwrap_or_default();
+    let archive = match source.is_empty() {
+        true => Vec::new(),
+        false => {
+            println!("cargo:rerun-if-changed={source}");
+            std::fs::read(&source).unwrap_or_else(|error| panic!("{NAME}: {error}"))
+        }
+    };
+    let folder = std::env::var("OUT_DIR").expect("Cargo sets OUT_DIR");
+    std::fs::write(format!("{folder}/bridge.ba2"), archive).expect("OUT_DIR is writable");
 }
 
 fn check_dev_url(name: &str, scheme: &str, path_allowed: bool) {
@@ -65,6 +82,7 @@ fn desktop() {
     let mut commands = vec![
         "subscribe",
         "account",
+        "bridge_mod",
         "panel",
         "preferences",
         "binding",
