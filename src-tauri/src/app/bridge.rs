@@ -18,7 +18,6 @@ use crate::{
 pub(super) struct Shared {
     socket: Option<Id>,
     own_name: Option<String>,
-    names: Vec<String>,
     sendable: Vec<Channel>,
 }
 
@@ -110,14 +109,9 @@ impl App {
     /// Chat clears its copy when a connection or an account ends, so a new socket sends it again.
     fn share_bridge(&mut self) {
         let now = self.now();
-        let (own_name, names) = match self.bridge.snapshot(now) {
-            Some(snapshot) => (Some(snapshot.own_name), snapshot.server),
-            None => (None, vec![]),
-        };
         let wanted = Shared {
             socket: self.session.can_send(),
-            own_name,
-            names,
+            own_name: self.bridge.snapshot(now).map(|snapshot| snapshot.own_name),
             sendable: self.bridge.projection(now).sendable,
         };
         if wanted == self.bridge_shared {
@@ -127,7 +121,6 @@ impl App {
         self.chat(chat::Event::Bridge {
             socket: wanted.socket,
             own_name: wanted.own_name,
-            names: wanted.names,
             sendable: wanted.sendable,
         });
     }

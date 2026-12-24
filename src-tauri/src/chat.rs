@@ -52,7 +52,6 @@ pub enum Event {
     Bridge {
         socket: Option<Id>,
         own_name: Option<String>,
-        names: Vec<String>,
         sendable: Vec<Channel>,
     },
     Navigate(Navigation),
@@ -114,7 +113,6 @@ pub struct Chat {
     server: bool,
     own_names: OwnNames,
     bridge: bool,
-    observed: Vec<String>,
     sendable: BTreeSet<Channel>,
     revealed: BTreeSet<Channel>,
     layout: Layout,
@@ -146,7 +144,6 @@ impl Default for Chat {
             server: false,
             own_names: OwnNames::default(),
             bridge: false,
-            observed: Vec::new(),
             sendable: BTreeSet::new(),
             revealed: BTreeSet::new(),
             layout: Layout::default(),
@@ -279,19 +276,10 @@ impl Chat {
             Event::Bridge {
                 socket,
                 own_name,
-                names,
                 sendable,
             } if self.active && self.game && (socket.is_none() || socket == self.socket) => {
                 self.clear_bridge();
                 if let Some(own) = own_name.filter(|n| !n.trim().is_empty()) {
-                    for name in std::iter::once(&own).chain(names.iter()) {
-                        if self.observed.len() == 24 {
-                            break;
-                        }
-                        if !name.trim().is_empty() && !self.observed.contains(name) {
-                            self.observed.push(name.clone());
-                        }
-                    }
                     self.bridge = true;
                     if self.learn_name(&own, false, &mut effects) {
                         effects.insert(0, Effect::Snapshot);
@@ -330,7 +318,6 @@ impl Chat {
     }
     fn clear_bridge(&mut self) {
         self.bridge = false;
-        self.observed.clear();
         self.sendable.clear();
     }
 }

@@ -23,7 +23,6 @@ fn game_name(name: &str) -> Event {
     Event::Bridge {
         socket: None,
         own_name: Some(name.into()),
-        names: vec![],
         sendable: vec![],
     }
 }
@@ -73,6 +72,21 @@ fn an_echo_without_a_target_belongs_to_the_player_it_was_sent_to() {
         c.handle(now(2), live(untargeted("Me", "note")));
         assert_eq!(peers(&c), ["Friend", "Friend", "me"]);
     }
+}
+
+#[test]
+fn an_echo_teaches_a_relay_name_that_differs_from_the_name_in_the_game() {
+    let mut c = account();
+    c.handle(now(0), Event::Game(true));
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(0), game_name("InGame"));
+    send(&mut c, 1, "/w Friend hi");
+    c.handle(now(1), live(untargeted("OnRelay", "hi")));
+    assert_eq!(peers(&c), ["Friend"]);
+    assert!(c.section().unread.is_empty());
+    send(&mut c, 2, "/w Friend again");
+    c.handle(now(2), live(untargeted("Stranger", "again")));
+    assert_eq!(peers(&c), ["Friend", "Stranger"]);
 }
 
 #[test]
