@@ -104,7 +104,7 @@ The mod passes one JSON document to provider storage. Writer and reader cap it a
 | observationAgeMs | finite number 0–60000 | Age of the oldest list in the document |
 | state | active, holding or inactive | Settled fresh sample, pinned transition or loss of evidence |
 | ownName | string 0–64 | Account name of the HUD, otherwise the name of the local player in the roster. Nonblank while active |
-| ownId | empty or a canonical decimal signed 64-bit integer | Account ID that the HUD gives with the account name, equal to the key in the [token file](../auth/auth-and-token-storage.md#read-and-observe). Empty if unknown |
+| ownId | empty or a canonical decimal integer | Account ID, equal to the key in the [token file](../auth/auth-and-token-storage.md#read-and-observe). Join `accountId.hi` and `accountId.lo` of the HUD as decimal text. Empty if unknown |
 | server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. A clean empty read gives `[]`. Null means missing, blocked, expired or omitted for size. `server` is never null while active |
 
 ### Cursor rules

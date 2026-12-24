@@ -115,7 +115,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 
 **Protocol.** The case-sensitive string `type` selects the schema. Direction distinguishes the two `message` shapes. Integer means an integral JSON number. All timestamps are Unix milliseconds.
 
-**Client.** Tables give the implementation contract. Unqualified fields follow the supplied schemas. Where presence is ambiguous, the Notes column labels the client rule. Use checked signed 64-bit integers provisionally for IDs and wire timestamps. Never coerce quoted numbers or booleans. Ignore extra fields. Never forward an unfiltered object to the webview.
+**Client.** Tables give the implementation contract. Unqualified fields follow the supplied schemas. Where presence is ambiguous, the Notes column labels the client rule. Use checked signed 64-bit integers for wire timestamps. [Account IDs](../auth/auth-and-token-storage.md#read-and-observe) can exceed 64 bits. Never coerce quoted numbers or booleans. Ignore extra fields. Never forward an unfiltered object to the webview.
 
 ### auth
 

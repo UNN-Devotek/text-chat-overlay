@@ -130,9 +130,9 @@ class TestTextChatBridgeExport {
     }
 
     static function accountIds():Void {
-        check(TextChatIdentity.accountId({hi:0x12345678, lo:0x9ABCDEF0}) == "1311768467463790320", "both halves");
-        check(TextChatIdentity.accountId({hi:0, lo:-1}) == "4294967295", "a high bit in the lower half");
-        for (bad in ([null, {}, {hi:1}, {hi:"1", lo:"2"}, {hi:0, lo:0}]:Array<Dynamic>))
+        check(TextChatIdentity.accountId({hi:305419896, lo:7}) == "3054198967", "halves joined without padding");
+        check(TextChatIdentity.accountId({hi:-1, lo:4294967295.0}) == "42949672954294967295", "unsigned halves");
+        for (bad in ([null, {}, {hi:1}, {hi:"1", lo:"2"}, {hi:0, lo:5}, {hi:1.5, lo:2}, {hi:1, lo:4294967296.0}]:Array<Dynamic>))
             check(TextChatIdentity.accountId(bad) == "", "incomplete account ID");
         var state = inWorld("late-id");
         put(state, "PlayerListData", ["Player_B"], 1000);

@@ -80,7 +80,7 @@ impl Harness {
         self.send(Event::Saved { tag, outcome })
     }
 
-    fn renew(&mut self, id: i64, token: &str) -> Vec<Effect> {
+    fn renew(&mut self, id: u128, token: &str) -> Vec<Effect> {
         self.send(Event::Renewed {
             generation: self.account.generation(),
             credential: pair(id, token),
@@ -121,7 +121,7 @@ fn attempt_of(effects: &[Effect]) -> Id {
     })
 }
 
-fn pair(id: i64, token: &str) -> Credential {
+fn pair(id: u128, token: &str) -> Credential {
     Credential {
         id: PlayerId(id),
         name: Some("PlayerA".into()),
@@ -130,7 +130,7 @@ fn pair(id: i64, token: &str) -> Credential {
     }
 }
 
-fn unnamed(id: i64, token: &str) -> ModAccount {
+fn unnamed(id: u128, token: &str) -> ModAccount {
     let credential = Credential {
         name: None,
         ..pair(id, token)
@@ -148,14 +148,14 @@ fn offered_name(effects: &[Effect]) -> Option<String> {
     })
 }
 
-fn named(id: i64, name: &str) -> Event {
+fn named(id: u128, name: &str) -> Event {
     Event::Named {
         id: PlayerId(id),
         name: name.into(),
     }
 }
 
-fn entry(id: i64, token: &str) -> ModAccount {
+fn entry(id: u128, token: &str) -> ModAccount {
     ModAccount {
         id: PlayerId(id),
         credential: Some(pair(id, token)),
@@ -178,7 +178,7 @@ fn grant() -> Grant {
     }
 }
 
-fn account(source: Source, id: i64) -> AccountRef {
+fn account(source: Source, id: u128) -> AccountRef {
     AccountRef {
         source,
         id: PlayerId(id),
