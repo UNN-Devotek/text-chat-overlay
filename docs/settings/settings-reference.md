@@ -39,7 +39,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Toggle click-through | `clickThrough` | `End` |
 
 - Open chat input clears manual hide, expands and focuses the composer. Show / hide is a manual hide. Open settings closes the panel when it is on screen.
-- Cycling covers the available visible channels and DM, wrapping. Clan and Global open when available or visible.
+- Cycling covers All, the visible channels and PM, wrapping. Clan and Global open when available or visible.
 - Toggle click-through turns automatic mode off and inverts pass-through at once.
 - Collapse has no key.
 

@@ -100,9 +100,9 @@ Playback is history without live notifications. Keep the array order. Accept equ
 | `token` | string | Yes | Opaque | Use the selected entry |
 | `expiresAt` | number | Yes | Epoch ms | Example uses a decimal point |
 
-**Client.** Keep the original key for updates. Parse a canonical signed decimal key with checked integer conversion. Reject ambiguous numeric aliases, invalid keys and overflow. Require a nonempty token and a finite nonnegative expiry. Accept decimals such as `.0` and truncate fractional milliseconds toward zero.
+**Client.** Keep the original key for updates. Parse a canonical unsigned decimal key with checked integer conversion. Reject ambiguous numeric aliases, invalid keys and overflow. Require a nonempty token and a finite nonnegative expiry. Accept decimals such as `.0` and truncate fractional milliseconds toward zero.
 
-[Authentication and token storage](../auth/auth-and-token-storage.md) owns selection, validation, reauthentication, concurrent writes and storage errors. The overlay writes only this file in the game directory, solely to persist `newAuthToken`.
+[Authentication and token storage](../auth/auth-and-token-storage.md) owns selection, validation, reauthentication, concurrent writes and storage errors. The overlay writes this file solely to persist `newAuthToken`. Its only other writes in the game directory [install the bridge mod](../bridge/server-bridge.md#installation).
 
 ## Message contracts
 
