@@ -99,7 +99,6 @@ impl X11Window {
         self.x11.find_window(is_game_class).map(|(_, rect)| rect)
     }
 
-    /// A captured gesture ends at the first sample without a pressed button.
     pub fn has_pressed_button(&self) -> bool {
         has_pressed_button(&self.window)
     }
