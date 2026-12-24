@@ -316,7 +316,11 @@ enum ChatSpan {
 
 Use case-insensitive HTML tag names. Never parse decoded text again. Preserve literal angle-bracket text and apply CHAT-073 to Discord tokens. Render only trusted components and text nodes, including in the composer. Never inject HTML, styles, event handlers, class names or resource addresses from markup.
 
-All sender, tag and status fields are literal text. For example, `<b>A &amp; B</b><br>&lt;i&gt;` yields “A & B”, a break and literal `<i>`. Copy joins text and full link destinations with LF for breaks.
+For example, `<b>A &amp; B</b><br>&lt;i&gt;` yields “A & B”, a break and literal `<i>`. All sender and status fields are literal text.
+
+The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Remove the markup with the same parser and ignore its color. Show `¬` as “★”, because the font of the Text Chat mod draws it as a star.
+
+Copy joins text and full link destinations with LF for breaks.
 
 Links must parse as absolute HTTP or HTTPS with a host, without credentials or control characters. Display hostname without leading `www.`, append a path indicator for path, query or fragment, cap the label at 32 characters including ellipsis and show the full destination on hover. Revalidate in Rust before opening externally. Never navigate the chat window.
 
