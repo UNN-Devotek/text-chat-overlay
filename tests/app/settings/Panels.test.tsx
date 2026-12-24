@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../../../src/ipc/store'
-import type { BridgeMod, Command, Commands, Fault, State } from '../../../src/ipc/types'
+import type { BridgeMod, Command, Commands, Fault, State, Update } from '../../../src/ipc/types'
 import { ShellContext, createSurface } from '../../../src/shell/surface'
 import { Panels } from '../../../src/settings/Panels'
 
@@ -25,6 +25,7 @@ function renderPanels(
   const initial: State = structuredClone(sample)
   mutate(initial)
   const calls: CallRecord[] = []
+  let send: (update: Update) => void
 
   const backend: Backend = {
     async call<K extends Command>(command: K, input: Commands[K][0]) {
@@ -33,6 +34,7 @@ function renderPanels(
       return null as Commands[K][1]
     },
     async subscribe(listener) {
+      send = listener
       listener({ accountGeneration: '1', kind: 'snapshot', state: initial, rows: [], drafts: [] })
     },
   }
@@ -57,7 +59,12 @@ function renderPanels(
     host.remove()
   })
 
-  return { host, calls }
+  const publish = (change: (preferences: State['preferences']) => void) => act(async () => {
+    const value = structuredClone(store.get()!.state.preferences)
+    change(value)
+    send({ accountGeneration: '1', kind: 'state', change: { kind: 'preferences', value } })
+  })
+  return { host, calls, publish }
 }
 
 function clickButton(container: HTMLElement, text: string | RegExp) {
@@ -410,6 +417,38 @@ describe('Panels', () => {
     expect(alpha()).toBe('0.9')
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Could not save changes.')
     expect(calls.map(c => c.command)).toEqual(['preferences'])
+  })
+
+  test('a slider keeps its value until the state holds it', async () => {
+    let volume = 0
+    const { host, calls, publish } = renderPanels(s => {
+      s.window.panel = 'settings'
+      volume = s.preferences.notifications.notifySoundVolume
+    })
+    clickButton(host, 'Keybinds')
+    const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!
+    await act(async () => {
+      fireEvent.change(slider, { target: { value: '0.8' } })
+      fireEvent.pointerUp(slider)
+    })
+    expect(calls.map(c => c.input)).toEqual([{ kind: 'edit', change: { kind: 'notifySoundVolume', value: 0.8 } }])
+    expect(volume).not.toBe(0.8)
+    expect(slider.value).toBe('0.8')
+
+    const set = (value: number) => publish(preferences => { preferences.notifications.notifySoundVolume = value })
+    await set(0.8)
+    await set(0.3)
+    expect(slider.value).toBe('0.3')
+  })
+
+  test('the panel sends a slider value that waits when it closes', async () => {
+    const { host, calls } = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(host, 'Keybinds')
+    fireEvent.change(host.querySelector('input[type="range"]')!, { target: { value: '0.8' } })
+    await act(async () => { clickButton(host, 'CLOSE') })
+    expect(calls.map(c => c.input)).toEqual([
+      { kind: 'edit', change: { kind: 'notifySoundVolume', value: 0.8 } }, { kind: 'close' },
+    ])
   })
 
   test('a panel shows only its latest failure, outside the part that scrolls', async () => {

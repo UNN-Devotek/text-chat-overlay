@@ -5,11 +5,10 @@ const THRESHOLD = 5
 
 export type Drop = { target: number, side: 'before' | 'after' }
 
-/** Reorders the children that carry `data-tab` and suppresses the click that ends a drag. */
+/** Reorders the children that carry `data-tab`. The captured pointer keeps the click of a drag away from them. */
 export function useTabDrag(tabs: number[], onMove: (source: number, target: number) => void) {
   const [drop, setDrop] = useState<Drop | null>(null)
   const drag = useRef<{ source: number, x: number, moved: boolean } | null>(null)
-  const suppress = useRef(false)
 
   const cancel = useCallback(() => {
     drag.current = null
@@ -40,16 +39,9 @@ export function useTabDrag(tabs: number[], onMove: (source: number, target: numb
 
   return {
     drop,
-    /** True once after a drag, so that its click does not select a tab. */
-    dragged() {
-      const value = suppress.current
-      suppress.current = false
-      return value
-    },
     handlers: {
       onPointerDown(event: PointerEvent<HTMLElement>) {
         const tab = (event.target as Element).closest<HTMLElement>('[data-tab]')
-        suppress.current = false
         if (event.button !== 0 || !tab) return
         drag.current = { source: Number(tab.dataset.tab), x: event.clientX, moved: false }
       },
@@ -65,7 +57,6 @@ export function useTabDrag(tabs: number[], onMove: (source: number, target: numb
       onPointerUp(event: PointerEvent<HTMLElement>) {
         const current = drag.current
         if (!current?.moved) return cancel()
-        suppress.current = true
         const drop = targetAt(event.currentTarget, event.clientX)
         cancel()
         if (drop) onMove(current.source, drop.target)

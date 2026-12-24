@@ -17,8 +17,8 @@ function stripHeight(measured: number): number {
 
 function measure(): number {
   const chat = chatElement()
-  const row = chat && [...chat.querySelectorAll('[data-tab-row]')].at(-1)
-  if (!row) return stripHeight(NaN)
+  const row = chat?.querySelector('[data-tab-row]')
+  if (!chat || !row) return stripHeight(NaN)
   const top = visualRect(chat).top
   const { bottom } = visualRect(row)
   const overhang = [...row.querySelectorAll<HTMLElement>('*')]

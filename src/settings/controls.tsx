@@ -81,7 +81,7 @@ export function Slider({
   value: number
   format: (v: number) => string
   onInput: (v: number) => void
-  onCommit?: (v: number) => void
+  onCommit: () => void
 }) {
   const id = useId()
   return (
@@ -97,8 +97,8 @@ export function Slider({
           step={step}
           value={value}
           onChange={e => onInput(Number(e.target.value))}
-          onPointerUp={e => onCommit?.(Number((e.target as HTMLInputElement).value))}
-          onKeyUp={e => onCommit?.(Number((e.target as HTMLInputElement).value))}
+          onPointerUp={onCommit}
+          onKeyUp={onCommit}
         />
         <span className="tco-val" aria-live="polite">{format(value)}</span>
       </div>
