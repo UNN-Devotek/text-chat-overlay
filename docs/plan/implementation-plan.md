@@ -68,7 +68,7 @@ Risk: shortcut grabs and focus refusal appear only in real desktop sessions.
 
 Built and seen. Trial T4-12 is open.
 
-- Tabs, layout, menus and colors match the reference overlay side by side.
+- Menus, dialogs and colors match the reference overlay side by side, except where the [inventory](feature-inventory.md#chat) marks a row Adapted, such as the single channel row.
 - A reload during editing loses no submitted text.
 - The delivery hint clears on a matching echo, expires silently after 10 seconds and warns on disconnect.
 
@@ -76,7 +76,7 @@ Risk: a matching echo does not prove that it is the player's own message.
 
 ## Phase 5: Server bridge
 
-Built. An earlier build of the mod was seen with xScal: world ID, server list, Server message from the laptop. Trial T5-04 is open.
+Built and seen on both systems with xScal: world ID, lists, and Server, Party and Local messages in both directions. Trial T5-04 is open.
 
 - The mod runs with ZFE, adds no visible element and causes no noticeable stall.
 - With both players in one world and party, near each other and then apart, each list shows the right players. `wanted` is true for a wanted player.
