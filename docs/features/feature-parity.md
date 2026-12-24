@@ -1,6 +1,6 @@
 # Feature parity
 
-This is the list of everything the new overlay must do, compared with [Fallout Chat Mod 1.4.5](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6) on Windows and Linux x64. The linked documents define each ID. Where the old overlay and the [Text Chat protocol](../api/backend-api-spec.md) conflict, the protocol applies.
+This is the list of everything the new overlay must do, compared with [Fallout Chat Mod 1.4.5](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6) on Windows and Linux x64. The linked documents define each ID, except the BRG IDs, which this document defines. Where the old overlay and the [Text Chat protocol](../api/backend-api-spec.md) conflict, the protocol applies.
 
 Out of scope are the standalone HUD chat widget, the web dashboard and macOS.
 
