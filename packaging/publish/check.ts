@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { config, request, output, PublishError, run, type Settings } from './config.ts'
 import { message } from './message.ts'
-import { plan, platforms } from './nexus.ts'
+import { packages, plan } from './nexus.ts'
 
 type Asset = { id: number, name: string, size: number, browser_download_url: string }
 type Release = {
@@ -12,12 +12,9 @@ type Release = {
 type Entry = { kind: string, name: string, size: number, sha256: string, url: string }
 type Index = { version: string, files: Entry[] }
 
-const kinds = [
-  ...platforms, ...platforms.map(p => 'nexus-' + p),
-  'website-windows-setup', 'website-windows-portable', 'website-linux',
-  'bridge-mod', 'install-ps1', 'install-sh', 'uninstall-sh',
-]
-const gates = ['signing', 'launch', 'scan']
+const windows = packages.slice(0, 2)
+const linux = packages.slice(2)
+const extras = ['bridge-mod', 'install-ps1', 'install-sh', 'uninstall-sh']
 const hash = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 export async function releaseData(settings: Settings, base = 'https://api.github.com') {
@@ -52,7 +49,9 @@ export async function releaseData(settings: Settings, base = 'https://api.github
   }
   const index: Index = JSON.parse((await download('index.json')).toString())
   const files = new Map(index.files.map(file => [file.kind, file]))
-  if (index.version !== settings.version || index.files.length !== kinds.length ||
+  const released = [windows, linux].filter(kinds => kinds.some(kind => files.has(kind))).flat()
+  const kinds = [...released, ...released.map(kind => 'zip-' + kind), ...extras]
+  if (index.version !== settings.version || !released.length || index.files.length !== kinds.length ||
       kinds.some(kind => !files.has(kind)) || new Set(index.files.map(f => f.name)).size !== kinds.length) {
     throw new PublishError('Invalid release index')
   }
@@ -71,17 +70,19 @@ export async function releaseData(settings: Settings, base = 'https://api.github
     release.id, release.tag_name, release.draft, release.target_commitish, release.body,
     release.assets.map(a => [a.id, a.name, a.size]), index,
   ]))
-  return { release, download, files, links, snapshot, root }
+  return { release, download, files, released, links, snapshot, root }
 }
 
 type Data = Awaited<ReturnType<typeof releaseData>>
 
 async function receipts(data: Data, version: string) {
+  const signed = data.released.filter(kind => windows.includes(kind))
+  const gates = signed.length ? ['launch', 'signing', 'scan'] : ['launch']
   for (const gate of gates) {
     const bytes = await data.download('receipt-' + gate + '.json')
     const receipt: { version: string, files: { kind: string, sha256: string, result: string }[] } =
       JSON.parse(bytes.toString())
-    const required = gate === 'launch' ? platforms : platforms.slice(0, 2)
+    const required = gate === 'launch' ? data.released : signed
     if (receipt.version !== version ||
         required.some(kind => !receipt.files.some(f => f.kind === kind)) ||
         receipt.files.some(f => f.result !== 'passed' || !data.files.has(f.kind) ||
@@ -89,11 +90,11 @@ async function receipts(data: Data, version: string) {
       throw new PublishError('Invalid ' + gate + ' receipt')
     }
   }
+  return gates.map(gate => 'receipt-' + gate + '.json')
 }
 
 async function verify(data: Data, settings: Settings, stage = false) {
-  const names = new Set(['index.json', ...gates.map(g => 'receipt-' + g + '.json')])
-  await receipts(data, settings.version)
+  const names = new Set(['index.json', ...await receipts(data, settings.version)])
   if (stage) await mkdir('verified', { recursive: true })
   const sums = new Map<string, string>()
   for (const file of data.files.values()) {
@@ -101,7 +102,7 @@ async function verify(data: Data, settings: Settings, stage = false) {
     if (hash(bytes) !== file.sha256) throw new PublishError('SHA-256 mismatch for ' + file.kind)
     names.add(file.name)
     sums.set(file.name, file.sha256)
-    if (stage && file.kind.startsWith('nexus-')) await writeFile('verified/' + file.kind + '.zip', bytes)
+    if (stage && file.kind.startsWith('zip-')) await writeFile('verified/' + file.kind + '.zip', bytes)
   }
   const lines = (await data.download('SHA256SUMS.txt')).toString().trim().split(/\r?\n/)
   for (const line of lines) {
@@ -121,12 +122,12 @@ export async function check(settings: Settings, local?: string, stage = false) {
   message(settings, data.release.body, data.release.html_url,
     Object.fromEntries([...data.files].map(([kind, file]) => [kind, file.url])))
   await verify(data, settings, stage)
-  const uploads = await plan(settings, local)
+  const uploads = await plan(settings, data.released, local)
   const webhook = await request(local || settings.webhook, { redirect: 'error' })
   if (!webhook.ok || !(await webhook.json()).id) throw new PublishError('Invalid Discord webhook')
   console.log(settings.dry ? 'Dry run' : 'Verified', settings.version)
   console.log('Nexus uploads:', Object.keys(uploads).join(', ') || 'none')
-  console.log(data.release.draft ? 'Publish latest and announce on Discord' : 'Already public, skip publication and announcement')
+  console.log(data.release.draft ? 'Publish and announce on Discord' : 'Already public, skip publication and announcement')
   return data.snapshot
 }
 
@@ -139,7 +140,9 @@ export async function publish(settings: Settings, snapshot: string, local?: stri
   try {
     const response = await request(endpoint, {
       method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ draft: false, make_latest: 'true' }), redirect: 'error',
+      // The command-line installers of both platforms read the latest release.
+      body: JSON.stringify({ draft: false, make_latest: String(data.released.length === packages.length) }),
+      redirect: 'error',
     })
     if (!response.ok || (await response.json()).draft !== false) throw new PublishError('Publication failed')
   } catch {

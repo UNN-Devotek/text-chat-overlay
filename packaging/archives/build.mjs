@@ -1,51 +1,42 @@
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync } from 'node:fs'
-import { resolve, join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import process from 'node:process'
-import { bridge, product, version } from '../release/files.mjs'
+import { extractBridge } from '../bridge.mjs'
+import { writeGuide } from '../guides.mjs'
+import { archive, packages, products, version } from '../release/files.mjs'
 
-const [, , source, output] = process.argv
-const entries = readdirSync(source, { withFileTypes: true })
-function raw(pattern, expected) {
-  const matches = entries.filter(entry => pattern.test(entry.name))
-  if (matches.length !== 1 || !matches[0].isFile() || matches[0].name !== expected) {
-    throw new Error(`Expected exactly one ${expected}, found ${matches.map(entry => entry.name)}`)
-  }
-  return { [expected]: join(source, expected) }
+const [, , build, platform] = process.argv
+const channel = build === version ? 'prod' : 'dev'
+if (channel === 'dev') assert(build.startsWith(version + '-dev.'), `Unexpected version: ${build}`)
+
+const root = join(import.meta.dirname, '../..')
+const rule = 'text-chat-overlay-keepabove.kwinrule'
+const portable = `${products[channel]} Portable/`
+const extras = {
+  'windows-portable': {
+    [`${portable}TCOData/${channel}/KEEP-TCOData-WITH-THE-EXE.txt`]:
+      join(root, 'packaging/guides/KEEP-TCOData-WITH-THE-EXE.txt'),
+  },
+  'linux-appimage': { [rule]: join(root, 'packaging/linux', rule) },
+}
+const common = {
+  'Server Bridge/Data/TextChatServerBridge.ba2': extractBridge('artifacts'),
+  'Server Bridge/INSTALL.txt': join(root, 'bridge-mod/INSTALL.txt'),
+  'THIRD-PARTY-NOTICES.txt': 'packaging/generated/THIRD-PARTY-NOTICES.txt',
+  ...(channel === 'dev' && { 'DEV-BUILD.txt': join(root, 'packaging/guides/DEV-BUILD.txt') }),
 }
 
-const setup = raw(/ Setup .*\.exe$/i, `${product} Setup ${version}.exe`)
-const portable = raw(/ Portable .*\.exe$/i, `${product} Portable ${version}.exe`)
-const image = raw(/\.AppImage$/i, `${product}-${version}.AppImage`)
-const deb = raw(/\.deb$/i, `${product}-${version}.deb`)
-const bridgeFiles = raw(/^TextChatServerBridge-.*\.zip$/i, bridge)
-execFileSync('python3', ['-B', '-c',
-  'import sys, package; package.validate_zip(sys.argv[1])', resolve(bridgeFiles[bridge]),
-], { cwd: join(import.meta.dirname, '../../bridge-mod') })
-const rule = 'text-chat-overlay-keepabove.kwinrule'
-const linux = { ...image, [rule]: join('packaging/linux', rule) }
-
-mkdirSync(output, { recursive: true })
-function archive(name, files, guide, folder = '') {
+mkdirSync('archives', { recursive: true })
+for (const [kind, name] of Object.entries(packages(platform, channel))) {
   const payload = {
-    ...files,
-    [`Optional Server Bridge/${bridge}`]: bridgeFiles[bridge],
-    'THIRD-PARTY-NOTICES.txt': 'packaging/generated/THIRD-PARTY-NOTICES.txt',
+    [(kind === 'windows-portable' ? portable : '') + name]: join('artifacts', name),
+    'INSTALL.txt': writeGuide(kind),
+    ...extras[kind],
+    ...common,
   }
-  if (guide) {
-    const filename = `INSTALL-${guide}.txt`
-    payload[filename] = join('packaging/guides', filename)
-  }
-  execFileSync('python3', [join(import.meta.dirname, 'write_zip.py'), join(output, name + '.zip')], {
-    input: JSON.stringify({ payload, folder, version }),
+  execFileSync('python3', [join(import.meta.dirname, 'write_zip.py'), join('archives', archive(kind, build))], {
+    input: JSON.stringify(payload),
   })
 }
-
-const portableName = `${product} Portable ${version}`
-archive(`${product} Setup ${version} (Windows)`, setup, 'WINDOWS')
-archive(portableName, portable, null, portableName + '/')
-archive(`${product}-${version}.AppImage (Linux)`, { ...linux, ...deb }, 'LINUX')
-archive(`${product} Setup ${version} (Windows)-Nexus`, setup, 'WINDOWS-NEXUS')
-archive(`${portableName} (Windows)-Nexus`, portable)
-archive(`${product} ${version} (Linux AppImage)-Nexus`, linux, 'LINUX-APPIMAGE-NEXUS')
-archive(`${product} ${version} (Linux .deb)-Nexus`, deb, 'LINUX-DEB-NEXUS')

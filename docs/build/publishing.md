@@ -1,19 +1,46 @@
 # Publishing
 
-The workflow `.github/workflows/publish.yml` publishes an approved Prod release to Nexus Mods, GitHub and Discord. It starts from the draft that [build and packaging](build-and-packaging.md#ci-and-release-gates) prepares and verifies. It never publishes a Dev build or a release candidate. The check fails for a prerelease and for an asset name that contains a standalone `dev`.
+Three workflows publish the [release archives](build-and-packaging.md#release-archives). A person starts each one in the Actions tab of the repository or with `gh workflow run`.
 
-## Pipeline
+| Release | Branch | Workflows | Tag | Result |
+| --- | --- | --- | --- | --- |
+| Dev | `dev` | `dev-release.yml` | `vX.Y.Z-dev.N` | GitHub prerelease |
+| Prod | `main` | `release.yml`, then `publish.yml` | `vX.Y.Z` | Nexus Mods, GitHub release, Discord |
 
-Start the workflow by hand from `main` with the release version. One run is active at a time. Later runs wait. Every job uses the GitHub environment `release` and needs the previous job to succeed. The scripts are in `packaging/publish/`.
+`dev-release.yml` and `release.yml` take the input `platform`: `all` (default), `windows` or `linux`. A release has only the files of the selected platforms. Both Windows archives or both Linux archives always go together.
+
+## Dev release
+
+```sh
+gh workflow run dev-release.yml --ref dev -f platform=all
+```
+
+- The workflow needs a successful `ci.yml` push run of the commit. It packs the packages that this run built and tested, and builds nothing again.
+- `N` is one more than the highest Dev tag of the version. The tag points to the commit.
+- The release holds the archives and `SHA256SUMS.txt`. Its notes are `packaging/release/dev-notes.md` and the merged pull requests that GitHub lists.
+- A prerelease never becomes the latest release, so the [command-line installers](build-and-packaging.md#command-line-installers) ignore it.
+- The Windows files are not signed or scanned. Nexus Mods and Discord receive nothing.
+- The packages contain the readable [Dev relay address](build-and-packaging.md#build-variables).
+
+## Prod release
+
+`release.yml` [builds, signs, tests and scans](build-and-packaging.md#releaseyml) the packages and stops at a draft. The owner reviews the draft and adds notes. `publish.yml` then publishes it. It never publishes a Dev build or a release candidate. The check fails for a prerelease and for an asset name that contains a standalone `dev`.
+
+```sh
+gh workflow run release.yml --ref main -f platform=all
+gh workflow run publish.yml --ref main -f version=X.Y.Z -f dry_run=false
+```
+
+Start `publish.yml` from `main` with the release version. It publishes the platforms of the draft. One run is active at a time. Later runs wait. Every job uses the GitHub environment `release` and needs the previous job to succeed. The scripts are in `packaging/publish/`.
 
 | Job | Work | Result |
 | --- | --- | --- |
-| `check` | Validate variables. Match every draft file's size and SHA-256 to the index and `SHA256SUMS.txt`. Reject unexpected assets. Require the signing, launch and scan receipts. Read the Nexus file groups and the webhook without changing them. Unless the run is a dry run, store the four Nexus archives as a workflow artifact. | Release snapshot and missing Nexus uploads. A dry run prints the plan and stops. |
+| `check` | Validate variables. Match every draft file's size and SHA-256 to the index and `SHA256SUMS.txt`. Reject unexpected assets. Require the signing, launch and scan receipts. Read the Nexus file groups and the webhook without changing them. Unless the run is a dry run, store the archives as a workflow artifact. | Release snapshot and missing Nexus uploads. A dry run prints the plan and stops. |
 | `nexus` | Compare the snapshot again. Upload each missing archive in turn. | New file versions |
-| `github` | Publish the draft as the latest release. Skip if it is already public. | `published=true` only if this run published it |
+| `github` | Publish the draft. It becomes the latest release only if it holds both platforms, because the command-line installers of both read the latest release. Skip if it is already public. | `published=true` only if this run published it |
 | `discord` | Post the announcement if this run published the release. | Message ID in the job log |
 
-- Signing and scan receipts must cover both Windows archives. The launch receipt must cover all four. Every file in a receipt must be `passed` and have the SHA-256 of the index.
+- Signing and scan receipts must cover both Windows packages. The launch receipt must cover every package of the release. Every file in a receipt must be `passed` and have the SHA-256 of the index.
 - A change to the draft after `check` stops the later jobs.
 - Put release notes in the draft body. Nexus receives no notes. Write one `type(scope): description` line for each change, features first, in terms of the effect for the player. Use no headings or emojis. Empty notes fail the check.
 - After a failure, fix the cause and rerun the failed jobs. Finished uploads and publication are skipped. An upload failure blocks publication and announcement. A manual upload followed by a rerun is allowed.
@@ -53,7 +80,7 @@ Repository variables. The Prod build also reads the first two to compile the add
 | --- | --- | --- |
 | `RELEASE_VERSION` | None | `X.Y.Z` without a leading v or a suffix |
 | `PUBLISH_DRY_RUN` | `true` | `false` publishes |
-| `NEXUS_SKIP_WINDOWS` | `false` | `true` leaves out both Windows archives |
+| `NEXUS_SKIP_WINDOWS` | `false` | `true` uploads no Windows archive to Nexus Mods. GitHub still publishes both |
 | `DISCORD_SILENT` | `false` | `true` posts without a sound or badge |
 
 The flags accept only `true` or `false`. `GITHUB_REPOSITORY` from GitHub Actions selects the repository.
@@ -64,7 +91,7 @@ The flags accept only `true` or `false`. `GITHUB_REPOSITORY` from GitHub Actions
 
 ## Nexus Mods
 
-Only the four overlay archives go to Nexus Mods. The page has no HUD archive. Windows keeps the previous version. Linux archives it.
+Only the overlay archives of the release go to Nexus Mods. The page has no HUD archive. Windows keeps the previous version. Linux archives it.
 
 1. Read `GET https://api.nexusmods.com/v3/mod-files/{id}/versions` for every group before the first upload. Stop if a group has an `old_version` entry, because the API cannot recategorize it.
 2. Copy the description of the newest version. Prefer current versions to archived ones and ignore removed ones. If v3 omits the description, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
@@ -88,7 +115,7 @@ A file group exists only after a manual upload. To set up a page:
 | `flags` | 4096 if `DISCORD_SILENT` is `true` |
 | Embed title and link | `Text Chat Overlay X.Y.Z`, address of the GitHub release |
 | Embed description | Release notes, cut at the last full line within 4,000 characters. The check fails if no line fits |
-| Field Download | Windows setup, Windows portable, AppImage and Debian package, from the `browser_download_url` of the assets. Over 1,024 characters fails the check |
+| Field Download | The archives of the release for Windows setup, Windows portable, AppImage and Debian package, from the `browser_download_url` of the assets. Over 1,024 characters fails the check |
 | Field Nexus Mods | Address of the Nexus page and the line `Download from Nexus Mods first to endorse the overlay.` |
 
 - The check validates the webhook with `GET`, which posts nothing. A draft release or a dry run never announces.
@@ -104,5 +131,5 @@ A file group exists only after a manual upload. To set up a page:
 
 - Before the first run, create the `release` environment, restrict deployments to `main` and require the project owner as reviewer. GitHub creates a missing environment without protection. On the GitHub Free plan this rule and environment secrets work only while the repository is public.
 - Pass each secret only to the step that uses it. The webhook address is a credential. Never write a secret to a log, artifact, command argument or release file.
-- Set workflow permissions to `contents: read`. Only `check`, `nexus` and `github` get `contents: write`. In `nexus`, pass `GITHUB_TOKEN` only to the snapshot comparison step.
+- Set workflow permissions to `contents: read`. In `publish.yml` only `check`, `nexus` and `github` get `contents: write`. In `nexus`, pass `GITHUB_TOKEN` only to the snapshot comparison step.
 - Pin every third-party action to a full commit hash.

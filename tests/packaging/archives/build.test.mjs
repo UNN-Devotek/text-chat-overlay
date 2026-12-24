@@ -1,68 +1,72 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import test from 'node:test'
-import { bridge, version as v } from '../../../packaging/release/files.mjs'
+import { bridge } from '../../../packaging/bridge.mjs'
+import { version as v } from '../../../packaging/release/files.mjs'
 
-const p = 'Text Chat Overlay'
-const setup = `${p} Setup ${v}.exe`
-const portable = `${p} Portable ${v}`
-const exe = portable + '.exe'
-const image = `${p}-${v}.AppImage`
-const deb = `${p}-${v}.deb`
 const rule = 'text-chat-overlay-keepabove.kwinrule'
-const notices = 'THIRD-PARTY-NOTICES.txt'
-const portableFiles = [exe, 'README.txt', 'TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt']
-const expected = {
-  [`${p} Setup ${v} (Windows)`]: [setup, 'INSTALL-WINDOWS.txt'],
-  [portable]: portableFiles,
-  [`${image} (Linux)`]: [image, deb, rule, 'INSTALL-LINUX.txt'],
-  [`${p} Setup ${v} (Windows)-Nexus`]: [setup, 'INSTALL-WINDOWS-NEXUS.txt'],
-  [`${portable} (Windows)-Nexus`]: portableFiles,
-  [`${p} ${v} (Linux AppImage)-Nexus`]: [image, rule, 'INSTALL-LINUX-APPIMAGE-NEXUS.txt'],
-  [`${p} ${v} (Linux .deb)-Nexus`]: [deb, 'INSTALL-LINUX-DEB-NEXUS.txt'],
+
+function expected(product, build, channel) {
+  const portable = `${product} Portable/`
+  return {
+    [`TextChatOverlay-${build}-Windows-Setup`]: [`${product} Setup ${v}.exe`],
+    [`TextChatOverlay-${build}-Windows-Portable`]: [
+      `${portable}${product} Portable ${v}.exe`, `${portable}TCOData/${channel}/KEEP-TCOData-WITH-THE-EXE.txt`,
+    ],
+    [`TextChatOverlay-${build}-Linux-AppImage`]: [`${product}-${v}.AppImage`, rule],
+    [`TextChatOverlay-${build}-Linux-deb`]: [`${product}-${v}.deb`],
+  }
+}
+
+function workspace(t, product) {
+  const cwd = mkdtempSync(join(tmpdir(), 'tco-archives-'))
+  t.after(() => rmSync(cwd, { recursive: true }))
+  mkdirSync(join(cwd, 'artifacts'))
+  mkdirSync(join(cwd, 'packaging/generated'), { recursive: true })
+  writeFileSync(join(cwd, 'packaging/generated/THIRD-PARTY-NOTICES.txt'), 'notices')
+  const files = [` Setup ${v}.exe`, ` Portable ${v}.exe`, `-${v}.AppImage`, `-${v}.deb`]
+  for (const file of [...files.map(name => product + name), 'credential.dat']) {
+    writeFileSync(join(cwd, 'artifacts', file), file)
+  }
+  const makeBridge = symbol => execFileSync('python3', [
+    '-B', join(import.meta.dirname, 'fixture.py'), join(cwd, 'artifacts', bridge), symbol,
+  ], { timeout: 5000 })
+  makeBridge('TextChatServerBridge')
+  const build = (...args) => execFileSync(process.execPath,
+    [join(import.meta.dirname, '../../../packaging/archives/build.mjs'), ...args],
+    { cwd, stdio: 'pipe', timeout: 15000 })
+  const verify = archives => execFileSync('python3', [join(import.meta.dirname, 'verify.py')], {
+    cwd, input: JSON.stringify(archives), timeout: 10000,
+  })
+  return { cwd, makeBridge, build, verify }
 }
 
 test('release ZIPs contain only the expected payload and reproducible checksums', t => {
-  const cwd = mkdtempSync(join(tmpdir(), 'tco-archives-'))
-  t.after(() => rmSync(cwd, { recursive: true }))
-  function fixture(dir, name) {
-    mkdirSync(join(cwd, dir), { recursive: true })
-    writeFileSync(join(cwd, dir, name), name)
-  }
-  for (const file of [setup, exe, image, deb, 'credential.dat']) fixture('raw', file)
-  for (const file of Object.values(expected).flat().concat('INSTALL-WINDOWS-PORTABLE.txt')) {
-    if (file.startsWith('INSTALL-')) fixture('packaging/guides', file)
-  }
-  fixture('packaging/linux', rule)
-  fixture('packaging/generated', notices)
-  const build = () => execFileSync(process.execPath, [join(import.meta.dirname, '../../../packaging/archives/build.mjs'), 'raw', 'out'],
-    { cwd, stdio: 'pipe', timeout: 15000 })
-  const makeBridge = symbol => execFileSync('python3', [
-    '-B', join(import.meta.dirname, 'fixture.py'), join(cwd, 'raw', bridge), symbol,
-  ], { timeout: 5000 })
+  const { cwd, makeBridge, build, verify } = workspace(t, 'Text Chat Overlay')
   makeBridge('URLLoader')
-  assert.throws(build, /unexpectedly contains/)
+  assert.throws(() => build(v, 'all'), /unexpectedly contains/)
   makeBridge('TextChatServerBridge')
-  build()
-  const outputs = () => Object.keys(expected).map(name => readFileSync(join(cwd, 'out', name + '.zip')))
+  build(v, 'all')
+  const archives = expected('Text Chat Overlay', v, 'prod')
+  const outputs = () => Object.keys(archives).map(name => readFileSync(join(cwd, 'archives', name + '.zip')))
   const first = outputs()
-  build()
+  build(v, 'all')
   assert.deepEqual(outputs(), first)
-  execFileSync('python3', [join(import.meta.dirname, 'verify.py')], {
-    cwd, input: JSON.stringify({ expected, portable, bridge, notices, v }), timeout: 10000,
-  })
+  verify(archives)
+  rmSync(join(cwd, 'artifacts', `Text Chat Overlay-${v}.deb`))
+  assert.throws(() => build(v, 'linux'), /\.deb/)
+})
 
-  const wrong = join(cwd, 'raw', 'Text Chat Overlay-0.0.0.deb')
-  const original = join(cwd, 'raw', deb)
-  renameSync(original, wrong)
-  assert.throws(build, /Expected exactly one/)
-  fixture('raw', deb)
-  assert.throws(build, /Expected exactly one/)
-  rmSync(original)
-  rmSync(wrong)
-  assert.throws(build, /Expected exactly one/)
+test('a Dev release of one platform names its build and explains the sign-in', t => {
+  const { build, verify } = workspace(t, 'Text Chat Overlay Dev')
+  assert.throws(() => build('0.0.0-dev.1', 'all'), /Unexpected version/)
+  assert.throws(() => build(v + '-dev.3', 'mac'), /Unknown platform/)
+  build(v + '-dev.3', 'windows')
+  const archives = Object.entries(expected('Text Chat Overlay Dev', v + '-dev.3', 'dev'))
+  verify(Object.fromEntries(archives.filter(([name]) => name.includes('Windows'))
+    .map(([name, files]) => [name, [...files, 'DEV-BUILD.txt']])))
 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { openAsBlob } from 'node:fs'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { hashes, windows } from './files.mjs'
+import { hashes, packages } from './files.mjs'
 
 export function passed(report, sha256) {
   const { status, stats } = report.data.attributes
@@ -54,6 +54,7 @@ async function scan(name, digest) {
 
 if (import.meta.main) {
   assert(process.env.VT_API_KEY?.trim(), 'Missing VT_API_KEY')
+  const windows = packages('windows')
   const digests = hashes(windows)
   for (const [kind, name] of Object.entries(windows)) await scan(name, digests[kind])
   process.stdout.write(JSON.stringify(digests))

@@ -1,0 +1,12 @@
+Text Chat Overlay for Windows, setup
+
+INSTALL
+Run the Setup EXE and choose a folder. Stay online, because the setup may
+have to download Microsoft Edge WebView2. Then start Text Chat Overlay from
+the Start menu.
+
+UPDATE
+Run a newer setup.
+
+REMOVE
+Open Settings > Apps > Installed apps. Your settings stay on this computer.

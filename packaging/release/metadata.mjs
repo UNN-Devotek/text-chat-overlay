@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { version, windows, linux } from './files.mjs'
+import { packages, version } from './files.mjs'
 
 export function receipt(records, names, evidence) {
   const files = Object.keys(names).map(kind => {
@@ -11,11 +11,14 @@ export function receipt(records, names, evidence) {
   return JSON.stringify({ version, files }) + '\n'
 }
 
-export function receipts(records, signing, launch, scan) {
+export function receipts(platform, records, { signing, launch, scan }) {
+  const windows = packages('windows')
   return {
-    'receipt-signing.json': receipt(records, windows, signing),
-    'receipt-launch.json': receipt(records, { ...windows, ...linux }, launch),
-    'receipt-scan.json': receipt(records, windows, scan),
+    'receipt-launch.json': receipt(records, packages(platform), launch),
+    ...(platform !== 'linux' && {
+      'receipt-signing.json': receipt(records, windows, signing),
+      'receipt-scan.json': receipt(records, windows, scan),
+    }),
   }
 }
 

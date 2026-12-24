@@ -1,0 +1,18 @@
+FALLOUT 76
+Set the display mode to Borderless Windowed. No overlay can show over
+exclusive fullscreen.
+
+Register once with the in-game Text Chat mod. The overlay then uses that
+account.
+
+SERVER BRIDGE MOD, OPTIONAL
+The mod gives the overlay your in-game name. Sending on Local, Party and
+Server requires it. It works with and without the in-game Text Chat mod.
+
+Install HUDModLoader 72 or later and one script extender, xScal 0.2.17 or
+later or the latest ZFE. Close the game and select Install server bridge mod
+in the setup of the overlay or under Settings, Identity. Remove the mod there
+before you remove the overlay.
+
+To install it by hand, use the folder Server Bridge of the ZIP. It holds a
+Data folder for the game and its own INSTALL.txt.

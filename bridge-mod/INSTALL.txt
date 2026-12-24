@@ -21,8 +21,8 @@ Older versions crash when a world loads. Install one script extender, xScal
 The mod works with and without the in-game Text Chat mod. You need that mod
 once to register your account.
 
-1. Extract the ZIP. Copy Data/TextChatServerBridge.ba2 into the game's Data
-   folder.
+1. Extract the ZIP. Drag the folder Data beside this text into the game
+   folder, where Fallout76.exe is. If asked, merge the folders.
 2. Add this line once to Data/hudmodloader.ini
 TextChatServerBridge
 3. Open Fallout76Custom.ini in Documents/My Games/Fallout 76. On Linux it is

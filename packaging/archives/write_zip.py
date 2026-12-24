@@ -12,22 +12,14 @@ def write_entry(archive, name, data):
     archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
 
 
-def build(destination, payload, folder, version):
-    generated = {}
-    if not any(name.startswith("INSTALL-") for name in payload):
-        guide = Path("packaging/guides/INSTALL-WINDOWS-PORTABLE.txt").read_bytes()
-        generated["README.txt"] = f"Text Chat Overlay Portable {version}\n\n".encode() + guide
-        generated["TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt"] = (
-            b"Keep TCOData beside the portable EXE when moving or updating it.\n"
-        )
-
+def build(destination, payload):
     checksums = []
     with ZipFile(destination, "w") as archive:
-        for name in sorted(payload.keys() | generated.keys()):
-            data = generated[name] if name in generated else Path(payload[name]).read_bytes()
-            write_entry(archive, folder + name, data)
+        for name, path in sorted(payload.items()):
+            data = Path(path).read_bytes()
+            write_entry(archive, name, data)
             checksums.append(f"{hashlib.sha256(data).hexdigest()}  {name}\n")
-        write_entry(archive, folder + "SHA256SUMS.txt", "".join(checksums).encode())
+        write_entry(archive, "SHA256SUMS.txt", "".join(checksums).encode())
 
 
-build(sys.argv[1], **json.load(sys.stdin))
+build(sys.argv[1], json.load(sys.stdin))

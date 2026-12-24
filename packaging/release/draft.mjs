@@ -3,15 +3,18 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import process from 'node:process'
-import { archives, bridge, linux, measure, product, version, windows } from './files.mjs'
+import { bridge } from '../bridge.mjs'
+import { archive, measure, packages, products, version } from './files.mjs'
 import { index, receipts, verifyAsset } from './metadata.mjs'
 
-const { GITHUB_REPOSITORY, GITHUB_SHA, SIGNING, WINDOWS_LAUNCH, LINUX_LAUNCH, SCAN } = process.env
+const { GITHUB_REPOSITORY, GITHUB_SHA, PLATFORM, SIGNING, WINDOWS_LAUNCH, LINUX_LAUNCH, SCAN } = process.env
 const tag = 'v' + version
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 const api = (...args) => JSON.parse(gh('api', ...args))
 
-const raw = { ...windows, ...linux, 'bridge-mod': bridge }
+const names = packages(PLATFORM)
+const raw = { ...names, 'bridge-mod': bridge }
+const archives = Object.fromEntries(Object.keys(names).map(kind => ['zip-' + kind, archive(kind)]))
 assert.deepEqual(readdirSync('artifacts').sort(), Object.values(raw).sort())
 assert.deepEqual(readdirSync('archives').sort(), Object.values(archives).sort())
 const records = {}
@@ -26,9 +29,13 @@ collect('archives', archives)
 collect('packaging/cli', {
   'install-ps1': 'install.ps1', 'install-sh': 'install.sh', 'uninstall-sh': 'uninstall.sh',
 })
-const metadata = receipts(records, JSON.parse(SIGNING), {
-  ...JSON.parse(WINDOWS_LAUNCH), ...JSON.parse(LINUX_LAUNCH),
-}, JSON.parse(SCAN))
+// The jobs of a platform that is not part of the release leave no output.
+const evidence = text => text ? JSON.parse(text) : {}
+const metadata = receipts(PLATFORM, records, {
+  signing: evidence(SIGNING),
+  launch: { ...evidence(WINDOWS_LAUNCH), ...evidence(LINUX_LAUNCH) },
+  scan: evidence(SCAN),
+})
 
 const paths = Object.values(records).map(({ path }) => path + '#' + basename(path))
 const releases = `repos/${GITHUB_REPOSITORY}/releases`
@@ -36,7 +43,7 @@ const matches = api('--paginate', '--slurp', releases + '?per_page=100').flat().
 assert(!matches.some(r => !r.draft), `Release ${tag} is already public`)
 if (matches.length) throw new Error('Delete existing draft before retrying: ' + matches.map(r => r.html_url).join(', '))
 const { id } = api(releases, '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + GITHUB_SHA,
-  '-f', 'name=' + product + ' ' + version, '-F', 'draft=true')
+  '-f', 'name=' + products.prod + ' ' + version, '-F', 'draft=true')
 const endpoint = releases + '/' + id
 gh('release', 'upload', tag, ...paths)
 const draft = api(endpoint)

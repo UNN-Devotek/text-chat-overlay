@@ -24,7 +24,7 @@ set -eu
 [ "$1" = --appimage-extract ]
 dir=squashfs-root/usr/share
 mkdir -p "$dir/doc/text-chat-overlay" "$dir/text-chat-overlay" "$dir/icons/hicolor/256x256/apps"
-echo ${version} > "$dir/doc/text-chat-overlay/INSTALL-LINUX.txt"
+echo ${version} > "$dir/doc/text-chat-overlay/INSTALL.txt"
 touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/icons/hicolor/256x256/apps/text-chat-overlay.png"
 `
     const sha256 = createHash('sha256').update(payload).digest('hex')

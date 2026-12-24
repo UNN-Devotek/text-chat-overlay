@@ -1,5 +1,12 @@
-name: Prepare draft
-on: workflow_dispatch
+name: Prod release 1 - draft
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platforms in this release
+        type: choice
+        options: [all, windows, linux]
+        default: all
 
 permissions:
   contents: read
@@ -54,6 +61,7 @@ jobs:
           retention-days: 1
 
   sign:
+    if: inputs.platform != 'linux'
     needs: bridge
     runs-on: windows-2025
     timeout-minutes: 75
@@ -100,6 +108,7 @@ jobs:
           retention-days: 1
 
   linux:
+    if: inputs.platform != 'windows'
     needs: bridge
     runs-on: ubuntu-22.04
     timeout-minutes: 75
@@ -127,6 +136,7 @@ jobs:
       - *checkout
       - *node
       - &windows
+        if: inputs.platform != 'linux'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: prod-Windows
@@ -153,6 +163,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libfuse2 xvfb xauth dbus binutils
       - &linux
+        if: inputs.platform != 'windows'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: prod-Linux
@@ -169,7 +180,7 @@ jobs:
           echo "hashes=$before" >> "$GITHUB_OUTPUT"
 
   scan:
-    needs: [windows-smoke, linux-smoke]
+    needs: windows-smoke
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     outputs:
@@ -187,6 +198,10 @@ jobs:
 
   package:
     needs: [windows-smoke, linux-smoke, scan]
+    # The jobs of a platform that is not part of the release are skipped.
+    if: >-
+      !failure() && !cancelled() &&
+      (needs.scan.result == 'success' || needs.linux-smoke.result == 'success')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:
@@ -201,11 +216,13 @@ jobs:
           cp bridge-mod/*.zip artifacts/
           npm ci --ignore-scripts
           node packaging/notices.mjs
-          node packaging/archives/build.mjs artifacts archives
-          python3 packaging/release/archives.py
+          node packaging/archives/build.mjs "$(jq -r .version src-tauri/tauri.prod.conf.json)" "$PLATFORM"
+        env:
+          PLATFORM: ${{ inputs.platform }}
       - name: Create and verify draft
         env:
           GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ inputs.platform }}
           SIGNING: ${{ needs.windows-smoke.outputs.hashes }}
           WINDOWS_LAUNCH: ${{ needs.windows-smoke.outputs.hashes }}
           LINUX_LAUNCH: ${{ needs.linux-smoke.outputs.hashes }}

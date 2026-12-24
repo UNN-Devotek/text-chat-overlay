@@ -1,0 +1,11 @@
+LINUX DESKTOPS
+Install kdotool on KDE Wayland or xdotool on X11 from your distribution.
+Hyprland needs neither. Without it the overlay does not hide with the game,
+and its keys stay active in other programs.
+
+Do not run the game inside gamescope.
+
+On KWin before 6.5 the overlay can stay behind the game. Then open System
+Settings > Window Management > Window Rules > Import and choose
+text-chat-overlay-keepabove.kwinrule. It is beside the AppImage. The Debian
+package installs it in /usr/share. Remove the rule in the same place.

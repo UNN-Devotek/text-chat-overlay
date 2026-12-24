@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { resolve } from 'node:path'
 import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
-import { bridge } from './release/files.mjs'
+import { bridge, extractBridge } from './bridge.mjs'
+import { writeGuide } from './guides.mjs'
 import './icons.mjs'
 
 execFileSync(process.execPath, ['packaging/notices.mjs'], { stdio: 'inherit' })
@@ -18,29 +18,25 @@ const { productName, version, mainBinaryName } = config
 if (!existsSync(`bridge-mod/${bridge}`)) {
   throw new Error(`Missing bridge-mod/${bridge}. Build it with python3 package.py in bridge-mod`)
 }
-process.env.TCO_BRIDGE_ARCHIVE = resolve('packaging/generated/TextChatServerBridge.ba2')
-execFileSync(windows ? 'python' : 'python3', ['-B', '-c',
-  'import sys, package; package.extract(*sys.argv[1:])', bridge, process.env.TCO_BRIDGE_ARCHIVE,
-], { cwd: 'bridge-mod', stdio: 'inherit' })
+process.env.TCO_BRIDGE_ARCHIVE = extractBridge('bridge-mod')
 
 const notices = 'THIRD-PARTY-NOTICES.txt'
-const guide = 'INSTALL-LINUX.txt'
 const rule = 'text-chat-overlay-keepabove.kwinrule'
 if (windows) {
   config.bundle.resources = {
-    '../packaging/guides/INSTALL-WINDOWS.txt': 'INSTALL-WINDOWS.txt',
+    [`../${writeGuide('windows-setup')}`]: 'INSTALL.txt',
     [`../packaging/generated/${notices}`]: notices,
   }
 } else {
   const share = `/usr/share/${mainBinaryName}`
-  const files = {
+  const files = kind => ({
     [`${share}/${rule}`]: `../packaging/linux/${rule}`,
-    [`/usr/share/doc/${mainBinaryName}/${guide}`]: `../packaging/guides/${guide}`,
+    [`/usr/share/doc/${mainBinaryName}/INSTALL.txt`]: `../${writeGuide(kind)}`,
     [`/usr/share/doc/${mainBinaryName}/${notices}`]: `../packaging/generated/${notices}`,
-  }
+  })
   config.bundle.linux = {
-    appimage: { files, bundleMediaFramework: true },
-    deb: { files, recommends: ['kdotool', 'xdotool'] },
+    appimage: { files: files('linux-appimage'), bundleMediaFramework: true },
+    deb: { files: files('linux-deb'), recommends: ['kdotool', 'xdotool'] },
   }
 }
 
