@@ -14,6 +14,7 @@ export type AccountRef = {source: "service" | "mod", id: Id}
 export type AccountOp =
   | {kind: "discover" | "pickFolder" | "retry" | "retrySave" | "signIn" | "cancelSignIn" | "signOut"}
   | {kind: "chooseRoot", index: number} | {kind: "chooseAccount", account: AccountRef}
+  | {kind: "setName", name: string}
 export type PanelOp = {kind: "openSettings" | "openAccount" | "close"}
   | {kind: "finish", bindings: Binding[]}
 export type Action = "focus" | "toggle" | "settings" | "nextChannel" | "prevChannel"
@@ -74,7 +75,7 @@ export type State = {
     portable: boolean, profiling: boolean, gameChannels: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "signedOut", canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}

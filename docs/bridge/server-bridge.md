@@ -46,6 +46,7 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 - HUDModLoader loads only listed mods. Its default list contains FCMServerBridge but not the new name. The install guide must tell the player to add the line `TextChatServerBridge` to `Data/hudmodloader.ini` until HUDModLoader lists it.
 - The mod must read only data that the game gives its HUD. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
 - While a marked copy of the mod runs, a second copy must not read, write or mark itself. It checks again every two seconds, so that it takes over when the game replaces the HUD. The files are separate from those of FCMServerBridge, so both mods may be installed.
+- The mod must work with and without the in-game Text Chat mod. Only the first registration of an account needs the Text Chat mod.
 - Dev and Prod are separate builds with separate files.
 
 ### HUD data
@@ -65,7 +66,7 @@ The in-game trial in [Phase 5](../plan/implementation-plan.md#phase-5--server-br
 - The game publishes a list only when it changes. Apply the reference rule for quiet worlds (`continueEvidence`) to `server` and `nearby`, so that an unchanged list does not expire while the player stays in the world.
 - A party does not depend on the world. Continue `party` after every clean read of the list and the menu in a world, also if the mod did not see the game publish it. A new world keeps it.
 - A loading screen blocks `nearby` until its content changes or the game publishes it again, also behind that screen. The main menu blocks every list in the same way. After a loading screen `server` can show the earlier world for at most 30 seconds, as in the reference mod.
-- Write at most once per second. Write a change of world, state, own name, `server` or `party` at once, and also when `nearby` becomes null or available. Write the second active document of a HUD movie at once, because the reader accepts a movie only after it. Write other changes of `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
+- Write at most once per second. Write a change of world, state, own name, own ID, `server` or `party` at once, and also when `nearby` becomes null or available. Write the second active document of a HUD movie at once, because the reader accepts a movie only after it. Write other changes of `nearby`, or an unchanged roster with a newer observation, at most every five seconds, because a write through xScal can stall the HUD.
 - During loading or empty-roster recovery, pin the last settled observation. If it is still fresh and unsaved, publish it once as `active` before writing `holding`. Increase its age without changing the lists or observation sequence. If `party` or `nearby` reaches 24 seconds, publish the observation without it once as `active` under a new sequence, then hold again. If the larger age or counter makes a holding write exceed the size limit, skip that write. Write `inactive` when it expires or the player enters the main menu.
 
 ## Discovery and bounded reads
@@ -99,10 +100,11 @@ The mod passes one JSON document to provider storage. Writer and reader cap it a
 | sessionId | string matching `^[a-z0-9-]{1,64}$` | Random per HUD movie |
 | worldGeneration | same syntax | Random per world session of this player. Never a shared room key |
 | sequence | positive safe integer up to 9007199254740991 | Incremented before each save attempt, gaps permitted |
-| observationSequence | same integer range | Starts at 1. Advances on a newer observation or a changed world, own name or list while fresh and outside holding |
+| observationSequence | same integer range | Starts at 1. Advances on a newer observation or a changed world, own name, own ID or list while fresh and outside holding |
 | observationAgeMs | finite number 0–60000 | Age of the oldest list in the document |
 | state | active, holding or inactive | Settled fresh sample, pinned transition or loss of evidence |
 | ownName | string 0–64 | Account name of the HUD, otherwise the name of the local player in the roster. Nonblank while active |
+| ownId | empty or a canonical decimal signed 64-bit integer | Account ID that the HUD gives with the account name, equal to the key in the [token file](../auth/auth-and-token-storage.md#read-and-observe). Empty if unknown |
 | server, party, nearby | null or a sorted array of 0–24 distinct strings of 1–64 | Other players only. A clean empty read gives `[]`. Null means missing, blocked, expired or omitted for size. `server` is never null while active |
 
 ### Cursor rules
@@ -110,7 +112,7 @@ The mod passes one JSON document to provider storage. Writer and reader cap it a
 `ExportCursor` keeps watermarks across failed reads.
 
 - Baseline each movie on its first sample. A later advancing active write with nonblank self can establish liveness even for that baseline observation. Holding can only retain an identical live observation.
-- Compare provider, trimmed lowercase self and all three sorted normalized lists. Ignore identical repeats.
+- Compare provider, trimmed lowercase self, own ID and all three sorted normalized lists. Ignore identical repeats.
 - Reject either counter regressing within a session, content changes at equal write sequence, or noninactive evidence or generation changes at equal observation sequence.
 - Retire provider/session/world tuples and replaced sessions. Reject reuse. Stop accepting at 512 retired entries.
 
@@ -125,6 +127,8 @@ Exactly one live path must remain at pass completion. Zero clears selection. Mul
 ## Overlay state and send rule
 
 From a live export show the distinct nonblank names of `server` with `ownName`, and their count up to 24. Show unavailable without live data.
+
+When a live snapshot has `ownId`, store `ownName` as the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of that account.
 
 Keep the current live snapshot. Clear it on game exit or account change. Keep the cursor across reconnects within the same game and account.
 

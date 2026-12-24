@@ -83,12 +83,14 @@ impl App {
                 last_game_directory,
                 active_account,
                 signed_out,
+                names,
             } => {
                 let setup = Setup {
                     game_directory,
                     last_game_directory,
                     active_account,
                     signed_out,
+                    names,
                     ..self.settings.settings().setup.clone()
                 };
                 self.event(Event::Settings(settings::Event::Setup(setup)));
@@ -153,9 +155,12 @@ impl App {
     }
 
     pub(super) fn start_account(&self) {
-        let credential = self.profile.credential();
+        let written = [
+            self.profile.credential(),
+            settings::file(self.profile.root()),
+        ];
         self.poster.work(move || {
-            credentials::clean_up(&credential);
+            written.iter().for_each(|path| credentials::clean_up(path));
             Event::Account(account::Event::Started)
         });
     }

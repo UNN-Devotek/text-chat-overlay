@@ -77,6 +77,7 @@ const ACCOUNT: Record<Exclude<State['account']['status'], 'ready'>, string> = {
   unreadable: 'Can’t read the Text Chat file. Check the game folder and permissions, then retry.',
   expired: 'Sign-in expired. Sign in again.',
   invalid: 'Sign-in rejected. Sign in again.',
+  nameNeeded: 'Enter your in-game name to connect.',
   signedOut: 'Signed out of the overlay. Sign in to reconnect.',
 }
 

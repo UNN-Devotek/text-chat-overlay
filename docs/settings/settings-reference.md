@@ -222,7 +222,7 @@ Rust must own one UTF-8 JSON file per profile. Use camelCase field names and int
 | Installed Linux | `$XDG_CONFIG_HOME/<bundle-identifier>/settings.json`, falling back to `$HOME/.config/<bundle-identifier>/settings.json` |
 | Portable | `TCOData/<channel>/settings.json` beside the executable. Windows only. Refuse unsafe or unwritable roots. Never fall back to installed settings. |
 
-An account map key is a canonical decimal player ID. Never copy a token, a [credential file](../auth/auth-and-token-storage.md#credential-sources), an authentication response, old provider data or token fingerprints into settings, diagnostics, recovery copies or IPC.
+An account map key is a canonical decimal player ID. `names` holds the [names for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in). Never copy a token, a [credential file](../auth/auth-and-token-storage.md#credential-sources), an authentication response, old provider data or token fingerprints into settings, diagnostics, recovery copies or IPC.
 
 ```rust
 struct Settings {
@@ -239,6 +239,7 @@ struct Setup {
     game_directory: Option<PathBuf>, last_game_directory: Option<PathBuf>,
     active_account: Option<AccountRef>,
     onboarded: bool, signed_out: bool,
+    names: BTreeMap<PlayerId, String>,
 }
 struct AccountRef { source: Source, id: PlayerId }
 struct WindowPrefs { bounds: Bounds, fade_when_idle: bool, auto_hide_mode: HideMode, idle_collapse_seconds: u8 }
@@ -268,7 +269,7 @@ struct Layout {
 - Deduplicate layout lists in first-seen order. Preserve negative monitor coordinates. Apply [window constraints](../overlay/window-and-rendering.md) before restore.
 - Reject invalid commands without changing state. For invalid saved fields use the field default and surface a sanitized warning. Ignore unknown fields in a known schema. Migrate supported older versions in order and stamp only on successful write. Never rewrite an unknown newer version. Show an incompatibility notice.
 - Serialize updates in Rust. Paint accepted changes immediately. Coalesce continuous edits and window moves for 400 ms after the latest change. Commit discrete changes immediately, cancel stale timers and flush pending changes on panel close and orderly exit. Skip identical writes.
-- Write a private, uniquely created sibling temporary file, flush and sync it, then atomically replace the destination on the same filesystem. Sync the directory where supported. Never truncate the live file first. On failure retain the previous file, clean up the temporary file, keep unsaved state marked dirty and offer Retry.
+- Write a private, uniquely created sibling temporary file, flush and sync it, then atomically replace the destination on the same filesystem. Sync the directory where supported. Never truncate the live file first. On failure retain the previous file, clean up the temporary file, keep unsaved state marked dirty and offer Retry. At startup remove temporary files that another process of the overlay left.
 - On malformed JSON or an invalid root, preserve the original under a unique `settings.corrupt-<timestamp>.json` name before writing defaults. Report recovery without logging contents. If quarantine fails, keep defaults in memory and block overwrite. While overwrite is blocked, require only a usable account, not the other setup steps. Read errors must never be mistaken for a fresh profile.
 
 ## Electron import after the first release

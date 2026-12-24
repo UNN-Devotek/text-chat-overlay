@@ -129,7 +129,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | --- | --- | --- | --- | --- | --- |
 | `type` | string | Yes | No | `auth` | Discriminator |
 | `id` | string | Yes | No | Player ID | Exact file key |
-| `name` | string | Yes | No | In-game name of the registration | The relay compares it. Client omits it if unknown (OQ-API-29) |
+| `name` | string | Yes | No | In-game name of the registration | The relay compares it. [Sources](../auth/auth-and-token-storage.md#name-for-the-sign-in) |
 | `token` | string | Yes | No | Same account | Preserve exact value |
 | `lastMsgGot` | integer | No | Yes | Epoch ms | Resume hint |
 

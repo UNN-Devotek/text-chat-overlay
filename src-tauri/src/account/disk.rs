@@ -192,6 +192,10 @@ impl Account {
             .as_ref()
             .is_some_and(|known| known.same_pair(&stored));
         if is_known {
+            // Another program can add the name without a new token.
+            if let Some(held) = &mut self.held {
+                held.name = stored.name;
+            }
             return;
         }
         self.disk.known = Some(stored.clone());

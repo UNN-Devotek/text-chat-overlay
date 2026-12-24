@@ -6,6 +6,7 @@ use crate::{
         wire::ServerFrame,
     },
 };
+use secrecy::ExposeSecret;
 
 fn now(ms: u64) -> Now {
     Now {

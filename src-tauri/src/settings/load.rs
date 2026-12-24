@@ -1,5 +1,8 @@
 use super::{bindings, edit, model::*};
-use crate::{ids::Channel, ipc::types::Code};
+use crate::{
+    ids::{Channel, player_name},
+    ipc::types::Code,
+};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::{collections::BTreeSet, path::PathBuf};
@@ -207,6 +210,13 @@ impl Reader {
         }
         s.setup.onboarded = self.field(v, "onboarded", false);
         s.setup.signed_out = self.field(v, "signedOut", false);
+        if let Some(names) = self.section(v, "names").as_object() {
+            for (id, name) in names {
+                let id = self.valid(id.parse().ok());
+                let name = self.valid(name.as_str().and_then(player_name));
+                s.setup.names.extend(id.zip(name));
+            }
+        }
         let v = self.section(root, "window");
         let bounds = self.section(v, "bounds");
         s.window.bounds = self.bounds(bounds);

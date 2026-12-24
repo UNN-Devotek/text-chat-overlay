@@ -53,6 +53,8 @@ pub struct Setup {
     pub active_account: Option<AccountRef>,
     pub onboarded: bool,
     pub signed_out: bool,
+    /// In-game names for the sign-in of mod accounts.
+    pub names: BTreeMap<PlayerId, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
