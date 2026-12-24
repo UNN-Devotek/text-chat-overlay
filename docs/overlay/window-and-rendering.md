@@ -1,6 +1,6 @@
 # Overlay window and rendering
 
-Rust owns one Tauri 2 window, labelled `overlay`, over Fallout 76 in windowed or borderless windowed mode on Windows and Linux x64. Exclusive fullscreen and exclusive input grabs are not supported. On Linux the window runs on X11 or XWayland. [Lifecycle](game-lifecycle.md) decides when the window shows. See also [settings](../settings/settings-reference.md) and [chat](../chat/chat-functionality.md).
+Rust owns one Tauri 2 window, labelled `overlay`, over Fallout 76 in windowed or borderless windowed mode on Windows and Linux x64. Exclusive fullscreen and exclusive input grabs are not supported. Windows must be version 1903 or later, because the overlay asks it whether the window is snapped. On Linux the window runs on X11 or XWayland. [Lifecycle](game-lifecycle.md) decides when the window shows. See also [settings](../settings/settings-reference.md) and [chat](../chat/chat-functionality.md).
 
 Windows 10, the Game Pass edition, Linux GPUs other than NVIDIA, plain X11, KWin before 6.5, Hyprland, GNOME and Steam Deck are untested and have automated tests only. See the [test systems](../plan/implementation-plan.md#test-systems).
 
@@ -221,7 +221,7 @@ Settings keep desktop logical bounds. The overlay selects monitors by physical r
 - A collapsed strip expands before a gesture anchors. During the gesture the logical size is fixed and the destination scale converts it. Idle collapse is off until the release.
 - A drag of a maximized or snapped window restores its ordinary size after 4 logical pixels of travel.
 - In a captured gesture the page captures the primary pointer and reports a move at most once per animation frame. Rust then reads the pointer position from the system and places the window. The page sends no position, because WebKitGTK reports wrong screen positions while the window moves.
-- A resize is captured on both systems. The page draws eight handles above the chat and the panels: edges of 6 px, 4 px at the top, bottom corners of 18 px and top corners of 8 px. The bottom right corner shows a grip. The handles are off while the window is collapsed. A resize holds the opposite edges fixed. The moved edges stop at the work area of the monitor. A resize of a maximized or snapped window starts at its current size.
+- A resize is captured on both systems. The page draws eight handles above the chat and the panels: edges of 6 px, 4 px at the top, bottom corners of 18 px and top corners of 8 px. The bottom right corner shows a grip. The handles are off while the window is collapsed. A resize holds the opposite edges fixed. The moved edges stop at the work area of the monitor. A resize of a maximized or snapped window starts at its current size. A snapped window stays snapped after it.
 - The 4 to 5 px resize borders of Tauri hide the pointer from the page. The overlay disconnects their handlers on Linux and destroys their child window on Windows. A native resize under KWin 6.8 also ends after its first step.
 - A captured gesture ends at release, cancellation, lost pointer capture, blur, Hide, minimize or Quit. Rust also ends it 500 ms after it sees no pressed button. Once the gesture ends, Rust stops polling for the release.
 - After a gesture the window reasserts topmost, updates its output and debounces the save.
