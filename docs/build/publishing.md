@@ -98,7 +98,7 @@ A file group exists only after a manual upload. To set up a page:
 ## Support and privacy
 
 - Players report problems in the comments of the Nexus page. Turn GitHub issues off.
-- The public README must contain a privacy section. It says that the overlay sends the account ID, the sign-in token, its version and the player's messages to the relay, and with the bridge mod also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
+- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and with the bridge mod also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
 
 ## Security
 
