@@ -121,16 +121,39 @@ impl Hub {
             client.alert(text)
         }
     }
-    pub fn playback(&self, name: &str, cursor: Option<i64>) -> Vec<Value> {
+    pub fn playback(&self, name: &str, cursor: Option<i64>) -> String {
+        // Keep the newest rows that fit in the overlay's WebSocket receive limit.
+        const LIMIT: usize = 4 * 1024 * 1024;
+        const HEAD: &str = r#"{"type":"connected","oldMsgs":["#;
+        const TAIL: &str = "]}";
         let mut rows: Vec<_> = self
             .history
             .values()
             .flatten()
             .filter(|frame| frame["timestamp"].as_i64() > cursor)
-            .map(|frame| personalize(frame.clone(), name))
             .collect();
         rows.sort_by_key(|frame| frame["timestamp"].as_u64());
-        rows
+        let mut parts = Vec::new();
+        let mut size = HEAD.len() + TAIL.len();
+        for row in rows.into_iter().rev() {
+            let row = personalize(row.clone(), name).to_string();
+            let bytes = row.len() + usize::from(!parts.is_empty());
+            if size + bytes > LIMIT {
+                break;
+            }
+            size += bytes;
+            parts.push(row);
+        }
+        let mut playback = String::with_capacity(size);
+        playback.push_str(HEAD);
+        for (index, row) in parts.into_iter().rev().enumerate() {
+            if index != 0 {
+                playback.push(',');
+            }
+            playback.push_str(&row);
+        }
+        playback.push_str(TAIL);
+        playback
     }
     fn broadcast(&mut self, channel: u8, frame: Value, limit: usize) {
         for client in self.clients.values_mut() {
@@ -336,5 +359,32 @@ impl Hub {
             }
             _ => client.alert("Unknown mock command"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connected_playback_fits_the_overlays_inbound_limit() {
+        let mut hub = Hub::default();
+        let body = "\u{0}".repeat(1000);
+        for timestamp in 1..=1000 {
+            let mut message = row(5, "Sender", &body);
+            message["timestamp"] = json!(timestamp);
+            hub.broadcast(5, message, 1000);
+        }
+        let playback = hub.playback("Viewer", None);
+        assert!(playback.len() <= 4 * 1024 * 1024);
+        let frame: Value = serde_json::from_str(&playback).unwrap();
+        let rows = frame["oldMsgs"].as_array().unwrap();
+        assert!(rows[0]["timestamp"].as_u64().unwrap() > 1);
+        assert_eq!(rows.last().unwrap()["timestamp"], json!(1000));
+        assert!(
+            rows.windows(2)
+                .all(|pair| pair[0]["timestamp"].as_u64().unwrap() + 1
+                    == pair[1]["timestamp"].as_u64().unwrap())
+        );
     }
 }

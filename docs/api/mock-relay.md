@@ -65,6 +65,7 @@ The relay refuses to start when a value is missing or out of range, or when only
 - The relay closes a connection when its lifetime ends and renews the token within the renewal margin of its expiry.
 - All accounts share one clan. Global, Trade, Clan and Event rows reach every connection and the playback. Playback holds rows
   strictly newer than `lastMsgGot`, or all retained rows without a cursor.
+  If the `connected` frame exceeds 4 MiB, playback keeps the newest rows that fit.
   A mention needs a boundary after the name: letters, digits, underscores, periods
   and hyphens continue the name. The echo and the delivered whisper both carry the sender
   and the recipient. Every connection of the sender receives the echo.

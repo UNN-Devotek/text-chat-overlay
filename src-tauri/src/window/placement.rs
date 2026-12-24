@@ -123,11 +123,11 @@ impl Window {
     }
     pub(super) fn displays(&mut self, now: Duration, monitors: Vec<Monitor>, e: &mut Vec<Effect>) {
         // Windows also reports changes that leave every monitor as it was.
-        if self.monitors == monitors && (self.temporary || self.drag.is_some()) {
+        if self.monitors == monitors {
             return;
         }
         let client = self.client();
-        self.monitors = monitors;
+        let previous_monitors = std::mem::replace(&mut self.monitors, monitors);
         if self.drag.as_ref().is_some_and(|d| !d.is_captured()) {
             // The system moves the window. The end of the gesture places it for the new scale.
             self.monitor = geometry::nearest(&self.monitors, client.x, client.y, true);
@@ -135,7 +135,13 @@ impl Window {
             return;
         }
         self.end_gesture(now, e);
-        let (ordinary, monitor) = self.home.unwrap_or((self.saved, Some(self.monitor)));
+        let (ordinary, monitor) = self.home.unwrap_or_else(|| {
+            let monitor = match (self.temporary, self.saved.x, self.saved.y) {
+                (true, Some(x), Some(y)) => geometry::nearest(&previous_monitors, x, y, false),
+                _ => self.monitor,
+            };
+            (self.saved, Some(monitor))
+        });
         let (wanted, destination) = match monitor {
             Some(monitor) => {
                 let origin = monitor.physical_bounds(ordinary);
@@ -389,6 +395,7 @@ impl Window {
                         ..self.bounds
                     },
                     monitor: self.monitor,
+                    placed: false,
                     pointer: None,
                 });
                 self.input(true, e);
@@ -419,25 +426,28 @@ impl Window {
             (d.monitor, d.monitor.clip(d.resized(dx / scale, dy / scale)))
         };
         let b = m.fit(b, 280);
-        if self.monitor != m {
+        let changed_monitor = self.monitor != m;
+        let place = b != self.bounds || changed_monitor;
+        d.placed |= place;
+        if changed_monitor {
             self.monitor = m;
             self.invalidate(e);
             self.limits(e)
         }
-        if b != self.bounds {
+        if place {
             self.place(b, e);
             self.position()
         }
     }
     pub(super) fn end_gesture(&mut self, now: Duration, e: &mut Vec<Effect>) {
         let Some(drag) = self.drag.take() else { return };
+        if drag.placed {
+            // The bounds that the desktop reported meanwhile were ignored.
+            self.settling = Some((self.placement(), now + SETTLE));
+        }
         if self.temporary {
             self.invalidate(e);
         } else if self.bounds != drag.origin {
-            if drag.is_captured() {
-                // The bounds that the desktop reported meanwhile were ignored.
-                self.settling = Some((self.placement(), now + SETTLE));
-            }
             match drag.mode {
                 GestureMode::Native => {
                     let b = Bounds {
@@ -454,12 +464,15 @@ impl Window {
                 }
             }
         }
+        if self.shutdown {
+            return;
+        }
         if self.status.visible && !self.status.minimized {
             e.push(Effect::Topmost(true))
         }
         self.refresh_output(e)
     }
-    fn save_soon(&mut self, now: Duration) {
+    pub(super) fn save_soon(&mut self, now: Duration) {
         self.home = None;
         self.save = Some(now + Duration::from_millis(400));
     }

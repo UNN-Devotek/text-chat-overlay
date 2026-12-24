@@ -27,7 +27,10 @@ struct Loaded {
 }
 
 impl Loaded {
-    fn check_unchanged(&self) -> Result<(), FileError> {
+    fn check_unchanged(&self, root: &Path) -> Result<(), FileError> {
+        if token_file(root).as_ref() != Ok(&self.path) {
+            return Err(FileError::Changed);
+        }
         match read_bounded(&self.path, MAX_BYTES) {
             Ok(bytes) if bytes == self.bytes => Ok(()),
             // The game can lock the file while it writes.
@@ -107,7 +110,7 @@ fn merge(
     }
     stage(&loaded.path, &bytes)?.commit(|| {
         ticket.check()?;
-        loaded.check_unchanged()
+        loaded.check_unchanged(renewal.root)
     })?;
     Ok(SaveOutcome::Saved)
 }

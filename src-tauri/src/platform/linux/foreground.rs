@@ -54,13 +54,16 @@ impl ForegroundSampler for HelperSampler {
             ["getactivewindow", "getwindowclassname"]
         });
         let result = run(command, TIME_LIMIT);
-        if let Err(CommandError::Signal(signal)) = result {
+        if let Err(error @ (CommandError::NotStarted | CommandError::Signal(_))) = result {
             self.crashes += 1;
             if self.crashes == MAX_CRASHES {
                 self.tools.remove(0);
                 self.crashes = 0;
             }
-            return Err(WindowError::Native(signal));
+            return Err(match error {
+                CommandError::NotStarted => WindowError::NotFound,
+                error => error.into(),
+            });
         }
         self.crashes = 0;
         let output = result?;
@@ -86,7 +89,15 @@ impl From<CommandError> for WindowError {
 fn hyprland_class(output: &[u8]) -> Result<String, WindowError> {
     let window: serde_json::Value =
         serde_json::from_slice(output).map_err(|_| WindowError::NotFound)?;
-    Ok(window["class"].as_str().unwrap_or_default().to_owned())
+    let window = window.as_object().ok_or(WindowError::NotFound)?;
+    if window.is_empty() {
+        return Ok(String::new());
+    }
+    window
+        .get("class")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .ok_or(WindowError::NotFound)
 }
 
 pub fn owner(class: &str) -> Owner {
@@ -121,6 +132,33 @@ mod tests {
         }
         assert_eq!(hyprland_class(b"{}"), Ok(String::new()));
         assert_eq!(hyprland_class(b"no socket"), Err(WindowError::NotFound));
+        assert_eq!(hyprland_class(b"[]"), Err(WindowError::NotFound));
+        assert_eq!(
+            hyprland_class(br#"{"class":42}"#),
+            Err(WindowError::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_helper_that_cannot_start_makes_way_for_the_next_one() {
+        let folder = Folder::new("foreground-fallback");
+        let mut sampler = HelperSampler {
+            tools: vec![
+                Tool {
+                    name: "kdotool",
+                    path: folder.0.join("missing"),
+                },
+                Tool {
+                    name: "xdotool",
+                    path: folder.script("works", "echo Fallout76.exe"),
+                },
+            ],
+            crashes: 0,
+        };
+        for _ in 0..3 {
+            assert_eq!(sampler.sample(), Err(WindowError::NotFound));
+        }
+        assert_eq!(sampler.sample(), Ok(Owner::Game));
     }
 
     #[test]

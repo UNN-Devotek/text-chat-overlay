@@ -151,8 +151,6 @@ impl Store {
                     }
                     Err(code) => {
                         self.write_error = Some(code);
-                        self.due = None;
-                        return vec![];
                     }
                 }
             }

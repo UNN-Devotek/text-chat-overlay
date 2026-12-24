@@ -106,6 +106,23 @@ test('work of the previous account never reaches Rust as work of the next one', 
   expect(text()).toBeUndefined()
 })
 
+test('a submission reply leaves a draft that Rust already cleared and restored', async () => {
+  const { drafts, answer, settle, receive, submitWith, text } = await setup()
+  drafts.edit(view, 'hello')
+  await settle()
+  await answer()
+  submitWith(() => {
+    receive('')
+    receive('hello')
+    return 'written'
+  })
+  const sent = drafts.submit(view)
+  await settle()
+  await answer()
+  expect(await sent).toBe('written')
+  expect(text()).toBe('hello')
+})
+
 test('a reply goes only to the recipient that the composer showed', async () => {
   const { drafts, submitted, settle, answer, replyTo, text } = await setup()
   replyTo('Player B')

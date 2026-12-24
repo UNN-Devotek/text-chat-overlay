@@ -45,6 +45,7 @@ impl App {
         if self.closing.is_some() {
             return;
         }
+        self.window(crate::window::Event::Shutdown);
         self.save_expanded_bounds();
         if let Some(write) = self.settings.unsaved()
             && write.save(self.profile.root()).is_err()

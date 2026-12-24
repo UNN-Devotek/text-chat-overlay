@@ -47,7 +47,7 @@ export function SettingsPanel() {
     setError(null)
     setConfirmReset(false)
     try {
-      await store.call('preferences', { kind: 'resetDefaults' })
+      await edits.resetDefaults()
     } catch (err) {
       setError(formatFault(err))
     }
