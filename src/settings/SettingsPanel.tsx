@@ -112,7 +112,7 @@ export function SettingsPanel() {
             <BridgeModSection onError={setError} />
           </>
         )}
-        {tab === 'keybinds' && <KeybindsTab onError={setError} />}
+        {tab === 'keybinds' && <KeybindsTab edits={edits} onError={setError} />}
         {tab === 'appearance' && <AppearanceTab edits={edits} onError={setError} />}
         <p className="tco-disclaimer">
           Unofficial fan project — not affiliated with, endorsed, or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.

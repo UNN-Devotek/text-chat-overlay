@@ -4,15 +4,14 @@ import { usePalette } from '../chat/contrast'
 import { FONT_OPTIONS, FONT_SAMPLE, THEMES } from '../styles/themes'
 import { ChannelLayout } from './ChannelLayout'
 import { ColorInput, SelectPopover, Slider, Toggle } from './controls'
-import type { Edits, SliderKind } from './edits'
+import type { Edits } from './edits'
 import { formatFault, type OnError } from './faults'
 
-export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }: { edits: Edits, onError: OnError }) {
+export function AppearanceTab({ edits: { send, slider }, onError }: { edits: Edits, onError: OnError }) {
   const store = useStore()
   const appearance = useProjection(({ state }) => state.preferences.appearance)
   const fadeWhenIdle = useProjection(({ state }) => state.preferences.fadeWhenIdle)
   const autoHideMode = useProjection(({ state }) => state.preferences.autoHideMode)
-  const idleCollapseSeconds = useProjection(({ state }) => state.preferences.idleCollapseSeconds)
   const layout = useProjection(({ state }) => state.preferences.layout)
   const bounds = useProjection(({ state }) => state.window.bounds)
   const { accent } = usePalette()
@@ -63,12 +62,6 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
       onError(formatFault(err))
     }
   }
-
-  const slider = (kind: SliderKind, accepted: number) => ({
-    value: drafts[kind] ?? accepted,
-    onInput: (value: number) => input(kind, value),
-    onCommit: () => void flush(),
-  })
 
   return (
     <div className="tco-section">
@@ -189,7 +182,7 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         max={1}
         step={0.01}
         format={v => `${Math.round(v * 100)}%`}
-        {...slider('windowOpacity', appearance.windowOpacity)}
+        {...slider('windowOpacity')}
       />
       <Slider
         label="Text Opacity"
@@ -197,7 +190,7 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         max={1}
         step={0.01}
         format={v => `${Math.round(v * 100)}%`}
-        {...slider('textOpacity', appearance.textOpacity)}
+        {...slider('textOpacity')}
       />
       <Slider
         label="Scanline Intensity"
@@ -205,7 +198,7 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         max={1}
         step={0.01}
         format={v => `${Math.round(v * 100)}%`}
-        {...slider('scanlineIntensity', appearance.scanlineIntensity)}
+        {...slider('scanlineIntensity')}
       />
       <Slider
         label="Scale (font size)"
@@ -213,7 +206,7 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         max={22}
         step={1}
         format={v => `${v}pt`}
-        {...slider('fontSize', appearance.fontSize)}
+        {...slider('fontSize')}
       />
       <Toggle
         label="Show footer hints (keybind bar at the bottom)"
@@ -259,7 +252,7 @@ export function AppearanceTab({ edits: { drafts, send, flush, input }, onError }
         max={120}
         step={1}
         format={v => `${v}s`}
-        {...slider('idleCollapseSeconds', idleCollapseSeconds)}
+        {...slider('idleCollapseSeconds')}
       />
 
       <h3 className="tco-sec">Channel layout and colors</h3>
