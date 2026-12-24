@@ -76,6 +76,45 @@ fn an_echo_without_a_target_belongs_to_the_player_it_was_sent_to() {
 }
 
 #[test]
+fn an_echo_matches_the_sent_text_with_and_without_its_markup() {
+    for text in ["a <b>b</b>", "wave <:wave:12>", "I <3 it"] {
+        let mut c = account();
+        c.handle(now(0), Event::Game(true));
+        c.handle(now(0), connect(1, vec![]));
+        c.handle(now(0), game_name("Me"));
+        send(&mut c, 1, &format!("/w Friend {text}"));
+        c.handle(now(1), live(untargeted("Me", text)));
+        send(&mut c, 2, &format!("/w Friend {text}"));
+        let escaped = text.replace('<', "&lt;").replace('>', "&gt;");
+        c.handle(now(2), live(untargeted("Me", &escaped)));
+        assert_eq!(peers(&c), ["Friend"; 2], "{text}");
+        assert!(!has_notice(
+            &c.handle(now(3), lost()),
+            Code::DeliveryUnconfirmed
+        ));
+    }
+}
+
+#[test]
+fn each_of_several_sent_messages_waits_for_its_own_echo() {
+    let mut c = account();
+    c.handle(now(0), Event::Game(true));
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(0), game_name("Me"));
+    send(&mut c, 1, "/w Friend one");
+    send(&mut c, 1, "/w Other two");
+    send(&mut c, 2, "three");
+    c.handle(now(2), live(untargeted("Me", "one")));
+    c.handle(now(2), live(untargeted("Me", "two")));
+    assert_eq!(peers(&c), ["Friend", "Other"]);
+    assert!(has_notice(
+        &c.handle(now(3), lost()),
+        Code::DeliveryUnconfirmed
+    ));
+    assert_eq!(c.draft(&c.view).text, "three");
+}
+
+#[test]
 fn an_own_whisper_to_an_unknown_player_opens_no_thread() {
     let mut c = account();
     c.handle(now(0), Event::Game(true));
