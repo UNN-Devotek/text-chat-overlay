@@ -2,8 +2,8 @@ import { useId, useState } from 'react'
 import type { AccountOp, Choice, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
-import { accountText } from '../shell/messages'
-import { codeMessage, formatFault, isFault, type OnError } from './faults'
+import { accountText, codeMessage } from '../shell/messages'
+import { formatFault, isFault, type OnError } from './faults'
 
 function compareNumericId(a: string, b: string): number {
   try {
