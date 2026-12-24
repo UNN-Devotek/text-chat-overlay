@@ -7,7 +7,7 @@ class TextChatBridgeState {
     public static var KEYS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData", "CharacterInfoData"];
 
     public var worldId:String = "";
-    /** Null if the HUD does not tell. */
+    /** The value of the HUD. Null if it does not tell. */
     public var wanted:Dynamic = null;
     var lists:Array<TextChatRosterObservation> = [];
     var menuRead:Bool = false;
@@ -72,7 +72,7 @@ class TextChatBridgeState {
         // The JSON writer of the game writes null as {}.
         if (accountId != "") result.id = accountId;
         if (worldId != "") result.worldId = worldId;
-        if (wanted != null) result.wanted = wanted;
+        if (wanted != null) result.wanted = wanted == true;
         var players = server();
         var party = find("PartyMenuList");
         var nearby = find(NEARBY);

@@ -50,7 +50,7 @@ class TestTextChatBridgeExport {
         state.menu(TextChatHudRosterReader.menu({dataReady:true, data:{menuStackA:[]}}));
         for (key in ["PlayerListData", "PartyMenuList", "TeamMarkers"]) {
             var data:Dynamic = key == "PlayerListData" ? names : key == "PartyMenuList" ? {members:names} : {Markers:names};
-            state.observe(TextChatHudRosterReader.provider(key, {dataReady:true, data:data}, "Player_A"));
+            state.observe(new TextChatHudRosterReader().provider(key, {dataReady:true, data:data}, "Player_A"));
         }
         state.worldId = "00000000000000A1"; state.wanted = false;
         new TextChatBridgeExport(function() return 0).write(state.document(names[0].name, "42949672954294967295"), function(text) {

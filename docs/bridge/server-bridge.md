@@ -15,7 +15,7 @@ The mod `TextChatServerBridge` is written in Haxe in `bridge-mod/`. It started a
 - It needs [HUDModLoader](https://www.nexusmods.com/fallout76/mods/3144) 72 or later and a script extender, xScal 0.2.17 or later or ZFE with `zfe-storage-v1`. With both it uses xScal.
 - It must read only data that the game gives its HUD and the [world ID](#world-id) of xScal. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
 - It works beside FCMServerBridge and with or without the in-game Text Chat mod.
-- Keep the order and split of its methods. The script runtime of the game rejects some equivalent code when it enters a method, for example one decoder for all lists. It also lacks `Array.removeAt`, which `Array.remove` of Haxe calls. The tests run outside the game and show neither.
+- Keep the order and split of its methods. The script runtime of the game rejects some equivalent code when it enters a method, for example `observe` and `decode` as one method. It also lacks `Array.removeAt`, which `Array.remove` of Haxe calls. The tests run outside the game and show neither.
 - The game shows no script error. Until its first document the mod therefore writes `{"error":"<step>: <reason>"}` to the [bridge file](#bridge-file), once per reason. The overlay ignores it, because it has no `name`.
 - Only one copy works at a time. A second copy checks every two seconds whether it can take over, because the game can replace the HUD.
 

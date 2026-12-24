@@ -18,7 +18,7 @@ class TestTextChatBridgeState {
     static function sample(state:TextChatBridgeState, menu:Dynamic, hud:Dynamic, account:String = "Player_A"):Dynamic {
         state.beginSample();
         state.menu(TextChatHudRosterReader.menu(menu));
-        for (key in Reflect.fields(hud)) state.observe(TextChatHudRosterReader.provider(key, Reflect.field(hud, key), account));
+        for (key in Reflect.fields(hud)) state.observe(new TextChatHudRosterReader().provider(key, Reflect.field(hud, key), account));
         return state.document(account, "");
     }
     static function list(document:Dynamic, key:String):String

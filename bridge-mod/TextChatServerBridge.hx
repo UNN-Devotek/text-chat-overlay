@@ -11,6 +11,7 @@ class TextChatServerBridge extends MovieClip {
     var manager:Dynamic = null;
     var timer:Timer;
     var state:TextChatBridgeState = new TextChatBridgeState();
+    var reader:TextChatHudRosterReader = new TextChatHudRosterReader();
     var callbacks:Array<{key:String, callback:Dynamic}> = [];
     var disposed:Bool = false;
     var displayName:String = "";
@@ -102,19 +103,20 @@ class TextChatServerBridge extends MovieClip {
         catch (_:Dynamic) {}
     }
     function observe(key:String):Void {
-        step = key;
         var owner = manager;
         var provider:Dynamic = null;
         for (entry in pushes) if (entry.key == key) provider = entry.provider;
         if (provider == null) provider = owner.GetDataFromClient(key);
         if (disposed || manager != owner) return;
+        decode(key, provider);
+    }
+    // Not part of observe: the game refuses the joined method with error 1014 when it is entered.
+    function decode(key:String, provider:Dynamic):Void {
         if (key == "MenuStackData") state.menu(TextChatHudRosterReader.menu(provider));
         else if (key == "AccountInfoData") account(provider);
         else if (!state.inWorld()) return;
-        else if (key == "CharacterInfoData") {
-            var wanted = field(field(provider, "data"), "wanted");
-            if (wanted != null) state.wanted = wanted == true;
-        } else state.observe(TextChatHudRosterReader.provider(key, provider, displayName));
+        else if (key == "CharacterInfoData") state.wanted = field(field(provider, "data"), "wanted");
+        else state.observe(reader.provider(key, provider, displayName));
     }
     function account(provider:Dynamic):Void {
         if (TextChatHudRosterReader.providerReason(provider) != "") return;
@@ -150,8 +152,10 @@ class TextChatServerBridge extends MovieClip {
     }
     function sample():Void {
         state.beginSample();
-        observe("MenuStackData");
-        observe("AccountInfoData");
+        step = "MenuStackData";
+        observe(step);
+        step = "AccountInfoData";
+        observe(step);
         for (key in TextChatBridgeState.KEYS) observeWithRetry(key);
     }
     function findExtender():Void {
@@ -175,9 +179,10 @@ class TextChatServerBridge extends MovieClip {
         textChatServerBridgeMarker = true;
         findExtender();
         if (api == null) return;
-        step = "HUD data";
+        step = "connect";
         connect();
-        if (manager == null) { explain("missing"); return; }
+        if (manager == null) { explain("no HUD data"); return; }
+        step = "sample";
         sample();
         if (disposed) return;
         try { state.worldId = api.worldId(); } catch (_:Dynamic) {}
