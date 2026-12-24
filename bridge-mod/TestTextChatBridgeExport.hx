@@ -90,7 +90,11 @@ class TestTextChatBridgeExport {
         var writer = new TextChatBridgeExport("movie", "dev");
         var doc:Dynamic = null;
         var ok = true;
-        var save = function(text:String):Bool { doc = haxe.Json.parse(text); return ok; };
+        var save = function(text:String):Bool {
+            check(text.indexOf("null") < 0, "no null in the document");
+            doc = haxe.Json.parse(text);
+            return ok;
+        };
         var update = function(now:Int) return writer.update(now, state, "Player_A", "42", provider, save);
         put(state, "PartyMenuList", [], 100);
         put(state, "PlayerListData", ["Player_A", "Player_B"], 1000);
@@ -99,7 +103,7 @@ class TestTextChatBridgeExport {
             && doc.observationAgeMs == 900, "oldest list, self exclusion and empty versus missing");
         var fields = Reflect.fields(doc);
         fields.sort(Reflect.compare);
-        check(fields.join(",") == "build,environment,nearby,observationAgeMs,observationSequence,ownId,ownName,party,provider,schemaVersion,sequence,server,sessionId,state,worldGeneration"
+        check(fields.join(",") == "build,environment,observationAgeMs,observationSequence,ownId,ownName,party,provider,schemaVersion,sequence,server,sessionId,state,worldGeneration"
             && doc.schemaVersion == 2 && doc.build == "1.0.0" && doc.observationSequence == 1
             && doc.ownId == "42", "schema");
         put(state, "VoiceChatAreaData", ["Player_C"], 2000);
@@ -126,7 +130,8 @@ class TestTextChatBridgeExport {
         check(writer.heartbeat(25100, provider, save) && doc.state == "holding" && doc.server.length == 1,
             "an old party does not end holding");
         state.menu(TextChatHudRosterReader.menu({dataReady:true,data:{menuStackA:[{menuName:"MainMenu"}]}}));
-        check(update(26100) && doc.state == "inactive" && doc.server == null && doc.nearby == null && doc.ownId == "", "menu");
+        check(update(26100) && doc.state == "inactive" && !Reflect.hasField(doc, "server") && !Reflect.hasField(doc, "party")
+            && !Reflect.hasField(doc, "nearby") && doc.ownId == "", "menu");
     }
 
     static function accountIds():Void {

@@ -36,16 +36,9 @@ pub struct Export {
     own_name: String,
     #[serde(deserialize_with = "own_id")]
     own_id: Option<PlayerId>,
-    #[serde(deserialize_with = "list")]
     server: Option<Vec<String>>,
-    #[serde(deserialize_with = "list")]
     party: Option<Vec<String>>,
-    #[serde(deserialize_with = "list")]
     nearby: Option<Vec<String>>,
-}
-
-fn list<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
-    Option::deserialize(d)
 }
 
 fn own_id<'de, D: Deserializer<'de>>(d: D) -> Result<Option<PlayerId>, D::Error> {
