@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { Binding, Bounds } from '../ipc/types'
+import type { Binding, Bounds, Change, Command, Commands } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { ACTION_META, PRESET_TARGETS, formatFault, type OnError } from './faults'
 import { ChipInput, ShortcutButton, Slider, Toggle } from './controls'
@@ -25,57 +25,23 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
     await store.call('binding', { kind: 'commit', binding })
   }
 
-  async function savePreset(slot: number) {
+  async function run<K extends Command>(command: K, input: Commands[K][0]): Promise<boolean> {
     onError(null)
     try {
-      await store.call('preferences', { kind: 'savePreset', slot })
+      await store.call(command, input)
+      return true
     } catch (err) {
       onError(formatFault(err))
+      return false
     }
   }
 
-  async function recallPreset(slot: number) {
-    onError(null)
-    try {
-      await store.call('preferences', { kind: 'recallPreset', slot })
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
-
-  async function editNotifications(
-    change:
-      | { kind: 'notifyKeywords', value: string[] }
-      | { kind: 'notifySoundEnabled', value: boolean }
-      | { kind: 'notifySoundVolume', value: number },
-  ) {
-    onError(null)
-    try {
-      await store.call('preferences', { kind: 'edit', change })
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
+  const editNotifications = (change: Change) =>
+    run('preferences', { kind: 'edit', change })
 
   async function addIgnore() {
-    const trimmed = ignoreDraft.trim()
-    if (!trimmed) return
-    onError(null)
-    try {
-      await store.call('navigate', { kind: 'ignore', sender: trimmed })
-      setIgnoreDraft('')
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
-
-  async function removeIgnore(sender: string) {
-    onError(null)
-    try {
-      await store.call('navigate', { kind: 'unignore', sender })
-    } catch (err) {
-      onError(formatFault(err))
-    }
+    const sender = ignoreDraft.trim()
+    if (sender && await run('navigate', { kind: 'ignore', sender })) setIgnoreDraft('')
   }
 
   const volume = volumeDraft ?? notifications.notifySoundVolume
@@ -122,7 +88,7 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
                 type="button"
                 className="tco-btn tco-btn-sm"
                 aria-label={`Save position to Preset ${slot}`}
-                onClick={() => void savePreset(slot)}
+                onClick={() => void run('preferences', { kind: 'savePreset', slot })}
               >
                 SET POS
               </button>
@@ -131,7 +97,7 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
                   type="button"
                   className="tco-btn tco-btn-sm"
                   aria-label={`Recall Preset ${slot}`}
-                  onClick={() => void recallPreset(slot)}
+                  onClick={() => void run('preferences', { kind: 'recallPreset', slot })}
                 >
                   Recall
                 </button>
@@ -214,7 +180,7 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
                     type="button"
                     className="tco-chip-x"
                     aria-label={`Unignore ${sender}`}
-                    onClick={() => void removeIgnore(sender)}
+                    onClick={() => void run('navigate', { kind: 'unignore', sender })}
                   >
                     ×
                   </button>

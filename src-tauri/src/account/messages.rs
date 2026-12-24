@@ -198,9 +198,7 @@ pub enum Effect {
         page: &'static str,
     },
     /// Close the listener or the connection of the exchange.
-    StopSignIn {
-        attempt: Id,
-    },
+    StopSignIn,
     /// Close the current connection and send `signIn` on a new one.
     Exchange {
         attempt: Id,

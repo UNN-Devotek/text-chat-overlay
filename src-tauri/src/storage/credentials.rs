@@ -2,6 +2,7 @@
 
 mod service;
 #[cfg(test)]
+#[path = "../../../tests/overlay/storage/credentials/tests.rs"]
 mod tests;
 mod token_file;
 

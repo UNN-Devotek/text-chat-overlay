@@ -1,15 +1,15 @@
 import type { Code, Fault, State } from '../ipc/types'
 
-const MESSAGES: Record<Code, string | null> = {
+const MESSAGES: Record<Code, string> = {
   denied: 'That action is not allowed.',
   invalid: 'That input is not valid.',
-  stale: null,
+  stale: 'State changed. Refreshing…',
   busy: 'Still working on the last request. Try again.',
-  closing: null,
+  closing: 'The overlay is closing.',
   disconnected: 'Not sent. Chat is disconnected.',
-  unavailable: 'That is not available right now.',
-  storage: 'Could not save. Check disk space and permissions.',
-  cancelled: null,
+  unavailable: 'This action is currently unavailable.',
+  storage: 'Could not save changes. Check permissions and retry.',
+  cancelled: 'Action cancelled.',
   conflict: 'That key is already in use.',
   warning: 'That key can also trigger a game action.',
   native: 'The system refused the request.',
@@ -31,9 +31,9 @@ const MESSAGES: Record<Code, string | null> = {
   transport: 'Could not reach the relay.',
   certificate: 'The relay certificate is not valid.',
   protocol: 'The relay sent an unexpected reply.',
-  readOnly: 'Could not save. The settings file is read-only.',
-  corrupt: 'Saved data was damaged. Defaults are in use.',
-  incompatible: 'Saved data comes from a newer version.',
+  readOnly: 'File is read-only. Check file permissions and retry.',
+  corrupt: 'Saved settings were corrupted and reset to defaults.',
+  incompatible: 'Saved settings use a newer format and cannot be overwritten.',
   focusDenied: 'Could not take keyboard focus. Click the overlay.',
   inputGrab: 'The game holds the mouse. Use borderless windowed mode.',
   renewed: 'Sign-in renewed.',
@@ -43,9 +43,14 @@ const MESSAGES: Record<Code, string | null> = {
   signInFailed: 'Sign-in failed. Try again.',
 }
 
+const WITHOUT_NOTICE: readonly Code[] = ['stale', 'closing', 'cancelled']
+
+export const codeMessage = (code: Code): string | undefined => MESSAGES[code]
+
 export function messageOf(code: Code, verb: string | null = null) {
+  if (WITHOUT_NOTICE.includes(code)) return null
   const text = MESSAGES[code]
-  return verb && text ? `${text.replace(/\.$/, '')}: ${verb}` : text
+  return verb ? `${text.replace(/\.$/, '')}: ${verb}` : text
 }
 
 export const faultMessage = (fault: unknown) =>

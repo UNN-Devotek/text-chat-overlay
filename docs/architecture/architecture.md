@@ -45,7 +45,7 @@ Only `app` wires adapters. Only adapters import Tauri, platform or transport lib
 | `platform` | The traits below, and `windows` and `linux` implementations that sample the desktop, control windows and recover desktop state. |
 | `diagnostics` | The log and the profiling probes. |
 
-The page invokes and subscribes only through `src/ipc/`, and only `src/ipc/backend.ts` calls Tauri. `src/shared/commands.json` holds the chat command and event tables once: Rust reads it with `include_str!`, TypeScript imports it. `dev/` is the [browser harness](#test-seams), `tests/` holds fixtures and the mock relay, `packaging/` the distribution scripts and `bridge-mod/` the Haxe source of the [bridge mod](../bridge/server-bridge.md#bridge-mod).
+The page invokes and subscribes only through `src/ipc/`, and only `src/ipc/backend.ts` calls Tauri. `src/shared/commands.json` holds the chat command and event tables once: Rust reads it with `include_str!`, TypeScript imports it. `tests/` holds the tests, the fixtures and the mock relay, `experiments/` the [browser preview](#test-seams) and the performance scripts, `packaging/` the distribution scripts and `bridge-mod/` the Haxe source of the [bridge mod](../bridge/server-bridge.md#bridge-mod).
 
 `build.rs` stops the build when a dev URL breaks the [build variables](../build/build-and-packaging.md#build-variables) or names `relay.fo76.chat`, when the channel feature does not match the Tauri identifier, name and pre-release version (`prod`: `text-chat-overlay`, `Text Chat Overlay`, none; Dev: `text-chat-overlay.dev`, `Text Chat Overlay Dev`, pre-release), or when the Tauri version before its first `-` differs from the crate version, which the relay headers carry. It copies `TCO_BRIDGE_ARCHIVE` to `bridge.ba2` (empty means no mod) and registers the commands below, `probe` only with `perf-probes`.
 
@@ -94,7 +94,7 @@ Rust structs serialize camelCase keys. The TypeScript shapes are the contract.
 - Rect, Measurement, gesture, collapse and probe numbers are `f64`. `size` and `modalSize` are whole logical pixels (`u32`). Counts are `u32`.
 - Settings keep their [storage types and ranges](../settings/settings-reference.md#persistence-contract), with sets as arrays and map keys as strings. Bounds positions are `i32` or null, sizes `u32`. Opacity, intensity and volume are `f32`. Font size and idle seconds are `u8`. Presets are eight slots in order.
 - IDs, generations and wire timestamps are decimal strings.
-- `tests/fixtures/ipc.json` has one fixture per input, result, fault code and update variant. `src/ipc/fixtures.ts` generates it (`vitest -u`). Rust tests round-trip it.
+- `tests/fixtures/ipc.json` has one fixture per input, result, fault code and update variant. `tests/app/ipc/fixtures.ts` generates it (`vitest -u`). Rust tests round-trip it.
 
 ```ts
 type Id = string
@@ -134,6 +134,7 @@ type Appearance = {
   fontId: "theme" | "system" | "arial" | "verdana" | "mono"
   fontSize: number, windowOpacity: number, textOpacity: number, scanlineIntensity: number
   showHints: boolean, showUnreadDots: boolean, showTimestamps: boolean, timestampFormat: "12h" | "24h"
+  mentionColor: string | null
 }
 type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
 type LayoutEdit = {orders: Record<string, number[]>, hidden: number[],
@@ -207,10 +208,12 @@ type State = {
   bridge: {status: "waiting" | "live" | "expired", names: string[], count: number, sendable: number[]}
 }
 type Section = Replacement<State>
-type ChatSpan = {kind: "text", value: string} | {kind: "break"}
+type ChatSpan = {kind: "text", value: string, style?: TextStyle} | {kind: "break"}
   | {kind: "link", label: string, url: string}
+type TextStyle = {bold: boolean, italic: boolean, underline: boolean,
+  color: "mention" | {rgb: string} | null}
 type Row = {key: Id, timestamp: Id, channel: number, sender: string, tag: string | null,
-  tagColor: string | null, color: string | null, peer: string | null, spans: ChatSpan[],
+  tagColor: string | null, color: string | null, msgColor: string | null, peer: string | null, spans: ChatSpan[],
   mention: boolean, keyword: boolean, playback: boolean}
 type UiAction = {kind: "focus" | "blur" | "wake" | "remeasure" | "ping" | "activity"}
   | {kind: "center", key: Id} | {kind: "notice", code: Code, verb: string | null}
@@ -285,5 +288,5 @@ Connection and retry follow the [connection lifecycle](../api/backend-api-spec.m
 
 Reducers take time and input as values: `handle(now, event)` with `Now { mono, unix_ms }` (`mono` never goes back, `unix_ms` can), jitter inside the event and scripted `GameSample` values. The bridge takes parsed `Export` documents, not files.
 
-- `npm run dev` serves `/dev/`: the shell with an in-browser replacement of the Rust process behind the `Backend` interface. It is not part of a build.
+- `npm run dev` serves `/experiments/preview/`: the shell with an in-browser replacement of the Rust process behind the `Backend` interface. It is not part of a build.
 - The Dev-only `loopback-relay` feature compiles in `wss://localhost:18443`, the sign-in page `https://localhost:18443/signin` and the test CA of `tests/relay/tls`. With `prod` it fails with `compile_error!`. There is no runtime override. A release must not contain the CA ([build rules](../build/build-and-packaging.md)). The transport tests run only with this feature, against the [mock relay](../api/mock-relay.md).

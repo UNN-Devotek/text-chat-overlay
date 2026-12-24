@@ -68,10 +68,6 @@ pub fn set_debug(debug: bool) {
     );
 }
 
-pub fn webview_failure() {
-    log::error!("webview_failure");
-}
-
 impl Log for Logger {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
         metadata.level() <= log::max_level()

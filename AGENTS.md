@@ -107,6 +107,8 @@ the released state and receives only pull requests from `dev`. Both are [protect
 - Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, and tests for changed behavior.
 - TypeScript: `npm run typecheck`, `npm run lint`, no `any`, and tests for changed behavior.
 - Haxe: a build of the bridge mod, and tests for changed behavior.
+- Test files go to `tests/` in the layout of the source: `app`, `overlay`, `bridge` or `packaging`. Small Rust `mod tests` blocks stay inline.
+- Previews, trials and measurement scripts go to `experiments/`. The overlay and its packages must not depend on them.
 
 ## Security rules
 

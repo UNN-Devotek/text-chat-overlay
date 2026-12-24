@@ -133,6 +133,7 @@ impl Chat {
                     .and_then(|_| format::color(msg.tag_color.as_deref())),
                 tag,
                 color: format::color(msg.color.as_deref()),
+                msg_color: format::color(msg.msg_color.as_deref()),
                 peer,
                 spans,
                 mention: msg.has_mention,
@@ -200,9 +201,6 @@ impl Chat {
             effects.push(action(UiAction::Activity));
         }
         if row.channel == Alert {
-            if !covered {
-                effects.push(Effect::Alert(row.key));
-            }
             return;
         }
         if let Some(peer) = &row.peer {

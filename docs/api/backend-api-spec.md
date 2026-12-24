@@ -267,15 +267,16 @@ On Server the relay uses the last [`joinServer`](#joinserver) and [`serverList`]
 | `type` | string | Yes | `message` | Incoming shape |
 | `timestamp` | integer | Yes | Epoch ms | No uniqueness guarantee |
 | `tag` | string | No (null allowed) | Flair, with HTML markup in live messages | Client treats omission as null and [removes the markup](../chat/chat-functionality.md#safe-text-and-media) |
-| `tagColor` | string | No (null allowed) | Hex color | Client treats omission as null |
-| `color` | string | No (null allowed) | Hex color | Client treats omission as null |
-| `sender` | string | Yes | Sender name | No player ID supplied |
+| `tagColor` | string | No (null allowed) | Hex color of the tag | Client treats omission as null |
+| `color` | string | No (null allowed) | Hex color of the sender | Client treats omission as null |
+| `msgColor` | string | No (null allowed) | Hex color of the message text, for warnings and command errors | Not sent yet ([OQ-API-33](../plan/open-questions.md#questions-with-working-defaults)). Client treats omission as null |
+| `sender` | string | Yes | Sender name without markup | No player ID supplied |
 | `channel` | integer | Yes | 0–8 | See channel table |
-| `message` | string | Yes | May contain HTML | May include mention markup |
+| `message` | string | Yes | May contain `b`, `i`, `u` and `font` with `color` | Color `[[MENTION_COLOR]]` stands for the mention color of the player |
 | `whisperTarget` | string | No (null allowed) | DM only | Recipient, both on the sender's echo and on the recipient's copy. Client treats omission as null |
 | `hasMention` | boolean | No | Mentions receiving user | Independent of markup. Client treats omission as false |
 
-**Client.** Accept `whipserTarget` for `whisperTarget`. Treat empty optional text as null. Accept playback rows without `type`. Accept live rows only when Connected. All text is untrusted. Render literal or safely extracted plain text, never raw HTML. Accept colors only as six hex digits with an optional leading `#`, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore the target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
+**Client.** Accept `whipserTarget` for `whisperTarget`. Treat empty optional text as null. Accept playback rows without `type`. Accept live rows only when Connected. All text is untrusted. Render literal text or [the fixed set of styles](../chat/chat-functionality.md#safe-text-and-media), never raw HTML. Accept colors only as six hex digits with an optional leading `#`, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore the target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
 
 ## Channels and limits
 

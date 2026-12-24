@@ -6,7 +6,8 @@ import { BridgeModSection } from './BridgeModSection'
 import { Dialog } from './Dialog'
 import { useEdits } from './edits'
 import { KeybindsTab } from './KeybindsTab'
-import { codeMessage, formatFault } from './faults'
+import { codeMessage } from '../shell/messages'
+import { formatFault } from './faults'
 
 type TabId = 'identity' | 'keybinds' | 'appearance'
 

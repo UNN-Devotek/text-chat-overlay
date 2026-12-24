@@ -9,6 +9,7 @@ mod messages;
 mod projection;
 pub mod sign_in;
 #[cfg(test)]
+#[path = "../../tests/overlay/account/tests.rs"]
 mod tests;
 
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
@@ -242,7 +243,7 @@ impl Account {
                         Ok(())
                     } else {
                         self.sign_in = None;
-                        out.push(Effect::StopSignIn { attempt });
+                        out.push(Effect::StopSignIn);
                         Err(Code::SignInFailed)
                     };
                     self.reply_waiting(Wait::Browser, result, &mut out);

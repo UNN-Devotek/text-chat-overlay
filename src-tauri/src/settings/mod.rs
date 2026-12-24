@@ -282,4 +282,5 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/overlay/settings/tests.rs"]
 mod tests;

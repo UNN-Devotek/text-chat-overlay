@@ -101,6 +101,7 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
             | Change::ScanlineIntensity(_)
             | Change::NotifySoundVolume(_)
             | Change::IdleCollapseSeconds(_)
+            | Change::MentionColor(_)
     );
     let a = &mut s.appearance;
     let n = &mut s.notifications;
@@ -116,6 +117,7 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
         Change::ShowUnreadDots(v) => a.show_unread_dots = v,
         Change::ShowTimestamps(v) => a.show_timestamps = v,
         Change::TimestampFormat(v) => a.timestamp_format = v,
+        Change::MentionColor(v) => a.mention_color = v,
         Change::NotifyKeywords(v) => n.notify_keywords = keywords(v),
         Change::NotifySoundEnabled(v) => n.notify_sound_enabled = v,
         Change::NotifySoundVolume(v) if step(v, 0.) => n.notify_sound_volume = v,

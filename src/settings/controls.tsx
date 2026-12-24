@@ -14,6 +14,27 @@ function useReveal(message: unknown) {
   return ref
 }
 
+export function ColorInput({ label, resetLabel, value, fallback, onChange }: {
+  label: string, resetLabel: string, value: string | null, fallback: string, onChange: (value: string | null) => void
+}) {
+  return (
+    <>
+      <input
+        type="color"
+        className="tco-color-input"
+        aria-label={label}
+        value={(value ?? fallback).toLowerCase()}
+        onChange={e => onChange(e.target.value.toUpperCase())}
+      />
+      {value && (
+        <button type="button" className="tco-btn tco-btn-sm" aria-label={resetLabel} onClick={() => onChange(null)}>
+          Reset
+        </button>
+      )}
+    </>
+  )
+}
+
 export function Toggle({
   label,
   checked,

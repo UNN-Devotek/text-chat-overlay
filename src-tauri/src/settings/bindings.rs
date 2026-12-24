@@ -84,13 +84,6 @@ pub fn canonical(text: &str) -> Option<String> {
     normalize(text).ok()
 }
 
-pub fn validate(current: &Shortcuts, binding: &Binding) -> Result<String, Fault> {
-    let mut next = plan(current, vec![binding.clone()])?;
-    key_mut(&mut next, binding.action)
-        .cloned()
-        .ok_or(Code::Invalid.into())
-}
-
 pub fn all(settings: &Shortcuts) -> impl Iterator<Item = (BindingTarget, &str)> {
     Action::ALL
         .into_iter()

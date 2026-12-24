@@ -150,6 +150,7 @@ pub enum Change {
     ShowUnreadDots(bool),
     ShowTimestamps(bool),
     TimestampFormat(ClockFormat),
+    MentionColor(Option<Rgb>),
     NotifyKeywords(Vec<String>),
     NotifySoundEnabled(bool),
     NotifySoundVolume(f32),
@@ -631,9 +632,35 @@ pub enum BridgeStatus {
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ChatSpan {
-    Text { value: String },
+    Text {
+        value: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        style: Option<TextStyle>,
+    },
     Break,
-    Link { label: String, url: String },
+    Link {
+        label: String,
+        url: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub struct TextStyle {
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub color: Option<TextColor>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub enum TextColor {
+    /// The color that the player chose for mentions.
+    Mention,
+    Rgb(Rgb),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -647,6 +674,7 @@ pub struct Row {
     pub tag: Option<String>,
     pub tag_color: Option<Rgb>,
     pub color: Option<Rgb>,
+    pub msg_color: Option<Rgb>,
     pub peer: Option<String>,
     pub spans: Vec<ChatSpan>,
     pub mention: bool,
@@ -702,4 +730,5 @@ pub enum UpdateBody {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/overlay/ipc/types/tests.rs"]
 mod tests;

@@ -362,4 +362,5 @@ async fn receive(
 }
 
 #[cfg(all(test, feature = "loopback-relay"))]
+#[path = "../../../tests/overlay/relay/transport/tests.rs"]
 mod tests;

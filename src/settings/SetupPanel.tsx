@@ -33,6 +33,11 @@ export function SetupPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  function goTo(next: Step) {
+    setError(null)
+    setStep(next)
+  }
+
   async function close() {
     setError(null)
     try {
@@ -159,10 +164,7 @@ export function SetupPanel() {
             type="button"
             className="tco-btn"
             disabled={busy}
-            onClick={() => {
-              setError(null)
-              setStep(step === 3 ? 2 : 1)
-            }}
+            onClick={() => goTo(step === 3 ? 2 : 1)}
           >
             Back
           </button>
@@ -173,10 +175,7 @@ export function SetupPanel() {
             type="button"
             className="tco-btn tco-btn-primary"
             disabled={!hasUsableAccount}
-            onClick={() => {
-              setError(null)
-              setStep(2)
-            }}
+            onClick={() => goTo(2)}
           >
             Next
           </button>
@@ -186,10 +185,7 @@ export function SetupPanel() {
             <button
               type="button"
               className="tco-btn"
-              onClick={() => {
-                setError(null)
-                setStep(3)
-              }}
+              onClick={() => goTo(3)}
             >
               Skip
             </button>
@@ -197,10 +193,7 @@ export function SetupPanel() {
               type="button"
               className="tco-btn tco-btn-primary"
               disabled={needsRootChoice}
-              onClick={() => {
-                setError(null)
-                setStep(3)
-              }}
+              onClick={() => goTo(3)}
             >
               Next
             </button>

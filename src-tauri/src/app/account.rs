@@ -120,7 +120,7 @@ impl App {
                 let task = browse(attempt, page, self.poster.clone());
                 self.sign_in.browser = Some(async_runtime::spawn(task));
             }
-            Effect::StopSignIn { .. } => {
+            Effect::StopSignIn => {
                 if let Some(browser) = self.sign_in.browser.take() {
                     browser.abort();
                 }
