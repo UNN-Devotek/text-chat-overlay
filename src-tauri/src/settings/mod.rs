@@ -9,7 +9,7 @@ use crate::{
     ipc::types::{Binding, Code, Fault, Key, PreferenceOp, Preferences},
 };
 use model::*;
-pub use persistence::{Write, load};
+pub use persistence::{Write, file, load};
 use serde_json::Value;
 use std::{sync::Arc, time::Duration};
 

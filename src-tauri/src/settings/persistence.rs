@@ -4,9 +4,17 @@ use crate::{
     storage::files::{self, FileError},
 };
 use serde_json::Value;
-use std::{fs, path::Path, sync::Arc};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 const LIMIT: usize = 8 * 1024 * 1024;
+
+pub fn file(profile: &Path) -> PathBuf {
+    profile.join("settings.json")
+}
 
 pub struct Write {
     pub(super) settings: Arc<Settings>,
@@ -19,7 +27,7 @@ fn preserve(target: &mut Value, source: &Value, key: &str) {
             for (name, value) in old {
                 if let Some(child) = new.get_mut(name) {
                     preserve(child, value, name)
-                } else if !matches!(key, "colors" | "accounts")
+                } else if !matches!(key, "colors" | "accounts" | "names")
                     && !(key == "orders" && name == "game")
                 {
                     new.insert(name.clone(), value.clone());
@@ -43,7 +51,7 @@ impl Write {
         if bytes.len() > LIMIT {
             return Err(Code::Storage);
         }
-        files::replace(&profile.join("settings.json"), &bytes).map_err(problem)
+        files::replace(&file(profile), &bytes).map_err(problem)
     }
 }
 
@@ -72,7 +80,7 @@ fn quarantine(path: &Path, stamp: i64) -> bool {
 }
 
 pub fn load(profile: &Path, unix_ms: i64) -> Store {
-    let path = profile.join("settings.json");
+    let path = file(profile);
     if path
         .symlink_metadata()
         .is_ok_and(|m| m.file_type().is_symlink())

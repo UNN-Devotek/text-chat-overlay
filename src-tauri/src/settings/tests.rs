@@ -66,6 +66,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let root: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     assert_eq!(root["schemaVersion"], 1);
     assert_eq!(root["appearance"]["future"], 17);
+    assert_eq!(root["setup"]["names"], json!({"-1":"PlayerA"}));
     let reloaded = load(&dir.0, 0);
     assert_eq!(reloaded.settings(), store.settings());
     assert!(reloaded.settings().shortcuts.keybinds[&Action::Focus].is_empty());

@@ -155,9 +155,12 @@ impl App {
     }
 
     pub(super) fn start_account(&self) {
-        let credential = self.profile.credential();
+        let written = [
+            self.profile.credential(),
+            settings::file(self.profile.root()),
+        ];
         self.poster.work(move || {
-            credentials::clean_up(&credential);
+            written.iter().for_each(|path| credentials::clean_up(path));
             Event::Account(account::Event::Started)
         });
     }
