@@ -125,13 +125,7 @@ export function AppearanceTab({ edits: { send, slider }, onError }: { edits: Edi
         options={FONT_OPTIONS}
         onChange={value => send({ kind: 'fontId', value })}
       />
-      <div
-        className="tco-font-preview"
-        data-font-id={appearance.fontId}
-        aria-label="Font preview"
-      >
-        {FONT_SAMPLE}
-      </div>
+      <div className="tco-font-preview" aria-label="Font preview">{FONT_SAMPLE}</div>
       <div className="tco-row">
         <span className="tco-lbl">Mention color</span>
         <div className="tco-inline-actions">
