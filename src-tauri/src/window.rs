@@ -47,6 +47,7 @@ struct Drag {
     mode: GestureMode,
     origin: Bounds,
     start: Bounds,
+    monitor: Monitor,
     /// The physical pointer position at the start.
     pointer: Option<(f64, f64)>,
 }

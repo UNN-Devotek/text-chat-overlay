@@ -353,3 +353,22 @@ fn a_page_that_keeps_crashing_loads_again_after_the_pause() {
     assert!(reloads(w.handle(at(5000), Event::Deadline)));
     assert!(reloads(w.handle(at(20_000), Event::RendererExited)));
 }
+#[test]
+fn a_captured_drag_follows_the_pointer_to_a_scaled_display() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(
+        at(0),
+        Event::Monitors(vec![monitor(0, 2.), monitor(1920, 2.)]),
+    );
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    let start = w.placement();
+    w.handle(at(2), Event::Dragged { x: 500., y: 200. });
+    let mut to = |x| {
+        w.handle(at(3), Event::Dragged { x, y: 200. });
+        w.placement().x - start.x
+    };
+    assert_eq!(to(2380.), 1880);
+    assert_eq!(to(2600.), 2100);
+    assert_eq!(to(502.), 2);
+}
