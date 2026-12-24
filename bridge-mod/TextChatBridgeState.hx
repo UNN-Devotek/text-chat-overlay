@@ -8,10 +8,12 @@ class TextChatBridgeState {
     public var session(default, null):TextChatServerSession = new TextChatServerSession();
     public var inWorld(default, null):Bool = false;
     public var observedAt(default, null):Float = -60000;
+    public var worldId:String = "";
+    public var wanted:Bool = false;
     var roster:TextChatRoster = new TextChatRoster();
 
     static inline var PARTY:String = "PartyMenuList";
-    static inline var NEARBY:String = "VoiceChatAreaData";
+    static inline var NEARBY:String = "TeamMarkers";
     static inline var SERVER_LIMIT:Float = 30000;
     // Leaves time to write, read and relay a document before its 30-second deadline.
     public static inline var SIDE_LIST_LIMIT:Float = 24000;
@@ -76,7 +78,7 @@ class TextChatBridgeState {
             previous.stable = true;
         }
         previous.seen = true;
-        if (auxiliary(key) || key == "TeamMarkers") return;
+        if (auxiliary(key)) return;
         if (!reread) roster.replace(key, names, observation.at);
         observedAt = Math.max(observedAt, observation.at);
     }

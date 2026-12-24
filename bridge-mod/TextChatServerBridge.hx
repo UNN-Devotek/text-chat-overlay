@@ -25,7 +25,7 @@ class TextChatServerBridge extends MovieClip {
     var identityChanged:Bool = false;
     var pushes:Array<{key:String, provider:Dynamic, at:Float}> = [];
     var readRetries:Array<{key:String, failures:Int, after:Float}> = [];
-    static var KEYS:Array<String> = ["PlayerListData", "TeamMarkers", "PartyMenuList", "VoiceChatAreaData", "MapMenuData", "PublicTeamsData"];
+    static var KEYS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData", "CharacterInfoData"];
 
     public function new() {
         super();
@@ -152,6 +152,8 @@ class TextChatServerBridge extends MovieClip {
                 displayName = name;
             }
             if (name.length > 0) accountId = TextChatIdentity.accountId(field(data, "accountId"));
+        } else if (key == "CharacterInfoData") {
+            if (TextChatHudRosterReader.providerReason(provider) == "") state.wanted = field(field(provider, "data"), "wanted") == true;
         } else {
             var gate = state.rosterGate();
             if (gate != "") {
@@ -188,6 +190,7 @@ class TextChatServerBridge extends MovieClip {
     function exportState(now:Float, inactive:Bool = false, sampled:Bool = true):Void {
         if (api == null) return;
         var save = api.save;
+        if (sampled) try { state.worldId = api.worldId(); } catch (_:Dynamic) { state.worldId = ""; }
         if (sampled) exporter.update(now, state, state.ownName(now, displayName), accountId, api.provider, save, inactive);
         else exporter.heartbeat(now, api.provider, save);
     }

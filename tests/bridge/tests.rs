@@ -6,7 +6,7 @@ use crate::{
 use serde_json::{Value, json};
 
 fn sample(sequence: u64) -> Value {
-    json!({"schemaVersion":2,"environment":CHANNEL,"provider":"xscal","build":"1.0.0","sessionId":"movie-quiet","worldGeneration":"world-quiet","sequence":sequence,"observationSequence":1,"observationAgeMs":100,"state":"active","ownName":"Self","ownId":"42","server":["Peer"],"party":[]})
+    json!({"schemaVersion":2,"environment":CHANNEL,"provider":"xscal","build":"1.0.0","sessionId":"movie-quiet","worldGeneration":"world-quiet","worldId":"","wanted":false,"sequence":sequence,"observationSequence":1,"observationAgeMs":100,"state":"active","ownName":"Self","ownId":"42","server":["Peer"],"party":[]})
 }
 fn doc(v: Value) -> Export {
     parse(v.to_string().as_bytes(), Provider::Xscal).unwrap()
@@ -46,6 +46,9 @@ fn exact_schema_and_bounded_reader() {
         ("schemaVersion", json!(1)),
         ("ownId", json!("042")),
         ("ownId", json!(42)),
+        ("worldId", json!("AB54A98CEB1F0A")),
+        ("worldId", json!("+0AB54A98CEB1F0A")),
+        ("worldId", json!(42)),
     ] {
         let mut v = sample(1);
         v[key] = value;
@@ -54,6 +57,20 @@ fn exact_schema_and_bounded_reader() {
     let mut v = sample(1);
     v.as_object_mut().unwrap().remove("server");
     assert!(parse(v.to_string().as_bytes(), Provider::Xscal).is_none());
+}
+
+#[test]
+fn world_id_is_decoded_from_hexadecimal() {
+    for (text, id) in [
+        ("FFFFFFFFFFFFFFFF", Some(u64::MAX)),
+        ("00AB54A98CEB1F0A", Some(48225308207947530)),
+        ("0000000000000000", None),
+        ("", None),
+    ] {
+        let mut v = sample(1);
+        v["worldId"] = json!(text);
+        assert_eq!(doc(v).snapshot(Duration::ZERO).unwrap().world_id, id);
+    }
 }
 
 #[test]
@@ -154,112 +171,161 @@ fn a_mod_that_writes_outside_a_world_counts_as_installed() {
     }
 }
 
-#[test]
-fn context_enables_listed_channels_and_expires_on_use() {
+fn connected(files: usize) -> Bridge {
     let mut b = Bridge::default();
     b.handle(now(0), Event::Start);
     let path = Candidate {
         path: "sample".into(),
         provider: Provider::Xscal,
     };
-    b.handle(
-        now(0),
-        Event::Discovered(b.generation, vec![path.clone(), path]),
-    );
-    b.handle(
-        now(0),
-        Event::Connected {
-            socket: Id(5),
-            adopted: true,
-        },
-    );
+    b.handle(now(0), Event::Discovered(b.generation, vec![path; files]));
+    let connected = Event::Connected {
+        socket: Id(5),
+        random: 0,
+    };
+    b.handle(now(0), connected);
+    b
+}
+
+fn sent(effects: Vec<Effect>) -> Vec<ClientFrame> {
+    effects
+        .into_iter()
+        .filter_map(|effect| match effect {
+            Effect::Send(_, frame) => Some(frame),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A new observation on the server with this ID.
+fn on(world_id: &str, sequence: u64) -> Value {
+    let mut v = sample(sequence);
+    v["observationSequence"] = json!(sequence);
+    v["worldId"] = json!(world_id);
+    v["worldGeneration"] = json!(format!("world-{}", world_id.to_lowercase()));
+    v
+}
+
+const FIRST: &str = "00000000000000A1";
+const SECOND: &str = "00000000000000B2";
+
+#[test]
+fn a_game_channel_needs_players_and_live_evidence() {
+    let mut b = connected(2);
     pass(&mut b, 0, vec![sample(1), sample(1)]);
-    let effects = pass(&mut b, 1100, vec![sample(2)]);
-    assert!(matches!(
-        &effects[..],
-        [
-            Effect::Updated { age_ms: 1210, .. },
-            Effect::Context {
-                context: Some(GameContext { age_ms: 1210, .. }),
-                ..
-            }
-        ]
-    ));
+    let mut own = sample(2);
+    pass(&mut b, 1100, vec![own.clone()]);
     assert_eq!(b.projection(now(1200)).sendable, [Channel::Server]);
-    assert_eq!(b.projection(now(29900)).count, 0);
-    let effects = pass(&mut b, 2200, vec![sample(2), sample(2)]);
-    assert!(matches!(
-        &effects[..],
-        [Effect::Cleared, Effect::Context { context: None, .. }]
-    ));
-    assert_eq!(b.projection(now(2300)).status, BridgeStatus::Conflicting);
+    assert_eq!(b.players(now(1200), Channel::Server), Some(vec![]));
+    assert_eq!(b.players(now(1200), Channel::Party), None);
+    assert_eq!(b.players(now(1200), Channel::Local), None);
+
+    own["sequence"] = json!(3);
+    own["observationSequence"] = json!(2);
+    own["party"] = json!(["Mate"]);
+    own["nearby"] = json!(["Peer"]);
+    pass(&mut b, 2200, vec![own.clone()]);
+    assert_eq!(
+        b.players(now(2300), Channel::Party),
+        Some(vec!["Mate".into(), "Self".into()])
+    );
+    assert_eq!(
+        b.players(now(2300), Channel::Local),
+        Some(vec!["Peer".into()])
+    );
+    assert_eq!(b.players(now(2300), Channel::Global), None);
+    assert_eq!(b.players(now(40_000), Channel::Party), None);
+    assert_eq!(b.projection(now(40_000)).count, 0);
+
+    let effects = pass(&mut b, 3300, vec![own.clone(), sample(2)]);
+    assert!(matches!(&effects[..], [Effect::Cleared]));
+    assert_eq!(b.projection(now(3400)).status, BridgeStatus::Conflicting);
 }
 
 #[test]
-fn disconnect_retains_cursor_and_rate_limited_clear_precedes_replacement() {
-    let mut b = Bridge::default();
-    b.handle(now(0), Event::Start);
-    let path = Candidate {
-        path: "sample".into(),
-        provider: Provider::Xscal,
+fn a_server_is_joined_once_per_connection() {
+    let mut b = connected(1);
+    assert!(sent(pass(&mut b, 0, vec![on(FIRST, 1)])).is_empty());
+    assert!(matches!(
+        &sent(pass(&mut b, 1100, vec![on(FIRST, 2)]))[..],
+        [
+            ClientFrame::JoinServer { server_id: 0xA1 },
+            ClientFrame::ServerList { wanted: false, players }
+        ] if players == &["Peer"]
+    ));
+    assert!(sent(pass(&mut b, 2200, vec![on(FIRST, 3)])).is_empty());
+
+    let mut menu = on(FIRST, 4);
+    menu["state"] = json!("inactive");
+    assert!(sent(pass(&mut b, 3300, vec![menu])).is_empty());
+    assert!(matches!(
+        sent(pass(&mut b, 4400, vec![on(SECOND, 5)]))[..],
+        [
+            ClientFrame::JoinServer { server_id: 0xB2 },
+            ClientFrame::ServerList { .. }
+        ]
+    ));
+
+    b.handle(now(5000), Event::Disconnected(Id(5)));
+    assert_eq!(b.projection(now(5000)).count, 2);
+    assert!(b.projection(now(5000)).sendable.is_empty());
+    let again = Event::Connected {
+        socket: Id(6),
+        random: 0,
     };
-    b.handle(now(0), Event::Discovered(b.generation, vec![path]));
-    pass(&mut b, 0, vec![sample(1)]);
-    pass(&mut b, 1100, vec![sample(2)]);
-    for adopted in [false, true] {
-        let sent = b.handle(
-            now(1200),
+    assert!(matches!(
+        b.handle(now(6000), again)[..],
+        [
+            Effect::Send(Id(6), ClientFrame::JoinServer { server_id: 0xB2 }),
+            Effect::Send(Id(6), ClientFrame::ServerList { .. }),
+            ..
+        ]
+    ));
+}
+
+#[test]
+fn the_player_list_follows_the_schedule() {
+    let lists = |schedule: Option<PlayerListSchedule>, random| {
+        let mut b = connected(1);
+        b.handle(
+            now(0),
             Event::Connected {
-                socket: Id(1),
-                adopted,
+                socket: Id(5),
+                random,
             },
         );
-        assert_eq!(sent.len(), usize::from(adopted));
-    }
-    b.handle(now(1300), Event::Disconnected(Id(1)));
-    assert_eq!(b.projection(now(1300)).count, 2);
-    b.handle(
-        now(2000),
-        Event::Connected {
-            socket: Id(2),
-            adopted: true,
-        },
-    );
-    let mut inactive = sample(3);
-    inactive["state"] = json!("inactive");
-    pass(&mut b, 2200, vec![inactive]);
-    assert_eq!(b.before_chat(), Some(now(3000).mono));
-    let mut next = sample(4);
-    next["observationSequence"] = json!(2);
-    assert!(matches!(
-        b.handle(now(3000), Event::Tick).as_slice(),
-        [Effect::Context { context: None, .. }]
-    ));
-    pass(&mut b, 3300, vec![next.clone()]);
-    assert_eq!(b.before_chat(), Some(now(4000).mono));
-    assert!(matches!(
-        b.handle(now(4000), Event::Tick).as_slice(),
-        [Effect::Context {
-            context: Some(_),
-            ..
-        }]
-    ));
-    next["sequence"] = json!(5);
-    next["observationSequence"] = json!(3);
-    pass(&mut b, 4500, vec![next]);
-    assert_eq!(b.before_chat(), None);
-    assert!(
-        b.handle(now(13999), Event::Tick)
-            .iter()
-            .all(|e| !matches!(e, Effect::Context { .. }))
-    );
-    assert!(matches!(
-        b.handle(now(14000), Event::Tick).as_slice(),
-        [Effect::Context {
-            context: Some(_),
-            ..
-        }]
-    ));
+        if let Some(schedule) = schedule {
+            b.handle(now(0), Event::Schedule(schedule));
+        }
+        (0..140)
+            .filter(|second| {
+                let ms = second * 1100;
+                let mut frames = sent(b.handle(now(ms), Event::Tick));
+                frames.extend(sent(pass(&mut b, ms, vec![sample_at(second + 1)])));
+                assert!(
+                    frames
+                        .iter()
+                        .all(|f| matches!(f, ClientFrame::ServerList { .. }))
+                );
+                !frames.is_empty()
+            })
+            .map(|second| second * 1100 / 1000)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lists(None, 0), [1, 56, 111]);
+    assert_eq!(lists(None, u32::MAX), [1, 67, 133]);
+    let faster = PlayerListSchedule {
+        period: Some(Duration::from_secs(40)),
+        jitter: Some(Duration::ZERO),
+    };
+    assert_eq!(lists(Some(faster), 7), [1, 41, 82, 123]);
+}
+
+/// A new observation without a server ID.
+fn sample_at(sequence: u64) -> Value {
+    let mut v = sample(sequence);
+    v["observationSequence"] = json!(sequence);
+    v
 }
 
 #[test]

@@ -122,8 +122,8 @@ the released state and receives only pull requests from `dev`. Both are [protect
     never open `textchat.json`.
   - The three files that [install the bridge mod](docs/bridge/server-bridge.md#installation), and only
     when the player selects it.
-- The bridge mod reads only data that the game gives its HUD and writes only its export file. It uses no
-  network, credentials or input.
+- The bridge mod reads only data that the game gives its HUD and the world ID that xScal reports. It
+  writes only its export file. It uses no network, credentials or input.
 
 ## Documentation rules
 

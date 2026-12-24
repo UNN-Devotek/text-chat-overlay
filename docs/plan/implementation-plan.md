@@ -163,12 +163,11 @@ Phases 0 to 7 deliver the Windows and Linux x64 overlay. Phase 8 follows the fir
 
 ## External dependencies
 
-The game context must arrive before the first release. [Open questions](open-questions.md) lists the defaults until then. [Follow-up features](../features/feature-parity.md#follow-up-features-by-change) lists what Phase 8 needs.
+[Open questions](open-questions.md) lists the defaults until then. [Follow-up features](../features/feature-parity.md#follow-up-features-by-change) lists what Phase 8 needs.
 
 | Phase | Needed from the backend author | Until supplied |
 | --- | --- | --- |
 | 2 | Copies of our Prod tokens in the token store of the Dev relay | Use the hosted mock relay. Repeat the Phase 2 and 4 relay cases on the Dev relay afterwards. |
-| 5 | The [game context](../bridge/server-bridge.md#proposed-relay-frame) for BRG-011 to 014, CHAT-015 to 017 and CHAT-130 | **Blocks the first release.** Build and test against the mock relay. Receive only. |
 
 | Phase | Needed from the project owner |
 | --- | --- |

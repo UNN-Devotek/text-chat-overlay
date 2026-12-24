@@ -113,8 +113,6 @@ pub struct Chat {
     slept: bool,
     game: bool,
     server: bool,
-    /// Whether the relay accepts the game context, without which it routes no game channel.
-    game_channels: bool,
     own_names: OwnNames,
     bridge: bool,
     observed: Vec<String>,
@@ -136,8 +134,8 @@ pub struct Chat {
     operation: u64,
 }
 
-impl Chat {
-    pub fn new(game_channels: bool) -> Self {
+impl Default for Chat {
+    fn default() -> Self {
         let global = View::Channel {
             id: Channel::Global,
         };
@@ -150,7 +148,6 @@ impl Chat {
             slept: false,
             game: false,
             server: false,
-            game_channels,
             own_names: OwnNames::default(),
             bridge: false,
             observed: Vec::new(),
@@ -172,6 +169,9 @@ impl Chat {
             operation: 0,
         }
     }
+}
+
+impl Chat {
     pub fn section(&self) -> Section {
         let mut dots = BTreeSet::new();
         let mut mentions = Vec::new();
@@ -213,7 +213,7 @@ impl Chat {
                 game: self.game,
                 operation: self.operation,
                 latest_socket: self.latest_socket,
-                ..Self::new(self.game_channels)
+                ..Self::default()
             };
             let mut effects = vec![Effect::Snapshot];
             if cancel {

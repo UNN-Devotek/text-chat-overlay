@@ -55,21 +55,16 @@ async fn authenticate(
         .try_acquire_owned()
         .map_err(|_| AuthFailure::Full)?;
     let login = hub
-        .login(id, &server.config, &frame)
+        .login(&server.config, &frame)
         .map_err(AuthFailure::Rejected)?;
-    let account = hub
-        .auth
-        .accounts
-        .get(&login.id)
-        .ok_or(AuthFailure::Rejected("invalid"))?;
     let mut client = Client {
         account: login.id,
-        name: account.name.clone(),
-        game: account.game,
+        name: login.name,
         tx: Some(tx),
         silent: Instant::now(),
         expiry: login.expires_at,
-        refused: String::new(),
+        server: None,
+        players: Vec::new(),
     };
     if let Some(token) = login.issued {
         client.send(
@@ -78,17 +73,15 @@ async fn authenticate(
     }
     let early = std::mem::take(&mut hub.early_frames);
     if early {
-        client.send(json!({"type":"config"}));
+        client.send(json!({"type":"config","playerListPeriodMs":null,"playerListJitterMs":null}));
         client.renew(&server.config);
     }
     let rows = hub.playback(&client.name, frame["lastMsgGot"].as_i64());
     client.send(json!({"type":"connected","oldMsgs":rows}));
     if !early {
-        client.send(json!({"type":"config"}));
+        client.send(json!({"type":"config","playerListPeriodMs":null,"playerListJitterMs":null}));
     }
     hub.clients.insert(id, client);
-    hub.matches.clear(id);
-    hub.refresh(server.config.simulate_peers);
     Ok(active)
 }
 pub async fn run(mut ws: WebSocket, server: Shared, id: u64, pending: OwnedSemaphorePermit) {
@@ -160,11 +153,7 @@ pub async fn run(mut ws: WebSocket, server: Shared, id: u64, pending: OwnedSemap
             }
         }
     }
-    let mut hub = server.hub.lock().await;
-    hub.clients.remove(&id);
-    hub.matches.clear(id);
-    hub.refresh(cfg.simulate_peers);
-    drop(hub);
+    server.hub.lock().await.clients.remove(&id);
     if *stop.borrow() || Instant::now() >= deadline {
         write(&mut ws, Message::Close(None)).await;
     }

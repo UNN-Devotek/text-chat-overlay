@@ -116,7 +116,7 @@ The upload action and the v3 upload API are beta versions. Check the action's re
 ## Support and privacy
 
 - Players report problems in the comments of the Nexus page. Turn GitHub issues off.
-- The public README must contain a privacy section. It says that the overlay sends the account ID, the sign-in token, its version and the player's messages to the relay, and, once the service supports the game channels, with the bridge mod also the names of the player and of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
+- The public README must contain a privacy section. It says that the overlay sends the account ID, the sign-in token, its version and the player's messages to the relay, and with the bridge mod also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
 
 ## End of the Electron overlay
 

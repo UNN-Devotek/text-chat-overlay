@@ -163,7 +163,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `type` | string | Yes | No | `error` | General error |
 | `code` | string | Yes | No | `unsupportedMessage` | Prose also says `unsupported` |
 
-**Client.** Surface a nonfatal unsupported-operation notice for either `unsupportedMessage` or `unsupported`. Use a generic notice for other strings. Continue the current state and timers. No request ID identifies the failed action. Never retry it automatically or interpret a general error as an authentication result.
+**Client.** Ignore `unsupportedMessage` and `unsupported`, because the Dev relay also answers accepted `joinServer` and `serverList` messages with it (OQ-API-30). Use a generic notice for other strings. Continue the current state and timers. No request ID identifies the failed action. Never retry it automatically or interpret a general error as an authentication result.
 
 ### connected
 
@@ -182,18 +182,20 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 
 ### config
 
-**Protocol.** Relay → client. Supply optional configuration with no defined overlay keys or stable value shapes.
+**Protocol.** Relay → client. Supply optional configuration.
 
 ```json
-{"type":"config"}
+{"type":"config","playerListPeriodMs":null,"playerListJitterMs":null}
 ```
 
 | Field | JSON type | Required | Nullable | Constraints | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `type` | string | Yes | No | `config` | Discriminator |
+| `playerListPeriodMs` | integer | No | Yes | Milliseconds | Time between two [`serverList`](#serverlist) messages |
+| `playerListJitterMs` | integer | No | Yes | Milliseconds | Largest random deviation from the period |
 | Other keys | any JSON value | No | Yes | Arbitrary | No defined semantics |
 
-**Client.** Accept and ignore before or after `connected`. Do not wait for configuration, change limits, persist arbitrary keys or execute values.
+**Client.** Accept before or after `connected`. Use the defaults of the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) for null, negative and missing values. Ignore other keys. Do not wait for configuration.
 
 ### newAuthToken
 
@@ -225,8 +227,39 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 | `channel` | integer | Yes | No | 0–8 | Subject to channel rules |
 | `message` | string | Yes | No | Channel limit | Includes command text |
 | `whisperTarget` | string | Yes | Yes | DM only | Client sends a nonempty recipient name for 8 and null otherwise |
+| `nearbyPlayers` | array of strings | Local only | No | Names of players near the sender | The relay delivers to those who use the chat |
+| `partyMembers` | array of strings | Party only | No | Names of the team, including the sender | Without the sender the relay delivers to nobody |
 
-**Client.** Validate state, channel, length and recipient before writing. Never insert a sent chat row locally. Display the relay's received version, including any truncation. A completed write establishes no delivery guarantee.
+On Server the relay uses the last [`joinServer`](#joinserver) and [`serverList`](#serverlist) of the connection. If nobody can receive a message on Local, Party or Server, it sends an Alert and does not return the message.
+
+**Client.** Validate state, channel, length and recipient before writing. The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) supplies the names. Never insert a sent chat row locally. Display the relay's received version, including any truncation. A completed write establishes no delivery guarantee.
+
+### joinServer
+
+**Protocol.** Client → relay. Tell which game server the player is on. Send it only when the player joins another server and after a reconnect. The relay has no message for leaving a server.
+
+```json
+{"type":"joinServer","serverId":48225308207947530}
+```
+
+| Field | JSON type | Required | Nullable | Constraints | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `type` | string | Yes | No | `joinServer` | Discriminator |
+| `serverId` | integer | Yes | No | Unsigned 64-bit | Decoded [world ID](../bridge/server-bridge.md#world-id). Any other spelling of the key closes the connection |
+
+### serverList
+
+**Protocol.** Client → relay. List the players that the player sees on the server. Send it periodically with a random deviation. The relay also groups players by these lists, but not reliably.
+
+```json
+{"type":"serverList","isWanted":false,"players":["PlayerB","PlayerC"]}
+```
+
+| Field | JSON type | Required | Nullable | Constraints | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `type` | string | Yes | No | `serverList` | Discriminator |
+| `isWanted` | boolean | Yes | No | — | The sender is wanted in the game |
+| `players` | array of strings | Yes | No | In-game names | Other players on the server |
 
 ### message receive
 
@@ -253,11 +286,11 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 
 ## Channels and limits
 
-**Protocol.** IDs and character limits below come from the author. Limits and message rates may change. Overlong messages may be truncated or dropped. Alert carries system messages. Local, party and server routing depend on game context.
+**Protocol.** IDs and character limits below come from the author. Limits and message rates may change. Overlong messages may be truncated or dropped. Alert carries system messages. Local, party and server routing depend on the names and the server ID that the sender supplies.
 
-**Client.** Send and receive columns describe overlay policy under the documented subset. They do not establish account permissions. Render every delivered local, party or server row. Receipt alone never enables sending on these channels. The [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) does. This specification contains no game-context upload yet, so sending requires the [proposed frame](../bridge/server-bridge.md#proposed-relay-frame) or an equivalent (OQ-BRG-03).
+**Client.** Send and receive columns describe overlay policy under the documented subset. They do not establish account permissions. Render every delivered local, party or server row. Receipt alone never enables sending on these channels. The [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) does.
 
-| ID | Name | Sendable | Receivable | Character limit | Send without game context |
+| ID | Name | Sendable | Receivable | Character limit | Send without the bridge |
 | --- | --- | --- | --- | --- | --- |
 | 0 | local | Conditional | Yes | 500 | No |
 | 1 | global | Yes | Yes | 300 | Yes |
@@ -281,7 +314,7 @@ Follow [authentication and token storage](../auth/auth-and-token-storage.md) for
 
 **Client.** Decode the discriminator before the payload. Unknown types, missing or non-string types, malformed JSON, non-object roots, unexpected binary data and invalid required fields must not mutate state. Discard the affected message and continue reading if the transport remains valid.
 
-Ignore arbitrary configuration values and unknown fields, even on known messages. Skip unknown channel IDs without routing them to a default channel. Reject them on send. Record only sanitized diagnostic categories. Never use an unknown message to authenticate, advance the cursor or replace credentials.
+Ignore unknown configuration keys and unknown fields, even on known messages. Skip unknown channel IDs without routing them to a default channel. Reject them on send. Record only sanitized diagnostic categories. Never use an unknown message to authenticate, advance the cursor or replace credentials.
 
 ## Unavailable capabilities
 
@@ -308,13 +341,13 @@ Ignore arbitrary configuration values and unknown fields, even on known messages
 - [ ] Simulate the one-hour close, early proxy loss, failed handshakes and shutdown. Check deadlines, jitter bounds, saturation, reset and timer cancellation.
 - [ ] Test absent cursor, empty playback, malformed siblings, repeated confirmations, four-field playback matches, identical live rows, out-of-order and equal timestamps, account isolation and reconnect.
 - [ ] Verify rotation writes only the selected entry with the correct spelling. Test renewal before and after `connected`, clock skew, concurrent mod writes, stale socket events, write failure and absent renewal.
-- [ ] Exercise every channel at and above its limit, including multi-byte and combining characters. Receive on 0, 4 and 7 without a game context and refuse sends there. Reject unsupported sends and missing DM recipients.
-- [ ] Verify echo-only display, DM peer fallback, server truncation, failed commands, unsupported operations and silent drops without automatic resend.
+- [ ] Exercise every channel at and above its limit, including multi-byte and combining characters. Receive on 0, 4 and 7 without the bridge and refuse sends there. Reject unsupported sends and missing DM recipients.
+- [ ] Verify echo-only display, DM peer fallback, server truncation, failed commands and silent drops without automatic resend.
 - [ ] Test HTML, invalid colors, omitted flair, null fields, unknown channels, extra keys, malformed JSON and arbitrary configuration on either side of authentication.
 
 ## Open questions
 
-[Open questions](../plan/open-questions.md) holds OQ-API-02, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 17, 18, 19, 20, 23, 25, 27 with the default that applies until the author answers.
+[Open questions](../plan/open-questions.md) holds OQ-API-02, 04, 05, 06, 07, 08, 09, 10, 11, 12, 14, 17, 18, 19, 20, 23, 25, 27, 29, 30 with the default that applies until the author answers.
 
 ## References
 

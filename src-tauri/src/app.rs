@@ -274,7 +274,7 @@ impl App {
         }
     }
 
-    /// The bridge comes before chat, because a pending context change delays game channels.
+    /// The bridge comes before chat, so that the relay knows the server before a message to it.
     fn tick(&mut self) {
         use crate::{account, bridge, chat, lifecycle, session, settings, window};
         let now = self.now().mono;

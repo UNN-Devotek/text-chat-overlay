@@ -241,9 +241,6 @@ async fn browser_exchange() {
         }
     }
 }
-async fn context(w: &mut Ws, name: &str, world: &str, lists: Value, age: u64) {
-    send(w,json!({"type":"gameContext","context":{"world":world,"ageMs":age,"name":name,"nearby":lists[0],"party":lists[1],"server":lists[2]}})).await
-}
 /// The channels of all rows that arrive before the relay handled every earlier frame.
 async fn received(w: &mut Ws) -> Vec<u64> {
     send(w, json!({"type":"unsupported"})).await;
@@ -256,88 +253,62 @@ async fn received(w: &mut Ws) -> Vec<u64> {
         channels.push(frame["channel"].as_u64().unwrap())
     }
 }
-/// Sends on each game channel and checks who receives it.
-async fn reaches(from: &mut Ws, to: &mut Ws, echoed: &[u64], delivered: &[u64]) {
-    barrier(to).await;
-    for channel in [0, 4, 7] {
-        chat(from, channel, "test").await
-    }
-    assert_eq!(received(from).await, echoed);
-    assert_eq!(received(to).await, delivered)
+async fn join(w: &mut Ws, server: u64) {
+    send(w, json!({"type":"joinServer","serverId":server})).await
+}
+async fn near(w: &mut Ws, ch: u8, names: Value) {
+    let key = if ch == 0 {
+        "nearbyPlayers"
+    } else {
+        "partyMembers"
+    };
+    send(
+        w,
+        json!({"type":"message","channel":ch,"message":"test","whisperTarget":null,key:names}),
+    )
+    .await
 }
 #[tokio::test]
-async fn mutual_transitive_and_direct_routes() {
+async fn server_chat_reaches_the_joined_server_and_listed_players() {
     let r = start().await;
     let mut a = player(&r, "A").await;
     let mut b = player(&r, "B").await;
     let mut c = player(&r, "C").await;
-    context(&mut a, "A", "one", json!([[" b "], ["B"], ["B"]]), 0).await;
-    reaches(&mut a, &mut b, &[0, 4, 7], &[]).await;
-    let both = json!([["A", "C"], ["A", "C"], ["A", "C"]]);
-    context(&mut b, "B", "two", both, 0).await;
-    context(&mut c, "C", "three", json!([["B"], ["B"], ["B"]]), 0).await;
+    chat(&mut a, 7, "test").await;
+    assert_eq!(received(&mut a).await, [2]);
+    join(&mut a, u64::MAX).await;
+    chat(&mut a, 7, "test").await;
+    assert_eq!(received(&mut a).await, [7]);
+    join(&mut b, u64::MAX).await;
+    join(&mut c, 1).await;
     barrier(&mut c).await;
-    chat(&mut a, 0, &"x".repeat(501)).await;
-    reaches(&mut a, &mut b, &[0, 4, 7], &[0, 4, 7]).await;
-    assert_eq!(received(&mut c).await, [4, 7]);
-    b.close(None).await.unwrap();
-    assert!(matches!(b.next().await, Some(Ok(Message::Close(_)))));
-    reaches(&mut a, &mut c, &[0, 4, 7], &[]).await;
-}
-#[tokio::test]
-async fn world_change_clear_null_lists_and_expiry() {
-    let r = start().await;
-    let mut a = player(&r, "A").await;
-    let mut b = player(&r, "B").await;
-    context(&mut a, "A", "one", json!([null, ["B"], []]), 0).await;
-    context(&mut b, "B", "two", json!([null, ["A"], []]), 0).await;
-    reaches(&mut a, &mut b, &[2, 4, 7], &[4]).await;
-    context(&mut a, "A", "new", json!([["B"], null, ["B"]]), 0).await;
-    reaches(&mut a, &mut b, &[0, 2, 7], &[]).await;
-    context(&mut b, "B", "two", json!([["A"], null, ["A"]]), 0).await;
-    reaches(&mut a, &mut b, &[0, 2, 7], &[0, 7]).await;
-    send(&mut a, json!({"type":"gameContext","context":null})).await;
-    reaches(&mut a, &mut b, &[2, 2, 2], &[]).await;
-    context(&mut a, "A", "fresh", json!([null, null, ["B"]]), 29000).await;
-    reaches(&mut a, &mut b, &[2, 2, 7], &[7]).await;
-    tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(1)).await;
-    tokio::time::resume();
-    reaches(&mut a, &mut b, &[2, 2, 2], &[]).await
-}
-#[tokio::test]
-async fn game_name_wins_and_conflicts() {
-    let r = start().await;
-    let mut a = player(&r, "A").await;
-    let mut b = player(&r, "B").await;
-    let mut old = player(&r, "Taken").await;
-    context(&mut a, "Taken", "one", json!([null, null, ["B"]]), 0).await;
-    assert_eq!(recv(&mut a).await["channel"], 2);
-    assert_eq!(recv(&mut old).await["channel"], 2);
-    assert_eq!(recv(&mut old).await["code"], "invalid");
-    context(&mut b, "taken", "two", json!([null, null, ["Taken"]]), 0).await;
-    assert_eq!(recv(&mut b).await["channel"], 2);
-    reaches(&mut b, &mut a, &[2, 2, 2], &[]).await;
-    context(&mut b, "B", "two", json!([null, null, ["Taken"]]), 0).await;
     barrier(&mut b).await;
-    chat(&mut a, 7, "ok").await;
-    assert_eq!(recv(&mut b).await["sender"], "Taken")
+    chat(&mut a, 7, "test").await;
+    assert_eq!(received(&mut a).await, [7]);
+    assert_eq!(received(&mut b).await, [7]);
+    assert!(received(&mut c).await.is_empty());
+    let list = json!({"type":"serverList","isWanted":false,"players":[" c "]});
+    send(&mut a, list).await;
+    chat(&mut a, 7, "test").await;
+    assert_eq!(received(&mut a).await, [7]);
+    assert_eq!(received(&mut c).await, [7])
 }
-
 #[tokio::test]
-async fn grace_retains_only_server_and_party() {
+async fn local_and_party_reach_the_names_of_the_message() {
     let r = start().await;
     let mut a = player(&r, "A").await;
     let mut b = player(&r, "B").await;
-    context(&mut a, "A", "a", json!([["B"], ["B"], ["B"]]), 0).await;
-    context(&mut b, "B", "b", json!([["A"], ["A"], ["A"]]), 0).await;
-    reaches(&mut a, &mut b, &[0, 4, 7], &[0, 4, 7]).await;
-    context(&mut b, "B", "b", json!([[], [], []]), 0).await;
-    reaches(&mut a, &mut b, &[0, 4, 7], &[4, 7]).await;
-    tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(11)).await;
-    tokio::time::resume();
-    reaches(&mut a, &mut b, &[0, 4, 7], &[]).await
+    for (ch, names, echo, delivered) in [
+        (0, json!(["b"]), 0, true),
+        (0, json!(["Offline"]), 2, false),
+        (4, json!(["A", "B"]), 4, true),
+        (4, json!(["B"]), 2, false),
+        (4, Value::Null, 2, false),
+    ] {
+        near(&mut a, ch, names).await;
+        assert_eq!(received(&mut a).await, [echo]);
+        assert_eq!(received(&mut b).await.len(), usize::from(delivered))
+    }
 }
 
 #[tokio::test]
@@ -346,7 +317,7 @@ async fn each_connection_of_an_account_receives_its_messages() {
     let mut game = player(&r, "A").await;
     let mut overlay = player(&r, "A").await;
     let mut b = player(&r, "B").await;
-    context(&mut overlay, "A", "one", json!([null, null, []]), 0).await;
+    join(&mut overlay, 1).await;
     chat(&mut overlay, 7, "server").await;
     send(
         &mut overlay,
@@ -365,9 +336,14 @@ async fn peers_and_bot() {
     cfg.bot_interval_s = 60;
     let r = MockRelay::start(cfg).await.unwrap();
     let mut w = player(&r, "A").await;
-    context(&mut w, "A", "w", json!([["B"], ["C"], ["D", "E"]]), 0).await;
-    for (ch, name) in [(0, "B"), (4, "C"), (7, "D")] {
-        chat(&mut w, ch, "test").await;
+    let list = json!({"type":"serverList","isWanted":false,"players":["D","E"]});
+    send(&mut w, list).await;
+    for (ch, names, name) in [
+        (0, json!(["B"]), "B"),
+        (4, json!(["A", "C"]), "C"),
+        (7, Value::Null, "D"),
+    ] {
+        near(&mut w, ch, names).await;
         assert_eq!(recv(&mut w).await["sender"], "A");
         assert_eq!(recv(&mut w).await["sender"], name)
     }
@@ -542,57 +518,6 @@ async fn sign_in_limit_uses_last_forwarded_address() {
             "HTTP/1.1 403"
         }))
     }
-}
-
-#[tokio::test]
-async fn bridge_rename_sign_in_and_restart() {
-    let relay = start().await;
-    let mut first = player(&relay, "Entered").await;
-    let mut other = player(&relay, "Entered").await;
-    context(&mut other, "Entered", "old", json!([null, null, []]), 0).await;
-    context(&mut first, "Game", "new", json!([null, null, []]), 0).await;
-    assert_eq!(recv(&mut first).await["channel"], 2);
-    assert_eq!(recv(&mut other).await["channel"], 2);
-    let path = uri("http://127.0.0.1:4/callback");
-    let form = |name: &str| format!("name={name}&access_code={}&action=signin", "a".repeat(12));
-    assert!(
-        http(&relay, &path, Some(&form("Entered")))
-            .await
-            .starts_with("HTTP/1.1 409")
-    );
-    let response = http(&relay, &path, Some(&form("game"))).await;
-    let code = response
-        .split_once("?code=")
-        .unwrap()
-        .1
-        .split_once('&')
-        .unwrap()
-        .0;
-    let mut ws = socket(&relay).await;
-    send(
-        &mut ws,
-        json!({"type":"signIn","code":code,"code_verifier":"x".repeat(43)}),
-    )
-    .await;
-    let signed = recv(&mut ws).await;
-    assert_eq!(signed["id"], relay.mint("Entered", false).id);
-    relay.shutdown().await.unwrap();
-    let relay = start().await;
-    let mut restored = socket(&relay).await;
-    send(
-        &mut restored,
-        json!({"type":"auth","id":signed["id"].to_string(),"token":signed["token"]}),
-    )
-    .await;
-    assert_eq!(recv(&mut restored).await["type"], "connected");
-    let mut challenger = player(&relay, "Other").await;
-    context(&mut challenger, "Game", "other", json!([null, null, []]), 0).await;
-    context(&mut challenger, "Game", "other", json!([null, null, []]), 0).await;
-    chat(&mut challenger, 7, "lost").await;
-    let taken = "Game name Game is taken by another account. Sign in as Game.";
-    assert_eq!(recv(&mut challenger).await["message"], taken);
-    let unsent = "Message not sent: the relay has no game context for this channel.";
-    assert_eq!(recv(&mut challenger).await["message"], unsent);
 }
 
 #[tokio::test]

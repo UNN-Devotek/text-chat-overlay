@@ -95,9 +95,8 @@ export function rowsOf(rows: Row[], view: View, layout: LayoutEdit, revealed: nu
 }
 
 /** Why a game channel cannot send, or null when it can. */
-export function blockedReason(id: number, state: Pick<State, 'build' | 'window' | 'bridge' | 'session'>): string | null {
+export function blockedReason(id: number, state: Pick<State, 'window' | 'bridge' | 'session'>): string | null {
   if (!BRIDGED.includes(id)) return null
-  if (!state.build.gameChannels) return `The chat service does not accept messages for ${NAMES[id]} from the overlay yet.`
   if (!state.window.running) return `Start Fallout 76 to send to ${NAMES[id]}.`
   switch (state.bridge.status) {
     case 'waiting': return `Install the server bridge mod to send to ${NAMES[id]}.`

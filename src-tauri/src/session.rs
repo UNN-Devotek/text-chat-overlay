@@ -8,7 +8,7 @@ use crate::{
     ipc::types::{Code, Phase, Session as Projection},
     relay::{
         transport::{self, Failure, Output},
-        wire::{AuthErrorCode, ClientFrame, IncomingMessage, OutgoingMessage},
+        wire::{AuthErrorCode, ClientFrame, IncomingMessage, OutgoingMessage, PlayerListSchedule},
     },
 };
 use secrecy::SecretString;
@@ -73,6 +73,7 @@ pub enum Effect {
     },
     Playback(Vec<IncomingMessage>),
     Live(IncomingMessage),
+    Schedule(PlayerListSchedule),
     Notice(Code),
 }
 
@@ -150,16 +151,17 @@ impl Session {
         (self.phase == Phase::Connected).then_some(self.generation)
     }
 
+    /// Without `players` a game channel reaches nobody.
     pub fn message(
         &self,
         m: OutgoingMessage,
-        sendable: &[Channel],
+        players: Option<Vec<String>>,
     ) -> Result<(Id, ClientFrame), Code> {
         let id = self.can_send().ok_or(Code::Disconnected)?;
         if m.channel == Channel::Alert {
             return Err(Code::ReadOnly);
         }
-        if m.channel.needs_game_context() && !sendable.contains(&m.channel) {
+        if m.channel.needs_game_context() && players.is_none() {
             return Err(Code::NoGameRoute);
         }
         if m.message.trim().is_empty() {
@@ -173,7 +175,14 @@ impl Session {
             (None, Channel::Dm) | (Some(_), _) => return Err(Code::WrongTarget),
             _ => {}
         }
-        Ok((id, ClientFrame::Message(m)))
+        let players = players.unwrap_or_default();
+        Ok((
+            id,
+            ClientFrame::Message {
+                message: m,
+                players,
+            },
+        ))
     }
 
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {

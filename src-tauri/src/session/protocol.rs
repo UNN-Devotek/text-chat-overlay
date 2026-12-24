@@ -162,10 +162,10 @@ impl Session {
                     });
                 }
             }
-            ServerFrame::Error(code) => out.push(Effect::Notice(match code {
-                ErrorCode::Unsupported => Code::UnsupportedMessage,
-                ErrorCode::Other => Code::Unavailable,
-            })),
+            // The Dev relay also answers accepted `joinServer` and `serverList` frames with `Unsupported`.
+            ServerFrame::Error(ErrorCode::Unsupported) => {}
+            ServerFrame::Error(ErrorCode::Other) => out.push(Effect::Notice(Code::Unavailable)),
+            ServerFrame::Config(schedule) => out.push(Effect::Schedule(schedule)),
             ServerFrame::Connected { playback }
                 if self.phase == Phase::Authenticating
                     && !matches!(self.sign_in, Some(SignIn::Sent(_))) =>

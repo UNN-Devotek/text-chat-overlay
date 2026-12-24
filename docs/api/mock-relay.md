@@ -1,8 +1,7 @@
 # Mock relay
 
-The standalone Rust crate in `tests/relay` serves the [chat protocol](backend-api-spec.md),
-the proposed [sign-in exchange](../auth/auth-and-token-storage.md#sign-in-with-the-service)
-and [game context](../bridge/server-bridge.md#proposed-relay-frame).
+The standalone Rust crate in `tests/relay` serves the [chat protocol](backend-api-spec.md)
+and the proposed [sign-in exchange](../auth/auth-and-token-storage.md#sign-in-with-the-service).
 It never connects to an upstream service. Use synthetic accounts and messages only.
 Anyone with the shared access code can sign in under a chosen name.
 
@@ -62,11 +61,7 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
   rounded up and capped at 16.
 - The first application frame must authenticate within 15 seconds. IDs derive from
   trimmed, lowercased names. Unexpired signed tokens survive restarts with the same
-  key. Sign-in uses the current registered name and preserves the account ID.
-  A retired name returns HTTP 409. Displaced sessions receive an Alert and
-  `authError invalid` before closure. Tokens issued after a bridge claim restore
-  game-name priority. Older tokens carry only the state at issuance.
-  History and pending codes live in memory. The server holds up
+  key. History and pending codes live in memory. The server holds up
   to 4096 accounts and 256 pending codes.
 - Incoming frames and reassembled messages are limited to 16 KiB. The relay drops
   excess traffic and overlong chat. A full 128-item output queue or a write taking
@@ -77,13 +72,11 @@ this CA. Trust it only in a test client. The certificate covers `localhost` and
   and hyphens continue the name. The echo and the delivered whisper both carry the sender
   and the recipient. Every connection of the sender receives the echo.
   Whisper `RelayBot` for a reply when bots are enabled.
-- World IDs belong to individual connections. Server and Party use transitive
-  mutual matches. Local requires direct mutual proximity. Missing list entries
-  retain Server and Party matches for at most ten seconds. Null lists, world
-  changes and observation expiry clear matches immediately. Chat needs a live context whose list for
-  the channel is not null. The sender always receives it back. Without that context
-  an Alert reports the unsent message. Simulated peers echo the tester's message
-  back on the matching channel.
+- Server reaches every connection with the same `serverId` and every player on the last
+  `serverList` of the sender. Local reaches the players in `nearbyPlayers`, Party those in
+  `partyMembers`. With recipients or a `serverId` the sender receives the message back,
+  otherwise the Alert `No one is around to hear you.` Simulated peers echo the tester's
+  message back on the same channel.
 
 ## Differences from a real relay
 
@@ -92,6 +85,8 @@ The mock is more forgiving than the production relay may be. A passing test does
 - A replaced token stays valid until it expires.
 - A missing Pong has no consequence. A Ping from the client ends the connection, as on the Dev relay.
 - An overlong message is dropped, not shortened or rejected with an error.
+- An unknown message type gets `unsupportedMessage`. The Dev relay closes the connection.
+- `joinServer` and `serverList` get no answer. The Dev relay answers with `unsupportedMessage`.
 
 ## Commands
 
@@ -107,7 +102,7 @@ and the simulated result. Other slash commands return an unsupported command Ale
 | `/mock renew` | Issue a replacement token |
 | `/mock renew-bad` | Send an empty token and negative expiry |
 | `/mock expire`, `/mock invalid` | Reject authentication and close |
-| `/mock error` | Send `unsupportedMessage` |
+| `/mock error` | Send an `error` with an unknown code |
 | `/mock malformed` | Send invalid JSON |
 | `/mock flood <n>` | Send up to 100 synthetic rows |
 | `/mock alert <text>` | Send a system Alert |

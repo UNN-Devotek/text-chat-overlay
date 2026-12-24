@@ -102,8 +102,8 @@ The browser warns about the test certificate.
 ## Privacy
 
 The overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to
-the relay. Once the chat service supports Local, Party and Server, it also sends the names that the optional
-bridge mod provides: of the player and of the players on the server, in the party and nearby.
+the relay. With the optional bridge mod it also sends the ID of the game server, whether the player is wanted, and
+the names of the players on the server, in the party and nearby.
 It collects nothing else. Logs and crash records stay on the computer.
 
 ## License

@@ -59,7 +59,7 @@ Separate settings, logs, webview storage, credentials, single-instance locks, sh
 | Variable | Rule | Used by |
 | --- | --- | --- |
 | `TCO_DEV_RELAY_URL` | `wss://` host with an optional port and no path. Empty means not configured. | Dev only |
-| `TCO_DEV_SIGN_IN_URL` | `https://` page of the mock relay without credentials, query or fragment. Leave it empty for any other relay. Empty hides **Sign in** and disables the [proposed frames](../plan/open-questions.md#proposed-relay-additions). | Dev only |
+| `TCO_DEV_SIGN_IN_URL` | `https://` page of the mock relay without credentials, query or fragment. Leave it empty for any other relay. Empty hides **Sign in**. | Dev only |
 | `TCO_STAMP` | UTC time of a coordinated build as `YYYYMMDDhhmmss`. Default: the current time. | Dev packages |
 | `TCO_BRIDGE_ARCHIVE` | Path of the BA2 that the overlay carries. `npm run package` sets it. Without it the overlay does not offer the mod. | Rust build |
 

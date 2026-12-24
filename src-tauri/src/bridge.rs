@@ -4,6 +4,9 @@ use std::time::Duration;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Snapshot {
     pub world: String,
+    /// The same for every player on the server.
+    pub world_id: Option<u64>,
+    pub wanted: bool,
     pub own_name: String,
     /// Tells which account of the token file the name belongs to.
     pub own_id: Option<PlayerId>,
@@ -15,16 +18,19 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// The game channels with at least one other player.
-    fn shared_channels(&self) -> Vec<Channel> {
-        [
-            (Channel::Local, self.nearby.as_ref()),
-            (Channel::Party, self.party.as_ref()),
-            (Channel::Server, Some(&self.server)),
-        ]
-        .into_iter()
-        .filter_map(|(channel, names)| names.is_some_and(|n| !n.is_empty()).then_some(channel))
-        .collect()
+    fn players(&self, channel: Channel) -> Option<Vec<String>> {
+        let others = |names: &Option<Vec<String>>| names.clone().filter(|names| !names.is_empty());
+        match channel {
+            Channel::Local => others(&self.nearby),
+            // The relay ignores a party without the sender.
+            Channel::Party => others(&self.party).map(|mut names| {
+                names.push(self.own_name.clone());
+                names
+            }),
+            // The relay knows the players of the server.
+            Channel::Server => (self.world_id.is_some() || !self.server.is_empty()).then(Vec::new),
+            _ => None,
+        }
     }
 }
 
@@ -36,7 +42,7 @@ mod sender;
 use crate::{
     ids::{Channel, Id, Now, PlayerId},
     ipc::types::{self, BridgeStatus},
-    relay::wire::GameContext,
+    relay::wire::{ClientFrame, PlayerListSchedule},
 };
 use cursor::{Cursor, Live};
 pub use export::{Export, Provider, parse};
@@ -55,23 +61,17 @@ pub enum Event {
     Tick,
     Discovered(Id, Vec<Candidate>),
     Read(Id, Vec<Reading>),
-    Connected { socket: Id, adopted: bool },
+    Connected { socket: Id, random: u32 },
+    Schedule(PlayerListSchedule),
     Disconnected(Id),
 }
 
 pub enum Effect {
     Discover(Id),
     Read(Id, Vec<Candidate>),
-    Updated {
-        snapshot: Snapshot,
-        age_ms: u64,
-    },
+    Updated { snapshot: Snapshot, age_ms: u64 },
     Cleared,
-    Context {
-        socket: Id,
-        context: Option<GameContext>,
-        at: Duration,
-    },
+    Send(Id, ClientFrame),
 }
 
 #[derive(Default)]
@@ -147,7 +147,8 @@ impl Bridge {
                 }
                 self.select(now, &mut effects);
             }
-            Event::Connected { socket, adopted } => self.sender = Sender::new(socket, adopted),
+            Event::Connected { socket, random } => self.sender.connect(socket, random),
+            Event::Schedule(schedule) => self.sender.schedule(schedule),
             Event::Disconnected(id) if self.sender.socket == Some(id) => {
                 self.sender = Sender::default()
             }
@@ -176,7 +177,6 @@ impl Bridge {
 
     fn clear(&mut self, effects: &mut Vec<Effect>) {
         if self.selected.take().is_some() {
-            self.sender.lost();
             effects.push(Effect::Cleared);
         }
     }
@@ -208,12 +208,6 @@ impl Bridge {
         self.selected = Some((index, s.clone()));
     }
 
-    /// Dispatch Tick before chat. A pending change inside the rate limit delays chat until this time.
-    pub fn before_chat(&self) -> Option<Duration> {
-        let live = self.selected.as_ref().map(|(_, s)| s);
-        self.sender.pending_change(live)
-    }
-
     pub fn deadline(&self) -> Option<Duration> {
         let live = self.selected.as_ref().map(|(_, s)| s);
         [
@@ -224,6 +218,12 @@ impl Bridge {
         .into_iter()
         .flatten()
         .min()
+    }
+
+    /// The players that a message on a game channel is for. `None` if it reaches nobody.
+    pub fn players(&self, now: Now, channel: Channel) -> Option<Vec<String>> {
+        let (_, live) = self.selected.as_ref().filter(|(_, s)| now.mono < s.until)?;
+        live.snapshot.players(channel)
     }
 
     pub fn projection(&self, now: Now) -> types::Bridge {
@@ -250,7 +250,10 @@ impl Bridge {
                 .collect();
             view.count = view.names.len() as u32;
             if self.sender.socket.is_some() {
-                view.sendable = live.snapshot.shared_channels();
+                view.sendable = [Channel::Local, Channel::Party, Channel::Server]
+                    .into_iter()
+                    .filter(|channel| live.snapshot.players(*channel).is_some())
+                    .collect();
             }
         }
         view

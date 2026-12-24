@@ -1,7 +1,6 @@
 mod auth;
 mod chat;
 mod config;
-mod context;
 mod signin;
 mod socket;
 pub use auth::Token;

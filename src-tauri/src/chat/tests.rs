@@ -11,10 +11,7 @@ fn now(seconds: u64) -> Now {
     }
 }
 fn account() -> Chat {
-    with_relay(true)
-}
-fn with_relay(game_channels: bool) -> Chat {
-    let mut c = Chat::new(game_channels);
+    let mut c = Chat::default();
     c.handle(
         now(0),
         Event::Account {
@@ -323,15 +320,6 @@ fn delivery_keeps_newer_draft_and_matches_decoded_echo() {
     c.handle(now(6), done(op));
     c.handle(now(7), Event::Lost { socket: Id(2) });
     assert_eq!(c.draft(&c.view).text, "/en");
-}
-
-#[test]
-fn a_relay_without_game_channels_is_the_first_reason() {
-    let mut c = with_relay(false);
-    assert_eq!(c.game_error(Server), Some(Code::NoGameChannels));
-    c.handle(now(0), Event::Game(true));
-    assert_eq!(c.game_error(Channel::Local), Some(Code::NoGameChannels));
-    assert_eq!(c.game_error(Global), None);
 }
 
 #[test]

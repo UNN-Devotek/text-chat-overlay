@@ -103,16 +103,16 @@ class TestTextChatBridgeExport {
             && doc.observationAgeMs == 900, "oldest list, self exclusion and empty versus missing");
         var fields = Reflect.fields(doc);
         fields.sort(Reflect.compare);
-        check(fields.join(",") == "build,environment,observationAgeMs,observationSequence,ownId,ownName,party,provider,schemaVersion,sequence,server,sessionId,state,worldGeneration"
+        check(fields.join(",") == "build,environment,observationAgeMs,observationSequence,ownId,ownName,party,provider,schemaVersion,sequence,server,sessionId,state,wanted,worldGeneration,worldId"
             && doc.schemaVersion == 2 && doc.build == "1.0.0" && doc.observationSequence == 1
             && doc.ownId == "42", "schema");
-        put(state, "VoiceChatAreaData", ["Player_C"], 2000);
+        put(state, "TeamMarkers", ["Player_C"], 2000);
         check(update(2000) && doc.nearby[0] == "Player_C" && doc.observationAgeMs == 1900,
             "nearby becomes available at once without renewing party");
-        put(state, "VoiceChatAreaData", ["Player_D"], 3000);
+        put(state, "TeamMarkers", ["Player_D"], 3000);
         check(!update(3000) && !writer.heartbeat(6999, provider, save), "a nearby change coalesces");
         check(writer.heartbeat(7000, provider, save) && doc.nearby[0] == "Player_D", "a coalesced nearby change follows");
-        for (key in ["PlayerListData", "PartyMenuList", "VoiceChatAreaData"]) state.readProblem(key);
+        for (key in ["PlayerListData", "PartyMenuList", "TeamMarkers"]) state.readProblem(key);
         check(!update(8000) && writer.heartbeat(12000, provider, save) && doc.state == "active" && doc.server.length == 1
             && doc.party != null && doc.nearby != null, "failed reads keep the evidence until its deadline");
         put(state, "PlayerListData", ["Player_B"], 13000);
@@ -149,6 +149,12 @@ class TestTextChatBridgeExport {
         var first = doc.observationSequence;
         check(writer.update(2000, state, "Player_A", "42", "xscal", save) && doc.ownId == "42"
             && doc.observationSequence == first + 1, "a late account ID is a new observation");
+        check(doc.worldId == "" && doc.wanted == false, "unknown world ID");
+        state.worldId = "00AB54A98CEB1F0A"; state.wanted = true;
+        check(writer.update(3000, state, "Player_A", "42", "xscal", save) && doc.worldId == "00AB54A98CEB1F0A" && doc.wanted == true
+            && doc.observationSequence == first + 2, "a new world ID is a new observation");
+        state.menu(TextChatHudRosterReader.menu({dataReady:true,data:{menuStackA:[{menuName:"MainMenu"}]}}));
+        check(writer.update(4000, state, "Player_A", "42", "xscal", save) && doc.worldId == "" && doc.wanted == false, "no world ID in the main menu");
     }
 
     static function expiry():Void {
@@ -158,7 +164,7 @@ class TestTextChatBridgeExport {
         var doc:Dynamic = null;
         var save = function(text:String):Bool { doc = haxe.Json.parse(text); return true; };
         put(state, "PartyMenuList", ["Player_B"], 0);
-        put(state, "VoiceChatAreaData", ["Player_C"], 5000);
+        put(state, "TeamMarkers", ["Player_C"], 5000);
         put(state, "PlayerListData", [], 10000);
         state.settle(10000);
         writer.update(10000, state, "Player_A", "42", "xscal", save);
@@ -193,7 +199,7 @@ class TestTextChatBridgeExport {
             var state = inWorld("size");
             put(state, "PlayerListData", large, 3000);
             put(state, "PartyMenuList", full ? large : ["Player_B"], 2000);
-            put(state, "VoiceChatAreaData", large, 1000);
+            put(state, "TeamMarkers", large, 1000);
             var writer = new TextChatBridgeExport("movie", "dev");
             writer.update(3000, state, "Player_A", "42", "zfe", function(text) {
                 var doc:Dynamic = haxe.Json.parse(text);
@@ -214,6 +220,13 @@ class TestTextChatBridgeExport {
             root.version.value = "0.2.17";
             var api = TextChatBridgeStorage.xscal(root, channel);
             check(api.save("{}") && name == "textchatserverbridge-" + channel, "named xScal storage");
+            var reply:Dynamic = '{"inWorld":true,"worldId":"00AB54A98CEB1F0A"}';
+            Reflect.setField(root, "call", function(verb:String):Dynamic return verb == "Server.GetWorldId" ? reply : null);
+            check(api.worldId() == "00AB54A98CEB1F0A", "world ID of the extender");
+            for (unknown in ([null, '{"inWorld":false,"worldId":"0000000000000000"}', '{"inWorld":true,"worldId":7}', '{"inWorld":true}']:Array<Dynamic>)) {
+                reply = unknown;
+                check(api.worldId() == "", "no world ID");
+            }
             var zfe = {call:function(verb:String, value:String) {
                 if (verb == "getRuntimeInfo") return '{"success":true,"capabilities":["zfe-storage-v1"]}';
                 var request:Dynamic = haxe.Json.parse(value);

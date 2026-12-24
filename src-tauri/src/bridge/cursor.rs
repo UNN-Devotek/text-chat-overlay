@@ -11,7 +11,6 @@ pub(super) struct Live {
     pub snapshot: Snapshot,
     pub session: String,
     pub sequence: u64,
-    pub observation: u64,
     pub evidence: Duration,
     pub until: Duration,
 }
@@ -105,7 +104,6 @@ impl Cursor {
                     snapshot,
                     session: doc.session_id.clone(),
                     sequence: doc.sequence,
-                    observation: doc.observation_sequence,
                     evidence: self.evidence,
                     until: self.evidence.min(start + LEASE),
                 })

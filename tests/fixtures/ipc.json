@@ -775,10 +775,6 @@
     "owner": null
    },
    {
-    "code": "noGameChannels",
-    "owner": null
-   },
-   {
     "code": "gameNotRunning",
     "owner": null
    },
@@ -812,10 +808,6 @@
    },
    {
     "code": "protocol",
-    "owner": null
-   },
-   {
-    "code": "unsupportedMessage",
     "owner": null
    },
    {
@@ -873,8 +865,7 @@
      "channel": "dev",
      "platform": "linux",
      "portable": false,
-     "profiling": false,
-     "gameChannels": true
+     "profiling": false
     },
     "account": {
      "roots": [
@@ -1176,8 +1167,7 @@
      "channel": "dev",
      "platform": "linux",
      "portable": false,
-     "profiling": false,
-     "gameChannels": true
+     "profiling": false
     }
    },
    "accountGeneration": "5"

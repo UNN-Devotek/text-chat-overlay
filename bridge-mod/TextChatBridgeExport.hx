@@ -16,6 +16,8 @@ class TextChatBridgeExport {
     var world:String = "";
     var ownName:String = "";
     var ownId:String = "";
+    var worldId:String = "";
+    var wanted:Bool = false;
     var server:TextChatList;
     var party:TextChatList;
     var nearby:TextChatList;
@@ -37,9 +39,11 @@ class TextChatBridgeExport {
         } else if (!holding) {
             ownName = own.substr(0, 64);
             ownId = id;
+            worldId = state.worldId;
+            wanted = state.wanted;
             server = ownName == "" ? null : state.list(state.rosterSource(now), now, ownName);
             party = state.list("PartyMenuList", now, ownName);
-            nearby = state.list("VoiceChatAreaData", now, ownName);
+            nearby = state.list("TeamMarkers", now, ownName);
         }
         world = state.session.requestId;
         if (server == null) {
@@ -61,7 +65,7 @@ class TextChatBridgeExport {
         }
     }
 
-    function observed():String return haxe.Json.stringify([world, ownName, ownId, server, party, nearby]);
+    function observed():String return haxe.Json.stringify([world, worldId, wanted, ownName, ownId, server, party, nearby]);
 
     static function expired(list:TextChatList, now:Float):Bool
         return list != null && now - list.at >= TextChatBridgeState.SIDE_LIST_LIMIT;
@@ -84,6 +88,7 @@ class TextChatBridgeExport {
         var fresh = mode != "inactive";
         var document:Dynamic = {schemaVersion:2, environment:environment, provider:provider,
             build:VERSION, sessionId:sessionId, worldGeneration:world,
+            worldId:fresh ? worldId : "", wanted:fresh && wanted,
             sequence:sequence + 1, observationSequence:observation,
             observationAgeMs:Std.int(Math.min(60000, Math.max(0, now - oldest()))),
             state:mode, ownName:fresh ? ownName : "", ownId:fresh ? ownId : ""};
@@ -95,7 +100,7 @@ class TextChatBridgeExport {
     }
 
     function writeKey(mode:String, fresh:Bool):String {
-        return fresh ? haxe.Json.stringify([mode, world, ownName, ownId, server.names, party == null ? null : party.names, nearby == null])
+        return fresh ? haxe.Json.stringify([mode, world, worldId, wanted, ownName, ownId, server.names, party == null ? null : party.names, nearby == null])
             : "inactive:" + world;
     }
 
