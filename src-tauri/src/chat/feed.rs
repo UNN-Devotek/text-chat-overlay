@@ -55,22 +55,7 @@ impl Chat {
     }
     fn covers(&self, row: &Row) -> bool {
         match &self.view {
-            View::Combined => {
-                row.channel != Dm
-                    && (!row.playback
-                        || row.channel != Server
-                        || self
-                            .rows
-                            .iter()
-                            .filter(|e| {
-                                !matches!(e.row.channel, Server | Dm)
-                                    && self.visible(e.row.channel)
-                                    && !self.ignored(&e.row)
-                            })
-                            .map(|e| e.row.timestamp)
-                            .min()
-                            .is_none_or(|oldest| row.timestamp >= oldest))
-            }
+            View::Combined => row.channel != Dm,
             View::Channel { id } => matches!(row.channel, Alert) || *id == row.channel,
             View::Whisper { peer } => row.peer.as_ref() == Some(peer),
             View::Inbox => row.channel == Dm,

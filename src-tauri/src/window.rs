@@ -47,6 +47,7 @@ struct Drag {
     mode: GestureMode,
     origin: Bounds,
     start: Bounds,
+    monitor: Monitor,
     /// The physical pointer position at the start.
     pointer: Option<(f64, f64)>,
 }
@@ -335,7 +336,7 @@ impl Window {
                 self.cancel();
                 self.ready = false;
                 self.context(types::InputContext::Normal, e);
-                self.drag = None;
+                self.end_gesture(now, e);
                 self.cancel_size(e);
                 self.expand(now, true, e);
                 self.limits(e);

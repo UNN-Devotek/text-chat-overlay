@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
-import type { Binding, Bounds, Change, Command, Commands } from '../ipc/types'
+import type { Binding, Bounds, Command, Commands } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
+import type { Edits } from './edits'
 import { ACTION_META, PRESET_TARGETS, formatFault, type OnError } from './faults'
 import { ChipInput, ShortcutButton, Slider, Toggle } from './controls'
 
@@ -10,14 +11,13 @@ function formatBounds(bounds: Bounds | null): string {
   return `${bounds.width}×${bounds.height} @ ${pos}`
 }
 
-export function KeybindsTab({ onError }: { onError: OnError }) {
+export function KeybindsTab({ edits: { send, slider }, onError }: { edits: Edits, onError: OnError }) {
   const store = useStore()
   const keys = useProjection(({ state }) => state.preferences.keys)
   const presets = useProjection(({ state }) => state.preferences.presets)
   const notifications = useProjection(({ state }) => state.preferences.notifications)
   const layout = useProjection(({ state }) => state.preferences.layout)
 
-  const [volumeDraft, setVolumeDraft] = useState<number | null>(null)
   const [ignoreDraft, setIgnoreDraft] = useState('')
   const ignoreInputId = useId()
 
@@ -36,15 +36,10 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
     }
   }
 
-  const editNotifications = (change: Change) =>
-    run('preferences', { kind: 'edit', change })
-
   async function addIgnore() {
     const sender = ignoreDraft.trim()
     if (sender && await run('navigate', { kind: 'ignore', sender })) setIgnoreDraft('')
   }
-
-  const volume = volumeDraft ?? notifications.notifySoundVolume
 
   return (
     <div className="tco-section">
@@ -115,7 +110,7 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
         values={notifications.notifyKeywords}
         minLength={2}
         caseInsensitive
-        onChange={value => void editNotifications({ kind: 'notifyKeywords', value })}
+        onChange={value => send({ kind: 'notifyKeywords', value })}
       />
       <p className="tco-note">
         Press Enter or Tab to add a keyword. Matches word-start prefixes case-insensitively in decoded message text.
@@ -123,20 +118,15 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
       <Toggle
         label="Play a sound on mentions and keywords"
         checked={notifications.notifySoundEnabled}
-        onChange={value => void editNotifications({ kind: 'notifySoundEnabled', value })}
+        onChange={value => send({ kind: 'notifySoundEnabled', value })}
       />
       <Slider
         label="Notification volume"
         min={0}
         max={1}
         step={0.01}
-        value={volume}
         format={v => `${Math.round(v * 100)}%`}
-        onInput={v => setVolumeDraft(v)}
-        onCommit={v => {
-          setVolumeDraft(null)
-          void editNotifications({ kind: 'notifySoundVolume', value: v })
-        }}
+        {...slider('notifySoundVolume')}
       />
 
       <h3 className="tco-sec">Ignored players</h3>

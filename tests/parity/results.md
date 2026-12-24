@@ -191,7 +191,7 @@
 | WIN-017 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
 | WIN-018 | Done | `src-tauri/src/platform/linux/window.rs` | Trial |
 | WIN-019 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
-| WIN-020 | Done | `src/settings/Dialog.tsx` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
+| WIN-020 | Done | `src/shell/gesture.ts` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
 | WIN-021 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
 | WIN-022 | Done | `src/shell/ResizeHandles.tsx` | `a_captured_resize_holds_the_opposite_edges_and_is_saved` |
 | WIN-023 | Done | `src-tauri/src/window/transition.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
@@ -388,7 +388,7 @@
 | SET-095 | Done | `src-tauri/src/account.rs` | `sign_out_deletes_only_the_service_credential` |
 | SET-096 | Done | `src/settings/shortcuts.ts` | `normalizes modifiers, letters, arrows, Space, Return and a literal plus` |
 | SET-097 | Done | `src/chat/ChannelRow.tsx` | Trial |
-| SET-098 | Done | `src/shell/surface.ts` | Reading |
+| SET-098 | Done | `src/shell/Popup.tsx` | Reading |
 | SET-099 | Done | `src-tauri/src/settings/mod.rs` | Trial |
 
 ## BRG

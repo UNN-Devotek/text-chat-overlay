@@ -115,6 +115,57 @@ test('channels that do not fit open from one button, which shows what waits in t
   expect([...document.querySelectorAll('.tab:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', '1Trade', '⋯'])
 })
 
+test('the menu of hidden channels stays closed after all channels fitted again', async () => {
+  const user = userEvent.setup()
+  const row = document.querySelector('.tabs')!
+  const more = document.querySelector('.more')!
+  let width = 180
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, this === row ? width : this === more ? 20 : 50, 20)
+  })
+  const measure = (next: number) => act(async () => {
+    width = next
+    fake.set('chat', { view: next === 180 ? { kind: 'combined' } : { kind: 'channel', id: 1 } })
+  })
+  await measure(180)
+  await user.click(more)
+  expect(screen.getByRole('menu', { name: 'More channels' })).toBeTruthy()
+  await measure(2000)
+  expect(screen.queryByRole('menu')).toBeNull()
+  await measure(180)
+  expect(more.className).not.toContain('collapsed')
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
+test('the first key press on a tab after a drag selects it', async () => {
+  const user = userEvent.setup()
+  const [list, global, trade] = ['.tabs', '[data-tab="1"]', '[data-tab="3"]'].map(name => document.querySelector<HTMLElement>(name)!)
+  list.setPointerCapture = () => {}
+  const at = (clientX: number) => ({ clientX, button: 0, buttons: 1, bubbles: true })
+  await act(async () => {
+    fireEvent(global, new MouseEvent('pointerdown', at(0)))
+    fireEvent(list, new MouseEvent('pointermove', at(20)))
+    fireEvent(list, new MouseEvent('pointerup', at(20)))
+  })
+  trade.focus()
+  await user.keyboard('{Enter}')
+  expect(calls('navigate')).toContainEqual({ kind: 'select', view: { kind: 'channel', id: 3 } })
+})
+
+test('a drag ends when the panel under the pointer closes', async () => {
+  await act(async () => fake.set('window', { panel: 'settings' }))
+  const head = document.querySelector<HTMLElement>('.tco-head')!
+  head.setPointerCapture = () => {}
+  vi.mocked(fake.backend.call).mockResolvedValue('captured')
+  await act(async () => { fireEvent(head, new MouseEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })) })
+  expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }])
+  await act(async () => fake.set('window', { panel: 'none' }))
+  expect(head.isConnected).toBe(false)
+  // The browser reports the lost capture of a removed element on the document.
+  await act(async () => { fireEvent(document, new MouseEvent('lostpointercapture')) })
+  expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }, { kind: 'cancel' }])
+})
+
 test('all channels send to Global and say so', async () => {
   const user = userEvent.setup()
   await act(async () => fake.set('chat', { view: { kind: 'combined' } }))

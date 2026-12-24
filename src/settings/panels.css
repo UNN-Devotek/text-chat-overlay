@@ -329,26 +329,6 @@
   border: 1px solid color-mix(in srgb, var(--tco-accent) 22%, transparent);
 }
 
-.tco-font-preview[data-font-id="theme"] {
-  font-family: var(--tco-font);
-}
-
-.tco-font-preview[data-font-id="system"] {
-  font-family: "Segoe UI", system-ui, sans-serif;
-}
-
-.tco-font-preview[data-font-id="arial"] {
-  font-family: Arial, "Liberation Sans", sans-serif;
-}
-
-.tco-font-preview[data-font-id="verdana"] {
-  font-family: Verdana, "DejaVu Sans", sans-serif;
-}
-
-.tco-font-preview[data-font-id="mono"] {
-  font-family: "Courier New", Courier, monospace;
-}
-
 .tco-kbblock {
   margin-bottom: 6px;
 }

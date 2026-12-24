@@ -47,7 +47,7 @@ Only `app` wires adapters. Only adapters import Tauri, platform or transport lib
 
 The page invokes and subscribes only through `src/ipc/`, and only `src/ipc/backend.ts` calls Tauri. `src/shared/commands.json` holds the chat command and event tables once: Rust reads it with `include_str!`, TypeScript imports it. `tests/` holds the tests, the fixtures and the mock relay, `experiments/` the [browser preview](#test-seams) and the performance scripts, `packaging/` the distribution scripts and `bridge-mod/` the Haxe source of the [bridge mod](../bridge/server-bridge.md#bridge-mod).
 
-`build.rs` stops the build when a dev URL breaks the [build variables](../build/build-and-packaging.md#build-variables) or names `relay.fo76.chat`, when the channel feature does not match the Tauri identifier, name and pre-release version (`prod`: `text-chat-overlay`, `Text Chat Overlay`, none; Dev: `text-chat-overlay.dev`, `Text Chat Overlay Dev`, pre-release), or when the Tauri version before its first `-` differs from the crate version, which the relay headers carry. It copies `TCO_BRIDGE_ARCHIVE` to `bridge.ba2` (empty means no mod) and registers the commands below, `probe` only with `perf-probes`.
+`build.rs` stops the build when a dev URL breaks the [build variables](../build/build-and-packaging.md#build-variables) or names `relay.fo76.chat`, when the channel feature does not match the Tauri identifier and name (`prod`: `text-chat-overlay`, `Text Chat Overlay`; Dev: `text-chat-overlay.dev`, `Text Chat Overlay Dev`), or when the Tauri version differs from the crate version, which the relay headers carry. It copies `TCO_BRIDGE_ARCHIVE` to `bridge.ba2` (empty means no mod) and registers the commands below, `probe` only with `perf-probes`.
 
 ## Edge contracts
 
@@ -183,7 +183,7 @@ The page serializes edits by view, coalesces pending input and keeps newer DOM t
 
 - The first CSS pixel layout signals readiness. On Linux it has width and height 0, because an unmapped window has no size, so the page measures again after the map. Stale layouts get a new measurement request. The window shrinks only on a matching settlement.
 - Context `editor` applies while an editable element has focus and no menu or picker is open. A double click on a drag area requests `toggleMaximize`.
-- The page sends `move`, `end` and `cancel` only during capture. A `move` has no position. Rust reads the pointer itself. Rust ends a gesture on `WM_EXITSIZEMOVE` or at the first X11 sample without a pressed button. On Windows it starts no move if the button is already released.
+- The page sends `move`, `end` and `cancel` only during capture. A `move` has no position. Rust reads the pointer itself. Rust also [ends a gesture](../overlay/window-and-rendering.md#moving-and-resizing) itself. On Windows it starts no move if the button is already released.
 
 ### Stream events
 

@@ -353,3 +353,81 @@ fn a_page_that_keeps_crashing_loads_again_after_the_pause() {
     assert!(reloads(w.handle(at(5000), Event::Deadline)));
     assert!(reloads(w.handle(at(20_000), Event::RendererExited)));
 }
+#[test]
+fn a_captured_drag_follows_the_pointer_to_a_scaled_display() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(
+        at(0),
+        Event::Monitors(vec![monitor(0, 2.), monitor(1920, 2.)]),
+    );
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
+    let start = w.placement();
+    w.handle(at(2), Event::Dragged { x: 500., y: 200. });
+    let mut to = |x| {
+        w.handle(at(3), Event::Dragged { x, y: 200. });
+        w.placement().x - start.x
+    };
+    assert_eq!(to(2380.), 1880);
+    assert_eq!(to(2600.), 2100);
+    assert_eq!(to(502.), 2);
+}
+#[test]
+fn an_unchanged_display_report_keeps_a_resize() {
+    let mut w = window(Host::Windows);
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    let monitors = w.monitors.clone();
+    assert_eq!(w.handle(at(2), Event::Monitors(monitors)), []);
+    drag(&mut w, at(3), 60., 40.);
+    assert_eq!((w.bounds.width, w.bounds.height), (580, 540));
+}
+#[test]
+fn an_exit_of_the_page_ends_and_saves_a_resize() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), Event::Running(true));
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    drag(&mut w, at(2), 60., 40.);
+    let effects = w.handle(at(3), Event::RendererExited);
+    assert!(effects.iter().any(|e| matches!(e, Effect::Probe(_))));
+    assert_eq!((w.saved.width, w.saved.height), (580, 540));
+    let effects = w.handle(at(403), Event::Deadline);
+    assert!(effects.contains(&Effect::Persist(w.bounds)));
+}
+#[test]
+fn a_strip_near_the_bottom_expands_inside_the_work_area() {
+    for forced in [false, true] {
+        let mut w = window(Host::Linux);
+        w.handle(at(0), visible(true));
+        w.handle(at(0), Event::Collapse(40));
+        w.handle(at(1), Event::Settled(w.collapse));
+        w.handle(at(241), Event::Deadline);
+        let moved = PhysicalRect {
+            y: 1030,
+            ..w.placement()
+        };
+        w.handle(at(800), observed(moved));
+        w.handle(at(900), if forced { Event::Wake } else { Event::Expand });
+        w.handle(at(1140), Event::Deadline);
+        assert_eq!((w.bounds.y, w.bounds.height), (Some(580), 500));
+    }
+}
+#[test]
+fn a_size_that_the_desktop_refused_is_read_after_a_held_resize() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    drag(&mut w, at(2), 60., 40.);
+    let refused = PhysicalRect {
+        width: 550,
+        ..w.placement()
+    };
+    assert_eq!(w.handle(at(502), Event::Deadline), [Effect::Observe]);
+    w.handle(at(502), observed(refused));
+    w.handle(at(900), Event::Gesture(Gesture::End));
+    let effects = w.handle(at(1400), Event::Deadline);
+    assert!(effects.contains(&Effect::Observe));
+    w.handle(at(1400), observed(refused));
+    assert_eq!(w.saved.width, 550);
+}

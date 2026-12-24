@@ -33,7 +33,7 @@ impl OwnNames {
     }
     /// For a row without a target. The peer can send the same text at the same time.
     pub fn may_have_written_to(&self, peer: &str, sender: &str) -> bool {
-        self.sent(sender, None) || self.known.is_empty() && !same_name(peer, sender)
+        self.sent(sender, None) || self.on_relay.is_none() && !same_name(peer, sender)
     }
     fn is_on_relay(&self, name: &str) -> bool {
         self.on_relay

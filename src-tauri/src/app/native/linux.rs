@@ -138,7 +138,6 @@ impl Surface {
         Some((rect.x, rect.y))
     }
 
-    /// True once the pointer gesture is over. Nothing reports its end.
     pub(in crate::app) fn has_released_gesture(&self) -> bool {
         !self.overlay.has_pressed_button()
     }

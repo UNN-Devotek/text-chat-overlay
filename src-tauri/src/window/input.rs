@@ -77,12 +77,7 @@ impl Window {
         }
     }
     pub(super) fn surface(&self) -> InputSurface {
-        if self.panel != Panel::None
-            || self
-                .drag
-                .as_ref()
-                .is_some_and(|d| d.mode == GestureMode::Captured)
-        {
+        if self.panel != Panel::None || self.drag.as_ref().is_some_and(Drag::is_captured) {
             return InputSurface::Whole;
         }
         if self.pointer == PointerMode::Manual {

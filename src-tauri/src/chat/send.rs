@@ -29,12 +29,19 @@ struct Echo {
     at: Duration,
     draft: Draft,
     message: OutgoingMessage,
+    /// The text of a copy that the relay returns without escaping it.
+    decoded: String,
+}
+impl Echo {
+    fn has_text(&self, text: &str) -> bool {
+        self.message.message == text || self.decoded == text
+    }
 }
 #[derive(Default)]
 pub(super) struct Outbox {
     queue: VecDeque<Queued>,
     pending: Option<Pending>,
-    echo: Option<Echo>,
+    echoes: Vec<Echo>,
     next: Duration,
     stopped: bool,
 }
@@ -210,14 +217,9 @@ impl Chat {
         Ok(())
     }
     pub(super) fn expire(&mut self, now: Now) {
-        if self
-            .outbox
-            .echo
-            .as_ref()
-            .is_some_and(|e| now.mono.saturating_sub(e.at) >= Duration::from_secs(10))
-        {
-            self.outbox.echo = None;
-        }
+        self.outbox
+            .echoes
+            .retain(|e| now.mono.saturating_sub(e.at) < Duration::from_secs(10));
         let mut pending = self.outbox.flushing();
         self.outbox
             .queue
@@ -298,30 +300,33 @@ impl Chat {
                 verb,
             }));
         } else {
-            self.outbox.echo = Some(Echo {
+            self.outbox.echoes.push(Echo {
                 at: time,
                 draft: pending.draft,
+                decoded: format::plain(&format::spans(&message.message)),
                 message,
             });
         }
     }
-    /// The peer of the last sent message if it is a whisper with this text.
+    /// The peer of the oldest whisper with this text that waits for its echo.
     pub(super) fn sent_to(&self, text: &str) -> Option<String> {
-        let message = &self.outbox.echo.as_ref()?.message;
-        message
-            .whisper_target
-            .clone()
-            .filter(|_| message.message == text)
+        let mut echoes = self.outbox.echoes.iter();
+        echoes.find_map(|echo| {
+            let peer = echo.message.whisper_target.as_ref()?;
+            echo.has_text(text).then(|| peer.clone())
+        })
     }
-    /// True once for the relay's copy of the last sent message.
+    /// True once for the relay's copy of each sent message.
     pub(super) fn is_echo(&mut self, channel: Channel, text: &str, target: Option<&str>) -> bool {
-        let echo = self.outbox.echo.take_if(|Echo { message, .. }| {
-            let sent = message.whisper_target.as_deref();
-            message.channel == channel
-                && message.message == text
+        let index = self.outbox.echoes.iter().position(|echo| {
+            let sent = echo.message.whisper_target.as_deref();
+            echo.message.channel == channel
+                && echo.has_text(text)
                 && sent.is_none_or(|sent| target.is_some_and(|name| same_name(sent, name)))
         });
-        echo.is_some()
+        index
+            .map(|index| self.outbox.echoes.remove(index))
+            .is_some()
     }
     pub(super) fn disconnect(&mut self, effects: &mut Vec<Effect>) {
         let queued = self.outbox.flushing();
@@ -338,11 +343,12 @@ impl Chat {
             }
         }
         self.outbox.stopped = false;
-        let echo = self.outbox.echo.take().map(|echo| echo.draft);
-        if uncertain.is_some() || echo.is_some() {
+        let echoes = std::mem::take(&mut self.outbox.echoes);
+        if uncertain.is_some() || !echoes.is_empty() {
             effects.push(notice(Code::DeliveryUnconfirmed));
         }
-        for draft in uncertain.into_iter().chain(echo) {
+        let newest_first = echoes.into_iter().rev().map(|echo| echo.draft);
+        for draft in uncertain.into_iter().chain(newest_first) {
             self.restore(&draft, effects);
         }
     }
