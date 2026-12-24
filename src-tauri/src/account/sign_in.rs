@@ -68,8 +68,8 @@ impl Account {
     }
 
     pub(super) fn cancel_sign_in(&mut self, out: &mut Vec<Effect>) {
-        if let Some(SignIn { attempt, .. }) = self.sign_in.take() {
-            out.push(Effect::StopSignIn { attempt });
+        if self.sign_in.take().is_some() {
+            out.push(Effect::StopSignIn);
             self.reply_waiting(Wait::Browser, Err(Code::Cancelled), out);
         }
     }

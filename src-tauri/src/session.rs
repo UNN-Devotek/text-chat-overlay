@@ -60,8 +60,8 @@ enum SignIn {
 #[derive(Debug)]
 pub enum Effect {
     Open(Id),
-    Close(Id),
-    Authenticate(Id, ClientFrame),
+    Close,
+    Authenticate(ClientFrame),
     Rejected(Id, Credential, AuthErrorCode),
     Renew(Id, Credential),
     /// Answer with `Event::Account` before the next socket output.
@@ -284,7 +284,7 @@ impl Session {
     fn close(&mut self, out: &mut Vec<Effect>) {
         if self.active && !self.closing {
             self.closing = true;
-            out.push(Effect::Close(self.generation));
+            out.push(Effect::Close);
         }
     }
 

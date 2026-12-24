@@ -612,7 +612,7 @@ fn a_failed_or_cancelled_sign_in_keeps_the_account() {
     let attempt = harness.exchange();
     assert!(!harness.account.projection(true).sign_in_failed);
     let cancelled = harness.op(AccountOp::CancelSignIn);
-    assert!(matches!(cancelled[0], Effect::StopSignIn { .. }));
+    assert!(matches!(cancelled[0], Effect::StopSignIn));
     assert!(!has_notice(&cancelled, Code::SignInFailed));
     let late = harness.send(Event::SignedIn {
         attempt,
@@ -620,9 +620,9 @@ fn a_failed_or_cancelled_sign_in_keeps_the_account() {
     });
     assert!(late.is_empty());
 
-    let first = attempt_of(&harness.op(AccountOp::SignIn));
+    harness.op(AccountOp::SignIn);
     let second = harness.op(AccountOp::SignIn);
-    assert!(matches!(second[0], Effect::StopSignIn { attempt } if attempt == first));
+    assert!(matches!(second[0], Effect::StopSignIn));
     assert_eq!(answer(&second), Some(Err(Code::Cancelled)));
     let timeout = harness.send(Event::BrowserReturned {
         attempt: attempt_of(&second),

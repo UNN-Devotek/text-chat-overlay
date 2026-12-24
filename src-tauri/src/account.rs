@@ -243,7 +243,7 @@ impl Account {
                         Ok(())
                     } else {
                         self.sign_in = None;
-                        out.push(Effect::StopSignIn { attempt });
+                        out.push(Effect::StopSignIn);
                         Err(Code::SignInFailed)
                     };
                     self.reply_waiting(Wait::Browser, result, &mut out);

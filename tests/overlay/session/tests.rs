@@ -97,13 +97,10 @@ fn auth_and_playback_precede_chat_and_resume_with_maximum() {
     let mut s = start();
     assert!(matches!(
         s.handle(now(1), socket(1, Wire::Opened)).as_slice(),
-        [Effect::Authenticate(
-            _,
-            ClientFrame::Auth {
-                last_msg_got: None,
-                ..
-            }
-        )]
+        [Effect::Authenticate(ClientFrame::Auth {
+            last_msg_got: None,
+            ..
+        })]
     ));
     assert!(s.handle(now(1), socket(1, connected())).is_empty());
     assert!(s.can_send().is_none());
@@ -130,7 +127,7 @@ fn auth_and_playback_precede_chat_and_resume_with_maximum() {
     assert_eq!(s.next_deadline(), Some(now(1004).mono));
     s.handle(now(1004), tick());
     assert!(
-        matches!(s.handle(now(1005),socket(2,Wire::Opened)).as_slice(),[Effect::Authenticate(_,ClientFrame::Auth{last_msg_got:Some(7),credential})] if credential.token.expose_secret()=="b")
+        matches!(s.handle(now(1005),socket(2,Wire::Opened)).as_slice(),[Effect::Authenticate(ClientFrame::Auth{last_msg_got:Some(7),credential})] if credential.token.expose_secret()=="b")
     );
 }
 
@@ -156,7 +153,7 @@ fn rejection_wins_over_close_until_token_changes() {
     let reject = Wire::Frame(ServerFrame::AuthError(AuthErrorCode::Other));
     assert!(matches!(
         s.handle(now(2), socket(1, reject)).as_slice(),
-        [Effect::Rejected(..), Effect::Close(Id(1))]
+        [Effect::Rejected(..), Effect::Close]
     ));
     s.handle(now(3), socket(1, Wire::Closed(Failure::Io)));
     assert!(s.handle(now(4), account(1, "a")).is_empty());
@@ -180,7 +177,7 @@ fn timeout_and_shutdown_never_overlap_connections() {
     );
     assert!(matches!(
         s.handle(now(29000), tick()).as_slice(),
-        [Effect::Close(_)]
+        [Effect::Close]
     ));
     assert!(s.handle(now(30000), tick()).is_empty());
     assert!(matches!(
@@ -191,7 +188,7 @@ fn timeout_and_shutdown_never_overlap_connections() {
     assert!(s.handle(now(31001), socket(1, connected())).is_empty());
     assert!(matches!(
         s.handle(now(31002), Event::Shutdown).as_slice(),
-        [Effect::Close(Id(2))]
+        [Effect::Close]
     ));
     assert!(s.handle(now(31003), Event::Demand(true)).is_empty());
     assert!(matches!(
@@ -212,18 +209,15 @@ fn an_account_switch_forgets_the_cursor() {
     s.handle(now(3), socket(1, message));
     assert!(matches!(
         s.handle(now(4), account(2, "c")).as_slice(),
-        [Effect::Close(Id(1))]
+        [Effect::Close]
     ));
     s.handle(now(5), socket(1, Wire::Closed(Failure::Local)));
     assert!(matches!(
         s.handle(now(6), socket(2, Wire::Opened)).as_slice(),
-        [Effect::Authenticate(
-            _,
-            ClientFrame::Auth {
-                last_msg_got: None,
-                ..
-            }
-        )]
+        [Effect::Authenticate(ClientFrame::Auth {
+            last_msg_got: None,
+            ..
+        })]
     ));
 }
 
@@ -238,7 +232,7 @@ fn a_renewal_queued_behind_the_close_survives() {
     s.handle(now(5), socket(1, Wire::Closed(Failure::Local)));
     s.handle(now(6), Event::Demand(true));
     assert!(
-        matches!(s.handle(now(7), socket(2, Wire::Opened)).as_slice(), [Effect::Authenticate(_, ClientFrame::Auth { credential, .. })] if credential.token.expose_secret() == "b")
+        matches!(s.handle(now(7), socket(2, Wire::Opened)).as_slice(), [Effect::Authenticate(ClientFrame::Auth { credential, .. })] if credential.token.expose_secret() == "b")
     );
 
     s.handle(now(8), socket(2, written()));
@@ -249,7 +243,7 @@ fn a_renewal_queued_behind_the_close_survives() {
     ));
     s.handle(now(11), socket(2, Wire::Closed(Failure::Local)));
     assert!(
-        matches!(s.handle(now(12), socket(3, Wire::Opened)).as_slice(), [Effect::Authenticate(_, ClientFrame::Auth { credential, .. })] if credential.token.expose_secret() == "other")
+        matches!(s.handle(now(12), socket(3, Wire::Opened)).as_slice(), [Effect::Authenticate(ClientFrame::Auth { credential, .. })] if credential.token.expose_secret() == "other")
     );
 
     s.handle(now(13), socket(3, written()));
@@ -269,7 +263,7 @@ fn an_exchange_hands_its_socket_to_the_new_account() {
     ));
     assert!(matches!(
         s.handle(now(1), socket(1, Wire::Opened)).as_slice(),
-        [Effect::Authenticate(Id(1), ClientFrame::SignIn { .. })]
+        [Effect::Authenticate(ClientFrame::SignIn { .. })]
     ));
     s.handle(now(2), socket(1, written()));
     assert!(s.handle(now(2), socket(1, connected())).is_empty());
@@ -302,7 +296,7 @@ fn a_failed_exchange_returns_to_the_previous_account_once() {
     let mut s = online();
     assert!(matches!(
         s.handle(now(3), exchange(5)).as_slice(),
-        [Effect::Close(Id(1))]
+        [Effect::Close]
     ));
     assert!(matches!(
         s.handle(now(4), socket(1, Wire::Closed(Failure::Local)))
@@ -314,10 +308,7 @@ fn a_failed_exchange_returns_to_the_previous_account_once() {
     let refused = Wire::Frame(ServerFrame::AuthError(AuthErrorCode::Invalid));
     assert!(matches!(
         s.handle(now(7), socket(2, refused)).as_slice(),
-        [
-            Effect::Close(Id(2)),
-            Effect::ExchangeFailed { attempt: Id(5) }
-        ]
+        [Effect::Close, Effect::ExchangeFailed { attempt: Id(5) }]
     ));
     assert!(matches!(
         s.handle(now(8), socket(2, Wire::Closed(Failure::Io)))
@@ -326,14 +317,14 @@ fn a_failed_exchange_returns_to_the_previous_account_once() {
     ));
     assert!(matches!(
         s.handle(now(9), socket(3, Wire::Opened)).as_slice(),
-        [Effect::Authenticate(_, ClientFrame::Auth { .. })]
+        [Effect::Authenticate(ClientFrame::Auth { .. })]
     ));
 
     s.handle(now(10), exchange(6));
     s.handle(now(11), socket(3, Wire::Closed(Failure::Local)));
     assert!(matches!(
         s.handle(now(12), Event::Exchange(None)).as_slice(),
-        [Effect::Close(Id(4))]
+        [Effect::Close]
     ));
     assert!(matches!(
         s.handle(now(13), socket(4, Wire::Closed(Failure::Local)))
@@ -456,7 +447,7 @@ fn waking_replaces_an_open_connection_and_keeps_the_cursor() {
     );
     assert!(matches!(
         s.handle(now(4), Event::Resumed).as_slice(),
-        [Effect::Close(Id(1))]
+        [Effect::Close]
     ));
     assert_eq!(s.can_send(), None);
     assert!(matches!(
@@ -466,13 +457,10 @@ fn waking_replaces_an_open_connection_and_keeps_the_cursor() {
     ));
     assert!(matches!(
         s.handle(now(6), socket(2, Wire::Opened)).as_slice(),
-        [Effect::Authenticate(
-            _,
-            ClientFrame::Auth {
-                last_msg_got: Some(22),
-                ..
-            }
-        )]
+        [Effect::Authenticate(ClientFrame::Auth {
+            last_msg_got: Some(22),
+            ..
+        })]
     ));
 }
 
