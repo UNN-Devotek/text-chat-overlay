@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../ipc/store'
 import { AccountSection } from './AccountSection'
-import { BridgeModSection } from './BridgeModSection'
 import { Dialog } from './Dialog'
 import { formatFault } from './faults'
 
@@ -22,7 +21,6 @@ export function AccountPanel() {
     <Dialog title="Account" closeLabel="Close account panel" onClose={() => void close()}>
       <div className="tco-body">
         <AccountSection showFolder onError={setError} />
-        <BridgeModSection onError={setError} />
       </div>
 
       {error && <div className="tco-inline-err" role="alert">{error}</div>}

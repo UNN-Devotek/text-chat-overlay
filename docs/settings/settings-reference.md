@@ -37,6 +37,8 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 | SET-011 | New · Game directory · gameDirectory | — | Optional absolute path, initially null. Used by the [bridge](../bridge/server-bridge.md) and mod accounts. On confirmation Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes accounts. `lastGameDirectory` holds the folder in use for a start without the game. | Adapted | docs/api/backend-api-spec.md auth |
 | SET-012 | New · Active account · activeAccount | — | Save optional source (service or mod) and account ID, initially null. Expose decimal strings. Switching offered accounts disconnects, clears account state and queue, then authenticates. | Adapted | docs/api/backend-api-spec.md auth |
 
+The tab also offers the [installation of the bridge mod](../bridge/server-bridge.md#installation).
+
 ## Keybinds
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |

@@ -51,7 +51,7 @@ The mod is named `TextChatServerBridge`. Its Haxe source in `bridge-mod/` is a c
 
 ### Installation
 
-Every package carries the BA2 of its channel. Setup and the account panel show its state in the selected game folder. The overlay writes only when the player selects Install, Update or Remove there.
+Every package carries the BA2 of its channel. Setup and the Identity tab of the settings show its state in the selected game folder. The overlay writes only when the player selects Install, Update or Remove there.
 
 | State | Condition | Actions |
 | --- | --- | --- |

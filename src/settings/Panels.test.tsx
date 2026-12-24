@@ -303,7 +303,7 @@ describe('Panels', () => {
   test('the server bridge mod is offered, installed and removed on request', async () => {
     let status: BridgeMod = 'needsLoader'
     const { host, calls } = renderPanels(s => {
-      s.window.panel = 'account'
+      s.window.panel = 'settings'
     }, (command, input) => {
       if (command !== 'bridge_mod') return null as never
       const { kind } = input as Commands['bridge_mod'][0]
@@ -314,7 +314,7 @@ describe('Panels', () => {
     const press = (label: string) => act(async () => {
       clickButton(host, label)
     })
-    await act(async () => {})
+    await press('Identity')
     expect(host.textContent).toContain('needs HUDModLoader 72 or later')
 
     status = 'absent'
@@ -339,7 +339,7 @@ describe('Panels', () => {
     const press = (label: string) => act(async () => {
       host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!.click()
     })
-    const kinds = () => calls.splice(0).map(c => (c.input as { kind: string }).kind)
+    const kinds = () => calls.splice(0).filter(c => c.command === 'binding').map(c => (c.input as { kind: string }).kind)
     clickButton(host, 'Keybinds')
 
     await press('Open chat input')
@@ -361,14 +361,14 @@ describe('Panels', () => {
 
   test('a second shortcut button waits for the first capture to start and end', async () => {
     let began: () => void = () => {}
+    const kinds = () => calls.filter(c => c.command === 'binding').map(c => (c.input as { kind: string }).kind)
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
-    }, () => calls.length === 1
+    }, (_, input) => (input as { kind: string }).kind === 'begin' && kinds().length === 1
       ? new Promise<never>(resolve => { began = () => resolve(null as never) })
       : null as never)
     const button = (label: string) =>
       host.querySelector<HTMLButtonElement>(`button[aria-label^="${label} shortcut"]`)!
-    const kinds = () => calls.map(c => (c.input as { kind: string }).kind)
     clickButton(host, 'Keybinds')
 
     await act(async () => {

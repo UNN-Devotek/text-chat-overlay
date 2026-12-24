@@ -57,7 +57,7 @@ bridge mod and enter a world once. Review the server bridge step, choose your ch
 Sending on Local, Party and Server awaits support in the chat service. Keep the in-game mod until then.
 Afterwards sending there requires the bridge mod. It works with and without the in-game mod.
 Install HUDModLoader 72 or later and exactly one script extender, xScal 0.2.17 or later
-or the latest ZFE. Then close the game and select **Install server bridge mod** in the setup or in the account panel.
+or the latest ZFE. Then close the game and select **Install server bridge mod** in the setup or under **Settings**, **Identity**.
 The overlay adds one file to the `Data` folder of the game and one entry to each of its two mod lists. **Remove** undoes this.
 Remove the mod before you remove the overlay. The [bridge guide](bridge-mod/INSTALL.txt) describes the same steps by hand.
 

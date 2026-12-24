@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import { AccountSection } from './AccountSection'
 import { AppearanceTab } from './AppearanceTab'
+import { BridgeModSection } from './BridgeModSection'
 import { Dialog } from './Dialog'
 import { useEdits } from './edits'
 import { KeybindsTab } from './KeybindsTab'
@@ -108,7 +109,12 @@ export function SettingsPanel() {
           </div>
         )}
 
-        {tab === 'identity' && <AccountSection showFolder onError={setError} />}
+        {tab === 'identity' && (
+          <>
+            <AccountSection showFolder onError={setError} />
+            <BridgeModSection onError={setError} />
+          </>
+        )}
         {tab === 'keybinds' && <KeybindsTab onError={setError} />}
         {tab === 'appearance' && <AppearanceTab edits={edits} onError={setError} />}
       </div>

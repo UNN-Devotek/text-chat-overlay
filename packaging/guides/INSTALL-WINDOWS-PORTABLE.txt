@@ -15,8 +15,8 @@ account.
 The optional server bridge mod gives the overlay your in-game name.
 Install HUDModLoader 72 or later and exactly one of xScal 0.2.17 or later
 or the latest ZFE. Then close the game and select Install server bridge
-mod in the setup or in the account panel of the overlay. Remove the mod
-there before you remove the overlay.
+mod in the setup or under Settings, Identity. Remove the mod there before
+you remove the overlay.
 
 Sending on Local, Party and Server awaits support in the chat service.
 Keep the in-game mod until then. Afterwards sending there requires the
