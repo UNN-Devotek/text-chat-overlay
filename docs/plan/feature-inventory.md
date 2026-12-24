@@ -57,7 +57,7 @@ Owner: [chat-functionality.md](../chat/chat-functionality.md).
 | CHAT-008 | Layout menu | Gear opens default, visibility, combined view and reset. Arrows, Home and End navigate context menu. | Settings only: default, visibility, order, color and reset of order, hidden ids and default together. No menu on the tabs. | Adapted | `C/ChatOverlay.tsx` · `subtabSettings` |
 | CHAT-009 | Keyboard navigation | Next/previous wrap through visible views. | Cycle All, the visible channels and PM. Keep last public selection separate. | Adapted | `C/channelNavigation.ts` · `nextConversation` |
 | CHAT-010 | Direct navigation | Shortcuts open Fallout or Guild. | Select Global or All, and Clan. | Adapted | `C/ChatOverlay.tsx` · `openGuildChat` |
-| CHAT-011 | Channel colors | Colored labels and shortcut drafts. | Use local channel colors for row labels, the theme accent for tabs and the theme foreground for messages. | Adapted | `C/ChatOverlay.tsx` · `inputRelayColor` |
+| CHAT-011 | Channel colors | Colored labels and shortcut drafts. | Use local channel colors for row labels, the theme accent for tabs and the theme foreground for messages without `msgColor`. | Adapted | `C/ChatOverlay.tsx` · `inputRelayColor` |
 | CHAT-012 | Raids | Dedicated Raids with /r and /raid. | Relay excludes Raids. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
 | CHAT-013 | Infests | Dedicated Infests with /i. | Relay excludes Infests. | Dropped | `C/ChatOverlay.tsx` · `BUILTIN_RELAYS` |
 | CHAT-014 | Server transcript | Session rooms. General limits replay to the loaded non-server span. | Keep transcript and replay rule on 7. Never invent room labels. Clear at game session end. | Adapted | `C/bridgeFeed.ts` · `bridgeReplayRowsInMainFeed` |
@@ -79,7 +79,7 @@ Owner: [chat-functionality.md](../chat/chat-functionality.md).
 | CHAT-025 | Typing | Scope signals every 2 s, peers expire after 4100 ms. Collapsed display off. | Requires scoped typing send and peer notifications with sender, expiry and stop semantics. | Follow-up | `C/ChatOverlay.tsx` · `sendTyping` |
 | CHAT-026 | Unread dots | Optional 6 px pulse on unselected sub-tabs, on by default. General leaves sibling dots intact. | Keep selection rules. Clear all on disable. Draw static dots. | Parity | `C/serverModeration.ts` · `shouldMarkChannelUnread` |
 | CHAT-027 | Mention recognition | Aliases and Discord mentions highlight rows. | Use hasMention for personal matches. Ordinary @tokens remain visual only. | Adapted | `C/ChatOverlay.tsx` · `messageTriggersNotify` |
-| CHAT-028 | Keywords | Removable chips, empty by default. Case-insensitive prefix at word start. | Match decoded visible text using rules below. | Parity | `C/ChatOverlay.tsx` · `contentMatchesKeyword` |
+| CHAT-028 | Keywords | Removable chips, empty by default. Case-insensitive prefix at word start. | Match decoded visible text under the [keyword rule](../chat/chat-functionality.md#attention-and-ignore-rules). | Parity | `C/ChatOverlay.tsx` · `contentMatchesKeyword` |
 | CHAT-029 | Notification sound | Bundled notify.wav, opt-in, volume 0.5, 3000 ms minimum gap. | Copy the file. Reuse one player, clamp 0–1 and restart on eligible ping. Chat must survive audio errors. | Parity | `C/ChatOverlay.tsx` · `playNotifySound` |
 | CHAT-030 | Auto-appear | Even an active-channel match expands and restores a hidden overlay if allowed. | Mark activity, clear manual hide when lifecycle permits and show without focus or channel change. | Parity | `O/main.js` · `overlay:show-for-mention` |
 | CHAT-031 | Activity | New visible conversation messages reset collapse timer. | Signal activity for live in-view arrivals. Preserve interaction while menus or dialogs are open. | Parity | `O/src/shell.ts` · `markActivity` |
@@ -102,7 +102,7 @@ Owner: [chat-functionality.md](../chat/chat-functionality.md).
 | CHAT-043 | Command suggestions | Case-insensitive prefix, description, bottom choice selected, arrows wrap, Enter or Tab completes with space. | List supported local shortcuts and help only. Escape dismisses. Selection moves caret to end. | Adapted | `C/ChatOverlay.tsx` · `selectAcSuggestion` |
 | CHAT-044 | Dynamic commands | Relay updates built-ins. | Use static [command routing](../chat/chat-functionality.md#command-routing). | Adapted | `C/ChatOverlay.tsx` · `allCommands` |
 | CHAT-045 | Offline outbox | Public chat FIFO holds 50, evicts oldest, expires over 5 min, stops flush on throw. Guild and PM bypass it. | Queue offline plain text for Global, Trade and Event only. | Parity | `C/outboxQueue.ts` · `OutboxQueue` |
-| CHAT-046 | Retry and delivery | Public sends can resume on reconnect. | Use the brief echo check below. Never retry a written message. | Adapted | `C/ChatOverlay.tsx` · `sendOrQueueChat` |
+| CHAT-046 | Retry and delivery | Public sends can resume on reconnect. | Follow the [send lifecycle](../chat/chat-functionality.md#send-lifecycle). Never retry a written message. | Adapted | `C/ChatOverlay.tsx` · `sendOrQueueChat` |
 | CHAT-047 | Rate limits | Relay feedback without countdown. | Enforce no guessed cooldown. Surface delivered notices safely. | Adapted | `C/ChatOverlay.tsx` · `handleSend` |
 | CHAT-048 | Slow-mode timer | No desktop countdown. | Author advises against local tracking. | Dropped | `C/ChatOverlay.tsx` · `handleSend` |
 | CHAT-049 | Connection recovery | Reconnect warning and terminal auth notice. | Resume quietly except for prolonged outages or authentication failure. | Adapted | `C/ChatOverlay.tsx` · `showMissedMsgNotice` |
@@ -197,7 +197,7 @@ Owner: [chat-functionality.md](../chat/chat-functionality.md).
 | CHAT-115 | Editing | Own persisted public, guild or PM row prefill, cancel, submit, acknowledgement and edited label. | Requires stable message and author ids, authorized edit, result and revision broadcast. | Follow-up | `C/ChatOverlay.tsx` · `canEditOwnMessage` |
 | CHAT-116 | Deletion | Moderator confirmation removes message across viewers. | Requires moderator capability, stable message id, authorized delete and removal event. | Follow-up | `C/ChatOverlay.tsx` · `executeModAction` |
 | CHAT-117 | Kick | Five minutes with required reason up to 300 characters. | Moderation and report help and views require the relay’s command list and response formats. | Follow-up | `C/ChatOverlay.tsx` · `KickModal` |
-| CHAT-118 | Mute | Duration, category and required reason. Defaults 60 minutes and Spam. See presets below. | Same requirements as CHAT-117. | Follow-up | `C/ChatOverlay.tsx` · `MuteModal` |
+| CHAT-118 | Mute | Duration, category and required reason. Defaults 60 minutes and Spam. See the [presets](feature-parity.md#moderation-in-the-reference-overlay). | Same requirements as CHAT-117. | Follow-up | `C/ChatOverlay.tsx` · `MuteModal` |
 | CHAT-119 | Ban | Opens prefilled external FCM staff form. | FCM-only staff tooling. | Dropped | `C/ChatOverlay.tsx` · `banFormUrl` |
 | CHAT-120 | Sanction feedback | Mute and unmute updates, sticky kick or ban notice until reload. | Requires sanction events unless Alert supplies the details. | Follow-up | `C/ChatOverlay.tsx` · `lastNotice` |
 | CHAT-121 | HUD auto-event mutes | Per-account and global HUD mutes. | FCM-only staff tooling. | Dropped | `C/ChatOverlay.tsx` · `hudMuteMenuItem` |
@@ -218,7 +218,7 @@ Owner: [chat-functionality.md](../chat/chat-functionality.md).
 | CHAT-131 | Limit updates | Fixed composer size in shell. | Requires a versioned config definition of per-channel character limits, units and reset semantics. | Follow-up | `C/ChatOverlay.tsx` · `composerMaxLength` |
 | CHAT-132 | Exact echo attribution | FCM rows have author and message ids. | Use a text match to clear the delivery hint and to [learn the own name](../chat/chat-functionality.md#whispers) (OQ-CHAT-02). | Adapted | `C/ChatOverlay.tsx` · `seenMessageIdQueueRef` |
 | CHAT-133 | Reliable whisper grouping | FCM threads have conversation ids and participants. | Group by name under the [whisper rule](../chat/chat-functionality.md#whispers). | Adapted | `C/ChatOverlay.tsx` · `toPrivateChatMessage` |
-| CHAT-134 | Safe formatting | Tokenized text, entities and styled mentions. | Extract typed spans in Rust under the allowlist below. | Adapted | `C/ChatOverlay.tsx` · `splitParts` |
+| CHAT-134 | Safe formatting | Tokenized text, entities and styled mentions. | Extract typed spans in Rust under the [allowlist](../chat/chat-functionality.md#safe-text-and-media). | Adapted | `C/ChatOverlay.tsx` · `splitParts` |
 
 ## Window
 
@@ -393,7 +393,7 @@ The tab also offers the [installation of the bridge mod](../bridge/server-bridge
 | SET-013 | Open chat input · focus | K Insert. Summon, expand and focus composer. | Clear manual hide and focus input. | Parity | O/main.js focusToChat |
 | SET-014 | Show / hide overlay · toggle | K Delete. Hide to tray or restore. | Return keyboard focus to game on hide. Restore for reading during gameplay. | Parity | O/main.js toggleWindow |
 | SET-015 | Open settings · settings | K Home. Opens panel. | Open Identity. | Parity | O/main.js registerHotkeys |
-| SET-016 | Cycle channel (next) · nextChannel | K PageDown. Cycles forward. | Cycle available visible channels and DM, wrapping. | Adapted | O/main.js nextChannel |
+| SET-016 | Cycle channel (next) · nextChannel | K PageDown. Cycles forward. | Cycle All, the visible channels and PM, wrapping. | Adapted | O/main.js nextChannel |
 | SET-017 | Cycle channel (prev) · prevChannel | K PageUp. Reverse cycle. | Reverse SET-016. | Adapted | O/main.js prevChannel |
 | SET-018 | Open guild chat · guildChat | K empty. Opens Guild. | Rename to Open clan chat (clanChat). Open Clan (5) when available. No directory. | Adapted | O/main.js guildChat |
 | SET-019 | Go to Fallout 76 tab · goFo76 | Opens General. | Go to Global (goGlobal), unbound. Open visible Global (1). | Adapted | O/main.js GO_FO76_SHORTCUT and O/src/shell.ts DEFAULT_SHELL_SETTINGS |
@@ -500,7 +500,7 @@ The tab also offers the [installation of the bridge mod](../bridge/server-bridge
 | --- | --- | --- | --- | --- | --- |
 | SET-095 | Sign out · signedOut | FCM unlink returns to provider login. | Rust bool false. Save true immediately on sign-out. Suppress automatic sign-in until explicit sign-in. | Adapted | O/src/shell.ts buildSettingsPanel |
 | SET-096 | Shortcut availability | Registration failures counted in logs. | Expose per-action active, suspended, unavailable or conflicting status in memory. | Adapted | O/main.js refreshShortcuts |
-| SET-097 | Channel menu | Shift+F10 or ContextMenu on focused tab, Escape cancels. | Keep local. Drop commits reordering. | Parity | C/ChatOverlay.tsx F10 |
+| SET-097 | Channel menu | Shift+F10 or ContextMenu on focused tab, Escape cancels. | No menu on the tabs. The `⋯` menu opens the tabs that do not fit. Arrow keys, Home and End move in it, Escape closes it. | Adapted | C/ChatOverlay.tsx F10 |
 | SET-098 | Menu navigation | Arrow keys, Home and End in header actions and font picker. Escape closes. | Give focused controls priority over global commands. | Parity | C/OverlayHeaderControls.tsx onKeyDown and O/src/font-picker.ts createFontPicker |
 
 ## Bridge

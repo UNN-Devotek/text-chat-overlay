@@ -8,13 +8,13 @@
 | --- | --- | --- | --- | --- | --- |
 | [API](../api/backend-api-spec.md) | 0 | 3 | 0 | 0 | 3 |
 | [AUTH](../auth/auth-and-token-storage.md) | 0 | 7 | 1 | 8 | 16 |
-| [CHAT](../chat/chat-functionality.md) | 17 | 66 | 20 | 29 | 132 |
-| [WIN](../overlay/window-and-rendering.md) | 32 | 21 | 0 | 0 | 53 |
+| [CHAT](../chat/chat-functionality.md) | 16 | 67 | 20 | 29 | 132 |
+| [WIN](../overlay/window-and-rendering.md) | 30 | 23 | 0 | 0 | 53 |
 | [LIFE](../overlay/game-lifecycle.md) | 20 | 26 | 2 | 8 | 56 |
-| [SET](../settings/settings-reference.md) | 36 | 33 | 2 | 28 | 99 |
+| [SET](../settings/settings-reference.md) | 33 | 36 | 2 | 28 | 99 |
 | [BRG](../bridge/server-bridge.md) | 3 | 17 | 0 | 3 | 23 |
 | [BLD](../build/build-and-packaging.md), [publishing](../build/publishing.md) | 2 | 21 | 1 | 1 | 25 |
-| **Total** | 110 | 194 | 26 | 77 | 407 |
+| **Total** | 104 | 200 | 26 | 77 | 407 |
 
 **Parity** works as before. **Adapted** does the same job another way. **Follow-up** needs a backend change. **Dropped** is not built. [Performance](performance-comparison.md) uses workloads, not IDs.
 
