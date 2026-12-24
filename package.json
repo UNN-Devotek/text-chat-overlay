@@ -5,10 +5,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "lint": "eslint src dev packaging",
+    "lint": "eslint src experiments packaging tests/app tests/overlay tests/packaging",
     "typecheck": "tsc --noEmit && tsc -p packaging/publish",
-    "test": "vitest run",
-    "test:packaging": "node --test \"packaging/**/*.test.*\"",
+    "test": "vitest run --dir tests --exclude \"**/packaging/**\"",
+    "test:packaging": "node --test \"tests/packaging/**/*.test.*\"",
     "icons": "node packaging/icons.mjs",
     "package": "node packaging/build.mjs"
   },

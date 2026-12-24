@@ -201,9 +201,6 @@ impl Chat {
             effects.push(action(UiAction::Activity));
         }
         if row.channel == Alert {
-            if !covered {
-                effects.push(Effect::Alert(row.key));
-            }
             return;
         }
         if let Some(peer) = &row.peer {

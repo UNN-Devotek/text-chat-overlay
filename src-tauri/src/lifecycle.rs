@@ -8,6 +8,7 @@ use crate::{
 use std::time::Duration;
 mod commands;
 #[cfg(test)]
+#[path = "../../tests/overlay/lifecycle/tests.rs"]
 mod tests;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,28 +31,10 @@ pub enum Shortcuts {
     Game,
     Overlay(InputContext),
 }
-impl Shortcuts {
-    pub fn permits(
-        self,
-        key: BindingTarget,
-        bare_printable: bool,
-        conflicting_navigation: bool,
-    ) -> bool {
-        match self {
-            Self::Off | Self::Overlay(InputContext::Capture) => false,
-            Self::Summon => matches!(key, BindingTarget::Action(Action::Focus | Action::Toggle)),
-            Self::Game => true,
-            Self::Overlay(context) => {
-                !bare_printable && (!conflicting_navigation || context == InputContext::Normal)
-            }
-        }
-    }
-}
 #[derive(Debug)]
 pub enum Event {
     Start { setup: bool, tray: bool },
     Setup(bool),
-    TrayAvailable(bool),
     SecondLaunch,
     Game(Result<GameSample, DetectionError>),
     Foreground(Result<Owner, WindowError>),
@@ -140,14 +123,8 @@ impl Lifecycle {
     pub fn intent(&self) -> Intent {
         self.intent
     }
-    pub fn user_hidden(&self) -> bool {
-        self.user_hidden
-    }
     pub fn running(&self) -> bool {
         self.running
-    }
-    pub fn tray(&self) -> bool {
-        self.tray
     }
     pub fn next_deadline(&self) -> Option<Duration> {
         [self.grace, self.stale].into_iter().flatten().min()
@@ -235,7 +212,6 @@ impl Lifecycle {
                     })
                 }
             }
-            Event::TrayAvailable(ok) => self.tray = ok,
             Event::Context(context) => self.context = context,
             Event::Game(sample) => self.presence(sample, &mut out),
             Event::Foreground(owner) => self.foreground(now.mono, owner.ok()),

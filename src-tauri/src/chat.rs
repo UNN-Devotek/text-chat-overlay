@@ -2,6 +2,7 @@ mod feed;
 mod routes;
 mod send;
 #[cfg(test)]
+#[path = "../../tests/overlay/chat/tests.rs"]
 mod tests;
 mod views;
 mod whispers;
@@ -59,7 +60,6 @@ pub enum Event {
         backward: bool,
     },
     Global,
-    LastPublic,
     Edit(DraftEdit),
     Submit(Submit),
     Completed {
@@ -91,7 +91,6 @@ pub enum Effect {
     AutoAppear,
     Save(Navigation),
     InvalidNavigation,
-    Alert(Id),
 }
 
 struct Entry {
@@ -196,9 +195,6 @@ impl Chat {
             queued: self.outbox.len(),
             revealed: self.revealed.iter().copied().collect(),
         }
-    }
-    pub fn observed(&self) -> &[String] {
-        &self.observed
     }
 
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
@@ -314,7 +310,6 @@ impl Chat {
             Event::Navigate(nav) => self.navigate(nav, &mut effects),
             Event::Cycle { backward } => self.cycle(backward),
             Event::Global => self.select(self.fallback()),
-            Event::LastPublic => self.select(self.public.clone()),
             Event::Submit(input) => self.submit(now, input, &mut effects),
             Event::Completed { operation, result } => {
                 self.complete(time, operation, result, &mut effects)

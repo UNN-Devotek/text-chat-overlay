@@ -1,9 +1,9 @@
 import type { Appearance } from '../ipc/types'
 
 export type ThemeId = Appearance['themeId']
-export type FontId = Appearance['fontId']
+type FontId = Appearance['fontId']
 
-export const SYSTEM_FONT = '"Segoe UI", system-ui, sans-serif'
+const SYSTEM_FONT = '"Segoe UI", system-ui, sans-serif'
 export const MONOSPACE_FONT = '"Courier New", Courier, monospace'
 
 export const THEMES: readonly { id: ThemeId, label: string }[] = [
@@ -23,12 +23,12 @@ export const FONT_OPTIONS: readonly { id: FontId, label: string, family: string 
 
 export const FONT_SAMPLE = 'The quick brown fox — Il1 O0 0123456789 · Café'
 
-export const BASE_FONT_SIZE = 14
-export const SCALE_MIN = 0.5
-export const SCALE_MAX = 2.5
-export const SCALE_UNSET_EPSILON = 0.005
+const BASE_FONT_SIZE = 14
+const SCALE_MIN = 0.5
+const SCALE_MAX = 2.5
+const SCALE_UNSET_EPSILON = 0.005
 
-export function themeDefaultFont(themeId: ThemeId): string {
+function themeDefaultFont(themeId: ThemeId): string {
   return themeId === 'fo76-wasteland' ? SYSTEM_FONT : MONOSPACE_FONT
 }
 

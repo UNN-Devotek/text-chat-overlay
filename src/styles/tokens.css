@@ -15,11 +15,8 @@
   --tco-panel-bg: rgb(8 12 8 / 0.985);
   --tco-panel-head: rgb(14 22 14 / 0.94);
   --tco-control-bg: rgb(20 32 20 / 0.92);
-  --tco-active-tab-text: #120d00;
-  --tco-input-bg: rgb(10 9 7 / 0.94);
   --tco-danger: #ff6644;
   --tco-warn: #ffa53c;
-  --tco-ok: #8cdb57;
 }
 
 /* Courier New is wider and looks larger than the other fonts at the same size. */

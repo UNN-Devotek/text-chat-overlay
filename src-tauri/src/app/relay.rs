@@ -79,12 +79,12 @@ impl App {
                 async_runtime::spawn(forward(outputs, self.poster.clone()));
                 self.account(account::Event::CredentialNeeded);
             }
-            Effect::Close(_) => {
+            Effect::Close => {
                 if let Some(connection) = self.link.connection.take() {
                     connection.close();
                 }
             }
-            Effect::Authenticate(_, frame) => {
+            Effect::Authenticate(frame) => {
                 if self.link.write(frame, None).is_err() {
                     log::warn!("authentication not written");
                 }

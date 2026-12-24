@@ -88,7 +88,7 @@ impl Session {
                 };
                 self.phase = Phase::Authenticating;
                 self.deadline = Some(at + TIMEOUT);
-                out.push(Effect::Authenticate(self.generation, frame));
+                out.push(Effect::Authenticate(frame));
             }
             transport::Event::Write(WriteResult::Written)
                 if self.phase == Phase::Authenticating =>

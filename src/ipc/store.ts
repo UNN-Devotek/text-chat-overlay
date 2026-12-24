@@ -9,7 +9,7 @@ export const sameView = (a: View, b: View) =>
   && (a.kind !== 'channel' || a.id === (b as typeof a).id)
   && (a.kind !== 'whisper' || a.peer === (b as typeof a).peer)
 
-export function reduce(current: Projection | null, update: Update): Projection | null {
+function reduce(current: Projection | null, update: Update): Projection | null {
   const { accountGeneration: generation } = update
   if (update.kind === 'snapshot') {
     return { generation, state: update.state, rows: update.rows, drafts: update.drafts }

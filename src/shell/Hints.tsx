@@ -4,10 +4,10 @@ import type { Action, Key } from '../ipc/types'
 const SHORT: [RegExp, string][] = [
   [/CommandOrControl/, 'Ctrl'], [/PageUp/, 'PgUp'], [/PageDown/, 'PgDn'], [/Insert/, 'Ins'], [/Delete/, 'Del'],
 ]
-export const shortKey = (keybind: string) =>
+const shortKey = (keybind: string) =>
   SHORT.reduce((text, [pattern, short]) => text.replace(pattern, short), keybind)
 
-export function hintText(keys: Key[]): string {
+function hintText(keys: Key[]): string {
   const bound = (action: Action) => shortKey(keys.find(key => key.action === action)?.keybind ?? '')
   const [focus, toggle, prev, next, settings] =
     (['focus', 'toggle', 'prevChannel', 'nextChannel', 'settings'] as const).map(bound)

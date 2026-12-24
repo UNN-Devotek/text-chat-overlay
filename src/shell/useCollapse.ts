@@ -10,7 +10,7 @@ const SETTLE_MS = 550
 const FALLBACK_HEIGHT = 62
 const FULL_HEIGHT = 1
 
-export function stripHeight(measured: number): number {
+function stripHeight(measured: number): number {
   const plausible = measured >= 24 && measured <= 160
   return Math.ceil(plausible ? measured : FALLBACK_HEIGHT) + 1
 }
@@ -29,7 +29,7 @@ function measure(): number {
 }
 
 /** Runs once every matching transition has finished, unless cancelled first. */
-export function afterTransition(element: HTMLElement, property: string, finish: () => void) {
+function afterTransition(element: HTMLElement, property: string, finish: () => void) {
   let active = true
   const frame = requestAnimationFrame(async () => {
     const running = element.getAnimations()

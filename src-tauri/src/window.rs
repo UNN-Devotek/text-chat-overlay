@@ -11,6 +11,7 @@ mod geometry;
 mod input;
 mod placement;
 #[cfg(test)]
+#[path = "../../tests/overlay/window/tests.rs"]
 mod tests;
 mod transition;
 pub use geometry::Monitor;

@@ -6,8 +6,6 @@
   --tco-panel-bg: rgb(12 10 8 / 0.985);
   --tco-panel-head: rgb(18 15 11 / 0.95);
   --tco-control-bg: rgb(26 22 16 / 0.92);
-  --tco-active-tab-text: #120d00;
-  --tco-input-bg: rgb(10 9 7 / 0.94);
 }
 
 :root[data-theme="vault-tec-green"] {
@@ -18,8 +16,6 @@
   --tco-panel-bg: rgb(8 12 8 / 0.985);
   --tco-panel-head: rgb(12 20 12 / 0.95);
   --tco-control-bg: rgb(16 28 16 / 0.92);
-  --tco-active-tab-text: #001a08;
-  --tco-input-bg: rgb(12 18 12 / 0.94);
 }
 
 :root[data-theme="amber"] {
@@ -30,8 +26,6 @@
   --tco-panel-bg: rgb(14 10 2 / 0.985);
   --tco-panel-head: rgb(22 15 4 / 0.95);
   --tco-control-bg: rgb(30 21 6 / 0.92);
-  --tco-active-tab-text: #1a0800;
-  --tco-input-bg: rgb(18 12 0 / 0.94);
 }
 
 :root[data-theme="white"] {
@@ -42,8 +36,6 @@
   --tco-panel-bg: rgb(10 10 10 / 0.985);
   --tco-panel-head: rgb(18 18 18 / 0.95);
   --tco-control-bg: rgb(26 26 26 / 0.92);
-  --tco-active-tab-text: #111111;
-  --tco-input-bg: rgb(12 12 12 / 0.94);
 }
 
 /* WIN-037 & WIN-038: static scanline layer behind content at z-index 0. */

@@ -25,10 +25,10 @@ def validate_pair(swf: Path, archive: Path, target: str):
     if ba2._raw_blob(raw, records[0]) != swf.read_bytes():
         raise ValueError("Archive SWF differs from compiled SWF")
     payload = swf.read_bytes()
-    forbidden_symbols = [b"FCMChatWidget", b"TextEdit", b"URLLoader", b"Socket",
+    forbidden_symbols = [b"TextEdit", b"URLLoader", b"Socket",
                       b"SharedHUDTools", b"HUDMod::UserEvent", b"ShowMenu", b"CloseMenu",
                       b"BridgeRosterScenario", b"BRIDGE-ROSTER", b"PackagedBridgeHost", b"IsolatedProvider",
-                      b"LINK REQUIRED", b"FCMBRIDGE/1;", b"JsonParser"]
+                      b"LINK REQUIRED", b"JsonParser"]
     forbidden_symbols += [b"FCM", b"Fcm", b"KeyboardEvent", b"MouseEvent", b"URLRequest",
                           b"NetConnection", b"NATIVE-PROTOTYPE", b"Nameplate"]
     if [name for name, marker in CHANNELS.items() if marker in payload] != [target]:

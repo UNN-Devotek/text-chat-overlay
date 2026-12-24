@@ -1,6 +1,6 @@
 import type { Id, Row } from '../ipc/types'
 
-export const PAGE = 100
+const PAGE = 100
 export const MOUNTED = 300
 const TYPICAL_HEIGHT = 20
 
