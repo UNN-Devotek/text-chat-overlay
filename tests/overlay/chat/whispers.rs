@@ -7,6 +7,12 @@ fn whisper(sender: &str, target: &str, text: &str) -> IncomingMessage {
         ..msg(Dm, text)
     }
 }
+fn untargeted(sender: &str, text: &str) -> IncomingMessage {
+    IncomingMessage {
+        sender: sender.into(),
+        ..msg(Dm, text)
+    }
+}
 fn own(text: &str) -> Event {
     live(IncomingMessage {
         sender: "Me".into(),
@@ -46,6 +52,40 @@ fn a_whisper_belongs_to_the_other_player() {
     assert!(c.is_own("me "));
     assert_eq!(peers(&c), ["Friend"; 3]);
     assert_eq!(c.section().unread.len(), 2);
+}
+
+#[test]
+fn an_echo_without_a_target_belongs_to_the_player_it_was_sent_to() {
+    for named in [true, false] {
+        let mut c = account();
+        c.handle(now(0), Event::Game(true));
+        c.handle(now(0), connect(1, vec![]));
+        if named {
+            c.handle(now(0), game_name("Me"));
+        }
+        send(&mut c, 1, "/w Friend hi");
+        c.handle(now(1), live(untargeted("Friend", "hi")));
+        c.handle(now(1), live(untargeted("Me", "hi")));
+        assert_eq!(peers(&c), ["Friend"; 2]);
+        assert_eq!(c.last_peer.as_deref(), Some("Friend"));
+        assert_eq!(c.section().unread, [Id(1)]);
+        send(&mut c, 2, "/w me note");
+        c.handle(now(2), live(untargeted("Me", "note")));
+        assert_eq!(peers(&c), ["Friend", "Friend", "me"]);
+    }
+}
+
+#[test]
+fn an_own_whisper_to_an_unknown_player_opens_no_thread() {
+    let mut c = account();
+    c.handle(now(0), Event::Game(true));
+    let old = vec![untargeted("Me", "old"), untargeted("Friend", "hey")];
+    c.handle(now(0), connect(1, old));
+    assert_eq!(peers(&c), ["Me", "Friend"]);
+    let effects = c.handle(now(1), game_name("Me"));
+    assert!(matches!(effects[0], Effect::Snapshot));
+    c.handle(now(2), live(untargeted("Me", "from the game")));
+    assert_eq!(peers(&c), ["Friend"]);
 }
 
 #[test]

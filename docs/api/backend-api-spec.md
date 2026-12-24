@@ -273,7 +273,7 @@ On Server the relay uses the last [`joinServer`](#joinserver) and [`serverList`]
 | `sender` | string | Yes | Sender name without markup | No player ID supplied |
 | `channel` | integer | Yes | 0–8 | See channel table |
 | `message` | string | Yes | May contain `b`, `i`, `u` and `font` with `color` | Color `[[MENTION_COLOR]]` stands for the mention color of the player |
-| `whisperTarget` | string | No (null allowed) | DM only | Recipient, both on the sender's echo and on the recipient's copy. Client treats omission as null |
+| `whisperTarget` | string | No (null allowed) | DM only | Recipient, both on the sender's echo and on the recipient's copy. The live relay sends it empty. Client treats omission as null and [finds the peer](../chat/chat-functionality.md#whispers) itself |
 | `hasMention` | boolean | No | Mentions receiving user | Independent of markup. Client treats omission as false |
 
 **Client.** Accept `whipserTarget` for `whisperTarget`. Treat empty optional text as null. Accept playback rows without `type`. Accept live rows only when Connected. All text is untrusted. Render literal text or [the fixed set of styles](../chat/chat-functionality.md#safe-text-and-media), never raw HTML. Accept colors only as six hex digits with an optional leading `#`, otherwise use local defaults. Drop a row whose texts together exceed 65,536 bytes. Ignore the target outside DMs. For DMs apply the [whisper rule](../chat/chat-functionality.md#whispers).
