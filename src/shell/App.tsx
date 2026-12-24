@@ -62,6 +62,7 @@ export function App() {
   const { toast, notify } = useToast()
   const [surface] = useState(() => createSurface(store))
   const modal = useProjection(({ state }) => state.window.panel !== 'none')
+  const generation = useProjection(projection => projection.generation)
   const shell = useMemo<Shell>(() => ({
     surface, notify,
     report(fault) {
@@ -94,7 +95,7 @@ export function App() {
     <ShellContext value={shell}>
       {import.meta.env.MODE === 'perf-probes' && <StartupProbes />}
       <main id="chat-root" data-chat-root="" inert={modal}>
-        <Chat notice={<Notice toast={toast} />} hints={<Hints />} />
+        <Chat key={generation} notice={<Notice toast={toast} />} hints={<Hints />} />
       </main>
       <Panels />
       <ResizeHandles />

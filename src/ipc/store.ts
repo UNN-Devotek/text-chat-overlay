@@ -37,10 +37,10 @@ export function createStore(backend: Backend) {
   let projection: Projection | null = null
   let stream = 0
   let failed = false
-  const listeners = new Set<() => void>()
+  const listeners = new Set<(update?: Update) => void>()
   const actions = new Set<(action: UiAction) => void>()
 
-  const notifyAll = () => listeners.forEach(notify => notify())
+  const notifyAll = (update?: Update) => listeners.forEach(notify => notify(update))
 
   async function start() {
     const current = ++stream
@@ -60,7 +60,7 @@ export function createStore(backend: Backend) {
     const next = reduce(projection, update)
     if (next !== projection) {
       projection = next
-      notifyAll()
+      notifyAll(update)
     }
     if (update.kind === 'action' && update.accountGeneration === projection?.generation) {
       actions.forEach(notify => notify(update.value))
@@ -72,7 +72,7 @@ export function createStore(backend: Backend) {
     start,
     failed: () => failed,
     get: () => projection,
-    watch(notify: () => void) {
+    watch(notify: (update?: Update) => void) {
       listeners.add(notify)
       return () => void listeners.delete(notify)
     },
