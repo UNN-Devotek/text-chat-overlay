@@ -35,6 +35,13 @@ export async function releaseData(settings: Settings, base = 'https://api.github
   }
   const release = await findRelease()
   if (release.prerelease || !release.body?.trim()) throw new PublishError('Prerelease or empty release notes')
+  if (release.draft) {
+    const tag = await request(base + '/repos/' + settings.repository + '/commits/tags/' + release.tag_name, { headers })
+    if (!tag.ok && tag.status !== 404) throw new PublishError('Cannot resolve the release tag')
+    if (tag.ok && (await tag.json()).sha !== release.target_commitish) {
+      throw new PublishError('Release tag points to a different commit than the draft')
+    }
+  }
   const assets = new Map(release.assets.map(a => [a.name, a]))
   async function download(name: string) {
     const asset = assets.get(name)

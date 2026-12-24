@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: prepare-release
+  group: prepare-release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
           test "$runs" -gt 0
 
   bridge:
@@ -201,7 +201,8 @@ jobs:
     # The jobs of a platform that is not part of the release are skipped.
     if: >-
       !failure() && !cancelled() &&
-      (needs.scan.result == 'success' || needs.linux-smoke.result == 'success')
+      (inputs.platform == 'linux' || needs.scan.result == 'success') &&
+      (inputs.platform == 'windows' || needs.linux-smoke.result == 'success')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:

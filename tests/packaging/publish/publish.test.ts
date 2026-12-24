@@ -99,8 +99,9 @@ async function fixture(t: TestContext, released: readonly string[] = packages) {
   const assets = Object.entries(content).map(([name, bytes], id) => ({
     id, name, size: bytes.length, browser_download_url: 'untagged',
   }))
-  const release = { id: 1, assets, draft: true, prerelease: false, tag_name: 'v1.0.0', body: 'fix(chat): clear history' }
-  const state = { writes: 0, duplicate: false, patch: 'success', latest: '' }
+  const release = { id: 1, assets, draft: true, prerelease: false, tag_name: 'v1.0.0',
+    target_commitish: 'a'.repeat(40), body: 'fix(chat): clear history' }
+  const state = { writes: 0, duplicate: false, patch: 'success', latest: '', tag: '' }
   const base = await serve(t, (req, res) => {
     const path = req.url || ''
     if (req.method === 'PATCH') {
@@ -119,6 +120,9 @@ async function fixture(t: TestContext, released: readonly string[] = packages) {
       const asset = assets.find(a => a.id === Number(path.split('/').pop()))
       assert(asset)
       res.end(content[asset.name])
+    } else if (path.endsWith('/commits/tags/v1.0.0')) {
+      if (state.tag) res.end(JSON.stringify({ sha: state.tag }))
+      else res.writeHead(404).end()
     } else if (path.endsWith('/releases/1')) res.end(JSON.stringify(release))
     else if (state.duplicate && path.endsWith('page=1')) {
       res.end(JSON.stringify([release, ...Array(99).fill({ tag_name: 'other' })]))
@@ -157,6 +161,16 @@ test('dry run verifies every byte and receipt, publication skips a public releas
   assert.equal(await publish(live, snapshot, base), false)
   assert.equal(state.writes, 1)
   assert.equal(state.latest, 'true')
+})
+
+test('an existing Prod tag must point to the draft commit', async t => {
+  const { base, release, state } = await fixture(t)
+  state.tag = release.target_commitish
+  const snapshot = await check(settings, base)
+  state.tag = 'b'.repeat(40)
+  await assert.rejects(check(settings, base), /tag points to a different commit/)
+  await assert.rejects(publish(live, snapshot, base), /tag points to a different commit/)
+  assert.equal(state.writes, 0)
 })
 
 for (const platform of ['windows', 'linux']) {

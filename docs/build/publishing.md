@@ -15,8 +15,9 @@ Three workflows publish the [release archives](build-and-packaging.md#release-ar
 gh workflow run dev-release.yml --ref dev -f platform=all
 ```
 
-- The workflow needs a successful `ci.yml` push run of the commit. It packs the packages that this run built and tested, and builds nothing again.
-- `N` is one more than the highest Dev tag of the version. The tag points to the commit.
+- The workflow needs a successful `ci.yml` push run of that commit on `dev`. It downloads the bridge and the packages built and tested for the selected platforms.
+- `N` is one more than the highest build number in a tag or release record for that version. The tag points to the commit. If a failed upload leaves a draft or tag, a rerun uses the next number.
+- One Dev release runs at a time. A new request replaces an older pending request while a release is running.
 - The release holds the archives and `SHA256SUMS.txt`. Its notes are `packaging/release/dev-notes.md` and the merged pull requests that GitHub lists.
 - A prerelease never becomes the latest release, so the [command-line installers](build-and-packaging.md#command-line-installers) ignore it.
 - The Windows files are not signed or scanned. Nexus Mods and Discord receive nothing.
@@ -31,7 +32,7 @@ gh workflow run release.yml --ref main -f platform=all
 gh workflow run publish.yml --ref main -f version=X.Y.Z -f dry_run=false
 ```
 
-Start `publish.yml` from `main` with the release version. It publishes the platforms of the draft. One run is active at a time. Later runs wait. Every job uses the GitHub environment `release` and needs the previous job to succeed. The scripts are in `packaging/publish/`.
+Start `publish.yml` from `main` with the release version. It publishes the platforms of the draft. One run is active at a time. A new request replaces an older pending request. Every job uses the GitHub environment `release` and needs the previous job to succeed. The scripts are in `packaging/publish/`.
 
 | Job | Work | Result |
 | --- | --- | --- |
@@ -42,6 +43,7 @@ Start `publish.yml` from `main` with the release version. It publishes the platf
 
 - Signing and scan receipts must cover both Windows packages. The launch receipt must cover every package of the release. Every file in a receipt must be `passed` and have the SHA-256 of the index.
 - A change to the draft after `check` stops the later jobs.
+- If the Prod tag already exists, it must point to the commit that built the draft. The jobs check this before uploading to Nexus Mods and before publishing on GitHub.
 - Put release notes in the draft body. Nexus receives no notes. Write one `type(scope): description` line for each change, features first, in terms of the effect for the player. Use no headings or emojis. Empty notes fail the check.
 - After a failure, fix the cause and rerun the failed jobs. Finished uploads and publication are skipped. An upload failure blocks publication and announcement. A manual upload followed by a rerun is allowed.
 
