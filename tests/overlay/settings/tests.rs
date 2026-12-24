@@ -98,7 +98,7 @@ fn a_change_during_a_write_is_available_before_the_write_ends() {
     save(store.handle(now(0), edit(Change::ShowHints(false))));
     assert!(
         store
-            .handle(now(1), edit(Change::ShowTimestamps(true)))
+            .handle(now(1), edit(Change::ShowTimestamps(false)))
             .is_empty()
     );
     store.unsaved().unwrap().save(&dir.0).unwrap();
