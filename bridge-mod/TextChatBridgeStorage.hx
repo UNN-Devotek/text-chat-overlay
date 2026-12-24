@@ -1,10 +1,11 @@
 class TextChatBridgeStorage {
     public var provider(default, null):String;
+    var extender:Dynamic;
     var root:Dynamic;
     var environment:String;
     var storageName:String;
-    function new(provider:String, root:Dynamic, environment:String) {
-        this.provider = provider; this.root = root; this.environment = environment;
+    function new(provider:String, extender:Dynamic, root:Dynamic, environment:String) {
+        this.provider = provider; this.extender = extender; this.root = root; this.environment = environment;
         storageName = "textchatserverbridge-" + environment;
     }
     static function field(value:Dynamic, key:String):Dynamic return TextChatRoster.field(value, key);
@@ -27,7 +28,7 @@ class TextChatBridgeStorage {
     }
     public static function xscal(root:Dynamic, environment:String):TextChatBridgeStorage {
         if (!xscalStorageSupported(root)) return null;
-        return new TextChatBridgeStorage("xscal", field(root, "modStorage"), environment);
+        return new TextChatBridgeStorage("xscal", root, field(root, "modStorage"), environment);
     }
     public static function zfe(root:Dynamic, environment:String):TextChatBridgeStorage {
         if (!callable(root, "call")) return null;
@@ -41,7 +42,7 @@ class TextChatBridgeStorage {
             if (!Std.isOfType(capabilities, Array)) return null;
             var supported = false;
             for (capability in (cast capabilities:Array<Dynamic>)) if (capability == "zfe-storage-v1") supported = true;
-            if (supported) { return new TextChatBridgeStorage("zfe", root, environment); }
+            if (supported) { return new TextChatBridgeStorage("zfe", root, root, environment); }
         } catch (error:Dynamic) { }
         return null;
     }
@@ -108,6 +109,13 @@ class TextChatBridgeStorage {
             return null;
         }
         return zfeApi;
+    }
+    /** 16 hexadecimal digits. Empty outside a world and with an extender that cannot tell. */
+    public function worldId():String {
+        if (provider != "xscal") return "";
+        var world = TextChatJson.parse(Std.string(extender.call("Server.GetWorldId")));
+        var id = field(world, "worldId");
+        return field(world, "inWorld") == true && Std.isOfType(id, String) && id.length == 16 ? id : "";
     }
     public function save(document:String):Bool {
         if (haxe.io.Bytes.ofString(document).length > 8192) return false;

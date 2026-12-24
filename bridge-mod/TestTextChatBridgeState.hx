@@ -310,15 +310,15 @@ class TestTextChatBridgeState {
     }
 
     static function independentLists():Void {
-        var keys = ["PlayerListData", "PartyMenuList", "VoiceChatAreaData"];
+        var keys = ["PlayerListData", "PartyMenuList", "TeamMarkers"];
         var rows = [{name:"Player_B"}];
         var world = ready({menuStackA:[]});
-        for (unconfirmed in ["", "PlayerListData", "PartyMenuList", "VoiceChatAreaData"]) {
+        for (unconfirmed in ["", "PlayerListData", "PartyMenuList", "TeamMarkers"]) {
             var state = new TextChatBridgeState(function() return "quiet");
             for (step in 0...22) {
                 menu(state, world);
                 for (key in keys) {
-                    var data:Dynamic = key == "VoiceChatAreaData" ? ready({participants:rows}) : ready(rows);
+                    var data:Dynamic = key == "TeamMarkers" ? ready({Markers:rows}) : ready(rows);
                     observe(state, key, data, "Player_A", step * 2000, step == 1 && key != unconfirmed);
                 }
                 state.settle(step * 2000);
@@ -336,7 +336,7 @@ class TestTextChatBridgeState {
             for (step in 22...36) {
                 menu(state, world);
                 for (key in keys) {
-                    var data:Dynamic = key == "VoiceChatAreaData" ? ready({participants:rows}) : ready(rows);
+                    var data:Dynamic = key == "TeamMarkers" ? ready({Markers:rows}) : ready(rows);
                     observe(state, key, data, "Player_A", step * 2000);
                 }
                 state.settle(step * 2000);
@@ -348,7 +348,7 @@ class TestTextChatBridgeState {
 
     static function sideListsAcrossWorlds():Void {
         var party = ready([{name:"Player_B"}]);
-        var near = ready({participants:[{name:"Player_C"}]});
+        var near = ready({Markers:[{name:"Player_C"}]});
         var map = function(name:String) return ready({MarkerData:[{markerType:"PlayerRemote", text:name}]});
         var worlds = 0;
         var state = new TextChatBridgeState(function() return "side-" + ++worlds);
@@ -360,20 +360,20 @@ class TestTextChatBridgeState {
             menu(state, ready({menuStackA:[]}));
             observe(state, "MapMenuData", map(player), "Player_A", at);
             observe(state, "PartyMenuList", party, "Player_A", at);
-            observe(state, "VoiceChatAreaData", near, "Player_A", at, nearPushed);
+            observe(state, "TeamMarkers", near, "Player_A", at, nearPushed);
             state.settle(at);
         };
         step(0, "Player_D");
         step(2000, "Player_E", true);
-        check(worlds == 2 && names("PartyMenuList", 2000) == "Player_B" && names("VoiceChatAreaData", 2000) == "Player_C",
+        check(worlds == 2 && names("PartyMenuList", 2000) == "Player_B" && names("TeamMarkers", 2000) == "Player_C",
             "a replaced roster without a loading screen keeps both side lists");
         menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
         state.settle(4000);
         step(6000, "Player_F");
-        check(worlds == 3 && names("PartyMenuList", 6000) == "Player_B" && names("VoiceChatAreaData", 6000) == "none",
+        check(worlds == 3 && names("PartyMenuList", 6000) == "Player_B" && names("TeamMarkers", 6000) == "none",
             "a world hop keeps the party and drops the old nearby list");
         step(8000, "Player_F", true);
-        check(names("VoiceChatAreaData", 8000) == "Player_C", "a new publication restores the nearby list");
+        check(names("TeamMarkers", 8000) == "Player_C", "a new publication restores the nearby list");
         menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
         for (tick in 5...25) state.settle(tick * 2000);
         step(50000, "Player_F");
@@ -387,27 +387,27 @@ class TestTextChatBridgeState {
         menu(state, ready({menuStackA:[{menuName:"MainMenu"}]}));
         observe(state, "PartyMenuList", party, "Player_A", 55000, true);
         menu(state, ready({menuStackA:[{menuName:"LoadingMenu"}]}));
-        observe(state, "VoiceChatAreaData", near, "Player_A", 56000, true);
+        observe(state, "TeamMarkers", near, "Player_A", 56000, true);
         step(58000, "Player_G");
-        check(names("PartyMenuList", 58000) == "Player_B" && names("VoiceChatAreaData", 58000) == "Player_C",
+        check(names("PartyMenuList", 58000) == "Player_B" && names("TeamMarkers", 58000) == "Player_C",
             "lists published behind the menu and the loading screen count once the world is back");
 
         var replaced = new TextChatBridgeState(function() return "replaced-" + ++worlds);
         menu(replaced, ready({menuStackA:[]}));
         observe(replaced, "MapMenuData", map("Player_D"), "Player_A", 0); replaced.settle(0);
         observe(replaced, "MapMenuData", map("Player_E"), "Player_A", 2000);
-        observe(replaced, "VoiceChatAreaData", near, "Player_A", 2000); replaced.settle(2000);
-        check(replaced.list("VoiceChatAreaData", 2000, "Player_A") != null, "a replaced roster keeps a first nearby list");
-        observe(replaced, "VoiceChatAreaData", near, "Player_A", 4000, true);
+        observe(replaced, "TeamMarkers", near, "Player_A", 2000); replaced.settle(2000);
+        check(replaced.list("TeamMarkers", 2000, "Player_A") != null, "a replaced roster keeps a first nearby list");
+        observe(replaced, "TeamMarkers", near, "Player_A", 4000, true);
         for (tick in 2...15) {
             var at = tick * 2000;
             menu(replaced, ready({menuStackA:[]}));
             observe(replaced, "MapMenuData", map("Player_E"), "Player_A", at, true);
-            if (tick < 14) replaced.readProblem("VoiceChatAreaData");
-            else observe(replaced, "VoiceChatAreaData", near, "Player_A", at);
+            if (tick < 14) replaced.readProblem("TeamMarkers");
+            else observe(replaced, "TeamMarkers", near, "Player_A", at);
             replaced.settle(at);
         }
-        check(replaced.fresh(28000) && replaced.list("VoiceChatAreaData", 28000, "Player_A") == null,
+        check(replaced.fresh(28000) && replaced.list("TeamMarkers", 28000, "Player_A") == null,
             "an expired nearby list does not return from the cache");
     }
 }

@@ -5,7 +5,7 @@ class TextChatHudRosterReader {
     public function clear():Void { sources = []; } // Never reuse revision numbers after detach.
     // The game does not repeat a side list that it published behind the menu or a loading screen.
     public function missed(key:String):Void {
-        if (key == "PartyMenuList" || key == "VoiceChatAreaData") sources = [for (source in sources) if (source.key != key) source];
+        if (key == "PartyMenuList" || key == "TeamMarkers") sources = [for (source in sources) if (source.key != key) source];
     }
     public static function field(value:Dynamic, key:String):Dynamic return TextChatRoster.field(value, key);
     public static function providerReason(provider:Dynamic):String {
@@ -65,7 +65,6 @@ class TextChatHudRosterReader {
             if (names != null) selfName = TextChatRoster.lastSelfName;
         } else {
             if (key == "TeamMarkers") { try { rows = data.Markers; } catch (_:Dynamic) {} }
-            else if (key == "VoiceChatAreaData") { try { rows = data.participants; } catch (_:Dynamic) {} }
             else if (key == "PlayerListData" || key == "PartyMenuList") rows = data;
             else { result.reason = "unknown source"; return result; }
             var n = count(rows, 2048);
