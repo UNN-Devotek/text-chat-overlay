@@ -24,7 +24,7 @@ Register once with the in-game Text Chat mod. The overlay then uses that
 account.
 
 The optional server bridge mod gives the overlay your in-game name.
-Install HUDModLoader 72 or later and exactly one of xScal 0.2.17 or later
+Install HUDModLoader 72 or later and one of xScal 0.2.17 or later
 or the latest ZFE. Then close the game and select Install server bridge
 mod in the setup or under Settings, Identity. Remove the mod there before
 you remove the overlay.

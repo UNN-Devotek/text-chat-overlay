@@ -22,7 +22,7 @@ The coordinator `app::App` runs on the main thread and owns all state and native
 | `desktop` | Registered shortcuts, registration status, capture suspension, tray availability. |
 | `lifecycle` | Phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand, grace deadline. |
 | `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. |
-| `bridge` | Snapshot and cursor. It passes the [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat, for sending only. |
+| `bridge` | Files, held values and snapshot. It passes the [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat, for sending only. |
 | React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus, audio. It plays every `ping`. |
 
 A completion carries its account, socket, game or operation generation. Stale completions are discarded. Deadlines follow the [activation contract](../overlay/window-and-rendering.md#platform-boundary).
@@ -38,7 +38,7 @@ Only `app` wires adapters. Only adapters import Tauri, platform or transport lib
 | `app` | Events, startup and exit (`desktop` feature). |
 | `ipc` | Receives invokes, sends the projection, holds the contract types. |
 | `account`, `session`, `chat`, `settings`, `lifecycle`, `window` | The owners above. |
-| `bridge` | Exports, snapshots, cursor, mod installation, server and player list messages. |
+| `bridge` | Exports, held values, snapshots, mod installation, server and player list messages. |
 | `relay`, `format` | TLS, WebSocket framing and JSON codecs. Message bodies to inert spans. |
 | `storage` | Bounded reads and atomic writes (`files.rs`). Both [credential sources](../auth/auth-and-token-storage.md#credential-sources), polled every 2 s while no account is usable and reread before each connection attempt, and the [refresh transaction](../auth/auth-and-token-storage.md#refresh-transaction) (`credentials`). `fn discover(game: Option<&GameSample>, roots: &Roots) -> Vec<Installation>` (`installations`). |
 | `desktop` | Tray, shortcuts, notifications, picker, opener, login registration, [sign-in listener](../auth/auth-and-token-storage.md#sign-in-with-the-service). |
@@ -204,7 +204,7 @@ type State = {
   preferences: Idle & {appearance: Appearance, notifications: Notifications,
     layout: Layout | null, presets: Preset[], keys: Key[], dirty: boolean, problem: Code | null}
   chat: {view: View, dots: number[], mentions: Id[], jump: Id | null, unread: Id[], queued: number, revealed: number[]}
-  bridge: {status: "waiting" | "live" | "expired" | "conflicting", names: string[], count: number, sendable: number[]}
+  bridge: {status: "waiting" | "live" | "expired", names: string[], count: number, sendable: number[]}
 }
 type Section = Replacement<State>
 type ChatSpan = {kind: "text", value: string} | {kind: "break"}
@@ -227,7 +227,7 @@ type Update = {accountGeneration: Id} & (
 - `roots` and `selectedRoot` are display labels, not paths.
 - React derives expiry warnings from the selected choice's decimal Unix milliseconds. A saved renewal emits a `renewed` notice. Only `sentCommand` carries a verb, without arguments.
 - `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
-- `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule), at most 24 in all. `count` is their number. Both are empty and 0 without a live export.
+- `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule), at most 24 in all. `count` is their number. Both are empty and 0 without live data.
 - The page subscribes only on load or after `stale`, replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
 - Nothing is sent before the snapshot. After it, each changed section is sent once.
 
@@ -283,7 +283,7 @@ Connection and retry follow the [connection lifecycle](../api/backend-api-spec.m
 
 ## Test seams
 
-Reducers take time and input as values: `handle(now, event)` with `Now { mono, unix_ms }` (`mono` never goes back, `unix_ms` can), jitter inside the event and scripted `GameSample` values. The bridge cursor takes parsed `Export` documents with monotonic start and current time, not files.
+Reducers take time and input as values: `handle(now, event)` with `Now { mono, unix_ms }` (`mono` never goes back, `unix_ms` can), jitter inside the event and scripted `GameSample` values. The bridge takes parsed `Export` documents, not files.
 
 - `npm run dev` serves `/dev/`: the shell with an in-browser replacement of the Rust process behind the `Backend` interface. It is not part of a build.
 - The Dev-only `loopback-relay` feature compiles in `wss://localhost:18443`, the sign-in page `https://localhost:18443/signin` and the test CA of `tests/relay/tls`. With `prod` it fails with `compile_error!`. There is no runtime override. A release must not contain the CA ([build rules](../build/build-and-packaging.md)). The transport tests run only with this feature, against the [mock relay](../api/mock-relay.md).

@@ -54,7 +54,7 @@ The SVG files are the source of every application, installer, tray and package i
 `npm run package` builds Dev, `npm run package -- --prod` builds Prod, into `artifacts/`. The steps:
 
 1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. A component without a license fails the build.
-2. Extract the BA2 of the channel from the [bridge mod](../bridge/server-bridge.md#bridge-mod) ZIP and pass it as `TCO_BRIDGE_ARCHIVE`.
+2. Extract the BA2 from the [bridge mod](../bridge/server-bridge.md#bridge-mod) ZIP and pass it as `TCO_BRIDGE_ARCHIVE`.
 3. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
 4. Copy each output to the name below.
 
@@ -66,7 +66,7 @@ The SVG files are the source of every application, installer, tray and package i
 | Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own | Run it from a writable folder. Quit from the tray and replace the EXE to update. Delete the folder to remove the app and its data. |
 | Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins | Save, allow execution, run. Quit from the tray and replace the file to update. Turn off Start at login, quit and delete the file to remove it. Settings stay. |
 | Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices | `sudo apt install ./<file>`, repeat to update, `sudo apt remove text-chat-overlay` (`text-chat-overlay-dev` for Dev). Settings stay. |
-| Bridge mod | `TextChatServerBridge-B-prod.zip` | `Data/TextChatServerBridge.ba2`, `INSTALL.txt` | The overlay installs, updates and removes it on request. |
+| Bridge mod | `TextChatServerBridge-B.zip` | `Data/TextChatServerBridge.ba2`, `INSTALL.txt` | The overlay installs, updates and removes it on request. |
 | Windows setup ZIP | `P Setup V (Windows).zip` | Setup EXE, `INSTALL-WINDOWS.txt` | As the setup |
 | Portable ZIP | `P Portable V.zip` | Folder `P Portable V` with the portable EXE, `README.txt` and `TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt` | As the portable EXE |
 | Linux ZIP | `P-V.AppImage (Linux).zip` | AppImage, deb, `text-chat-overlay-keepabove.kwinrule`, `INSTALL-LINUX.txt` | Choose one format |
@@ -76,7 +76,7 @@ The SVG files are the source of every application, installer, tray and package i
 | Nexus deb ZIP | `P V (Linux .deb)-Nexus.zip` | Deb, `INSTALL-LINUX-DEB-NEXUS.txt` | As the deb |
 
 - `README.txt` is the line `Text Chat Overlay Portable V` followed by the text of `INSTALL-WINDOWS-PORTABLE.txt`. Both portable ZIPs hold the same signed EXE bytes.
-- Every archive also holds `Optional Server Bridge/TextChatServerBridge-B-prod.zip` for a manual installation, `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file). Entries have the timestamp 1980-01-01 and no extra fields. The Nexus archives are for [Nexus Mods](publishing.md#nexus-mods).
+- Every archive also holds `Optional Server Bridge/TextChatServerBridge-B.zip` for a manual installation, `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file). Entries have the timestamp 1980-01-01 and no extra fields. The Nexus archives are for [Nexus Mods](publishing.md#nexus-mods).
 - Linux has no portable edition. The AppImage keeps its profile in the standard user folders.
 - An installer or package never writes to the game. Only the running overlay does, and only the files that [AGENTS.md](../../AGENTS.md#security-rules) names. The guides list the mods that the bridge mod needs.
 
@@ -146,7 +146,7 @@ Runs on every pull request, on pushes to `dev` and `main`, and on request. A man
 | `Type check` | `npm run typecheck` |
 | `Unit tests (Windows)`, `Unit tests (Linux)` | Frontend and Rust tests. Linux also runs the packaging tests and checks that the build fails for `prod` with `loopback-relay` and for `TCO_DEV_RELAY_URL=wss://relay.fo76.chat`. |
 | `Mock relay` | Format, Clippy and tests of `tests/relay` |
-| `Bridge mod` | Haxe 4.3.7 (checked by SHA-256), the bridge tests, then `package.py` for both channels. Uploads artifact `bridge-mod`. |
+| `Bridge mod` | Haxe 4.3.7 (checked by SHA-256), the bridge tests, then `package.py`. Uploads artifact `bridge-mod`. |
 | `Package (Windows)`, `Package (Linux)` | After a push or a manual run: `npm run package` (Prod for `main` or `build=prod`), then the smoke test on the unsigned packages. Uploads `artifacts/` as `<build>-<OS>-x64` for 90 days. |
 
 Anyone signed in to GitHub can download CI artifacts, so they hold no credentials.
@@ -161,7 +161,7 @@ The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.p
 Started manually on `main` as "Prepare draft". It stops at a draft GitHub release `vX.Y.Z`. The jobs, in order:
 
 1. `checked`: a successful `ci.yml` push run exists for the commit.
-2. `bridge`: build the Prod bridge mod ZIP. Then `sign` (Windows) and `linux` build the Prod packages.
+2. `bridge`: build the bridge mod ZIP. Then `sign` (Windows) and `linux` build the Prod packages.
 3. `sign`: log in to Azure with OIDC and run `npm run package -- --prod`. `bundle.windows.signCommand` runs `packaging/release/sign.ps1` with `%1`, which calls `signtool` from the Microsoft signing client with SHA-256 and a timestamp. The same script signs the portable EXE. The signing client is downloaded by NuGet version and SHA-256.
 4. `windows-smoke`, `linux-smoke`: the smoke test. The job fails if a file hash changes during it.
 5. `scan`: VirusTotal scan of both Windows EXEs. It polls every 15 seconds for up to 720 seconds per file and retries a read after HTTP 429 or a server error. Any other error or a timeout fails. A file passes if the analysis is complete, the SHA-256 matches, no verdict is malicious and at most 3 are suspicious.

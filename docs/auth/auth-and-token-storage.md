@@ -72,7 +72,7 @@ These rules apply to the token file of the mod. The [file schema](../api/backend
 The relay requires the in-game name of the registration in [`auth.name`](../api/backend-api-spec.md#auth). A mod account takes the first available source:
 
 1. `name` of the account in the token file. The in-game mod does not write it yet.
-2. The last name in settings for the account ID. The [server bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) sets it when `ownId` is known and replaces an entered name.
+2. The last name in settings for the account ID. The [server bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) sets it when the file has the account ID and replaces an entered name.
 3. The player, once. The account panel offers the field while no name is known, and after `authError` code `invalid` unless the token file has the name.
 
 Names are trimmed and have 1 to 64 UTF-16 units without control characters. Without a name the overlay does not connect. A new name counts as a changed credential: it ends a rejection and never closes a healthy socket. Service accounts need no name.
