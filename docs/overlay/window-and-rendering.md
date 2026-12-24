@@ -20,7 +20,7 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 | Linux | The WebKitGTK 4.1 background has alpha 0 on a composited screen, else alpha 1. | Without composition the surface cannot be transparent. |
 | Linux, NVIDIA driver | If `/proc/driver/nvidia/version` exists and none of `WEBKIT_FORCE_DMABUF_RENDERER`, `WEBKIT_DMABUF_RENDERER_FORCE_SHM`, `WEBKIT_DISABLE_DMABUF_RENDERER` and `WEBKIT_DISABLE_COMPOSITING_MODE` is set, the overlay sets the first two to `1` before GTK starts. | WebKitGTK 2.50.4 of the AppImage turns its renderer off on NVIDIA, and new text then paints over old text. It cannot create GBM buffers there, so the renderer uses shared memory. With DMA-BUF disabled, transparency is lost or ghosting appears (Tauri 14924). |
 
-When the render process ends, the window expands, ends gestures and size requests, restores the normal size limits and discards the input regions. It reloads the page, but not within 5 s of the previous reload. On Windows the exit of the WebView2 browser process quits the overlay. The exit of the GPU process only raises the window.
+When the render process ends, the window ends gestures, keeps their result, ends size requests, expands, restores the normal size limits and discards the input regions. It reloads the page, but not within 5 s of the previous reload. On Windows the exit of the WebView2 browser process quits the overlay. The exit of the GPU process only raises the window.
 
 Under XWayland the webview's GDK window uses discrete scroll events, because the first smooth step can read zero.
 

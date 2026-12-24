@@ -382,3 +382,16 @@ fn an_unchanged_display_report_keeps_a_resize() {
     drag(&mut w, at(3), 60., 40.);
     assert_eq!((w.bounds.width, w.bounds.height), (580, 540));
 }
+#[test]
+fn an_exit_of_the_page_ends_and_saves_a_resize() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), Event::Running(true));
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    drag(&mut w, at(2), 60., 40.);
+    let effects = w.handle(at(3), Event::RendererExited);
+    assert!(effects.iter().any(|e| matches!(e, Effect::Probe(_))));
+    assert_eq!((w.saved.width, w.saved.height), (580, 540));
+    let effects = w.handle(at(403), Event::Deadline);
+    assert!(effects.contains(&Effect::Persist(w.bounds)));
+}
