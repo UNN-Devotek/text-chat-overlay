@@ -499,6 +499,22 @@ fn shutdown_keeps_a_resize_that_the_user_has_not_released() {
 }
 
 #[test]
+fn shutdown_leaves_the_pending_size_reply_for_the_app_to_close() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(
+        at(1),
+        Event::Size {
+            width: 600,
+            height: 540,
+            modal: false,
+        },
+    );
+    assert!(w.handle(at(2), Event::Shutdown).is_empty());
+    assert!(w.size.is_none());
+}
+
+#[test]
 fn hiding_finishes_a_resize_before_a_queued_pointer_move() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(true));

@@ -359,7 +359,7 @@ impl Window {
                 self.shutdown = true;
                 self.cancel();
                 self.end_gesture(now, e);
-                self.cancel_size(e);
+                self.size = None;
                 return out;
             }
         }
