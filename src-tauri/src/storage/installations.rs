@@ -162,31 +162,27 @@ fn from_root(root: PathBuf) -> Installation {
 
 /// The roots and the libraries that they list.
 pub fn steam_libraries(steam: &[PathBuf]) -> Vec<PathBuf> {
-    let mut seen = std::collections::BTreeSet::new();
-    let roots: Vec<_> = steam
-        .iter()
-        .filter_map(|root| canonical_folder(root))
-        .filter(|root| seen.insert(root.clone()))
-        .take(MAX_LIBRARIES)
-        .collect();
-    let mut libraries = roots.clone();
-    for root in roots {
-        if libraries.len() == MAX_LIBRARIES {
-            break;
-        }
+    let mut libraries = Vec::new();
+    for root in steam {
+        add_library(&mut libraries, root);
+    }
+    for root in libraries.clone() {
         for (key, value) in read_pairs(&root.join("steamapps/libraryfolders.vdf")) {
-            if key == "path"
-                && let Some(path) = canonical_folder(Path::new(&value))
-                && seen.insert(path.clone())
-            {
-                libraries.push(path);
-                if libraries.len() == MAX_LIBRARIES {
-                    break;
-                }
+            if key == "path" {
+                add_library(&mut libraries, Path::new(&value));
             }
         }
     }
     libraries
+}
+
+fn add_library(libraries: &mut Vec<PathBuf>, path: &Path) {
+    if libraries.len() < MAX_LIBRARIES
+        && let Some(path) = canonical_folder(path)
+        && !libraries.contains(&path)
+    {
+        libraries.push(path);
+    }
 }
 
 fn steam_installations(steam: &[PathBuf]) -> Vec<Installation> {

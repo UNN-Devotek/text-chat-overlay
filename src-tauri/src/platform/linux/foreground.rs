@@ -45,38 +45,34 @@ impl HelperSampler {
 
 impl ForegroundSampler for HelperSampler {
     fn sample(&mut self) -> Result<Owner, WindowError> {
-        loop {
-            let tool = self.tools.first().ok_or(WindowError::Unsupported)?;
-            let hyprland = tool.name == HYPRCTL;
-            let mut command = Command::new(&tool.path);
-            command.args(if hyprland {
-                ["activewindow", "-j"]
-            } else {
-                ["getactivewindow", "getwindowclassname"]
-            });
-            let result = run(command, TIME_LIMIT);
-            if result == Err(CommandError::NotStarted) {
+        let tool = self.tools.first().ok_or(WindowError::Unsupported)?;
+        let hyprland = tool.name == HYPRCTL;
+        let mut command = Command::new(&tool.path);
+        command.args(if hyprland {
+            ["activewindow", "-j"]
+        } else {
+            ["getactivewindow", "getwindowclassname"]
+        });
+        let result = run(command, TIME_LIMIT);
+        if let Err(error @ (CommandError::NotStarted | CommandError::Signal(_))) = result {
+            self.crashes += 1;
+            if self.crashes == MAX_CRASHES {
                 self.tools.remove(0);
                 self.crashes = 0;
-                continue;
             }
-            if let Err(CommandError::Signal(signal)) = result {
-                self.crashes += 1;
-                if self.crashes == MAX_CRASHES {
-                    self.tools.remove(0);
-                    self.crashes = 0;
-                }
-                return Err(WindowError::Native(signal));
-            }
-            self.crashes = 0;
-            let output = result?;
-            let class = if hyprland {
-                hyprland_class(&output)?
-            } else {
-                String::from_utf8_lossy(&output).trim().to_owned()
-            };
-            return Ok(owner(&class));
+            return Err(match error {
+                CommandError::NotStarted => WindowError::NotFound,
+                error => error.into(),
+            });
         }
+        self.crashes = 0;
+        let output = result?;
+        let class = if hyprland {
+            hyprland_class(&output)?
+        } else {
+            String::from_utf8_lossy(&output).trim().to_owned()
+        };
+        Ok(owner(&class))
     }
 }
 
@@ -144,7 +140,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unstartable_helper_does_not_disable_an_available_fallback() {
+    fn a_helper_that_cannot_start_makes_way_for_the_next_one() {
         let folder = Folder::new("foreground-fallback");
         let mut sampler = HelperSampler {
             tools: vec![
@@ -159,6 +155,9 @@ mod tests {
             ],
             crashes: 0,
         };
+        for _ in 0..3 {
+            assert_eq!(sampler.sample(), Err(WindowError::NotFound));
+        }
         assert_eq!(sampler.sample(), Ok(Owner::Game));
     }
 

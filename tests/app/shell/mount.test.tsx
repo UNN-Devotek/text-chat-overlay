@@ -183,15 +183,16 @@ test('a drag ends when the panel under the pointer closes', async () => {
   expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }, { kind: 'cancel' }])
 })
 
+function pointer(type: string, pointerId: number, target: HTMLElement | Document, time = 100) {
+  const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true })
+  Object.defineProperties(event, { pointerId: { value: pointerId }, timeStamp: { value: time } })
+  fireEvent(target, event)
+}
+
 test('an early first drag waits for cancellation of its own pointer', async () => {
   const area = document.querySelector<HTMLElement>('.channel-row')!
   area.setPointerCapture = () => {}
   vi.mocked(fake.backend.call).mockResolvedValue('captured')
-  const pointer = (type: string, pointerId: number, target: HTMLElement | Document) => {
-    const event = new MouseEvent(type, { button: 0, bubbles: true, cancelable: true })
-    Object.defineProperties(event, { pointerId: { value: pointerId }, timeStamp: { value: 100 } })
-    fireEvent(target, event)
-  }
   await act(async () => pointer('pointerdown', 1, area))
   expect(calls('surface')).toEqual([])
   expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }])
@@ -199,6 +200,20 @@ test('an early first drag waits for cancellation of its own pointer', async () =
   expect(calls('gesture')).toHaveLength(1)
   pointer('pointercancel', 1, area)
   expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }, { kind: 'cancel' }])
+})
+
+test('a drag whose release was lost gives way to the next press of its pointer', async () => {
+  const area = document.querySelector<HTMLElement>('.channel-row')!
+  area.setPointerCapture = () => {}
+  vi.mocked(fake.backend.call).mockResolvedValue('captured')
+  const begin = { kind: 'begin', edge: 'drag' }
+  await act(async () => pointer('pointerdown', 1, area))
+  await act(async () => pointer('pointerdown', 2, area, 1000))
+  expect(calls('gesture')).toEqual([begin])
+  await act(async () => pointer('pointerdown', 1, area, 2000))
+  expect(calls('gesture')).toEqual([begin, { kind: 'cancel' }, begin])
+  pointer('pointerup', 1, area)
+  expect(calls('gesture').at(-1)).toEqual({ kind: 'end' })
 })
 
 test('all channels send to Global and say so', async () => {

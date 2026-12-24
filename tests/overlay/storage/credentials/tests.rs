@@ -372,7 +372,4 @@ fn a_service_credential_link_cannot_read_or_replace_another_profile() {
     assert!(matches!(save(&profile, &job), SaveOutcome::Failed { .. }));
     let stored = read(Some(&other), None).service.unwrap();
     assert_eq!(stored.expires_ms, 5);
-    let stale = dir.write("other/credential.dat.tco.0.0123456789abcdef.tmp", "");
-    clean_up(&profile);
-    assert!(stale.exists());
 }

@@ -145,7 +145,6 @@ impl Drop for Staged {
 
 /// Removes copies that a crash left beside `path`. Copies of this process stay.
 pub fn remove_stale(path: &Path) -> Result<(), FileError> {
-    check_direct_file(path)?;
     let target = resolve(path)?;
     let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
         return Ok(());

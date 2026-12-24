@@ -90,30 +90,6 @@ fn an_echo_teaches_a_relay_name_that_differs_from_the_name_in_the_game() {
 }
 
 #[test]
-fn another_sender_cannot_acknowledge_a_write_after_the_relay_name_is_known() {
-    for (draft, other) in [
-        ("same public text", msg(Global, "same public text")),
-        (
-            "/w Friend same private text",
-            whisper("Other", "Friend", "same private text"),
-        ),
-    ] {
-        let mut c = account();
-        c.handle(now(0), connect(1, vec![]));
-        send(&mut c, 1, "/w Friend establish");
-        c.handle(now(1), live(whisper("Me", "Friend", "establish")));
-        send(&mut c, 2, draft);
-        c.handle(now(2), live(other));
-        assert!(has_notice(
-            &c.handle(now(3), lost()),
-            Code::DeliveryUnconfirmed
-        ));
-        assert_eq!(c.draft(&c.view).text, draft);
-        assert!(!c.is_own("Other"));
-    }
-}
-
-#[test]
 fn an_echo_matches_the_sent_text_with_and_without_its_markup() {
     for text in ["a <b>b</b>", "wave <:wave:12>", "I <3 it"] {
         let mut c = account();

@@ -35,9 +35,6 @@ impl OwnNames {
     pub fn may_have_written_to(&self, peer: &str, sender: &str) -> bool {
         self.sent(sender, None) || self.on_relay.is_none() && !same_name(peer, sender)
     }
-    pub fn may_echo(&self, sender: &str) -> bool {
-        self.on_relay.is_none() || self.is_on_relay(sender)
-    }
     fn is_on_relay(&self, name: &str) -> bool {
         self.on_relay
             .as_deref()

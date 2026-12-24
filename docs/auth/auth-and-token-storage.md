@@ -13,7 +13,7 @@ A player registers once through the in-game Text Chat mod. The overlay uses the 
 
 - `credential.dat` holds one account as JSON with `id`, `token` and `expiresAt`. A new sign-in replaces it. On Windows the JSON is encrypted with `CryptProtectData` for the current user, with no prompt. On Linux the file has mode `0600`. The file may not exceed 65,536 bytes.
 - A `credential.dat` that cannot be read or decrypted counts as no account. The file stays until the next sign-in.
-- A symbolic link at `credential.dat` is refused for read, replacement and temporary file cleanup.
+- A symbolic link at `credential.dat` is refused for read and replacement.
 - No credential goes into an OS keyring or Stronghold.
 - Settings may store the game root, the source and ID of the selected account, the signed-out flag and the in-game name of each mod account. They must not hold credentials, fingerprints or file contents.
 

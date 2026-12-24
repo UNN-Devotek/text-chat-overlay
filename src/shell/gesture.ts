@@ -4,15 +4,17 @@ import type { Gesture } from '../ipc/types'
 type Edge = Extract<Gesture, { kind: 'begin' }>['edge']
 const CONTROLS = 'button, input, select, textarea, a, [role="button"], [data-no-drag]'
 const DOUBLE_CLICK_MS = 400
-let active = false
+let current: { pointerId: number; finish: (kind: 'end' | 'cancel') => void } | null = null
 
-export const gestureActive = () => active
+export const gestureActive = () => current !== null
 
 /** Rust reads the pointer itself. The page only tells it when the pointer moved. */
 export async function startGesture(store: Store, event: PointerEvent, edge: Edge) {
-  if (active) return
-  const target = event.target as HTMLElement
   const { pointerId } = event
+  if (current && current.pointerId !== pointerId) return
+  // The browser never reported the release of the last press.
+  current?.finish('cancel')
+  const target = event.target as HTMLElement
   let moved = false
   let frame = 0
   let captured = false
@@ -31,13 +33,13 @@ export async function startGesture(store: Store, event: PointerEvent, edge: Edge
   function finish(kind: 'end' | 'cancel') {
     if (ended) return
     ended = kind
-    active = false
+    current = null
     listeners.abort()
     flush()
     if (captured) void send({ kind })
   }
 
-  active = true
+  current = { pointerId, finish }
   target.setPointerCapture(pointerId)
   target.addEventListener('pointermove', event => {
     if (event.pointerId !== pointerId) return
@@ -72,7 +74,7 @@ export function observeDrag(store: Store) {
   let lastPress: number | null = null
   const press = (event: PointerEvent) => {
     const target = event.target as Element
-    if (active || event.button !== 0 || !target.closest('[data-drag]') || target.closest(CONTROLS)) return
+    if (event.button !== 0 || !target.closest('[data-drag]') || target.closest(CONTROLS)) return
     event.preventDefault()
     // A native move swallows the release, so the browser never reports a double click.
     const double = lastPress !== null && event.timeStamp - lastPress < DOUBLE_CLICK_MS
