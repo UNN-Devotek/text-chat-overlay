@@ -18,7 +18,7 @@ class TextChatRoster {
             if (title >= 0) name = name.substr(0, title);
             name = StringTools.trim(StringTools.replace(name, "|", ""));
             if (name.length > 0 && name.toLowerCase() != localName.toLowerCase()
-                    && result.indexOf(name) < 0 && result.length < 24) result.push(name);
+                    && result.indexOf(name) < 0 && result.length < 48) result.push(name);
         };
         var rows:Dynamic = key == "MapMenuData" ? field(data, "MarkerData") : field(data, "publicTeams");
         var length:Dynamic = field(rows, "length");

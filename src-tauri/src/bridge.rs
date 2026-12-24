@@ -218,7 +218,6 @@ impl Bridge {
             .collect();
         let names: Vec<_> = std::iter::once(snapshot.own_name)
             .chain(snapshot.server)
-            .take(24)
             .collect();
         types::Bridge {
             status: BridgeStatus::Live,

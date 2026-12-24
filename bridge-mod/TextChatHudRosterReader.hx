@@ -62,7 +62,7 @@ class TextChatHudRosterReader {
         for (name in names) {
             var clean = TextChatRoster.cleanName(name);
             if (clean.length > 0 && clean.toLowerCase() != local && result.names.indexOf(clean) < 0
-                    && result.names.length < 24) result.names.push(clean);
+                    && result.names.length < 48) result.names.push(clean);
         }
         result.names.sort(compare);
         result.selfName = TextChatRoster.cleanName(selfName);
@@ -92,7 +92,7 @@ class TextChatHudRosterReader {
                 }
                 name = TextChatRoster.cleanName(name);
                 if (name.length > 0 && name.toLowerCase() != local && names.indexOf(name) < 0
-                        && names.length < 24) names.push(name);
+                        && names.length < 48) names.push(name);
             } catch (_:Dynamic) {
                 damaged = true;
             }

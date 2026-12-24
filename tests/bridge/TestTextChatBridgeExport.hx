@@ -44,7 +44,7 @@ class TestTextChatBridgeExport {
     }
 
     static function size():Void {
-        var names = [for (i in 0...30) {name:StringTools.rpad("Player_" + i, "界", 80)}];
+        var names = [for (i in 0...50) {name:StringTools.rpad("Player_" + i, "界", 80)}];
         var state = new TextChatBridgeState();
         state.beginSample();
         state.menu(TextChatHudRosterReader.menu({dataReady:true, data:{menuStackA:[]}}));
@@ -55,8 +55,8 @@ class TestTextChatBridgeExport {
         state.worldId = "00000000000000A1"; state.wanted = false;
         new TextChatBridgeExport(function() return 0).write(state.document(names[0].name, "42949672954294967295"), function(text) {
             var document:Dynamic = haxe.Json.parse(text);
-            check(document.server.length == 24 && document.party.length == 24 && document.nearby.length == 24, "24 names per list");
-            check(haxe.io.Bytes.ofString(text).length <= 16384, "the longest document fits the limit of the overlay");
+            check(document.server.length == 48 && document.party.length == 48 && document.nearby.length == 48, "48 names per list");
+            check(haxe.io.Bytes.ofString(text).length <= 32768, "the longest document fits the limit of the overlay");
             return true;
         });
     }

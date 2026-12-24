@@ -2,7 +2,9 @@ use crate::ids::{PlayerId, player_name};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
-pub const LIMIT: usize = 16 * 1024;
+pub const LIMIT: usize = 32 * 1024;
+/// A world can hold more than its usual 24 players.
+const MAX_NAMES: usize = 48;
 
 /// One write of a mod. `None` is unknown, an empty list is nobody.
 pub struct Export {
@@ -47,6 +49,6 @@ fn others(list: &Value, own_name: &str) -> Option<Vec<String>> {
         .into_iter()
         .filter_map(player_name)
         .filter(|name| seen.insert(name.to_lowercase()))
-        .take(24);
+        .take(MAX_NAMES);
     Some(names.collect())
 }
