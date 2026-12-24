@@ -413,3 +413,21 @@ fn a_strip_near_the_bottom_expands_inside_the_work_area() {
         assert_eq!((w.bounds.y, w.bounds.height), (Some(580), 500));
     }
 }
+#[test]
+fn a_size_that_the_desktop_refused_is_read_after_a_held_resize() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
+    drag(&mut w, at(2), 60., 40.);
+    let refused = PhysicalRect {
+        width: 550,
+        ..w.placement()
+    };
+    assert_eq!(w.handle(at(502), Event::Deadline), [Effect::Observe]);
+    w.handle(at(502), observed(refused));
+    w.handle(at(900), Event::Gesture(Gesture::End));
+    let effects = w.handle(at(1400), Event::Deadline);
+    assert!(effects.contains(&Effect::Observe));
+    w.handle(at(1400), observed(refused));
+    assert_eq!(w.saved.width, 550);
+}

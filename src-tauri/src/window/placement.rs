@@ -434,6 +434,10 @@ impl Window {
         if self.temporary {
             self.invalidate(e);
         } else if self.bounds != drag.origin {
+            if drag.is_captured() {
+                // The bounds that the desktop reported meanwhile were ignored.
+                self.settling = Some((self.placement(), now + SETTLE));
+            }
             match drag.mode {
                 GestureMode::Native => {
                     let b = Bounds {
