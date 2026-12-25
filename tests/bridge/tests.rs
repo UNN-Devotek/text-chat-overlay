@@ -473,7 +473,8 @@ fn a_world_id_is_decoded_from_hexadecimal() {
         ("FFFFFFFFFFFFFFFF", Some(u64::MAX)),
         ("00AB54A98CEB1F0A", Some(48225308207947530)),
         ("0000000000000000", None),
-        ("AB54A98CEB1F0A", None),
+        ("AB54A98CEB1F0A", Some(48225308207947530)),
+        ("000AB54A98CEB1F0A", None),
         ("", None),
     ] {
         let doc = read_back(&with(1, json!({"worldId": text}))).unwrap();
