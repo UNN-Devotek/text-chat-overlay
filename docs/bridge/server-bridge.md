@@ -83,7 +83,7 @@ Any mod may write this file. The Dev and the Prod overlay read the same one.
 | `time` | number | Yes | Unix time of this write in milliseconds. It must differ from the last write. The overlay never compares it with a clock |
 | `name` | string | Yes | Account name of the player |
 | `id` | decimal string | No | Account ID of the player, equal to the key in the [token file](../auth/auth-and-token-storage.md#read-and-observe) |
-| `worldId` | 16 hexadecimal digits | No | [World ID](#world-id) of the game server. Zero means unknown |
+| `worldId` | 1 to 16 hexadecimal digits | No | [World ID](#world-id) of the game server, with or without leading zeros. Zero means unknown |
 | `wanted` | boolean | No | The player is wanted. Missing means false |
 | `server` | array of strings | No | Players on the game server. It may leave out the players of the other two lists, because the overlay adds them |
 | `party` | array of strings | No | Players in the player's team |

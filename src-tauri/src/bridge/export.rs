@@ -36,7 +36,7 @@ pub fn parse(bytes: &[u8]) -> Option<Export> {
 }
 
 fn world_id(text: &str) -> Option<u64> {
-    if text.len() != 16 || !text.bytes().all(|c| c.is_ascii_hexdigit()) {
+    if text.len() > 16 || !text.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
     u64::from_str_radix(text, 16).ok().filter(|id| *id != 0)
