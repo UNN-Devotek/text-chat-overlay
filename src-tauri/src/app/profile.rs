@@ -1,6 +1,7 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    process,
 };
 
 use sha2::{Digest, Sha256};
@@ -54,7 +55,8 @@ impl Profile {
                 return Err(io::ErrorKind::PermissionDenied.into());
             }
         }
-        let probe = profile.root.join("write-test");
+        // A second start runs this test too, before it hands over to the first.
+        let probe = profile.root.join(format!("write-test.{}", process::id()));
         files::replace(&probe, b"").map_err(|_| io::ErrorKind::ReadOnlyFilesystem)?;
         fs::remove_file(probe)?;
         Ok(profile)
@@ -96,7 +98,8 @@ mod tests {
 
         let profile = Profile::beside(&folder).unwrap();
         assert!(profile.root().is_dir() && profile.logs().is_dir());
-        assert!(!profile.root().join("write-test").exists());
+        let mut entries = fs::read_dir(profile.root()).unwrap().flatten();
+        assert!(entries.all(|entry| entry.path().is_dir()));
 
         fs::remove_dir_all(folder.join("TCOData")).unwrap();
         symlink(&elsewhere, folder.join("TCOData")).unwrap();
