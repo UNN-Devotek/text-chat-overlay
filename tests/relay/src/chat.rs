@@ -191,7 +191,7 @@ impl Hub {
         let channel = [1, 3, 6][self.bot % 3];
         self.bot += 1;
         let mut frame = row(channel, "RelayBot", &text);
-        frame["tag"] = json!("Test");
+        frame["tag"] = json!("[Test]");
         frame["tagColor"] = json!("#ffcc00");
         frame["color"] = json!("66ccff");
         self.broadcast(channel, frame, config.history)

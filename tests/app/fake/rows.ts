@@ -8,17 +8,17 @@ const quiet = {
 
 /** Covers every kind of row. Repeated in this order. */
 export const samples: Omit<Row, 'key' | 'timestamp'>[] = [
-  { ...quiet, channel: 1, sender: 'Player B', tag: 'Overseer', tagColor: '#4A9FE0', spans: text('Anyone at Whitespring?') },
+  { ...quiet, channel: 1, sender: 'Player B', tag: '[MOD]', tagColor: '#4A9FE0', spans: text('Anyone at Whitespring?') },
   { ...quiet, channel: 3, sender: 'Vault Trader', color: '#50C878', spans: text('Selling fused bulk plans, two caps each.') },
   { ...quiet, channel: 6, sender: 'Player C', spans: text('Radiation Rumble event on this server.') },
   {
-    ...quiet, channel: 1, sender: 'Player D', spans: [
+    ...quiet, channel: 1, sender: 'Player D', tag: '¬', tagColor: '#ADFF2F', spans: [
       { kind: 'text', value: 'The map is here: ' },
       { kind: 'link', label: 'example.com/…', url: 'https://example.com/a/long/path?with=query' },
       { kind: 'break' }, { kind: 'text', value: 'and the second line has <b>literal</b> markup.' },
     ],
   },
-  { ...quiet, channel: 5, sender: 'Clan Mate', tag: 'TCO', tagColor: '#202020', spans: text('Meet at the camp in five minutes.') },
+  { ...quiet, channel: 5, sender: 'Clan Mate', tag: '[TCO]', tagColor: '#202020', spans: text('Meet at the camp in five minutes.') },
   {
     ...quiet, channel: 1, sender: 'Player E',
     spans: text('A long message that wraps over several lines of the feed, so that the body continues at the left edge '

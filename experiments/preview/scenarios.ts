@@ -1,8 +1,15 @@
 import { state as sample } from '../../tests/app/ipc/fixtures'
 import type { Fake } from '../../tests/app/fake/backend'
+import { samples } from '../../tests/app/fake/rows'
 
 /** Open one with `/experiments/preview/?state=<name>`. */
 export const scenarios: Record<string, (fake: Fake) => void> = {
+  flair({ set, rows, feed, arrive }) {
+    set('chat', { jump: null, mentions: [], unread: [], dots: [] })
+    feed([], rows().map(row => row.key))
+    const tags = [...'¬»¹´«µ·¸º', '[MOD]', '\u{1F680}', 'Overseer', 'A¬B']
+    tags.forEach((tag, i) => arrive(1, { ...samples[0], tag, sender: `Player ${i + 1}`, tagColor: '#ADFF2F' }))
+  },
   mentions: fake => fake.set('chat', { dots: [3, 5], mentions: ['5', '10'], unread: ['8'] }),
   offline({ set }) {
     set('session', { phase: 'backoff', problem: 'transport' })
