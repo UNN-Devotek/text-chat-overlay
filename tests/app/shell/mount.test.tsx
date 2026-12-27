@@ -65,7 +65,7 @@ test('a rejected message stays in the composer and shows the reason', async () =
   await user.type(composer('Clan'), 'hello{Enter}')
   await waitFor(() => expect(calls('submit')).toHaveLength(1))
   expect(composer('Clan')).toHaveProperty('value', 'hello')
-  expect(screen.getByRole('status').textContent).not.toBe('')
+  expect(screen.getByRole('status').textContent).toBe('Not sent. This channel needs a connection.')
 })
 
 test('a panel closes open popups, holds the focus and gives it back', async () => {
@@ -576,4 +576,24 @@ test('a toast follows the composer when the window changes its size', async () =
   vi.spyOn(document.querySelector('.toast-place')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, innerHeight - 80, 0, 0))
   act(() => { dispatchEvent(new Event('resize')) })
   expect(toast.style.bottom).toBe('80px')
+})
+
+test('evicting rows at the top does not accumulate negative anchor scroll', async () => {
+  const height = 20
+  let offset = 0
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+    return offset + fake.rows().findIndex(({ key }) => key === this.dataset.key) * height
+  })
+  await act(async () => fake.set('chat', { view: { kind: 'combined' } }))
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 100 }, scrollHeight: { get: () => fake.rows().length * height } })
+  await act(async () => { fireEvent.scroll(feed) })
+  feed.scrollTop = 0
+  await act(async () => { fireEvent.scroll(feed) })
+  await act(async () => fake.feed([], [fake.rows()[0].key]))
+  await act(async () => fake.feed([], [fake.rows()[0].key]))
+  offset = 50
+  await act(async () => { fireEvent.scroll(feed) })
+  expect(feed.scrollTop).toBe(50)
 })

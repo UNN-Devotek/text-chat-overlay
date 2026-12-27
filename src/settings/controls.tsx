@@ -463,6 +463,7 @@ export function ChipInput({
             setTooShort(false)
           }}
           onKeyDown={e => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
             if (e.key === 'Enter' || e.key === 'Tab') {
               if (draft.trim()) {
                 e.preventDefault()
