@@ -1,4 +1,4 @@
-use super::{Snapshot, export::Export};
+use super::{Snapshot, World, export::Export};
 use crate::ids::PlayerId;
 use std::{collections::BTreeSet, time::Duration};
 
@@ -39,9 +39,9 @@ struct Held {
     own_name: String,
     own_id: Option<PlayerId>,
     wanted: bool,
-    world: u64,
+    world_number: u64,
     /// With the time when it ends.
-    world_id: Option<(u64, Duration)>,
+    world: Option<(World, Duration)>,
     /// The last names of `server`, also after an empty list.
     known: BTreeSet<String>,
     server: List,
@@ -52,8 +52,8 @@ struct Held {
 impl Held {
     fn update(&mut self, doc: Export, now: Duration) {
         if self.is_another_world(&doc) {
-            self.world += 1;
-            self.world_id = None;
+            self.world_number += 1;
+            self.world = None;
             self.known.clear();
             self.server = List::default();
             self.nearby = List::default();
@@ -74,8 +74,9 @@ impl Held {
             }
             list.update(names, now);
         }
-        if let Some(id) = doc.world_id {
-            self.world_id = Some((id, now + HOLD));
+        if let Some(mut world) = doc.world {
+            world.details = world.details.or_else(|| self.world_at(now)?.details);
+            self.world = Some((world, now + HOLD));
         }
         self.updated = now;
         self.own_name = doc.own_name;
@@ -84,14 +85,20 @@ impl Held {
     }
 
     fn is_another_world(&self, doc: &Export) -> bool {
-        if let (Some((known, _)), Some(id)) = (self.world_id, doc.world_id) {
-            return known != id;
+        if let (Some((known, _)), Some(world)) = (self.world, doc.world) {
+            return known.id != world.id;
         }
         // The party stays together, so its names do not tell worlds apart.
         let party = lowercase(self.party.names.iter().chain(doc.party.iter().flatten()));
         let known = &self.known - &party;
         let shown = &lowercase(doc.server.iter().flatten()) - &party;
         !known.is_empty() && !shown.is_empty() && known.is_disjoint(&shown)
+    }
+
+    fn world_at(&self, now: Duration) -> Option<World> {
+        self.world
+            .filter(|(_, end)| now < *end)
+            .map(|(world, _)| world)
     }
 
     fn snapshot(&self, now: Duration) -> Option<Snapshot> {
@@ -109,11 +116,8 @@ impl Held {
             }
         }
         Some(Snapshot {
-            world: self.world,
-            world_id: self
-                .world_id
-                .filter(|(_, end)| now < *end)
-                .map(|(id, _)| id),
+            world_number: self.world_number,
+            world: self.world_at(now),
             wanted: self.wanted,
             own_name: self.own_name.clone(),
             own_id: self.own_id,

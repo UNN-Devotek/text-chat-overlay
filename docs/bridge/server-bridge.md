@@ -75,7 +75,7 @@ All players on one game server have the same world ID. The mod calls `Server.Get
 Any mod may write this file. The Dev and the Prod overlay read the same one.
 
 ```json
-{"time":1800000000000,"name":"PlayerA","id":"42","worldId":"00000000000000A1","wanted":false,"server":["PlayerB"],"party":["PlayerC"],"nearby":[]}
+{"time":1800000000000,"name":"PlayerA","id":"42","worldId":"00000000000000A1","worldType":1,"worldRegion":2,"isOwner":false,"wanted":false,"server":["PlayerB"],"party":["PlayerC"],"nearby":[]}
 ```
 
 | Field | Type | Required | Meaning |
@@ -84,10 +84,15 @@ Any mod may write this file. The Dev and the Prod overlay read the same one.
 | `name` | string | Yes | Account name of the player |
 | `id` | decimal string | No | Account ID of the player, equal to the key in the [token file](../auth/auth-and-token-storage.md#read-and-observe) |
 | `worldId` | 1 to 16 hexadecimal digits | No | [World ID](#world-id) of the game server, with or without leading zeros. Zero means unknown |
+| `worldType` | unsigned 32-bit integer or null | No | World type code |
+| `worldRegion` | unsigned 32-bit integer or null | No | World region code |
+| `isOwner` | boolean or null | No | Whether the player owns the world |
 | `wanted` | boolean | No | The player is wanted. Missing means false |
 | `server` | array of strings | No | Players on the game server. It may leave out the players of the other two lists, because the overlay adds them |
 | `party` | array of strings | No | Players in the player's team |
 | `nearby` | array of strings | No | Players near the player |
+
+The world details are `worldType`, `worldRegion` and `isOwner`. Write all three with a valid `worldId`, omit all three or set all three to null. The overlay ignores all three if the ID is invalid or missing, or if any detail is missing, null or of the wrong type.
 
 | Script extender | File below the `Data` folder of the game | Call |
 | --- | --- | --- |
@@ -105,7 +110,7 @@ Rules for the writer:
 1. Write one complete JSON object in UTF-8 of at most 32,768 bytes.
 2. Write only in a world, without a loading screen and with a known `name`. Otherwise write no document. Do not mark the end of a world or of the game.
 3. Write every 10 seconds, also without a change. Write a change earlier, but leave five seconds between the end of a write and the next one, because a write can stall the HUD.
-4. Leave out a field that cannot be read. Never write null. The JSON writer of the game turns it into `{}`.
+4. Leave out a field that cannot be read. Never write null, except for the world details. The JSON writer of the game turns it into `{}`.
 5. Write `[]` only for a list that was read as empty.
 6. Write at most 48 names per list, each 1 to 64 UTF-16 units long and without the name of the player.
 7. Write what the HUD shows now. The overlay [holds values](#held-values) that are missing for a while.
@@ -137,9 +142,10 @@ An Expedition, a Daily Op and a Raid replace the HUD for one to two minutes. The
 
 - The first document after a game start, overlay start or account change is only a starting point, because it can come from an earlier game. The file counts from its next different `time`.
 - A present value replaces the held one. A missing world ID, `server` or `party` stays for 300 seconds after it was last present. A missing `nearby` counts as empty, because the player moves. After 300 seconds without a new document nothing counts.
+- Hold the world details with the ID. A document with the same ID and no valid details keeps the held details until the ID expires.
 - An empty list replaces held names only after the documents have shown it as empty for 15 seconds, because a new HUD can show empty lists before the game fills them. The 15 seconds start again after a document without the list and after a pause of 15 seconds between two documents.
 - A world is new if its ID differs from the last known one. If either ID is missing, it is new if the last `server` list with names and the present one share none. This comparison leaves out the members of the team, who can change the world together.
-- In a new world drop the held `server`, `nearby` and world ID. Keep `party`.
+- In a new world drop the held `server`, `nearby`, world ID and world details. Keep `party`.
 - The first file that counts, in the order of discovery, supplies all values.
 - Game exit, an account change and the end of a sleep of the computer clear everything. A reconnect clears nothing.
 
@@ -149,8 +155,8 @@ The data is live while a file counts. Held values are live data.
 
 - The players of the server are the distinct names of `server`, `party` and `nearby`. Show them with `name`, and their count. Show unavailable without live data.
 - When a new document counts and has `id`, store `name` as the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of that account.
-- Send [`joinServer`](../api/backend-api-spec.md#joinserver) with the world ID once per connection and whenever the ID changes. Send it before a later chat message on the same socket. After a reconnect during a loading screen the held ID brings the player back to the server.
-- Send [`serverList`](../api/backend-api-spec.md#serverlist) with `wanted` and the players of the server after `joinServer`, for a new world and then on a timer. Send nothing without live data.
+- Send [`joinServer`](../api/backend-api-spec.md#joinserver) with the world ID and the complete set of details if known. Send it once per connection and whenever the ID or a detail changes, before a later chat message on the same socket. After a reconnect during a loading screen use the held ID and details.
+- Send [`serverList`](../api/backend-api-spec.md#serverlist) with `wanted` and the players of the server when live data first counts, for a new world and then on a timer. Send it after `joinServer` on the first ID of a connection and on an ID change. A change to the details alone neither sends a list nor resets the timer. Send nothing without live data.
 - The timer takes `playerListPeriodMs` ± `playerListJitterMs` from [`config`](../api/backend-api-spec.md#config), by default 60 ± 5 seconds. Choose the deviation at random once per connection. Limit the result to between 5 seconds and one hour.
 - Add `nearby` to a message on Local. Add `party` and `name` to a message on Party, because the relay ignores a party without the sender. Add nothing on Server.
 - Enable a channel while connected and while the live data supplies its recipients. Local and Party need another player in their list. Server needs a world ID or another player on the server. Without a world ID the relay groups players by their lists, which can fail. Reveal the tab at that moment or with its first row, whichever comes first.

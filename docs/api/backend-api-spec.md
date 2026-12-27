@@ -36,7 +36,7 @@ The token goes only in the `auth` payload. The webview never opens this socket a
 
 ## Connection lifecycle
 
-**Protocol.** Authentication precedes chat. The platform limits each connection to one hour, and Cloudflare may end it earlier despite Ping/Pong. The client may reconnect in either case. A valid session may receive a replacement token before expiry. A user who connects with an expired token must authenticate again through the game mod. One account may hold several connections, such as the game mod and the overlay. Each receives every message.
+**Protocol.** Authentication precedes chat. One account can hold several connections, for example the overlay and the in-game mod. The platform limits each connection to one hour, and Cloudflare may end it earlier despite Ping/Pong. The client may reconnect in either case. A valid session may receive a replacement token before expiry. A user who connects with an expired token must authenticate again through the game mod. One account may hold several connections, such as the game mod and the overlay. Each receives every message.
 
 **Client.** Only events from the current socket and account change state. Finish or abort a socket before opening another.
 
@@ -229,16 +229,23 @@ On Server the relay uses the last [`joinServer`](#joinserver) and [`serverList`]
 
 ### joinServer
 
-**Protocol.** Client → relay. Tell which game server the player is on. Send it only when the player joins another server and after a reconnect. The relay has no message for leaving a server.
+**Protocol.** Client → relay. Tell which game server the player is on. Send once per connection when the server ID is known and again when the ID or any world detail changes. The relay has no message for leaving a server.
 
 ```json
-{"type":"joinServer","serverId":48225308207947530}
+{"type":"joinServer","serverId":48225308207947530,"worldType":1,"worldRegion":2,"isOwner":false}
 ```
 
 | Field | JSON type | Required | Constraints | Notes |
 | --- | --- | --- | --- | --- |
 | `type` | string | Yes | `joinServer` | Discriminator |
 | `serverId` | integer | Yes | Unsigned 64-bit | Decoded [world ID](../bridge/server-bridge.md#world-id). Any other spelling of the key closes the connection |
+| `worldType` | integer | No | Unsigned 32-bit | World type code |
+| `worldRegion` | integer | No | Unsigned 32-bit | World region code |
+| `isOwner` | boolean | No | — | Whether the player owns the world |
+
+The three world details must appear together. Omit all three when unknown. Never send null.
+
+**Client.** Forward both codes as received. A change to the details alone does not trigger [`serverList`](#serverlist).
 
 ### serverList
 

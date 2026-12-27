@@ -48,10 +48,15 @@ pub(super) fn encode(frame: &ClientFrame) -> String {
             }
             frame
         }
-        ClientFrame::JoinServer { server_id } => json!({
-            "type": "joinServer",
-            "serverId": server_id
-        }),
+        ClientFrame::JoinServer(world) => {
+            let mut frame = json!({"type": "joinServer", "serverId": world.id});
+            if let Some(details) = world.details {
+                frame["worldType"] = json!(details.world_type);
+                frame["worldRegion"] = json!(details.world_region);
+                frame["isOwner"] = json!(details.is_owner);
+            }
+            frame
+        }
         ClientFrame::ServerList { wanted, players } => json!({
             "type": "serverList",
             "isWanted": wanted,
@@ -246,12 +251,26 @@ mod tests {
     #[test]
     fn game_frames_use_the_names_of_the_relay() {
         let encoded = |frame| serde_json::from_str::<Value>(&encode(&frame)).unwrap();
-        let join = ClientFrame::JoinServer {
-            server_id: u64::MAX,
-        };
+        let join = ClientFrame::JoinServer(World {
+            id: u64::MAX,
+            details: None,
+        });
         assert_eq!(
             encode(&join),
             r#"{"serverId":18446744073709551615,"type":"joinServer"}"#
+        );
+        let join = ClientFrame::JoinServer(World {
+            id: 42,
+            details: Some(WorldDetails {
+                world_type: 0,
+                world_region: u32::MAX,
+                is_owner: false,
+            }),
+        });
+        assert_eq!(
+            encoded(join),
+            json!({"type": "joinServer", "serverId": 42, "worldType": 0,
+                "worldRegion": u32::MAX, "isOwner": false})
         );
         let list = ClientFrame::ServerList {
             wanted: true,

@@ -9,7 +9,7 @@ use std::{path::PathBuf, time::Duration};
 use crate::{
     ids::{Channel, Id, Now, PlayerId},
     ipc::types::{self, BridgeStatus},
-    relay::wire::{ClientFrame, PlayerListSchedule},
+    relay::wire::{ClientFrame, PlayerListSchedule, World},
 };
 pub use export::{Export, parse};
 use held::File;
@@ -20,9 +20,8 @@ use sender::Sender;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Snapshot {
     /// Counts the worlds of one file.
-    pub world: u64,
-    /// The same for every player on the server.
-    pub world_id: Option<u64>,
+    pub world_number: u64,
+    pub world: Option<World>,
     pub wanted: bool,
     pub own_name: String,
     /// Tells which account of the token file the name belongs to.
@@ -44,7 +43,7 @@ impl Snapshot {
                 Some(self.party.iter().chain(own_name).cloned().collect())
             }
             // The relay knows the players of the server.
-            Channel::Server if self.world_id.is_some() || !self.server.is_empty() => Some(vec![]),
+            Channel::Server if self.world.is_some() || !self.server.is_empty() => Some(vec![]),
             _ => None,
         }
     }
