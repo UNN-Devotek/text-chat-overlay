@@ -2,7 +2,7 @@
 
 The optional bridge lets the overlay send on Local (0), Party (4) and Server (7). Sign-in and all other channels work without it.
 
-1. The bridge mod runs in the game. It reads the player's name, the world ID and the names of server, party and nearby players from the HUD and writes them to a file.
+1. The bridge mod runs in the game. It writes player names from the HUD and the world ID and details from xScal to a file.
 2. The overlay reads that file once per second.
 3. The overlay sends the names to the relay, which selects the recipients.
 
@@ -13,7 +13,7 @@ The player can edit the file, so the names prove neither identity nor membership
 The mod `TextChatServerBridge` is written in Haxe in `bridge-mod/`. It started as a copy of the [reference mod](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6/game-mods/FCMBridge/hudmodloader-bridge). `package.py` compiles it to `Interface/TextChatServerBridge.swf` and packs that into `Data/TextChatServerBridge.ba2`. The same build serves the Dev and the Prod overlay.
 
 - It needs [HUDModLoader](https://www.nexusmods.com/fallout76/mods/3144) 72 or later and a script extender, xScal 0.2.17 or later or ZFE with `zfe-storage-v1`. With both it uses xScal.
-- It must read only data that the game gives its HUD and the [world ID](#world-id) of xScal. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
+- It must read only data that the game gives its HUD and the [world ID and details](#world-id) from xScal. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
 - It works beside FCMServerBridge and with or without the in-game Text Chat mod.
 - Keep the order and split of its methods. The script runtime of the game rejects some equivalent code when it enters a method, for example `observe` and `decode` as one method. It also lacks `Array.removeAt`, which `Array.remove` of Haxe calls. The tests run outside the game and show neither.
 - The game shows no script error. Until its first document the mod therefore writes `{"error":"<step>: <reason>"}` to the [bridge file](#bridge-file), once per reason. The overlay ignores it, because it has no `name`.
@@ -57,18 +57,19 @@ An archive list is a line `key=a.ba2,b.ba2` of `Fallout76Custom.ini`, or of `Pro
 - Use the provider of the last HUD event for a source. Read the cache of the game only before the first event, because it can be older.
 - After a loading screen leave out `nearby`, and after the main menu leave out every list, until the game publishes it again. The cached list belongs to the earlier place.
 - An empty `PublicTeamsData` does not make an empty `server`, because it leaves out the players without a team.
-- Take one sample every two seconds. Keep no list, world ID or `wanted` of the one before. Read a source that fails less often, down to once in 30 seconds.
+- Take one sample every two seconds. Keep no list, world ID, world details or `wanted` from the previous sample. Read a source that fails less often, down to once in 30 seconds.
 
 ### World ID
 
 All players on one game server have the same world ID. The mod calls `Server.GetWorldId` of xScal through `__SFCodeObj.call` in every sample. The reply is a JSON text.
 
 ```json
-{"inWorld":true,"worldId":"00AB54A98CEB1F0A"}
+{"inWorld":true,"worldId":"00AB54A98CEB1F0A","worldType":1,"worldRegion":2,"isOwner":false}
 ```
 
-- Write `worldId` only if `inWorld` is true and the ID has 16 characters. ZFE and older versions of xScal report none.
+- Write `worldId` only if `inWorld` is true and the ID has 16 characters. ZFE reports no ID.
 - The number exceeds the safe integers of the game's script, so it stays hexadecimal text until Rust decodes it to an unsigned 64-bit integer.
+- Write `worldType`, `worldRegion` and `isOwner` with that ID only if the same reply gives two unsigned integers and a boolean. Otherwise write just the ID. Ignore `region` and the names of the codes.
 
 ## Bridge file
 

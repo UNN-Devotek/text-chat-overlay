@@ -78,9 +78,11 @@ class TestTextChatBridgeState {
     static function noMemory():Void {
         var state = new TextChatBridgeState();
         sample(state, menus([]), {MapMenuData:map(["Player_B"]), PartyMenuList:party(["Player_C"])});
-        state.worldId = "00000000000000A1"; state.wanted = true;
+        state.world = {id:"00000000000000A1", details:{worldType:1, worldRegion:2, isOwner:false}};
+        state.wanted = true;
         var full:Dynamic = state.document("Player_A", "42");
         check(full.id == "42" && full.worldId == "00000000000000A1" && full.wanted == true, "the optional values");
+        check(full.worldType == 1 && full.worldRegion == 2 && full.isOwner == false, "the world details");
         var next = sample(state, menus([]), {MapMenuData:map(["Player_D"])});
         check(haxe.Json.stringify(next) == '{"name":"Player_A","server":["Player_D"]}', "a sample keeps nothing of the one before");
         state.wanted = false;

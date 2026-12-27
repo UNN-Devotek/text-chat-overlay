@@ -73,12 +73,21 @@ class TextChatBridgeStorage {
         }
         return null;
     }
-    /** 16 hexadecimal digits. Empty outside a world and with an extender that cannot tell. */
-    public function worldId():String {
-        if (modStorage == null) return "";
+    public function world():Dynamic {
+        if (modStorage == null) return null;
         var world = TextChatJson.parse(Std.string(extender.call("Server.GetWorldId")));
         var id = field(world, "worldId");
-        return field(world, "inWorld") == true && Std.isOfType(id, String) && id.length == 16 ? id : "";
+        if (field(world, "inWorld") != true || !Std.isOfType(id, String) || id.length != 16) return null;
+        var worldType = field(world, "worldType");
+        var worldRegion = field(world, "worldRegion");
+        var isOwner = field(world, "isOwner");
+        var details:Dynamic = null;
+        if (unsigned(worldType) && unsigned(worldRegion) && Std.isOfType(isOwner, Bool))
+            details = {worldType:worldType, worldRegion:worldRegion, isOwner:isOwner};
+        return {id:id, details:details};
+    }
+    static function unsigned(value:Dynamic):Bool {
+        return Std.isOfType(value, Float) && value >= 0 && value == Math.ffloor(value);
     }
     public function save(document:String):Bool {
         try {
