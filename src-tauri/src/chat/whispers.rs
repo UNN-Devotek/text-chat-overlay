@@ -4,6 +4,11 @@ pub(super) fn same_name(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 
+/// Whether the whispers of this name can open.
+pub(super) fn is_peer(name: &str) -> bool {
+    !name.trim().is_empty() && !name.contains(char::is_control)
+}
+
 /// The relay does not tell players their own name, and it can differ from the name in the game.
 #[derive(Default)]
 pub(super) struct OwnNames {
