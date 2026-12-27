@@ -161,6 +161,14 @@ button.chip:hover {
   font-size: 0.82em;
   font-weight: bold;
 }
+.donor {
+  display: inline-block;
+  background: currentColor;
+  mask: url('./donors.svg?no-inline') 0 0 / auto 100% no-repeat;
+  width: var(--tco-chat-size);
+  height: var(--tco-chat-size);
+  vertical-align: -0.2em;
+}
 .name {
   border-radius: 2px;
   cursor: pointer;

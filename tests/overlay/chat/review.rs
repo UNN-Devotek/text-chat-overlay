@@ -116,13 +116,13 @@ fn display_strips_directional_controls_without_merging_identities() {
     c.handle(now(0), connect(1, vec![]));
     let mut dm = msg(Dm, "ok");
     dm.sender = "Pe\u{202e}er".into();
-    dm.tag = Some("A\u{200f}B".into());
+    dm.tag = Some("<font>[M\u{200f}OD]</font>".into());
     let effects = c.handle(now(1), live(dm.clone()));
     assert!(
         matches!(&effects[0],Effect::Update(body) if matches!(&**body,UpdateBody::Feed{append,..} if append[0].sender=="Peer"))
     );
     let row = &c.rows()[0];
-    assert_eq!(row.tag.as_deref(), Some("AB"));
+    assert_eq!(row.tag.as_deref(), Some("[MOD]"));
     assert_eq!(row.peer.as_ref(), Some(&dm.sender));
     let view = c.view.clone();
     c.handle(
