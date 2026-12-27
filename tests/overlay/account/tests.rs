@@ -818,3 +818,32 @@ fn a_running_game_replaces_the_folder_of_a_rejected_account() {
     });
     assert_eq!(harness.account.root, Some(new.into()));
 }
+
+#[test]
+fn discovery_keeps_the_folder_while_a_renewal_is_saving() {
+    let (old, new) = ("/library/steamapps/common/Fallout76", "/games/Fallout76");
+    let running = Installation {
+        running: true,
+        ..game(new)
+    };
+    let mut harness = Harness::with_mod_account();
+    let save = harness.renew(42, "token-new");
+    let rejected = harness.send(Event::Rejected {
+        generation: harness.account.generation(),
+        credential: pair(42, "token-new"),
+        code: AuthErrorCode::Expired,
+    });
+    let tag = tag_of(&rejected, |effect| match effect {
+        Effect::Discover { tag, .. } => Some(*tag),
+        _ => None,
+    });
+    let found = harness.send(Event::Discovered {
+        tag,
+        installations: vec![game(old), running],
+    });
+    assert_eq!(switched(&found), None);
+    assert_eq!(harness.account.root, Some(old.into()));
+    assert!(harness.account.disk.is_saving());
+    harness.finish_save(&save, SaveOutcome::Saved);
+    assert_eq!(harness.account.root, Some(old.into()));
+}

@@ -39,7 +39,8 @@ impl Account {
                 .or_else(|| at(self.last.as_ref()?)),
         }
         .cloned();
-        let is_bound = self.selects(Source::Mod) && self.usable().is_some();
+        let is_bound =
+            self.selects(Source::Mod) && (self.usable().is_some() || self.disk.is_saving());
         let pinned = self
             .installations
             .iter()
