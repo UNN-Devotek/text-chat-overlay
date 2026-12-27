@@ -226,9 +226,25 @@ test('all channels send to Global and say so', async () => {
 })
 
 test('relay text never becomes markup', async () => {
-  await act(async () => fake.arrive(1, { channel: 1, sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }] }))
+  await act(async () => fake.arrive(1, {
+    channel: 1, tag: '<svg></svg>', sender: '<i>x</i>', spans: [{ kind: 'text', value: '<img src=x>' }],
+  }))
   expect(document.querySelector('.feed img, .feed i')).toBeNull()
+  expect(screen.getByText('<svg></svg>')).toBeTruthy()
   expect(screen.getByRole('log').textContent).toContain('<img src=x>')
+})
+
+test('only whole donor tags become icons and other flair keeps its brackets', async () => {
+  const donors = [...'¬»¹´«µ·¸º']
+  await act(async () => {
+    fake.feed([], fake.rows().map(row => row.key))
+    for (const tag of [...donors, 'A¬B', '[MOD]']) fake.arrive(1, { channel: 1, tag })
+  })
+  const icons = screen.getAllByRole('img', { name: /^Donor / })
+  expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(donors.map((_, i) => `Donor ${i + 1}`))
+  expect(new Set(icons.map(icon => icon.style.maskPosition)).size).toBe(9)
+  expect(screen.getByText('A¬B')).toBeTruthy()
+  expect(screen.getByText('[MOD]')).toBeTruthy()
 })
 
 test('an Alert with a named sender only offers Copy Message', async () => {

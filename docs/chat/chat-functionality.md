@@ -158,7 +158,7 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 
 ## Safe text and media
 
-Rust tokenizes only the incoming message body as an inert HTML fragment. It runs no code, builds no browser document and fetches nothing. It emits a flat `Vec<ChatSpan>` and derives plain text from the same spans.
+Rust tokenizes the message body and tag as inert HTML fragments. It runs no code, builds no browser document and fetches nothing. It emits a flat `Vec<ChatSpan>` for the body and derives plain text from the same spans.
 
 ```rust
 enum ChatSpan {
@@ -182,7 +182,21 @@ enum TextColor { Mention, Rgb(Rgb) }
 
 Tag names match case-insensitively. Decoded text is never parsed again. Literal angle-bracket text stays literal. The page renders only trusted components and text nodes, in the composer too, and never injects HTML, handlers, class names, resource addresses or styles from markup. The fixed styles and validated colors above are the only exception. The directional controls U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F and U+061C are removed from text, sender and tag. All sender and status fields are literal text. The sender is the key for whispers, ignored players and own messages, so markup in a name would show and break these matches.
 
-The relay sends `tag` with a `font` element in live messages and as plain text in `oldMsgs`. Rust removes the markup with the same parser and ignores its color. A blank tag is omitted. Brackets around the whole tag are removed, because the row adds its own. `¬` shows as “★”, because the font of the Text Chat mod draws it as a star.
+The relay may wrap `tag` in a `font` element in live messages. It sends plain text in `oldMsgs`. Rust strips markup and control characters. It ignores the font color and omits blank tags.
+
+The row shows the tag before the sender in `tagColor`. If the entire tag is one character from this table, the row shows the corresponding donor icon. Otherwise it shows the text or emoji as sent. `[MOD]` keeps its brackets.
+
+| Donor level | Character |
+| --- | --- |
+| 1 | `¬` (U+00AC) |
+| 2 | `»` (U+00BB) |
+| 3 | `¹` (U+00B9) |
+| 4 | `´` (U+00B4) |
+| 5 | `«` (U+00AB) |
+| 6 | `µ` (U+00B5) |
+| 7 | `·` (U+00B7) |
+| 8 | `¸` (U+00B8) |
+| 9 | `º` (U+00BA) |
 
 A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whitespace, backslash, control or directional character. The label is the host without a leading `www.`, plus `/…` for a path, query or fragment, capped at 32 characters including the ellipsis. The full address shows on hover. A click, Enter or Space opens it in the browser after Rust revalidates it against a retained row that is not ignored. The chat window never navigates.
 

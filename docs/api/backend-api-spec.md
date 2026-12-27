@@ -273,7 +273,7 @@ The three world details must appear together. Omit all three when unknown. Never
 | --- | --- | --- | --- | --- |
 | `type` | string | Yes | `message` | Incoming shape |
 | `timestamp` | integer | Yes | Epoch ms | No uniqueness guarantee |
-| `tag` | string | No (null allowed) | Flair, with HTML markup in live messages | Client treats omission as null and [removes the markup](../chat/chat-functionality.md#safe-text-and-media) |
+| `tag` | string | No (null allowed) | Flair text or a donor character. Live messages may wrap it in `font` | Client treats omission as null and [renders the flair](../chat/chat-functionality.md#safe-text-and-media) without markup |
 | `tagColor` | string | No (null allowed) | Hex color of the tag | Client treats omission as null |
 | `color` | string | No (null allowed) | Hex color of the sender | Client treats omission as null |
 | `msgColor` | string | No (null allowed) | Hex color with a leading `#` | Replaces the channel color for the whole message text. Client treats omission as null |
