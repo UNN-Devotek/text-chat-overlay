@@ -84,8 +84,8 @@ Any mod may write this file. The Dev and the Prod overlay read the same one.
 | `name` | string | Yes | Account name of the player |
 | `id` | decimal string | No | Account ID of the player, equal to the key in the [token file](../auth/auth-and-token-storage.md#read-and-observe) |
 | `worldId` | 1 to 16 hexadecimal digits | No | [World ID](#world-id) of the game server, with or without leading zeros. Zero means unknown |
-| `worldType` | unsigned integer or null | No | World type code |
-| `worldRegion` | unsigned integer or null | No | World region code |
+| `worldType` | unsigned 32-bit integer or null | No | World type code |
+| `worldRegion` | unsigned 32-bit integer or null | No | World region code |
 | `isOwner` | boolean or null | No | Whether the player owns the world |
 | `wanted` | boolean | No | The player is wanted. Missing means false |
 | `server` | array of strings | No | Players on the game server. It may leave out the players of the other two lists, because the overlay adds them |
@@ -110,7 +110,7 @@ Rules for the writer:
 1. Write one complete JSON object in UTF-8 of at most 32,768 bytes.
 2. Write only in a world, without a loading screen and with a known `name`. Otherwise write no document. Do not mark the end of a world or of the game.
 3. Write every 10 seconds, also without a change. Write a change earlier, but leave five seconds between the end of a write and the next one, because a write can stall the HUD.
-4. Leave out a field that cannot be read. For unknown world details, `TextChatServerBridge` omits all three keys because the JSON writer of the game turns null into `{}`.
+4. Leave out a field that cannot be read. Never write null, except for the world details. The JSON writer of the game turns it into `{}`.
 5. Write `[]` only for a list that was read as empty.
 6. Write at most 48 names per list, each 1 to 64 UTF-16 units long and without the name of the player.
 7. Write what the HUD shows now. The overlay [holds values](#held-values) that are missing for a while.

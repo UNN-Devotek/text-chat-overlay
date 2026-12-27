@@ -36,7 +36,7 @@ The token goes only in the `auth` payload. The webview never opens this socket a
 
 ## Connection lifecycle
 
-**Protocol.** Authentication precedes chat. The platform limits each connection to one hour, and Cloudflare may end it earlier despite Ping/Pong. The client may reconnect in either case. A valid session may receive a replacement token before expiry. A user who connects with an expired token must authenticate again through the game mod. One account may hold several connections, such as the game mod and the overlay. Each receives every message.
+**Protocol.** Authentication precedes chat. One account can hold several connections, for example the overlay and the in-game mod. The platform limits each connection to one hour, and Cloudflare may end it earlier despite Ping/Pong. The client may reconnect in either case. A valid session may receive a replacement token before expiry. A user who connects with an expired token must authenticate again through the game mod. One account may hold several connections, such as the game mod and the overlay. Each receives every message.
 
 **Client.** Only events from the current socket and account change state. Finish or abort a socket before opening another.
 
@@ -239,8 +239,8 @@ On Server the relay uses the last [`joinServer`](#joinserver) and [`serverList`]
 | --- | --- | --- | --- | --- |
 | `type` | string | Yes | `joinServer` | Discriminator |
 | `serverId` | integer | Yes | Unsigned 64-bit | Decoded [world ID](../bridge/server-bridge.md#world-id). Any other spelling of the key closes the connection |
-| `worldType` | integer | No | Unsigned | World type code |
-| `worldRegion` | integer | No | Unsigned | World region code |
+| `worldType` | integer | No | Unsigned 32-bit | World type code |
+| `worldRegion` | integer | No | Unsigned 32-bit | World region code |
 | `isOwner` | boolean | No | — | Whether the player owns the world |
 
 The three world details must appear together. Omit all three when unknown. Never send null.

@@ -52,10 +52,14 @@ fn world(doc: &Value) -> Option<World> {
 
 fn world_details(doc: &Value) -> Option<WorldDetails> {
     Some(WorldDetails {
-        world_type: doc["worldType"].as_u64()?,
-        world_region: doc["worldRegion"].as_u64()?,
+        world_type: code(&doc["worldType"])?,
+        world_region: code(&doc["worldRegion"])?,
         is_owner: doc["isOwner"].as_bool()?,
     })
+}
+
+fn code(value: &Value) -> Option<u32> {
+    value.as_u64()?.try_into().ok()
 }
 
 fn others(list: &Value, own_name: &str) -> Option<Vec<String>> {

@@ -36,8 +36,8 @@ pub struct World {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorldDetails {
-    pub world_type: u64,
-    pub world_region: u64,
+    pub world_type: u32,
+    pub world_region: u32,
     pub is_owner: bool,
 }
 

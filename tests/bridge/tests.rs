@@ -330,7 +330,7 @@ fn changed_world_details_resend_only_the_join() {
         (3, 1, 2, false),
         (4, 1, 2, true),
         (5, 1, 0, true),
-        (6, u64::MAX, 0, true),
+        (6, u32::MAX, 0, true),
     ] {
         let doc = with(
             time,
@@ -349,7 +349,7 @@ fn changed_world_details_resend_only_the_join() {
             [ClientFrame::JoinServer(World { id: 0xA1, details: Some(details) })] if details == expected
         ));
     }
-    let same = json!({"worldId": FIRST, "worldType": u64::MAX, "worldRegion": 0, "isOwner": true});
+    let same = json!({"worldId": FIRST, "worldType": u32::MAX, "worldRegion": 0, "isOwner": true});
     assert!(pass(&mut b, 7000, with(7, same)).is_empty());
     assert!(sent(b.handle(now(55_999), Event::Tick)).is_empty());
     assert!(matches!(
@@ -572,6 +572,7 @@ fn world_details_are_all_or_none() {
         json!({"worldType": 1, "worldRegion": 2}),
         json!({"worldType": -1, "worldRegion": 2, "isOwner": true}),
         json!({"worldType": 1, "worldRegion": 1.5, "isOwner": true}),
+        json!({"worldType": 1, "worldRegion": 4_294_967_296_u64, "isOwner": true}),
         json!({"worldType": "1", "worldRegion": 2, "isOwner": true}),
         json!({"worldType": 1, "worldRegion": 2, "isOwner": 0}),
     ] {

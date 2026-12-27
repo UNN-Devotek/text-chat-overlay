@@ -263,14 +263,14 @@ mod tests {
             id: 42,
             details: Some(WorldDetails {
                 world_type: 0,
-                world_region: u64::MAX,
+                world_region: u32::MAX,
                 is_owner: false,
             }),
         });
         assert_eq!(
             encoded(join),
             json!({"type": "joinServer", "serverId": 42, "worldType": 0,
-                "worldRegion": u64::MAX, "isOwner": false})
+                "worldRegion": u32::MAX, "isOwner": false})
         );
         let list = ClientFrame::ServerList {
             wanted: true,
