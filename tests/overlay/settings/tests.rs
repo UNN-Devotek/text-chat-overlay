@@ -273,10 +273,21 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
     s.handle(
         now(0),
         Event::Ignore {
-            sender: " peer ".into(),
+            sender: " pe\u{202e}er\0 ".into(),
             ignored: true,
         },
     );
+    assert!(matches!(
+        s.handle(
+            now(0),
+            Event::Ignore {
+                sender: "\u{202e}\0".into(),
+                ignored: true,
+            },
+        )
+        .as_slice(),
+        [Effect::Rejected(f)] if f.code == Code::Invalid
+    ));
     s.handle(now(0), Event::Recent("\u{1f600}".into()));
     s.handle(now(0), Event::Recent("\u{24c2}\u{fe0f}".into()));
     s.handle(now(0), account(2));

@@ -46,8 +46,43 @@ fn fixtures_match_every_type() {
     round_trip::<Update>(&all["updates"]);
 }
 
+fn reject_missing_and_extra<T: DeserializeOwned>(values: &Value) {
+    for value in values.as_array().unwrap() {
+        let obj = value.as_object().unwrap();
+        for key in obj.keys() {
+            let mut missing = value.clone();
+            missing.as_object_mut().unwrap().remove(key);
+            assert!(
+                from_value::<T>(missing.clone()).is_err(),
+                "missing {key}: {missing}"
+            );
+        }
+        // Internally tagged unit variants (`{"kind": "..."}`) ignore extra keys in serde.
+        if !(obj.len() == 1 && obj.contains_key("kind")) {
+            let mut extra = value.clone();
+            extra["extra"] = json!(1);
+            assert!(from_value::<T>(extra.clone()).is_err(), "extra: {extra}");
+        }
+    }
+}
+
 #[test]
 fn inputs_reject_extra_and_missing_keys() {
+    let inputs = &fixtures()["inputs"];
+    reject_missing_and_extra::<AccountOp>(&inputs["account"]);
+    reject_missing_and_extra::<BridgeModOp>(&inputs["bridge_mod"]);
+    reject_missing_and_extra::<PanelOp>(&inputs["panel"]);
+    reject_missing_and_extra::<PreferenceOp>(&inputs["preferences"]);
+    reject_missing_and_extra::<BindingOp>(&inputs["binding"]);
+    reject_missing_and_extra::<Navigation>(&inputs["navigate"]);
+    reject_missing_and_extra::<DraftEdit>(&inputs["draft"]);
+    reject_missing_and_extra::<Submit>(&inputs["submit"]);
+    reject_missing_and_extra::<SurfaceOp>(&inputs["surface"]);
+    reject_missing_and_extra::<Measurement>(&inputs["layout"]);
+    reject_missing_and_extra::<Gesture>(&inputs["gesture"]);
+    reject_missing_and_extra::<LinkOp>(&inputs["open_link"]);
+    reject_missing_and_extra::<Probe>(&inputs["probe"]);
+
     let rejected = |valid: Value, change: fn(&mut Value)| {
         assert!(from_value::<Submit>(valid.clone()).is_ok());
         let mut bad = valid;
@@ -56,12 +91,19 @@ fn inputs_reject_extra_and_missing_keys() {
     };
     let submit = json!({"view": {"kind": "whisper", "peer": "A"}, "text": "x",
         "route": {"kind": "message", "channel": 8, "peer": null}});
-    rejected(submit.clone(), |v| v["extra"] = json!(1));
     rejected(submit.clone(), |v| v["route"]["extra"] = json!(1));
     rejected(submit.clone(), |v| {
         v["route"].as_object_mut().unwrap().remove("peer");
     });
     rejected(submit, |v| v["view"] = json!({"kind": "channel", "id": 2}));
+
+    assert!(
+        from_value::<PreferenceOp>(json!({
+            "kind": "edit",
+            "change": {"kind": "mentionColor"}
+        }))
+        .is_err()
+    );
 }
 
 #[test]

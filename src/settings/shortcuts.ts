@@ -50,7 +50,7 @@ export function prettyAccel(accel: string): string {
   if (!accel) return 'Unbound'
   return accel
     .replace(/CommandOrControl/g, 'Ctrl')
-    .replace(/\+/g, ' + ')
+    .replace(/\+(?!$)/g, ' + ')
 }
 
 export function gameReservedWarning(accel: string): string | null {

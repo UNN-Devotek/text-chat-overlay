@@ -93,7 +93,10 @@ fn optional(v: &Value) -> Option<Option<String>> {
 }
 
 fn either<'a>(frame: &'a Value, [first, second]: [&str; 2]) -> &'a Value {
-    frame.get(first).unwrap_or(&frame[second])
+    match &frame[first] {
+        Value::Null => &frame[second],
+        value => value,
+    }
 }
 
 /// Bytes of all texts of a row, far above every channel limit. Parsing time grows with the square.
@@ -247,6 +250,14 @@ mod tests {
             assert_eq!(row.whisper_target.as_deref(), Some("PlayerA"));
             assert!(row.has_mention);
         }
+        let fallback = json!({
+            "type": "message", "timestamp": 1, "sender": "PlayerB", "channel": 8,
+            "message": "Hi", "whisperTarget": null, "whipserTarget": "PlayerA"
+        });
+        assert!(matches!(
+            decode(&fallback.to_string()),
+            Some(ServerFrame::Message(row)) if row.whisper_target.as_deref() == Some("PlayerA")
+        ));
     }
     #[test]
     fn game_frames_use_the_names_of_the_relay() {
@@ -339,5 +350,9 @@ mod tests {
             assert!(renewal(1).is_some());
             assert!(renewal(9_223_372_036_854_775_808).is_none());
         }
+        assert!(
+            decode(r#"{"type":"newAuthToken","token":"x","expiresAt":null,"expires_at":1}"#)
+                .is_some()
+        );
     }
 }

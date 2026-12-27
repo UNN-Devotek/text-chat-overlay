@@ -554,3 +554,33 @@ fn expansion_saves_the_position_after_the_strips_move_was_already_saved() {
             .contains(&Effect::Persist(w.saved))
     );
 }
+
+#[test]
+fn hiding_or_minimizing_cancels_a_pending_size_request() {
+    for status in [
+        Status {
+            visible: false,
+            focused: false,
+            minimized: false,
+        },
+        Status {
+            visible: true,
+            focused: false,
+            minimized: true,
+        },
+    ] {
+        let mut w = window(Host::Linux);
+        w.handle(at(0), visible(true));
+        w.handle(
+            at(1),
+            Event::Size {
+                width: 600,
+                height: 540,
+                modal: false,
+            },
+        );
+        let effects = w.handle(at(10), Event::Confirm(status));
+        assert!(effects.contains(&Effect::SizeResult(None)));
+        assert!(w.handle(at(260), Event::Deadline).is_empty());
+    }
+}

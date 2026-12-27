@@ -25,7 +25,7 @@ export function SetupPanel() {
       map[meta.id] = {
         action: meta.id,
         keybind: existing ? existing.keybind : meta.defaultKey,
-        accepted: false,
+        accepted: existing !== undefined,
       }
     }
     return map

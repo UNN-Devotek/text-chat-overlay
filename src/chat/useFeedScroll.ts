@@ -67,7 +67,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     }
     const lost = row.dataset.key === held.key ? 0 : heights.between(held.key, row.dataset.key!)
     const moved = row.offsetTop - held.top - lost
-    const scroll = held.scroll + moved
+    const scroll = Math.max(0, held.scroll + moved)
     if (moved) scrollTo(feed, scroll)
     anchor.current = { key: row.dataset.key!, top: row.offsetTop, scroll }
     return moved !== 0

@@ -255,18 +255,23 @@ impl Session {
                             self.failure(at, reason, random, &mut effects);
                         }
                     }
-                    event if self.closing => self.late(event, &mut effects),
-                    _ if self.deadline.is_some_and(|end| at >= end) => {
-                        self.close(&mut effects);
-                        self.failure(at, Failure::Io, random, &mut effects);
+                    event => {
+                        if !self.closing && self.deadline.is_some_and(|end| at >= end) {
+                            self.close(&mut effects);
+                            self.failure(at, Failure::Io, random, &mut effects);
+                        }
+                        if self.closing {
+                            self.late(event, &mut effects);
+                        } else {
+                            self.socket(at, event, &mut effects);
+                        }
                     }
-                    event => self.socket(at, event, &mut effects),
                 }
             }
             Event::Tick { random } => {
                 if self.slow_at.is_some_and(|end| at >= end) {
                     self.slow_at = None;
-                    self.problem = Some(Code::SlowSignIn);
+                    self.problem.get_or_insert(Code::SlowSignIn);
                 }
                 if self.deadline.is_some_and(|end| at >= end) {
                     self.deadline = None;

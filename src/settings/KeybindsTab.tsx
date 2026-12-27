@@ -145,6 +145,7 @@ export function KeybindsTab({ edits: { send, slider }, onError }: { edits: Edits
                 placeholder="Exact player name…"
                 onChange={e => setIgnoreDraft(e.target.value)}
                 onKeyDown={e => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return
                   if (e.key === 'Enter') {
                     e.preventDefault()
                     void addIgnore()

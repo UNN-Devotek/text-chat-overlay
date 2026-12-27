@@ -81,8 +81,8 @@ impl Reader {
         let mut l = Layout {
             ignored_senders: self
                 .strings(v, "ignoredSenders")
-                .iter()
-                .map(|s| s.trim().to_owned())
+                .into_iter()
+                .map(|s| crate::format::display_text(s).trim().to_owned())
                 .filter(|s| !s.is_empty())
                 .collect(),
             always_show_server_stats: self.field(v, "alwaysShowServerStats", true),

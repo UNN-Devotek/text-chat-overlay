@@ -40,6 +40,7 @@ if [ -f "$rules" ] && grep -Fxq "[$group]" "$rules"; then
             # kwriteconfig cannot delete a whole group.
             tmp=$(mktemp "${rules%/*}/.kwinrulesrc.XXXXXXXX")
             trap 'rm -f "$tmp"' EXIT
+            trap 'exit 1' HUP INT TERM
             awk -v header="[$group]" '/^\[/ {skip=($0==header)} !skip' "$rules" > "$tmp"
             mv "$tmp" "$rules"
             dbus-send --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure || :

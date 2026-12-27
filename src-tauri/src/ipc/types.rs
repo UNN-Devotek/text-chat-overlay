@@ -150,6 +150,7 @@ pub enum Change {
     ShowUnreadDots(bool),
     ShowTimestamps(bool),
     TimestampFormat(ClockFormat),
+    #[serde(deserialize_with = "Option::deserialize")]
     MentionColor(Option<Rgb>),
     NotifyKeywords(Vec<String>),
     NotifySoundEnabled(bool),

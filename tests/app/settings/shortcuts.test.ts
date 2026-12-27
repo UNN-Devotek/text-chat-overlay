@@ -22,6 +22,8 @@ describe('shortcuts', () => {
 
   test('formats CommandOrControl as Ctrl on all targets', () => {
     expect(prettyAccel('CommandOrControl+Shift+F1')).toBe('Ctrl + Shift + F1')
+    expect(prettyAccel('CommandOrControl++')).toBe('Ctrl + +')
+    expect(prettyAccel('+')).toBe('+')
     expect(prettyAccel('')).toBe('Unbound')
   })
 

@@ -35,7 +35,6 @@ Every coding task of phases 0 to 7 is built and merged. A person must still run 
 
 ## Known gaps
 
-- A temporary copy of `settings.json` that a crash leaves behind is never removed. The credential file has this clean-up.
 - Without a usable `settings.json` the setup does not open.
 - `install.ps1` checks that the signature is valid, but not who signed.
 - No check looks for personal data in the release ZIPs.
@@ -43,7 +42,6 @@ Every coding task of phases 0 to 7 is built and merged. A person must still run 
 - If the `github` job of the publishing workflow fails after the release is public, a rerun skips the Discord announcement.
 - `experiments/performance/` has no check that Electron received and showed every message.
 - No control opens the download page, although Rust has the link.
-- `tests/overlay/ipc/types/tests.rs` rejects extra and missing keys only for `Submit`.
 - No test covers a failed login registration, which must leave the tray check state at the stored value.
 
 ## After the first release

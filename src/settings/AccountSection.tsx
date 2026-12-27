@@ -59,10 +59,8 @@ function bridgeStatusLabel(bridge: State['bridge']): string {
   }
 }
 
-export function FolderControls({ onError }: { onError: OnError }) {
+function useAccountOp(onError: OnError) {
   const store = useStore()
-  const account = useProjection(({ state }) => state.account)
-  const bridge = useProjection(({ state }) => state.bridge)
   const [busy, setBusy] = useState(false)
 
   async function run(op: AccountOp) {
@@ -78,6 +76,13 @@ export function FolderControls({ onError }: { onError: OnError }) {
       setBusy(false)
     }
   }
+  return { busy, run }
+}
+
+export function FolderControls({ onError }: { onError: OnError }) {
+  const account = useProjection(({ state }) => state.account)
+  const bridge = useProjection(({ state }) => state.bridge)
+  const { busy, run } = useAccountOp(onError)
 
   return (
     <div className="tco-section">
@@ -171,23 +176,10 @@ function NameEntry({ saved, busy, onSave }: { saved: string, busy: boolean, onSa
 }
 
 export function AccountSection({ showFolder, onError }: { showFolder: boolean, onError: OnError }) {
-  const store = useStore()
   const account = useProjection(({ state }) => state.account)
   const session = useProjection(({ state }) => state.session)
   const isDev = useProjection(({ state }) => state.build.channel === 'dev')
-  const [busy, setBusy] = useState(false)
-
-  async function run(op: AccountOp) {
-    setBusy(true)
-    onError(null)
-    try {
-      await store.call('account', op)
-    } catch (err) {
-      onError(formatFault(err))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, run } = useAccountOp(onError)
 
   const orderedChoices = sortChoices(account.choices)
   // The overlay chooses an account by itself only when there is no other choice.
