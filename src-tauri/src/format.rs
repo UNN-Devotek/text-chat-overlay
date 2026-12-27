@@ -141,17 +141,10 @@ pub fn display_text(mut value: String) -> String {
     value
 }
 
-/// The relay can send markup for the font of the Text Chat mod, which draws `¬` as a star.
 pub fn tag(value: Option<String>) -> Option<String> {
-    value
-        .map(|tag| display_text(parse(&tag).text).replace('¬', "★"))
-        .map(
-            |tag| match tag.strip_prefix('[').and_then(|t| t.strip_suffix(']')) {
-                Some(inner) => inner.into(),
-                None => tag,
-            },
-        )
-        .filter(|s| !s.trim().is_empty())
+    let mut text = parse(&value?).text;
+    text.retain(|c| !directional(c) && !c.is_control());
+    (!text.trim().is_empty()).then_some(text)
 }
 
 fn parse(html: &str) -> Body {
@@ -339,16 +332,17 @@ pub fn link_label(url: &str) -> Option<String> {
 mod tests {
     use super::*;
     #[test]
-    fn flair_loses_its_markup_and_brackets_and_shows_the_star_of_the_mod() {
+    fn flair_keeps_literal_text_without_markup_or_controls() {
         for (sent, shown) in [
             (
                 "<font color='#ADFF2F' face='$TextChatFont'>¬</font>",
-                Some("★"),
+                Some("¬"),
             ),
-            ("¬", Some("★")),
-            ("[MOD]", Some("MOD")),
+            ("¬", Some("¬")),
+            ("[MOD]", Some("[MOD]")),
             ("[VIP] <3", Some("[VIP] <3")),
-            ("<b> </b>", None),
+            ("a\0\t<br>\u{202e}¬", Some("a¬")),
+            ("<b> \u{200f}\u{7f}</b>", None),
         ] {
             assert_eq!(tag(Some(sent.into())).as_deref(), shown);
         }

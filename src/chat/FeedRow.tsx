@@ -26,6 +26,14 @@ const onKeys = (run: () => void) => (event: KeyboardEvent) => {
 }
 
 const MARKS = ['bold', 'italic', 'underline'] as const
+const DONOR_TAGS = [...'¬»¹´«µ·¸º']
+
+function Flair({ tag }: { tag: string }) {
+  const index = DONOR_TAGS.indexOf(tag)
+  if (index < 0) return tag
+  const position = index * 100 / (DONOR_TAGS.length - 1)
+  return <span className="donor" role="img" aria-label={`Donor ${index + 1}`} style={{ maskPosition: `${position}% 0` }} />
+}
 
 function Span({ span, palette, open }: { span: ChatSpan, palette: Palette, open: () => void }) {
   if (span.kind === 'break') return <br />
@@ -58,7 +66,7 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
         : <button type="button" className="chip tint" tabIndex={-1} style={tint(chip)}
           onClick={() => actions.openChannel(channel)}>[{NAMES[channel]}]</button>)}
       {time && <time className="time">{time}</time>}
-      {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}>[{tag}]</span>}
+      {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}><Flair tag={tag} /></span>}
       {sender && (channel === 2
         ? <b className="sender tint" style={tint(readable(color, palette))}>{name}:</b>
         : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}

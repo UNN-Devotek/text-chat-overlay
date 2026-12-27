@@ -173,7 +173,7 @@ export const state: State = {
 
 export const rows: Row[] = [
   {
-    key: '1', timestamp: '1800000000000', channel: 1, sender: 'Player B', tag: 'Overseer',
+    key: '1', timestamp: '1800000000000', channel: 1, sender: 'Player B', tag: '[MOD]',
     tagColor: '#4A9FE0', color: '#C8A840', msgColor: null, peer: null, mention: false, keyword: false, playback: true,
     spans: [{ kind: 'text', value: 'See ' }, { kind: 'link', label: 'example.com/…', url: 'https://example.com/page' },
       { kind: 'break' }, { kind: 'text', value: 'second line' }],
