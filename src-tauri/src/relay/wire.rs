@@ -20,14 +20,25 @@ pub enum ClientFrame {
         /// The players that a Local or Party message is for.
         players: Vec<String>,
     },
-    JoinServer {
-        server_id: u64,
-    },
+    JoinServer(World),
     /// The other players on the server.
     ServerList {
         wanted: bool,
         players: Vec<String>,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct World {
+    pub id: u64,
+    pub details: Option<WorldDetails>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WorldDetails {
+    pub world_type: u64,
+    pub world_region: u64,
+    pub is_owner: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

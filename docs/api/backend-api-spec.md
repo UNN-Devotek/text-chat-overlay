@@ -229,16 +229,23 @@ On Server the relay uses the last [`joinServer`](#joinserver) and [`serverList`]
 
 ### joinServer
 
-**Protocol.** Client → relay. Tell which game server the player is on. Send it only when the player joins another server and after a reconnect. The relay has no message for leaving a server.
+**Protocol.** Client → relay. Tell which game server the player is on. Send once per connection when the server ID is known and again when the ID or any world detail changes. The relay has no message for leaving a server.
 
 ```json
-{"type":"joinServer","serverId":48225308207947530}
+{"type":"joinServer","serverId":48225308207947530,"worldType":1,"worldRegion":2,"isOwner":false}
 ```
 
 | Field | JSON type | Required | Constraints | Notes |
 | --- | --- | --- | --- | --- |
 | `type` | string | Yes | `joinServer` | Discriminator |
 | `serverId` | integer | Yes | Unsigned 64-bit | Decoded [world ID](../bridge/server-bridge.md#world-id). Any other spelling of the key closes the connection |
+| `worldType` | integer | No | Unsigned | World type code |
+| `worldRegion` | integer | No | Unsigned | World region code |
+| `isOwner` | boolean | No | — | Whether the player owns the world |
+
+The three world details must appear together. Omit all three when unknown. Never send null.
+
+**Client.** Forward both codes as received. A change to the details alone does not trigger [`serverList`](#serverlist).
 
 ### serverList
 

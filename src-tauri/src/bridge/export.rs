@@ -1,4 +1,7 @@
-use crate::ids::{PlayerId, player_name};
+use crate::{
+    ids::{PlayerId, player_name},
+    relay::wire::{World, WorldDetails},
+};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -12,7 +15,7 @@ pub struct Export {
     pub time: f64,
     pub own_name: String,
     pub own_id: Option<PlayerId>,
-    pub world_id: Option<u64>,
+    pub world: Option<World>,
     pub wanted: bool,
     pub server: Option<Vec<String>>,
     pub party: Option<Vec<String>>,
@@ -26,7 +29,7 @@ pub fn parse(bytes: &[u8]) -> Option<Export> {
     Some(Export {
         time: doc["time"].as_f64()?,
         own_id: doc["id"].as_str().and_then(|id| id.parse().ok()),
-        world_id: doc["worldId"].as_str().and_then(world_id),
+        world: world(&doc),
         wanted: doc["wanted"] == true,
         server: others(&doc["server"], &own_name),
         party: others(&doc["party"], &own_name),
@@ -35,11 +38,24 @@ pub fn parse(bytes: &[u8]) -> Option<Export> {
     })
 }
 
-fn world_id(text: &str) -> Option<u64> {
+fn world(doc: &Value) -> Option<World> {
+    let text = doc["worldId"].as_str()?;
     if text.len() > 16 || !text.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    u64::from_str_radix(text, 16).ok().filter(|id| *id != 0)
+    let id = u64::from_str_radix(text, 16).ok().filter(|id| *id != 0)?;
+    Some(World {
+        id,
+        details: world_details(doc),
+    })
+}
+
+fn world_details(doc: &Value) -> Option<WorldDetails> {
+    Some(WorldDetails {
+        world_type: doc["worldType"].as_u64()?,
+        world_region: doc["worldRegion"].as_u64()?,
+        is_owner: doc["isOwner"].as_bool()?,
+    })
 }
 
 fn others(list: &Value, own_name: &str) -> Option<Vec<String>> {

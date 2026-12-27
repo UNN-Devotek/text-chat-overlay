@@ -1,9 +1,20 @@
 use super::*;
-use crate::storage::{files::testing::TestDir, installations::Installation};
+use crate::{
+    relay::wire::WorldDetails,
+    storage::{files::testing::TestDir, installations::Installation},
+};
 use serde_json::{Value, json};
 
 const FIRST: &str = "00000000000000A1";
 const SECOND: &str = "00000000000000B2";
+const FIRST_WORLD: World = World {
+    id: 0xA1,
+    details: Some(WorldDetails {
+        world_type: 1,
+        world_region: 2,
+        is_owner: false,
+    }),
+};
 
 fn sample(time: u64) -> Value {
     json!({"time": time, "name": "Self", "id": "42", "server": ["Peer"], "party": []})
@@ -77,7 +88,10 @@ fn sent(effects: Vec<Effect>) -> Vec<ClientFrame> {
 fn in_world() -> Bridge {
     let mut b = started(&["file"]);
     pass(&mut b, 0, sample(1));
-    let doc = json!({"worldId": FIRST, "party": ["Mate"], "nearby": ["Near"]});
+    let doc = json!({
+        "worldId": FIRST, "worldType": 1, "worldRegion": 2, "isOwner": false,
+        "party": ["Mate"], "nearby": ["Near"]
+    });
     pass(&mut b, 1000, with(2, doc));
     b
 }
@@ -122,7 +136,7 @@ fn a_new_hud_keeps_the_values_that_it_cannot_read_yet() {
     let unknown = json!({"server": null, "party": null});
     pass(&mut b, 121_000, with(3, unknown.clone()));
     let snapshot = b.snapshot(now(121_000)).unwrap();
-    assert_eq!(snapshot.world_id, Some(0xA1));
+    assert_eq!(snapshot.world, Some(FIRST_WORLD));
     assert_eq!(snapshot.server, ["Peer", "Mate", "Near"]);
     assert_eq!(snapshot.party, ["Mate"]);
     assert_eq!(snapshot.nearby, ["Near"]);
@@ -131,9 +145,27 @@ fn a_new_hud_keeps_the_values_that_it_cannot_read_yet() {
     assert_eq!(b.projection(now(300_999)).sendable, ALL);
     let snapshot = b.snapshot(now(301_000)).unwrap();
     assert_eq!(snapshot.own_name, "Self");
-    assert_eq!(snapshot.world_id, None);
+    assert_eq!(snapshot.world, None);
     assert!(snapshot.server.is_empty());
     assert!(b.projection(now(301_000)).sendable.is_empty());
+}
+
+#[test]
+fn details_last_as_long_as_the_held_world_id() {
+    let mut b = in_world();
+    let id_only = |time| with(time, json!({"worldId": FIRST}));
+    assert!(pass(&mut b, 120_000, id_only(3)).is_empty());
+    pass(&mut b, 400_000, sample(4));
+    assert_eq!(b.snapshot(now(419_999)).unwrap().world, Some(FIRST_WORLD));
+    assert_eq!(b.snapshot(now(420_000)).unwrap().world, None);
+    pass(&mut b, 421_000, id_only(5));
+    assert_eq!(
+        b.snapshot(now(421_000)).unwrap().world,
+        Some(World {
+            id: 0xA1,
+            details: None
+        })
+    );
 }
 
 #[test]
@@ -182,7 +214,7 @@ fn another_world_id_drops_the_server_and_keeps_the_party() {
     assert!(matches!(
         &frames[..],
         [
-            ClientFrame::JoinServer { server_id: 0xB2 },
+            ClientFrame::JoinServer(World { id: 0xB2, details: None }),
             ClientFrame::ServerList { wanted: true, players }
         ] if players == &["Mate"]
     ));
@@ -204,8 +236,8 @@ fn without_an_id_a_world_without_a_known_player_is_new() {
     pass(&mut b, 2000, unknown);
     pass(&mut b, 3000, same);
     let snapshot = b.snapshot(now(3000)).unwrap();
-    assert_eq!(snapshot.world, before.world);
-    assert_eq!(snapshot.world_id, Some(0xA1));
+    assert_eq!(snapshot.world_number, before.world_number);
+    assert_eq!(snapshot.world, Some(FIRST_WORLD));
     assert_eq!(snapshot.nearby, ["Near"]);
 
     assert!(matches!(
@@ -213,8 +245,8 @@ fn without_an_id_a_world_without_a_known_player_is_new() {
         [ClientFrame::ServerList { .. }]
     ));
     let snapshot = b.snapshot(now(4000)).unwrap();
-    assert_ne!(snapshot.world, before.world);
-    assert_eq!(snapshot.world_id, None);
+    assert_ne!(snapshot.world_number, before.world_number);
+    assert_eq!(snapshot.world, None);
     assert_eq!(snapshot.server, ["Stranger", "Mate"]);
     assert!(snapshot.nearby.is_empty());
 }
@@ -234,7 +266,7 @@ fn an_empty_list_does_not_hide_a_new_world() {
         &frames[..],
         [ClientFrame::ServerList { players, .. }] if players == &["Stranger"]
     ));
-    assert_eq!(b.snapshot(now(82_000)).unwrap().world_id, None);
+    assert_eq!(b.snapshot(now(82_000)).unwrap().world, None);
 }
 
 #[test]
@@ -257,7 +289,7 @@ fn a_reconnect_during_a_reload_joins_the_server_again() {
     assert!(matches!(
         &connect(&mut b, 61_000, 6)[..],
         [
-            ClientFrame::JoinServer { server_id: 0xA1 },
+            ClientFrame::JoinServer(FIRST_WORLD),
             ClientFrame::ServerList { players, .. }
         ] if players == &["Peer", "Mate", "Near"]
     ));
@@ -271,7 +303,7 @@ fn a_server_is_joined_once_per_connection() {
     assert!(matches!(
         &pass(&mut b, 1000, on(FIRST, 2))[..],
         [
-            ClientFrame::JoinServer { server_id: 0xA1 },
+            ClientFrame::JoinServer(World { id: 0xA1, details: None }),
             ClientFrame::ServerList { wanted: false, players }
         ] if players == &["Peer"]
     ));
@@ -280,9 +312,49 @@ fn a_server_is_joined_once_per_connection() {
     assert!(matches!(
         pass(&mut b, 4000, on(SECOND, 5))[..],
         [
-            ClientFrame::JoinServer { server_id: 0xB2 },
+            ClientFrame::JoinServer(World {
+                id: 0xB2,
+                details: None
+            }),
             ClientFrame::ServerList { .. }
         ]
+    ));
+}
+
+#[test]
+fn changed_world_details_resend_only_the_join() {
+    let mut b = started(&["file"]);
+    pass(&mut b, 0, sample(1));
+    pass(&mut b, 1000, with(2, json!({"worldId": FIRST})));
+    for (time, world_type, world_region, is_owner) in [
+        (3, 1, 2, false),
+        (4, 1, 2, true),
+        (5, 1, 0, true),
+        (6, u64::MAX, 0, true),
+    ] {
+        let doc = with(
+            time,
+            json!({
+                "worldId": FIRST, "worldType": world_type, "worldRegion": world_region, "isOwner": is_owner
+            }),
+        );
+        let frames = pass(&mut b, time * 1000, doc);
+        let expected = WorldDetails {
+            world_type,
+            world_region,
+            is_owner,
+        };
+        assert!(matches!(
+            frames[..],
+            [ClientFrame::JoinServer(World { id: 0xA1, details: Some(details) })] if details == expected
+        ));
+    }
+    let same = json!({"worldId": FIRST, "worldType": u64::MAX, "worldRegion": 0, "isOwner": true});
+    assert!(pass(&mut b, 7000, with(7, same)).is_empty());
+    assert!(sent(b.handle(now(55_999), Event::Tick)).is_empty());
+    assert!(matches!(
+        sent(b.handle(now(56_000), Event::Tick))[..],
+        [ClientFrame::ServerList { .. }]
     ));
 }
 
@@ -420,7 +492,7 @@ fn the_own_name_is_reported_with_its_account() {
 fn a_document_needs_only_its_time_and_the_own_name() {
     let doc = parse(br#"{"time":1.5,"name":" Self "}"#).unwrap();
     assert_eq!((doc.time, doc.own_name.as_str()), (1.5, "Self"));
-    assert!(doc.own_id.is_none() && doc.world_id.is_none() && !doc.wanted);
+    assert!(doc.own_id.is_none() && doc.world.is_none() && !doc.wanted);
     assert!(doc.server.is_none() && doc.party.is_none() && doc.nearby.is_none());
 
     for broken in [
@@ -440,10 +512,11 @@ fn a_document_needs_only_its_time_and_the_own_name() {
 fn a_wrong_optional_field_counts_as_missing() {
     let doc = read_back(&json!({
         "time": 1, "name": "Self", "more": {}, "id": 42, "worldId": "+0AB54A98CEB1F0A",
+        "worldType": 1, "worldRegion": 2, "isOwner": true,
         "wanted": "yes", "server": {}, "party": "Mate", "nearby": ["Near", 7],
     }))
     .unwrap();
-    assert!(doc.own_id.is_none() && doc.world_id.is_none() && !doc.wanted);
+    assert!(doc.own_id.is_none() && doc.world.is_none() && !doc.wanted);
     assert!(doc.server.is_none() && doc.party.is_none() && doc.nearby.is_none());
 }
 
@@ -478,7 +551,41 @@ fn a_world_id_is_decoded_from_hexadecimal() {
         ("", None),
     ] {
         let doc = read_back(&with(1, json!({"worldId": text}))).unwrap();
-        assert_eq!(doc.world_id, id);
+        assert_eq!(doc.world, id.map(|id| World { id, details: None }));
+    }
+}
+
+#[test]
+fn world_details_are_all_or_none() {
+    let mut doc = with(
+        1,
+        json!({"worldType": 1, "worldRegion": 2, "isOwner": false}),
+    );
+    assert_eq!(read_back(&doc).unwrap().world, None);
+    doc["worldId"] = json!(FIRST);
+    assert_eq!(read_back(&doc).unwrap().world, Some(FIRST_WORLD));
+
+    for mut fields in [
+        json!({}),
+        json!({"worldType": null, "worldRegion": null, "isOwner": null}),
+        json!({"worldType": 1, "region": 2, "isOwner": false}),
+        json!({"worldType": 1, "worldRegion": 2}),
+        json!({"worldType": -1, "worldRegion": 2, "isOwner": true}),
+        json!({"worldType": 1, "worldRegion": 1.5, "isOwner": true}),
+        json!({"worldType": "1", "worldRegion": 2, "isOwner": true}),
+        json!({"worldType": 1, "worldRegion": 2, "isOwner": 0}),
+    ] {
+        fields["time"] = json!(1);
+        fields["name"] = json!("Self");
+        fields["worldId"] = json!(FIRST);
+        assert_eq!(
+            read_back(&fields).unwrap().world,
+            Some(World {
+                id: 0xA1,
+                details: None
+            }),
+            "{fields}"
+        );
     }
 }
 

@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     account::Credential,
     ids::{Channel, PlayerId},
-    relay::wire::{AuthErrorCode, OutgoingMessage},
+    relay::wire::{AuthErrorCode, OutgoingMessage, World},
 };
 use mock_relay::{Config, Message as MockMessage, MockRelay};
 use tokio::io::AsyncReadExt;
@@ -105,7 +105,10 @@ async fn closing_reports_frames_that_were_never_sent() {
     let (relay, url) = relay([127, 0, 0, 1]).await;
     let (handle, mut events) = authenticated(&relay, url).await;
     handle
-        .write(ClientFrame::JoinServer { server_id: 1 })
+        .write(ClientFrame::JoinServer(World {
+            id: 1,
+            details: None,
+        }))
         .unwrap();
     handle.close();
     assert!(matches!(
