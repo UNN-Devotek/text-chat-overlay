@@ -67,7 +67,7 @@ All players on one game server have the same world ID. The mod calls `Server.Get
 {"inWorld":true,"worldId":"00AB54A98CEB1F0A","worldType":1,"worldRegion":2,"isOwner":false}
 ```
 
-- Write `worldId` only if `inWorld` is true and the ID has 16 characters. ZFE reports no ID.
+- Write `worldId` only if `inWorld` is true and the ID has 16 characters. ZFE and older versions of xScal report no ID.
 - The number exceeds the safe integers of the game's script, so it stays hexadecimal text until Rust decodes it to an unsigned 64-bit integer.
 - Write `worldType`, `worldRegion` and `isOwner` with that ID only if the same reply gives two unsigned integers and a boolean. Otherwise write just the ID. Ignore `region` and the names of the codes.
 
