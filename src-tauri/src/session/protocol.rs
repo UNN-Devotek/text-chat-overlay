@@ -17,6 +17,15 @@ impl Session {
         true
     }
 
+    pub(super) fn time_out(&mut self, at: Duration, random: u32, out: &mut Vec<Effect>) {
+        self.close(out);
+        if self.chat_before_connected {
+            self.refuse(AuthErrorCode::Invalid, out);
+        } else {
+            self.failure(at, Failure::Io, random, out);
+        }
+    }
+
     pub(super) fn failure(
         &mut self,
         at: Duration,
@@ -123,6 +132,13 @@ impl Session {
         }
     }
 
+    fn refuse(&mut self, code: AuthErrorCode, out: &mut Vec<Effect>) {
+        if !self.fail_sign_in(out) {
+            self.reject(code, out);
+            self.stop(out);
+        }
+    }
+
     fn reject(&mut self, code: AuthErrorCode, out: &mut Vec<Effect>) {
         if let Some((owner, sent)) = self.sent.take() {
             if owner == self.account {
@@ -145,12 +161,7 @@ impl Session {
 
     fn frame(&mut self, at: Duration, frame: ServerFrame, out: &mut Vec<Effect>) {
         match frame {
-            ServerFrame::AuthError(code) => {
-                if !self.fail_sign_in(out) {
-                    self.reject(code, out);
-                    self.stop(out);
-                }
-            }
+            ServerFrame::AuthError(code) => self.refuse(code, out),
             ServerFrame::NewAuthToken { token, expires_ms } => self.renew(token, expires_ms, out),
             ServerFrame::SignedIn(credential) => {
                 if let Some(SignIn::Sent(attempt)) = self.sign_in {
@@ -183,6 +194,7 @@ impl Session {
                 self.cursor = self.cursor.max(Some(row.timestamp));
                 out.push(Effect::Live(row));
             }
+            ServerFrame::Message(_) => self.chat_before_connected = true,
             _ => {}
         }
     }
