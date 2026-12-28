@@ -20,9 +20,7 @@ impl Chat {
     pub(super) fn valid(&self, view: &View) -> bool {
         match view {
             View::Channel { id } => !matches!(id, Alert | Dm) && self.visible(*id),
-            View::Whisper { peer } => {
-                !peer.trim().is_empty() && !peer.contains(char::is_control) && self.visible(Dm)
-            }
+            View::Whisper { peer } => whispers::is_peer(peer) && self.visible(Dm),
             View::Inbox => self.visible(Dm),
             View::Combined => true,
         }

@@ -197,9 +197,10 @@ impl Chat {
             return;
         }
         if let Some(peer) = &row.peer {
-            if !peer.trim().is_empty() {
-                self.set_peer(Some(peer.clone()), effects);
+            if !whispers::is_peer(peer) {
+                return;
             }
+            self.set_peer(Some(peer.clone()), effects);
             entry.unread = peer == &row.sender
                 && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
                 && !own;

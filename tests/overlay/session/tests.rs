@@ -255,6 +255,27 @@ fn a_renewal_queued_behind_the_close_survives() {
 }
 
 #[test]
+fn a_renewal_or_rejection_at_the_deadline_counts() {
+    let at_deadline = |event| {
+        let mut s = start();
+        s.handle(now(0), socket(1, Wire::Opened));
+        s.handle(now(1), socket(1, written()));
+        let effects = s.handle(now(15_000), socket(1, event));
+        (effects, s.projection().phase)
+    };
+    assert!(matches!(
+        at_deadline(renewal("new")),
+        (effects, Phase::Backoff) if matches!(effects.as_slice(), [Effect::Close, Effect::Renew(Id(1), _)])
+    ));
+    let reject = Wire::Frame(ServerFrame::AuthError(AuthErrorCode::Expired));
+    assert!(matches!(
+        at_deadline(reject),
+        (effects, Phase::ReauthenticationRequired)
+            if matches!(effects.as_slice(), [Effect::Close, Effect::Rejected(Id(1), _, AuthErrorCode::Expired)])
+    ));
+}
+
+#[test]
 fn an_exchange_hands_its_socket_to_the_new_account() {
     let mut s = Session::default();
     assert!(matches!(
@@ -354,20 +375,23 @@ fn rate_limit_survives_manual_retry_and_permanent_failure_stops() {
     let mut s = start();
     let failure = Failure::Http {
         status: 429,
-        retry_after: Some(Duration::from_secs(10)),
+        retry_after: Some(Duration::from_secs(60)),
     };
     s.handle(now(1), socket(1, Wire::Closed(failure)));
     assert_eq!(s.projection().problem, Some(Code::RateLimited));
     assert!(s.handle(now(2), Event::Retry).is_empty());
+    assert_eq!(s.next_deadline(), Some(now(25_000).mono));
+    assert!(s.handle(now(25_000), tick()).is_empty());
+    assert_eq!(s.projection().problem, Some(Code::RateLimited));
     assert!(matches!(
-        s.handle(now(3), exchange(5)).as_slice(),
+        s.handle(now(25_001), exchange(5)).as_slice(),
         [Effect::ExchangeFailed { attempt: Id(5) }]
     ));
     assert_eq!(s.projection().problem, Some(Code::RateLimited));
-    assert_eq!(s.next_deadline(), Some(now(10001).mono));
-    s.handle(now(10001), tick());
+    assert_eq!(s.next_deadline(), Some(now(60_001).mono));
+    s.handle(now(60_001), tick());
     s.handle(
-        now(10002),
+        now(60_002),
         socket(2, Wire::Closed(Failure::Remote(Some(1008)))),
     );
     assert_eq!(

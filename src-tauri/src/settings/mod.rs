@@ -255,12 +255,17 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             s.window.bounds = b;
             return Ok(true);
         }
-        Event::Ignore { sender, ignored } if !sender.trim().is_empty() => {
+        Event::Ignore { sender, ignored } => {
+            let name = crate::format::display_text(sender);
+            let name = name.trim();
+            if name.is_empty() {
+                return Err(Code::Invalid.into());
+            }
             let names = &mut edit::layout(s)?.ignored_senders;
             if ignored {
-                names.insert(sender.trim().to_string());
+                names.insert(name.to_owned());
             } else {
-                names.remove(sender.trim());
+                names.remove(name);
             }
         }
         Event::Recent(token) if edit::emoji(&token) => {

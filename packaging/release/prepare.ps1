@@ -1,12 +1,9 @@
 $ErrorActionPreference = 'Stop'
 $required = 'AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_SUBSCRIPTION_ID',
     'SIGNING_ENDPOINT','SIGNING_ACCOUNT','SIGNING_PROFILE','SIGNING_TIMESTAMP_URL',
-    'SIGNING_PUBLISHER','NEXUS_GAME_DOMAIN','NEXUS_MOD_ID'
+    'SIGNING_PUBLISHER'
 $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
 if ($missing) { throw "Missing variables: $($missing -join ', ')" }
-if ($env:NEXUS_GAME_DOMAIN -cne 'fallout76' -or $env:NEXUS_MOD_ID -notmatch '^[1-9][0-9]*$' -or $env:NEXUS_MOD_ID -eq '4082') {
-    throw 'Invalid NEXUS_GAME_DOMAIN or NEXUS_MOD_ID'
-}
 
 function Get-SigningPackage($Name, $Version, $Hash) {
     $archive = "$env:RUNNER_TEMP\$Name.zip"

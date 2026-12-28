@@ -1,8 +1,5 @@
-use crate::storage::installations::Installation;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use crate::storage::installations::{Installation, data_folders};
+use std::path::{Path, PathBuf};
 
 /// The user folder of the game's Proton prefix, relative to a Steam library.
 pub(super) const PROTON_USER: &str = "steamapps/compatdata/1151340/pfx/drive_c/users/steamuser";
@@ -85,34 +82,11 @@ fn resolve(path: &Path) -> PathBuf {
 }
 
 fn folders(root: &Path, name: &str) -> Vec<PathBuf> {
-    let default = root.join("Data").join(name);
-    let mut paths = vec![];
-    for base in ["Data", "data"] {
-        let dir = root.join(base).join(name);
-        if dir.is_dir() {
-            paths.push(dir)
-        }
-    }
-    if paths.is_empty() && cfg!(target_os = "linux") {
-        for base in matching(root, "Data") {
-            paths.extend(matching(&base, name));
-        }
-    }
+    let mut paths = data_folders(root, name);
     if paths.is_empty() {
-        paths.push(default)
+        paths.push(root.join("Data").join(name));
     }
     paths
-}
-
-fn matching(root: &Path, name: &str) -> Vec<PathBuf> {
-    fs::read_dir(root)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| entry.file_name().eq_ignore_ascii_case(name) && entry.path().is_dir())
-        .take(64)
-        .map(|e| e.path())
-        .collect()
 }
 
 pub fn read(path: &Path) -> Option<super::Export> {

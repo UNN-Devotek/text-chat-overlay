@@ -137,13 +137,12 @@ fn directional(c: char) -> bool {
 }
 
 pub fn display_text(mut value: String) -> String {
-    value.retain(|c| !directional(c));
+    value.retain(|c| !directional(c) && !c.is_control());
     value
 }
 
 pub fn tag(value: Option<String>) -> Option<String> {
-    let mut text = parse(&value?).text;
-    text.retain(|c| !directional(c) && !c.is_control());
+    let text = display_text(parse(&value?).text);
     (!text.trim().is_empty()).then_some(text)
 }
 
@@ -446,5 +445,6 @@ mod tests {
             assert!(web_url(&url).is_none());
             assert!(matches!(spans(&url).as_slice(),[ChatSpan::Text{value,..}] if value=="https://host.test/x"));
         }
+        assert_eq!(display_text("Pe\0\n\u{202e}er".into()), "Peer");
     }
 }

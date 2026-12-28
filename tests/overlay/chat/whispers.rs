@@ -273,3 +273,15 @@ fn the_first_own_message_does_not_mention_its_sender() {
     c.handle(now(3), live(msg(Global, "fix")));
     assert_eq!(c.section().mentions.len(), 1);
 }
+
+#[test]
+fn a_whisper_that_cannot_open_is_not_unread() {
+    let mut c = account();
+    c.handle(now(0), Event::Game(true));
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(1), live(untargeted("", "no sender")));
+    c.handle(now(2), live(untargeted("Bad\nName", "control character")));
+    assert_eq!(c.rows().len(), 2);
+    assert!(c.section().unread.is_empty());
+    assert!(c.last_peer.is_none());
+}

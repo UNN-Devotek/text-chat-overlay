@@ -515,4 +515,20 @@ describe('Panels', () => {
     clickButton(host, 'Appearance')
     expect(host.querySelector<HTMLInputElement>('[aria-label="Clan channel color"]')!.value).toBe('#18ff62')
   })
+
+  test('setup preserves accepted status for existing saved bindings on finish', async () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'setup'
+      s.account.status = 'ready'
+      s.account.selected = { source: 'service', id: '42' }
+      s.preferences.keys[0] = { action: 'focus', keybind: 'Tab', status: 'active' }
+    })
+    clickButton(host, 'Next')
+    clickButton(host, 'Skip')
+    await act(async () => { clickButton(host, 'Finish') })
+    const finish = calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
+    expect((finish?.input as { bindings: { action: string, keybind: string, accepted: boolean }[] }).bindings[0]).toEqual({
+      action: 'focus', keybind: 'Tab', accepted: true,
+    })
+  })
 })

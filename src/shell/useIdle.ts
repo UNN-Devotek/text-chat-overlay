@@ -8,7 +8,8 @@ const TICK_MS = 1000
 
 export function useIdle(surface: Surface, collapse: () => void) {
   const store = useStore()
-  const { fadeWhenIdle, idleCollapseSeconds } = useProjection(({ state }) => state.preferences)
+  const fadeWhenIdle = useProjection(({ state }) => state.preferences.fadeWhenIdle)
+  const idleCollapseSeconds = useProjection(({ state }) => state.preferences.idleCollapseSeconds)
 
   useEffect(() => {
     let last = Date.now()

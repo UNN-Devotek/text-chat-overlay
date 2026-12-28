@@ -148,7 +148,7 @@ jobs:
         run: npm run package -- ${{ env.CHANNEL == 'prod' && '--prod' || '' }}
         env:
           NO_STRIP: 'true'
-          TCO_DEV_RELAY_URL: ${{ secrets[env.BUILD == 'mock' && 'TCO_MOCK_RELAY_URL' || 'TCO_DEV_RELAY_URL'] }}
+          TCO_DEV_RELAY_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_RELAY_URL || env.BUILD == 'dev' && secrets.TCO_DEV_RELAY_URL || '' }}
           TCO_DEV_SIGN_IN_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_SIGN_IN_URL || '' }}
       - name: Install, start and remove the Linux packages
         if: runner.os == 'Linux'
