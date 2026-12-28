@@ -52,10 +52,13 @@ class TestTextChatBridgeExport {
             var data:Dynamic = key == "PlayerListData" ? names : key == "PartyMenuList" ? {members:names} : {Markers:names};
             state.observe(new TextChatHudRosterReader().provider(key, {dataReady:true, data:data}, "Player_A"));
         }
-        state.worldId = "00000000000000A1"; state.wanted = false;
+        state.world = {id:"00000000000000A1", details:{worldType:4294967295.0, worldRegion:4294967295.0, isOwner:false}};
+        state.wanted = false;
         new TextChatBridgeExport(function() return 0).write(state.document(names[0].name, "42949672954294967295"), function(text) {
             var document:Dynamic = haxe.Json.parse(text);
             check(document.server.length == 48 && document.party.length == 48 && document.nearby.length == 48, "48 names per list");
+            check(document.worldType == 4294967295.0 && document.worldRegion == 4294967295.0 && document.isOwner == false,
+                "the world details are fields of the saved document");
             check(haxe.io.Bytes.ofString(text).length <= 32768, "the longest document fits the limit of the overlay");
             return true;
         });
@@ -96,7 +99,7 @@ class TestTextChatBridgeExport {
     static function storage():Void {
         var name = "";
         var calls:Array<String> = [];
-        var reply:Dynamic = '{"inWorld":true,"worldId":"00AB54A98CEB1F0A"}';
+        var reply:Dynamic = null;
         var xscal = {version:{runtime:"xScal", value:"0.2.16"},
             modStorage:{save:function(key:String, _:String) { name = key; return true; }},
             call:function(verb:String):Dynamic { calls.push(verb); return verb == "Server.GetWorldId" ? reply : null; }};
@@ -104,10 +107,31 @@ class TestTextChatBridgeExport {
         xscal.version.value = "0.2.17";
         var api = TextChatBridgeStorage.discover({__SFCodeObj:xscal});
         check(api.save("{}") && name == "textchatbridge", "named xScal storage");
-        check(api.worldId() == "00AB54A98CEB1F0A", "world ID of the extender");
-        for (unknown in ([null, '{"inWorld":false,"worldId":"0000000000000000"}', '{"inWorld":true,"worldId":7}', '{"inWorld":true}']:Array<Dynamic>)) {
+        var state = new TextChatBridgeState();
+        var document = function(fields:String):Dynamic {
+            reply = '{"inWorld":true,"worldId":"00AB54A98CEB1F0A"' + fields + '}';
+            state.beginSample();
+            state.menu(TextChatHudRosterReader.menu({dataReady:true, data:{menuStackA:[]}}));
+            state.world = api.world();
+            return state.document("Player_A", "");
+        };
+        var full = document(',"worldType":1,"region":9,"worldRegion":2,"isOwner":false');
+        check(full.worldId == "00AB54A98CEB1F0A" && full.worldType == 1 && full.worldRegion == 2 && full.isOwner == false
+            && !Reflect.hasField(full, "region") && calls.length == 1, "world details from one reply");
+        var owned = document(',"worldType":0,"worldRegion":4294967295,"isOwner":true');
+        check(owned.worldType == 0 && owned.worldRegion == 4294967295.0 && owned.isOwner == true, "unsigned world codes");
+        for (fields in ["", ',"worldType":null,"worldRegion":null,"isOwner":null', ',"worldType":1,"worldRegion":2',
+                ',"worldType":1,"region":2,"isOwner":true', ',"worldType":-1,"worldRegion":2,"isOwner":false',
+                ',"worldType":1,"worldRegion":1.5,"isOwner":true', ',"worldType":"1","worldRegion":2,"isOwner":true',
+                ',"worldType":1,"worldRegion":2,"isOwner":0']) {
+            var doc = document(fields);
+            check(doc.worldId == "00AB54A98CEB1F0A" && !Reflect.hasField(doc, "worldType") && !Reflect.hasField(doc, "worldRegion")
+                && !Reflect.hasField(doc, "isOwner"), "only the ID without complete world details");
+        }
+        for (unknown in ([null, '{"inWorld":false,"worldId":"0000000000000000"}', '{"inWorld":true,"worldId":7}', '{"inWorld":true}',
+                '{"inWorld":true,"worldId":"A1","worldType":1,"worldRegion":2,"isOwner":true}']:Array<Dynamic>)) {
             reply = unknown;
-            check(api.worldId() == "", "no world ID");
+            check(api.world() == null, "no world ID");
         }
         var written = 0;
         var zfe = {call:function(verb:String, value:String) {
@@ -121,7 +145,7 @@ class TestTextChatBridgeExport {
             var scope = {parent:{}};
             Reflect.setField(scope.parent, key, zfe);
             api = TextChatBridgeStorage.discover(scope);
-            check(api.save("{}") && api.worldId() == "", "ZFE as " + key);
+            check(api.save("{}") && api.world() == null, "ZFE as " + key);
         }
         name = "";
         check(TextChatBridgeStorage.discover({__ZFE:zfe, parent:{__SFCodeObj:xscal}}).save("{}") && name == "textchatbridge" && written == 4,

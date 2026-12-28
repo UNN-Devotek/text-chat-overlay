@@ -185,7 +185,7 @@ class TextChatServerBridge extends MovieClip {
         step = "sample";
         sample();
         if (disposed) return;
-        try { state.worldId = api.worldId(); } catch (_:Dynamic) {}
+        try { state.world = api.world(); } catch (_:Dynamic) {}
         step = "document";
         var document = state.document(displayName, accountId);
         if (document == null) { explain(state.inWorld() ? "no own name" : "not in a world"); return; }

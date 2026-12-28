@@ -6,7 +6,7 @@ class TextChatBridgeState {
     static inline var NEARBY:String = "TeamMarkers";
     public static var KEYS:Array<String> = ["PlayerListData", "PartyMenuList", "TeamMarkers", "MapMenuData", "PublicTeamsData", "CharacterInfoData"];
 
-    public var worldId:String = "";
+    public var world:Dynamic = null;
     /** The value of the HUD. Null if it does not tell. */
     public var wanted:Dynamic = null;
     var lists:Array<TextChatRosterObservation> = [];
@@ -18,7 +18,7 @@ class TextChatBridgeState {
     public function new() {}
 
     public function beginSample():Void {
-        worldId = ""; wanted = null; lists = []; menuRead = false;
+        world = null; wanted = null; lists = []; menuRead = false;
     }
     public function menu(observation:TextChatMenuObservation):Void {
         if (!observation.valid) return;
@@ -71,7 +71,14 @@ class TextChatBridgeState {
         var result:Dynamic = {name:own};
         // The JSON writer of the game writes null as {}.
         if (accountId != "") result.id = accountId;
-        if (worldId != "") result.worldId = worldId;
+        if (world != null) {
+            result.worldId = world.id;
+            if (world.details != null) {
+                result.worldType = world.details.worldType;
+                result.worldRegion = world.details.worldRegion;
+                result.isOwner = world.details.isOwner;
+            }
+        }
         if (wanted != null) result.wanted = wanted == true;
         var players = server();
         var party = find("PartyMenuList");
