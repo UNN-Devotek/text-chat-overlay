@@ -165,6 +165,32 @@ fn rejection_wins_over_close_until_token_changes() {
 }
 
 #[test]
+fn chat_instead_of_connected_rejects_the_account_at_the_deadline() {
+    let mut s = start();
+    s.handle(now(0), socket(1, Wire::Opened));
+    s.handle(now(1), socket(1, written()));
+    let notice = || Wire::Frame(ServerFrame::Message(row(1)));
+    assert!(s.handle(now(2), socket(1, notice())).is_empty());
+    assert_eq!(s.projection().phase, Phase::Authenticating);
+    assert!(matches!(
+        s.handle(now(15_000), tick()).as_slice(),
+        [
+            Effect::Close,
+            Effect::Rejected(Id(1), _, AuthErrorCode::Invalid)
+        ]
+    ));
+    s.handle(now(15_001), socket(1, Wire::Closed(Failure::Local)));
+    assert_eq!(s.projection().phase, Phase::ReauthenticationRequired);
+
+    let mut s = start();
+    s.handle(now(0), socket(1, Wire::Opened));
+    s.handle(now(1), socket(1, written()));
+    s.handle(now(2), socket(1, notice()));
+    s.handle(now(3), socket(1, connected()));
+    assert_eq!(s.can_send(), Some(Id(1)));
+}
+
+#[test]
 fn timeout_and_shutdown_never_overlap_connections() {
     let mut s = start();
     s.handle(now(14000), socket(1, Wire::Opened));
