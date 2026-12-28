@@ -84,6 +84,8 @@ pub struct Session {
     /// Credential of the connection and the account generation that owns it.
     sent: Option<(Id, Credential)>,
     auth_written: bool,
+    /// The relay sent chat before `connected`. It names an unknown account that way.
+    chat_before_connected: bool,
     rejected: Option<Credential>,
     cursor: Option<i64>,
     demand: bool,
@@ -110,6 +112,7 @@ impl Default for Session {
             credential: None,
             sent: None,
             auth_written: false,
+            chat_before_connected: false,
             rejected: None,
             cursor: None,
             demand: false,
@@ -257,8 +260,7 @@ impl Session {
                     }
                     event => {
                         if !self.closing && self.deadline.is_some_and(|end| at >= end) {
-                            self.close(&mut effects);
-                            self.failure(at, Failure::Io, random, &mut effects);
+                            self.time_out(at, random, &mut effects);
                         }
                         if self.closing {
                             self.late(event, &mut effects);
@@ -276,8 +278,7 @@ impl Session {
                 if self.deadline.is_some_and(|end| at >= end) {
                     self.deadline = None;
                     if self.phase != Phase::Backoff {
-                        self.close(&mut effects);
-                        self.failure(at, Failure::Io, random, &mut effects);
+                        self.time_out(at, random, &mut effects);
                     }
                 }
             }
@@ -334,6 +335,7 @@ impl Session {
         self.generation.0 += 1;
         self.active = true;
         self.auth_written = false;
+        self.chat_before_connected = false;
         self.deadline = Some(at + TIMEOUT);
         out.push(Effect::Open(self.generation));
     }
