@@ -186,7 +186,11 @@ Setup works without the game. Back keeps unsaved choices. Closing setup early hi
    - Next stays disabled without a usable account, beside “Waiting for your account…”. A network outage alone does not erase setup.
    - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker, and shows the local bridge status. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
 2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. The step can be passed without a change.
-3. **Keys.** Shows defaults, conflicts and platform limits, and recommends separate overlay and mod chat keys. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
+3. **Customize.** Holds every setting of the [Appearance tab](#appearance) and the keys in four tabs. The settings apply at once, and the upper part of the window stays free for the chat.
+   - **Look:** theme, font, mention color, opacity, scanlines, scale, footer hints and unread dots.
+   - **Chat:** timestamps, observed players, channel order, visibility and colors.
+   - **Window:** size and idle behavior.
+   - **Keys:** shows defaults, conflicts and platform limits, and recommends separate overlay and mod chat keys. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
    - Finish stores the validated keys and `onboarded` together, restores the visibility policy and shows setup status. One notice names the keys that other programs hold.
 
 ## Persistence contract

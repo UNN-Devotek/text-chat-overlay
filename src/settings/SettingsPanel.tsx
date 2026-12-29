@@ -3,6 +3,7 @@ import { useProjection, useStore } from '../ipc/store'
 import { AccountSection } from './AccountSection'
 import { AppearanceTab } from './AppearanceTab'
 import { BridgeModeSection } from './BridgeModeSection'
+import { TabBar, type Tab } from './TabBar'
 import { Dialog } from './Dialog'
 import { useEdits } from './edits'
 import { KeybindsTab } from './KeybindsTab'
@@ -11,7 +12,7 @@ import { formatFault } from './faults'
 
 type TabId = 'identity' | 'keybinds' | 'appearance'
 
-const TABS: readonly { id: TabId, label: string }[] = [
+const TABS: readonly Tab<TabId>[] = [
   { id: 'identity', label: 'Identity' },
   { id: 'keybinds', label: 'Keybinds' },
   { id: 'appearance', label: 'Appearance' },
@@ -64,29 +65,7 @@ export function SettingsPanel() {
 
   return (
     <Dialog title="Settings" detail={`v${version}`} closeLabel="Close settings" showsChat onClose={() => void close()}>
-      <div className="tco-nav" role="tablist" aria-label="Settings sections">
-        {TABS.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            tabIndex={tab === item.id ? 0 : -1}
-            className={tab === item.id ? 'tco-navbtn active' : 'tco-navbtn'}
-            onClick={() => selectTab(item.id)}
-            onKeyDown={e => {
-              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                e.preventDefault()
-                const next = (index + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length
-                selectTab(TABS[next].id)
-                ;(e.currentTarget.parentElement!.children[next] as HTMLElement).focus()
-              }
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <TabBar label="Settings sections" tabs={TABS} selected={tab} onSelect={selectTab} />
 
       <div key={tab} className="tco-body" role="tabpanel">
         {problem && (
