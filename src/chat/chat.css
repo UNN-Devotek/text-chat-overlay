@@ -9,10 +9,17 @@
   flex: none;
   height: 24px;
 }
-.channel-row::before {
+.drag-handle {
+  display: flex;
   flex: none;
-  width: 6px;
-  content: "";
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  padding-top: 3px;
+  color: color-mix(in srgb, var(--tco-accent) 60%, transparent);
+}
+.drag-handle:hover {
+  color: var(--accent);
 }
 .tabs {
   position: relative;
@@ -26,22 +33,32 @@
   flex: 1;
   content: "";
 }
-.channel-row::before, .tabs::after, .channel-row .header-controls {
+.drag-handle, .tabs::after, .channel-row .header-controls {
   border-bottom: 1px solid var(--line);
 }
 .channel-row .header-controls {
   padding: 0 6px 0 4px;
 }
+/* The space around a tab moves the window. */
+.tab-slot {
+  --space: 4px;
+  flex: none;
+  padding: 0 var(--space);
+  background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat;
+}
+.tab-slot.active {
+  background:
+    linear-gradient(var(--line), var(--line)) bottom left / var(--space) 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) bottom right / var(--space) 1px no-repeat;
+}
 .tab {
   position: relative;
   display: flex;
-  flex: none;
   gap: 4px;
   align-items: center;
   height: 24px;
-  padding: 3px 9px 0;
+  padding: 3px 5px 1px;
   border: 0;
-  border-bottom: 1px solid var(--line);
   background: none;
   color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
   font-size: calc(var(--tco-chat-size) - 1px);
@@ -53,18 +70,15 @@
 .tab:hover, .tab.active {
   color: var(--accent);
 }
-.tab.active {
-  border-bottom-color: transparent;
-}
 .tab.active::before {
   position: absolute;
-  inset: 3px 0 -1px;
+  inset: 3px 0 0;
   border: solid color-mix(in srgb, var(--tco-accent) 50%, transparent);
   border-width: 1px 1px 0;
   content: "";
 }
 /* A collapsed tab keeps its width, so that the row can measure whether it fits again. */
-.tab.collapsed {
+.tab-slot.collapsed {
   position: absolute;
   visibility: hidden;
 }
@@ -75,9 +89,12 @@
   box-shadow: inset -2px 0 var(--tco-accent);
 }
 @container (max-width: 380px) {
+  .tab-slot {
+    --space: 3px;
+  }
   .tab {
-    padding-right: 6px;
-    padding-left: 6px;
+    padding-right: 3px;
+    padding-left: 3px;
     letter-spacing: 0;
   }
   .server-count, .status-text {

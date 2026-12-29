@@ -48,25 +48,34 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
   </>
   return (
     <nav className="channel-row" data-drag="" data-tab-row="" aria-label="Channels">
+      <span className="drag-handle" title="Drag to move the window">
+        <svg aria-hidden="true" width="6" height="10" viewBox="0 0 6 10" fill="currentColor">
+          {[1, 5, 9].flatMap(y => [1, 5].map(x => <circle key={`${x},${y}`} cx={x} cy={y} r="1" />))}
+        </svg>
+      </span>
       <div ref={list} className="tabs" {...(hasAccount && handlers)}>
         {tabs.map((tab, index) => {
           const { id, label } = tab
           const fits = !collapsed.includes(index)
           return (
-            <button key={label} type="button" aria-current={index === active} data-tab={fits ? id : undefined}
-              className={`tab${index === active ? ' active' : ''}${fits ? '' : ' collapsed'}${drop && drop.target === id ? ` drop-${drop.side}` : ''}`}
-              onClick={() => navigate.select(tab.view)}>
-              {mark({ ...tab, dot: tab.dot && index !== active })}
-              {label}
-            </button>
+            <div key={label} data-tab={fits ? id : undefined}
+              className={`tab-slot${index === active ? ' active' : ''}${fits ? '' : ' collapsed'}${drop && drop.target === id ? ` drop-${drop.side}` : ''}`}>
+              <button type="button" aria-current={index === active} className={`tab${index === active ? ' active' : ''}`}
+                onClick={() => navigate.select(tab.view)}>
+                {mark({ ...tab, dot: tab.dot && index !== active })}
+                {label}
+              </button>
+            </div>
           )
         })}
-        <button type="button" className={`tab more${hidden.length ? '' : ' collapsed'}`} title="More channels"
-          aria-label="More channels" aria-haspopup="menu" aria-expanded={menu !== null}
-          onClick={({ currentTarget }) => setMenu(menu ? null : currentTarget)}>
-          {mark({ count: waiting, dot: hidden.some(({ dot }) => dot) })}
-          ⋯
-        </button>
+        <div className={`tab-slot${hidden.length ? '' : ' collapsed'}`}>
+          <button type="button" className="tab more" title="More channels"
+            aria-label="More channels" aria-haspopup="menu" aria-expanded={menu !== null}
+            onClick={({ currentTarget }) => setMenu(menu ? null : currentTarget)}>
+            {mark({ count: waiting, dot: hidden.some(({ dot }) => dot) })}
+            ⋯
+          </button>
+        </div>
       </div>
       {controls}
       {menu && (
