@@ -1,6 +1,4 @@
-type Props = { isDev: boolean, canRetry: boolean }
-
-export function RegisterSteps({ isDev, canRetry }: Props) {
+export function RegisterSteps({ canRetry }: { canRetry: boolean }) {
   return (
     <div className="tco-note">
       <p>Register once with the Text Chat mod in the game, then turn on its bridge mode:</p>
@@ -12,19 +10,14 @@ export function RegisterSteps({ isDev, canRetry }: Props) {
           <b>Link your account.</b> Start Fallout 76 and enter a world. The mod shows a web address and a
           verification code. Open the address in your browser and enter the code. Bridge mode must be off for this.
         </li>
-        {isDev && (
-          <li>
-            <b>Dev build only.</b> The Dev service has its own accounts. Ask its developer to copy yours. In the
-            game folder, copy Data/modsdata/textchat.json to textchat-dev.json beside it.
-          </li>
-        )}
         <li>
-          <b>Turn on bridge mode.</b> Close the game. In the game folder, open Data/configuration/chatmod.ini with a
-          text editor. Change the line bridgeMode to <code>bridgeMode = true</code>. If there is no such line, add it
-          at the very top. Save the file.
+          <b>Turn on bridge mode.</b> Open the xScal plugin settings, select Text Chat and set Bridge mode to On. If
+          you do not find the setting, close the game and open Data/configuration/chatmod.ini in the game folder with
+          a text editor. Change the line bridgeMode to <code>bridgeMode = true</code>, or add it at the very top if
+          it is missing. Save the file.
         </li>
         <li>
-          <b>Play.</b> Start the game and enter a world. The overlay connects by itself.
+          <b>Play.</b> Restart the game and enter a world. The overlay connects by itself.
           {canRetry && ' If it does not, select Retry.'}
         </li>
       </ol>

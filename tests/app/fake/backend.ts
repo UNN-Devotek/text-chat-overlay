@@ -47,7 +47,6 @@ export function createFake(rowCount = 120) {
       if (input.kind === 'signOut') set('account', { status: 'signedOut', selected: null })
       if (input.kind === 'signIn') set('account', { status: 'signingIn' })
       if (input.kind === 'cancelSignIn') set('account', { status: 'signedOut' })
-      if (input.kind === 'chooseAccount') set('account', { status: 'ready', selected: input.account })
     },
     bridge_mod(input) {
       if (input.kind === 'install') bridgeMod = 'installed'

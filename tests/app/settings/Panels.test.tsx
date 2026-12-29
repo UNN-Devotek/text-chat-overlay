@@ -218,20 +218,10 @@ describe('Panels', () => {
       s.account.status = 'expired'
       s.account.canSignIn = false
       s.account.refreshUnsaved = true
-      s.account.choices = [
-        { account: { source: 'mod', id: '100' }, expiryMs: null, available: true },
-        { account: { source: 'mod', id: '20' }, expiryMs: null, available: false },
-      ]
     })
     expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
     expect(r3.host.textContent).toContain('Register once with the Text Chat mod in the game')
     expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
-    // Numeric ordering: ID 20 appears before ID 100, and unavailable choice is disabled
-    const text = r3.host.textContent ?? ''
-    expect(text.indexOf('ID 20')).toBeLessThan(text.indexOf('ID 100'))
-    const switchButtons = [...r3.host.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Switch account')
-    expect(switchButtons[0]?.disabled).toBe(true)
-    expect(switchButtons[1]?.disabled).toBe(false)
 
     const r4 = renderPanels(s => {
       s.window.panel = 'account'
@@ -247,11 +237,11 @@ describe('Panels', () => {
     })
     expect(unknown.host.textContent).toContain('The chat service does not know this account.')
     const steps = [...unknown.host.querySelectorAll('ol li')].map(step => step.textContent)
-    expect(steps).toHaveLength(5)
+    expect(steps).toHaveLength(4)
     expect(steps[1]).toContain('verification code')
-    expect(steps[2]).toContain('Ask its developer to copy yours.')
-    expect(steps[3]).toContain('bridgeMode = true')
-    expect(steps[4]).toContain('If it does not, select Retry.')
+    expect(steps[2]).toContain('xScal plugin settings')
+    expect(steps[2]).toContain('bridgeMode = true')
+    expect(steps[3]).toContain('If it does not, select Retry.')
     expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
     clickButton(unknown.host, 'Get the Text Chat mod')
     expect(unknown.calls).toContainEqual({ command: 'open_link', input: { kind: 'app', target: { kind: 'textchat' } } })
@@ -262,12 +252,11 @@ describe('Panels', () => {
       s.account.selected = null
       s.account.canSignIn = false
       s.account.signInFailed = true
-      s.account.choices = [{ account: { source: 'mod', id: '100' }, expiryMs: null, available: true }]
     })
     expect(r5.host.textContent).toContain('Signed out of the overlay.')
     expect(r5.host.textContent).not.toContain('Sign in to reconnect.')
-    expect(r5.host.textContent).toContain('Choose an account below.')
-    expect(r5.host.textContent).not.toContain('connects by itself')
+    clickButton(r5.host, 'Sign in again')
+    expect(r5.calls).toContainEqual({ command: 'account', input: { kind: 'retry' } })
     expect(r5.host.textContent).toContain('Sign-in failed. Try again.')
   })
 

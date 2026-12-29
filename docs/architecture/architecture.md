@@ -15,7 +15,7 @@ The coordinator `app::App` runs on the main thread and owns all state and native
 
 | Sole owner | State and flow |
 | --- | --- |
-| `account` | Installation, sign-in, choices, selected account, credential, rejected secret, refresh baseline, account generation. Commits are fenced before a switch. |
+| `account` | Installation, sign-in, selected account, credential, rejected secret, refresh baseline, account generation. Commits are fenced before a switch. |
 | `session` | Authentication exchange, connection phase, socket generation, deadlines, retry, playback cursor. |
 | `chat` | Ordered feed, row keys, view, revealed channels, attention, last peer, drafts, queue, echo hint, missed-messages notice, 3 s sound gap. |
 | `settings` | Validated preferences, layouts, ignores, recent emoji, dirty state. A completed write clears only its own edits. |
@@ -111,7 +111,7 @@ type Fault = {code: Code, owner: BindingTarget | null}
 type AccountRef = {source: "service" | "mod", id: Id}
 type AccountOp =
   | {kind: "discover" | "pickFolder" | "retry" | "retrySave" | "signIn" | "cancelSignIn" | "signOut"}
-  | {kind: "chooseRoot", index: number} | {kind: "chooseAccount", account: AccountRef}
+  | {kind: "chooseRoot", index: number}
   | {kind: "setName", name: string}
 type BridgeModOp = {kind: "check" | "install" | "remove"}
 type BridgeMod = "unavailable" | "needsLoader" | "absent" | "outdated" | "installed"
@@ -188,13 +188,12 @@ The page serializes edits by view, coalesces pending input and keeps newer DOM t
 ### Stream events
 
 ```ts
-type Choice = {account: AccountRef, expiryMs: string | null, available: boolean}
 type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
     portable: boolean, profiling: boolean}
-  account: {roots: string[], selectedRoot: string | null, choices: Choice[],
+  account: {roots: string[], selectedRoot: string | null,
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}

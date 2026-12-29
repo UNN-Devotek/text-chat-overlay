@@ -529,13 +529,6 @@
   border-color: var(--tco-accent);
 }
 
-.tco-card-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .tco-card-sub {
   font-size: 10px;
   color: color-mix(in srgb, var(--tco-text) 70%, transparent);

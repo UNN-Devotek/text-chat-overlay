@@ -249,36 +249,60 @@ fn a_relay_without_a_sign_in_page_gets_no_service_account() {
     harness.account = Account::new(&setup, None);
     let harness = harness.start(Some(pair(7, "token-other")), vec![entry(42, "token-old")]);
     assert_eq!(harness.account.selected, Some(account(Source::Mod, 42)));
-    assert_eq!(harness.account.projection(true).choices.len(), 1);
 }
 
 #[test]
-fn several_mod_accounts_need_a_choice() {
+fn the_account_with_the_newest_sign_in_is_selected_until_the_game_shows_another() {
     let malformed = ModAccount {
         id: PlayerId(3),
         credential: None,
     };
-    let accounts = vec![malformed, entry(42, "token-old")];
+    let renewed = ModAccount {
+        id: PlayerId(42),
+        credential: Some(Credential {
+            expires_ms: 200,
+            ..pair(42, "token-new")
+        }),
+    };
+    let accounts = vec![malformed, renewed, entry(50, "token-old")];
     let mut harness = Harness::started(&Setup::default(), None, accounts);
-    assert_eq!(harness.status(), AccountStatus::None);
-    let choices = harness.account.projection(false).choices;
-    assert_eq!(
-        choices.iter().map(|c| c.available).collect::<Vec<_>>(),
-        [false, true]
-    );
-    let refused = harness.op(AccountOp::ChooseAccount {
-        account: account(Source::Mod, 3),
-    });
-    assert_eq!(answer(&refused), Some(Err(Code::Stale)));
+    assert_eq!(harness.account.selected, Some(account(Source::Mod, 42)));
 
-    let chosen = account(Source::Mod, 42);
-    let effects = harness.op(AccountOp::ChooseAccount { account: chosen });
-    assert_eq!(switched(&effects), Some(false));
-    assert_eq!(offered(&effects), Some(Some("token-old")));
-    assert_eq!(answer(&effects), Some(Ok(())));
-    assert!(effects.iter().any(
-        |effect| matches!(effect, Effect::SaveSetup { active_account, signed_out: false, .. } if *active_account == Some(chosen))
+    for (id, expected) in [
+        (3, None),
+        (7, None),
+        (50, Some(Some("token-old"))),
+        (50, None),
+    ] {
+        assert_eq!(
+            offered(&harness.send(named(id, "PlayerA"))),
+            expected,
+            "{id}"
+        );
+    }
+    assert_eq!(harness.account.selected, Some(account(Source::Mod, 50)));
+}
+
+#[test]
+fn retry_ends_a_sign_out() {
+    let mut harness = Harness::with_mod_account();
+    let effects = harness.op(AccountOp::SignOut);
+    let tag = tag_of(&effects, |effect| match effect {
+        Effect::DeleteService { tag } => Some(*tag),
+        _ => None,
+    });
+    harness.send(Event::ServiceDeleted { tag, deleted: true });
+    assert_eq!(harness.status(), AccountStatus::SignedOut);
+    let retry = harness.op(AccountOp::Retry);
+    assert!(matches!(
+        retry[0],
+        Effect::SaveSetup {
+            signed_out: false,
+            ..
+        }
     ));
+    harness.finish_read(&retry, None, Some(vec![entry(42, "token-old")]));
+    assert_eq!(harness.status(), AccountStatus::Ready);
 }
 
 #[test]
@@ -369,14 +393,14 @@ fn a_name_that_appears_in_the_token_file_wins() {
 }
 
 #[test]
-fn a_saved_account_that_is_gone_is_not_replaced() {
+fn a_saved_account_that_is_gone_is_replaced() {
     let setup = Setup {
         active_account: Some(account(Source::Mod, 5)),
         ..Setup::default()
     };
     let harness = Harness::started(&setup, None, vec![entry(42, "token-old")]);
-    assert_eq!(harness.status(), AccountStatus::None);
-    assert_eq!(harness.account.projection(true).selected, None);
+    assert_eq!(harness.account.selected, Some(account(Source::Mod, 42)));
+    assert_eq!(harness.status(), AccountStatus::Ready);
 }
 
 #[test]
@@ -670,7 +694,7 @@ fn sign_out_deletes_only_the_service_credential() {
     assert_eq!(answer(&deleted), Some(Ok(())));
     let projection = harness.account.projection(true);
     assert_eq!(projection.status, AccountStatus::SignedOut);
-    assert!(projection.choices.is_empty());
+    assert!(harness.account.disk.service.is_none());
 }
 
 #[test]
@@ -688,7 +712,7 @@ fn a_read_that_ends_after_sign_out_brings_nothing_back() {
     });
     harness.finish_read(&read, Some(pair(7, "token-old")), None);
     harness.send(Event::ServiceDeleted { tag, deleted: true });
-    assert!(harness.account.projection(true).choices.is_empty());
+    assert!(harness.account.disk.service.is_none());
 }
 
 #[test]
@@ -766,7 +790,7 @@ fn another_game_folder_needs_a_choice_and_ends_the_mod_session() {
     assert_eq!(offered(&read), Some(Some("token-new")));
     let projection = harness.account.projection(true);
     assert_eq!(projection.selected_root.as_ref(), projection.roots.last());
-    assert_eq!(projection.choices[0].expiry_ms, Some(Millis(100)));
+    assert_eq!(projection.expiry_ms, Some(Millis(100)));
 }
 
 #[test]

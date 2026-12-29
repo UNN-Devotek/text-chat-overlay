@@ -4,8 +4,8 @@ use super::{
 };
 use crate::{
     ids::Millis,
-    ipc::types::{self, AccountStatus, Choice},
-    settings::model::{AccountRef, Source},
+    ipc::types::{self, AccountStatus},
+    settings::model::Source,
     storage::installations::Installation,
 };
 
@@ -21,11 +21,11 @@ impl Account {
         types::Account {
             selected_root,
             roots,
-            choices: self.choices(),
             selected: self
                 .selected
                 .filter(|_| self.held.is_some() || status == AccountStatus::Unreadable),
             status,
+            expiry_ms: self.held.as_ref().map(|held| Millis(held.expires_ms)),
             name_entry: self.name_entry(status),
             can_sign_in: self.sign_in_page.is_some(),
             sign_in_failed: self.sign_in_failed,
@@ -57,36 +57,6 @@ impl Account {
             AccountStatus::NameNeeded | AccountStatus::Invalid | AccountStatus::Unregistered
         )
         .then(|| self.names.get(&id).cloned().unwrap_or_default())
-    }
-
-    fn choices(&self) -> Vec<Choice> {
-        let service = self
-            .disk
-            .service
-            .iter()
-            .map(|held| (Source::Service, held.id, Some(held)));
-        let accounts = self
-            .disk
-            .accounts
-            .iter()
-            .map(|entry| (Source::Mod, entry.id, entry.credential.as_ref()));
-        let mut choices: Vec<Choice> = service
-            .chain(accounts)
-            .map(|(source, id, stored)| {
-                let account = AccountRef { source, id };
-                let held = self
-                    .held
-                    .as_ref()
-                    .filter(|_| self.selected == Some(account));
-                Choice {
-                    account,
-                    expiry_ms: held.or(stored).map(|pair| Millis(pair.expires_ms)),
-                    available: stored.is_some(),
-                }
-            })
-            .collect();
-        choices.sort_by_key(|choice| choice.account.id);
-        choices
     }
 }
 

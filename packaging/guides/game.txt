@@ -21,7 +21,9 @@ you remove the overlay.
 To install it by hand, use the folder Server Bridge of the ZIP. It holds a
 Data folder for the game and its own INSTALL.txt.
 
-Text Chat 7.0 or later can do the same job without this mod. Close the game,
-open Data/configuration/chatmod.ini in the game folder, set the line
+Text Chat 7.0 or later can do the same job without this mod in its bridge
+mode. Open the xScal plugin settings, select Text Chat and set Bridge mode to
+On. If you do not find the setting, close the game, open
+Data/configuration/chatmod.ini in the game folder, set the line
 bridgeMode = true at the very top and save. The Text Chat mod then hides its
 own chat window. Use only one of the two. Register before you turn it on.
