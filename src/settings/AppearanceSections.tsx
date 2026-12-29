@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import { usePalette } from '../chat/contrast'
-import { FONT_OPTIONS, FONT_SAMPLE, THEMES } from '../styles/themes'
+import { FONT_OPTIONS, THEMES } from '../styles/themes'
 import { ChannelLayout } from './ChannelLayout'
 import { ColorInput, SelectPopover, Slider, Toggle } from './controls'
 import type { Edits } from './edits'
@@ -129,7 +129,6 @@ export function ThemeAndFont({ edits: { send } }: Props) {
         options={FONT_OPTIONS}
         onChange={value => send({ kind: 'fontId', value })}
       />
-      <div className="tco-font-preview" aria-label="Font preview">{FONT_SAMPLE}</div>
       <div className="tco-row">
         <span className="tco-lbl">Mention color</span>
         <div className="tco-inline-actions">
