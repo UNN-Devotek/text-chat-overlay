@@ -40,12 +40,6 @@ jobs:
           run=$(gh run list --workflow ci.yml --branch dev --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
           if [ -z "$run" ]; then echo '::error::CI has not passed for this commit of dev.'; exit 1; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: bridge-mod
-          run-id: ${{ steps.ci.outputs.run }}
-          github-token: ${{ github.token }}
-          path: artifacts
       - if: inputs.platform != 'linux'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:

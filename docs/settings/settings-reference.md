@@ -21,7 +21,7 @@ The panel has the tabs Identity, Keybinds and Appearance. It starts on Identity 
 - Switching the active account disconnects, clears account state and queue, then authenticates.
 - `names` holds the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of mod accounts.
 - Sign-out saves `signedOut` at once and stops automatic sign-in until the player signs in. Only Finish in the [setup gates](#setup-gates) sets `onboarded`.
-- The tab also offers the [bridge mod installation](../bridge/server-bridge.md#installation).
+- The tab also switches the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod.
 
 ### Keybinds
 
@@ -182,11 +182,11 @@ The [lifecycle](../overlay/game-lifecycle.md) supplies foreground and game prese
 
 Setup works without the game. Back keeps unsaved choices. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true. Only the first setup needs every step. Later a usable account is enough, and chat requires authentication.
 
-1. **Sign in.** Shows the selected account, or the steps to register with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only. Next stays disabled without a usable account. A network outage alone does not erase setup.
-2. **Server bridge.** Explains that only Local, Party and Server sends need the [bridge mod](../bridge/server-bridge.md#bridge-mod) and offers its [installation](../bridge/server-bridge.md#installation). The step can be skipped.
-   - It revalidates the saved folder, detects installations and offers a native folder picker, and shows the local bridge status. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
-   - With several installations, Next stays disabled until the player selects one or skips.
-3. **Choose keys.** Shows defaults, conflicts and platform limits, and recommends separate overlay and mod chat keys. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
+1. **Account.** Shows the selected account, or the steps to link one with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only.
+   - Next stays disabled without a usable account, beside “Waiting for your account…”. A network outage alone does not erase setup.
+   - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker, and shows the local bridge status. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
+2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. The step can be passed without a change.
+3. **Keys.** Shows defaults, conflicts and platform limits, and recommends separate overlay and mod chat keys. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
    - Finish stores the validated keys and `onboarded` together, restores the visibility policy and shows setup status. One notice names the keys that other programs hold.
 
 ## Persistence contract

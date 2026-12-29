@@ -29,7 +29,6 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 | --- | --- | --- |
 | `TCO_DEV_RELAY_URL` | `wss://` host with an optional port and no path. Empty means not configured. | Dev only |
 | `TCO_DEV_SIGN_IN_URL` | `https://` page of the mock relay without credentials, query or fragment. Leave it empty for any other relay. Empty hides **Sign in**. | Dev only |
-| `TCO_BRIDGE_ARCHIVE` | Path of the BA2 that the overlay carries. `npm run package` sets it. Without it the overlay does not offer the mod. | Rust build |
 
 - The Rust build compiles the addresses in and fails on an invalid value or on the Prod host. The error names the variable, never its value. The running overlay reads no address from its environment.
 - Prod ignores both addresses. `loopback-relay` replaces them with the local mock relay.
@@ -52,11 +51,10 @@ The SVG files are the source of every application, installer, tray and package i
 `npm run package` builds Dev, `npm run package -- --prod` builds Prod, into `artifacts/`. The steps:
 
 1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. A component without a license fails the build.
-2. Extract the BA2 from the [bridge mod](../bridge/server-bridge.md#bridge-mod) ZIP and pass it as `TCO_BRIDGE_ARCHIVE`.
-3. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
-4. Copy each output to the name below.
+2. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
+3. Copy each output to the name below.
 
-`P` is the product name, `V` the version and `B` the bridge mod version.
+`P` is the product name and `V` the version.
 
 | Package | File name | Contents | Install, update, remove |
 | --- | --- | --- | --- |
@@ -64,7 +62,6 @@ The SVG files are the source of every application, installer, tray and package i
 | Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own | Run it from a writable folder. Quit from the tray and replace the EXE to update. Delete the folder to remove the app and its data. |
 | Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins | Save, allow execution, run. Quit from the tray and replace the file to update. Turn off Start at login, quit and delete the file to remove it. Settings stay. |
 | Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices | `sudo apt install ./<file>`, repeat to update, `sudo apt remove text-chat-overlay` (`text-chat-overlay-dev` for Dev). Settings stay. |
-| Bridge mod | `TextChatServerBridge-B.zip` | `Data/TextChatServerBridge.ba2`, `INSTALL.txt` | The overlay installs, updates and removes it on request. |
 
 ### Release archives
 
@@ -80,14 +77,13 @@ The SVG files are the source of every application, installer, tray and package i
 Every archive also holds:
 
 - `INSTALL.txt`, the guide of its package. `packaging/guides.mjs` joins it from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. It uses the product and package names of the build channel. The installer and Linux packages carry the same guide.
-- `Server Bridge/`, a ready folder for a manual installation of the bridge mod. The user drags `Data` from it into the game folder and follows the `INSTALL.txt` beside it for the two list entries, which no archive can supply without replacing the player's own lists.
 - `DEV-BUILD.txt`, only in Dev, with the limits of a test build and its sign-in.
 - `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file).
 
 Entries have the timestamp 1980-01-01 and no extra fields.
 
 - Linux has no portable edition. The AppImage keeps its profile in the standard user folders.
-- An installer or package never writes to the game. Only the running overlay does, and only the files that [AGENTS.md](../../AGENTS.md#security-rules) names. The guides list the mods that the bridge mod needs.
+- An installer or package never writes to the game. Only the running overlay does, and only the files that [AGENTS.md](../../AGENTS.md#security-rules) names. The project's own [bridge mod](../bridge/server-bridge.md#bridge-mod) is not part of any package.
 
 ## Windows installation and portability
 
@@ -147,7 +143,7 @@ GitHub protects both branches, also from administrators: changes only through a 
 
 ### ci.yml
 
-Runs on every pull request, on pushes to `dev` and `main`, and on request. A manual run takes `build` (`dev`, `mock` or `prod`, default `dev`) and runs only the bridge and package jobs. Rust caches are saved only on `dev`.
+Runs on every pull request, on pushes to `dev` and `main`, and on request. A manual run takes `build` (`dev`, `mock` or `prod`, default `dev`) and runs only the `Bridge mod` and package jobs. Rust caches are saved only on `dev`.
 
 | Job | Work |
 | --- | --- |
@@ -155,7 +151,7 @@ Runs on every pull request, on pushes to `dev` and `main`, and on request. A man
 | `Type check` | `npm run typecheck` |
 | `Unit tests (Windows)`, `Unit tests (Linux)` | Frontend and Rust tests. Linux also runs the packaging tests and checks that the build fails for `prod` with `loopback-relay` and for `TCO_DEV_RELAY_URL=wss://relay.fo76.chat`. |
 | `Mock relay` | Format, Clippy and tests of `tests/relay` |
-| `Bridge mod` | Haxe 4.3.7 (checked by SHA-256), the bridge tests, then `package.py`. Uploads artifact `bridge-mod`. |
+| `Bridge mod` | Haxe 4.3.7 (checked by SHA-256), the bridge tests, then `package.py`. The result is not packaged. |
 | `Package (Windows)`, `Package (Linux)` | After a push or a manual run: `npm run package` (Prod for `main` or `build=prod`), then the smoke test on the unsigned packages. Uploads `artifacts/` as `<build>-<OS>-x64` for 90 days. |
 
 Anyone signed in to GitHub can download CI artifacts, so they hold no credentials.
@@ -174,15 +170,15 @@ Publishes the Dev packages of a commit. See [Dev release](publishing.md#dev-rele
 "Prod release 1 - draft", started by hand on `main`. It stops at a draft GitHub release `vX.Y.Z`. The input `platform` (`all`, `windows` or `linux`, default `all`) selects the platforms. The jobs of the other platform are skipped, and the release has none of its files. The jobs, in order:
 
 1. `checked`: `NEXUS_GAME_DOMAIN` and `NEXUS_MOD_ID` are valid, and a successful `ci.yml` push run exists for the commit on `main`.
-2. `bridge`: build the bridge mod ZIP. Then `sign` (Windows) and `linux` build the Prod packages.
+2. `sign` (Windows) and `linux` build the Prod packages.
 3. `sign`: log in to Azure with OIDC and run `npm run package -- --prod`. `bundle.windows.signCommand` runs `packaging/release/sign.ps1` with `%1`, which calls `signtool` from the Microsoft signing client with SHA-256 and a timestamp. The same script signs the portable EXE. The signing client is downloaded by NuGet version and SHA-256.
 4. `windows-smoke`, `linux-smoke`: the smoke test. The job fails if a file hash changes during it.
 5. `scan`: VirusTotal scan of both Windows EXEs. It polls every 15 seconds for up to 720 seconds per file and retries a read after HTTP 429 or a server error. Any other error or a timeout fails. A file passes if the analysis is complete, the SHA-256 matches, no verdict is malicious and at most 3 are suspicious.
 6. `package`: build the notices and [archives](#release-archives), then run `packaging/release/draft.mjs`. It refuses an existing release `vX.Y.Z`, uploads every file, reads back the final asset names (GitHub renames files with spaces), uploads the metadata and checks state, size and SHA-256 of every asset.
 
-The draft holds each package and its archive, the bridge ZIP, the three scripts and the metadata below. A person can delete the draft and start again. [Publishing](publishing.md#prod-release) covers everything after the draft. The owner reviews the draft and adds notes. GitHub may reject the workflow token if the target commit changes a workflow file relative to the default branch. Start the run with the workflow files on `main` and `dev` in sync.
+The draft holds each package and its archive, the three scripts and the metadata below. A person can delete the draft and start again. [Publishing](publishing.md#prod-release) covers everything after the draft. The owner reviews the draft and adds notes. GitHub may reject the workflow token if the target commit changes a workflow file relative to the default branch. Start the run with the workflow files on `main` and `dev` in sync.
 
-`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. It holds one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, the same four with the prefix `zip-` for the archives, `bridge-mod`, `install-ps1`, `install-sh` and `uninstall-sh`.
+`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. It holds one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, the same four with the prefix `zip-` for the archives, `install-ps1`, `install-sh` and `uninstall-sh`.
 
 `receipt-signing.json` and `receipt-scan.json` cover both Windows EXEs. A release without Windows has neither. `receipt-launch.json` covers every package. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file. A receipt hash must equal the hash of the uploaded file. `SHA256SUMS.txt` lists the assets in `index.json`.
 

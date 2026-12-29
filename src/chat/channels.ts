@@ -8,7 +8,7 @@ export const GLOBAL = 1
 export const ALERT = 2
 const CLAN = 5
 const SERVER = 7
-/** The relay needs the server bridge for these channels. */
+/** The relay needs the players from the bridge file for these channels. */
 const BRIDGED = [0, 4, SERVER]
 /** These channels have a tab only after Rust has revealed them. */
 const REVEALED = [0, 4]
@@ -79,7 +79,7 @@ export function blockedReason(id: number, state: Pick<State, 'window' | 'bridge'
   if (!BRIDGED.includes(id)) return null
   if (!state.window.running) return `Start Fallout 76 to send to ${NAMES[id]}.`
   switch (state.bridge.status) {
-    case 'waiting': return `Install the server bridge mod and enter a world to send to ${NAMES[id]}.`
+    case 'waiting': return `Turn on bridge mode and enter a world to send to ${NAMES[id]}.`
     case 'expired': return `Enter a world to send to ${NAMES[id]}.`
   }
   if (state.session.phase !== 'connected') return `Not connected. Sending to ${NAMES[id]} needs a connection.`

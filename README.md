@@ -40,7 +40,7 @@ curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/dow
 
 ### Removal
 
-Remove the bridge mod first.
+Turn off bridge mode first if you want the in-game chat window back.
 
 | Installation | Removal |
 | --- | --- |
@@ -52,16 +52,13 @@ Remove the bridge mod first.
 
 ## First start
 
-Register once with the in-game Text Chat mod. The overlay then uses that account and renews
-its sign-in by itself. It also needs your in-game name. Enter it once, or install the bridge mod
-and enter a world once. Review the server bridge step, choose your chat keys and select **Finish**.
+The overlay uses the account of the in-game Text Chat mod. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later
+and xScal 0.7.45 or later, enter a world and link your account with the code from the in-game chat on
+[fo76.chat](https://www.fo76.chat/#reg). The overlay then finds the account and renews its sign-in by itself.
 
-Sending on Local, Party and Server needs the bridge mod. It works with and without the in-game mod.
-First install HUDModLoader 72 or later and a script extender: xScal 0.2.17 or later,
-or ZFE with `zfe-storage-v1`. Close the game and select **Install server bridge mod** in the setup
-or under **Settings**, **Identity**. The overlay adds one file to the `Data` folder of the game, one entry to
-`hudmodloader.ini` and one entry to the archive list of the game's custom INI file. **Remove** undoes this.
-The folder `Server Bridge` of each ZIP holds the file and the [steps by hand](bridge-mod/INSTALL.txt).
+Local, Party and Server need the bridge mode of the Text Chat mod. It tells the overlay your name and the players around you.
+Close the game and select **Turn on bridge mode** in the setup or under **Settings**, **Identity**. The overlay changes one line
+of `chatmod.ini`. While bridge mode is on, the in-game chat window is disabled and you chat in the overlay. The same place turns it off.
 
 ## Building from source
 
@@ -71,8 +68,7 @@ On Ubuntu 22.04 x64 install build-essential, pkg-config, libwebkit2gtk-4.1-dev,
 libayatana-appindicator3-dev, librsvg2-dev, patchelf, xdg-utils, libfuse2,
 gstreamer1.0-plugins-base, gstreamer1.0-plugins-good and gstreamer1.0-pulseaudio.
 
-Packaging needs the [bridge mod](docs/bridge/server-bridge.md#bridge-mod). Install Haxe 4.3 and Python 3 and run `python3 package.py` in `bridge-mod`.
-Then run these commands from the repository root, in this order. Cargo needs the icons and the frontend.
+Run these commands from the repository root, in this order. Cargo needs the icons and the frontend.
 
 ```sh
 npm ci
@@ -115,7 +111,7 @@ The browser warns about the test certificate.
 ## Privacy
 
 The overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to
-the relay. With the optional bridge mod it also sends the ID of the game server, the wanted state, and
+the relay. In bridge mode it also sends the ID of the game server, the wanted state, and
 the names of the players on the server, in the party and nearby.
 It collects nothing else. Logs and crash records stay on the computer.
 

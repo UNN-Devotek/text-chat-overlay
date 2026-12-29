@@ -90,7 +90,7 @@ Rust binds each socket, pending write and callback to the installation, selected
 
 | State | Message | Behavior |
 | --- | --- | --- |
-| none | “Sign in to chat.” Without a sign-in page “No account selected.” | Wait for a sign-in or a selected account. |
+| none | “Sign in to chat.” Without a sign-in page “Link your Fallout 76 account to start chatting.” | Wait for a sign-in or a selected account. |
 | signingIn | “Finish signing in in your browser.” | Offer Cancel. |
 | unreadable | “Can’t read the Text Chat file. Check the game folder and permissions, then retry.” | Only for a selected mod account. Blocks authentication and writes. |
 | ready | None. `session` supplies the status. | Allow connection attempts. |
@@ -102,14 +102,13 @@ Rust binds each socket, pending write and callback to the installation, selected
 
 A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired, rejected or unregistered mod account, a renewal by the in-game mod also restores the session.
 
-In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps** for an unregistered account.
+In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps**.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later.
-2. Enter a world with bridge mode off. The in-game chat shows a verification code. The player enters it on the [registration page](https://www.fo76.chat/#reg), which the step opens, and links a Discord account. The relay then sends the token to the mod.
-3. Turn on bridge mode in the xScal plugin settings of Text Chat. Without that setting, close the game and set `bridgeMode = true` at the top of `Data/configuration/chatmod.ini`. In [bridge mode](../bridge/server-bridge.md#bridge-file) the mod opens no relay connection, so it cannot register an account.
-4. Restart the game and enter a world. Select Retry if the overlay does not connect by itself.
+2. Enter a world. The in-game chat shows a verification code. The player enters it on the [registration page](https://www.fo76.chat/#reg), which the step opens, and links a Discord account. The relay then sends the token to the mod.
+3. Return to the overlay. It finds the account by itself. Retry reads the file again.
 
-The steps also say that bridge mode disables the in-game chat window of the Text Chat mod and that turning it off brings the window back.
+In [bridge mode](../bridge/server-bridge.md#bridge-mode) the mod opens no relay connection, so it cannot link an account. In these states the overlay does not offer to turn bridge mode on. If it is on, the panel says so and offers to turn it off.
 
 `session` owns connection states. It shows “Signing in as {id}…” while authenticating and “Connected as {id}.” after `connected`. Chat is enabled only then.
 

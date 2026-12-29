@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../../../src/ipc/store'
-import type { BridgeMod, Command, Commands, Fault, State, Update } from '../../../src/ipc/types'
+import type { BridgeMode, Command, Commands, Fault, State, Update } from '../../../src/ipc/types'
 import { ShellContext, createSurface } from '../../../src/shell/surface'
 import { Panels } from '../../../src/settings/Panels'
 
@@ -220,7 +220,7 @@ describe('Panels', () => {
       s.account.refreshUnsaved = true
     })
     expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
-    expect(r3.host.textContent).toContain('Register once with the Text Chat mod in the game')
+    expect(r3.host.textContent).toContain('The overlay uses the account of the Text Chat mod.')
     expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
 
     const r4 = renderPanels(s => {
@@ -237,12 +237,9 @@ describe('Panels', () => {
     })
     expect(unknown.host.textContent).toContain('The chat service does not know this account.')
     const steps = [...unknown.host.querySelectorAll('ol li')].map(step => step.textContent)
-    expect(steps).toHaveLength(4)
+    expect(steps).toHaveLength(3)
     expect(steps[1]).toContain('verification code')
-    expect(steps[2]).toContain('xScal plugin settings')
-    expect(steps[2]).toContain('bridgeMode = true')
-    expect(steps[3]).toContain('If it does not, select Retry.')
-    expect(unknown.host.textContent).toContain('the in-game chat window of the Text Chat mod is disabled')
+    expect(steps[2]).toContain('If it does not, select Retry.')
     expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
     clickButton(unknown.host, 'fo76.chat')
     expect(unknown.calls).toContainEqual({ command: 'open_link', input: { kind: 'app', target: { kind: 'register' } } })
@@ -295,6 +292,7 @@ describe('Panels', () => {
     })
     const nextDisabled = [...blocked.host.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Next')
     expect(nextDisabled?.disabled).toBe(true)
+    expect(blocked.host.textContent).toContain('Waiting for your account…')
 
     const ready = renderPanels(s => {
       s.window.panel = 'setup'
@@ -302,8 +300,7 @@ describe('Panels', () => {
       s.account.selected = { source: 'service', id: '42' }
     })
     clickButton(ready.host, 'Next')
-    expect(ready.host.textContent).toContain('Only Local, Party and Server sends need the optional server bridge mod.')
-    clickButton(ready.host, 'Skip')
+    clickButton(ready.host, 'Next')
     expect(ready.host.textContent).toContain('Choose separate overlay shortcuts')
     await act(async () => {
       clickButton(ready.host, 'Finish')
@@ -312,31 +309,48 @@ describe('Panels', () => {
     expect(finishCall).toBeDefined()
   })
 
-  test('the server bridge mod is offered, installed and removed on request', async () => {
-    let status: BridgeMod = 'needsLoader'
+  test('bridge mode is turned on and off on request while the game is closed', async () => {
+    let mode: BridgeMode = 'needsMod'
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
+      s.window.running = false
     }, (command, input) => {
-      if (command !== 'bridge_mod') return null as never
-      const { kind } = input as Commands['bridge_mod'][0]
-      if (kind === 'install') status = 'installed'
-      if (kind === 'remove') throw { code: 'gameRunning', owner: null } satisfies Fault
-      return status as never
+      if (command !== 'bridge_mode') return null as never
+      const { kind } = input as Commands['bridge_mode'][0]
+      if (kind === 'turnOn') mode = 'on'
+      if (kind === 'turnOff') throw { code: 'gameRunning', owner: null } satisfies Fault
+      return mode as never
     })
     const press = (label: string) => act(async () => {
       clickButton(host, label)
     })
     await press('Identity')
-    expect(host.textContent).toContain('needs HUDModLoader 72 or later')
+    expect(host.textContent).toContain('It needs Text Chat 7.0 or later.')
 
-    status = 'absent'
+    mode = 'off'
     await press('Check again')
-    await press('Install server bridge mod')
-    expect(host.textContent).toContain('The server bridge mod is installed.')
-    await press('Remove')
+    expect(host.textContent).toContain('the in-game chat window is disabled')
+    await press('Turn on bridge mode')
+    expect(host.textContent).toContain('Bridge mode is on.')
+    await press('Turn off bridge mode')
     expect(host.textContent).toContain('Close Fallout 76 first.')
-    const kinds = calls.filter(c => c.command === 'bridge_mod').map(c => (c.input as { kind: string }).kind)
-    expect(kinds).toEqual(['check', 'check', 'install', 'remove'])
+    const kinds = calls.filter(c => c.command === 'bridge_mode').map(c => (c.input as { kind: string }).kind)
+    expect(kinds).toEqual(['check', 'check', 'turnOn', 'turnOff'])
+  })
+
+  test('a player without an account sees bridge mode only to turn it off', async () => {
+    const render = async (mode: BridgeMode) => {
+      const panel = renderPanels(s => {
+        s.window.panel = 'setup'
+        Object.assign(s.account, { status: 'none', selected: null, canSignIn: false })
+      }, command => (command === 'bridge_mode' ? mode : null) as never)
+      await act(async () => {})
+      return panel.host
+    }
+    const text = (await render('on')).textContent
+    expect(text).toContain('can link your account only while it is off')
+    expect(text).toContain('Close Fallout 76 to change this.')
+    expect((await render('off')).textContent).not.toContain('Bridge mode is on.')
   })
 
   test('the native capture ends after a conflict, when another button starts and when the tab closes', async () => {
@@ -529,7 +543,7 @@ describe('Panels', () => {
       s.preferences.keys[0] = { action: 'focus', keybind: 'Tab', status: 'active' }
     })
     clickButton(host, 'Next')
-    clickButton(host, 'Skip')
+    clickButton(host, 'Next')
     await act(async () => { clickButton(host, 'Finish') })
     const finish = calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
     expect((finish?.input as { bindings: { action: string, keybind: string, accepted: boolean }[] }).bindings[0]).toEqual({

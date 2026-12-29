@@ -14,7 +14,7 @@ type Index = { version: string, files: Entry[] }
 
 const windows = packages.filter(kind => kind.startsWith('windows-'))
 const linux = packages.filter(kind => kind.startsWith('linux-'))
-const extras = ['bridge-mod', 'install-ps1', 'install-sh', 'uninstall-sh']
+const extras = ['install-ps1', 'install-sh', 'uninstall-sh']
 const hash = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 export async function releaseData(settings: Settings, base = 'https://api.github.com') {

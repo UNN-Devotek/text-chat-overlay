@@ -81,7 +81,7 @@ The 34 event shortcuts (`/acp` A Colossal Problem, `/bob` Beasts of Burden and s
 5. Rust remembers each written chat message for 10 seconds. A live row with the same channel, text and, for a whisper, target clears the oldest match silently, and so does the timeout. The decoded text of the row must equal the sent text or its decoded form, because the relay can return markup with or without escaping. A match does not prove delivery. If the socket closes first, the player sees “Delivery unconfirmed. Check chat before sending again.” and the newest text of each composer returns to it, but only if that composer is empty. Commands are not remembered.
 6. After a write or queue insertion on any channel except PM, Rust asks the window to return focus to the game under the [window rules](../overlay/window-and-rendering.md). A whisper keeps the input focused.
 
-Other refusals: “Still working on the last request. Try again.” (another send in flight), “Not sent. Start Fallout 76 first.”, “Not sent. No live data from the server bridge mod.”, “Not sent. No other player found.” and “Not sent. This channel needs a connection.” (game channels), “Not sent. Only plain Global, Trade and Event messages wait for a connection.” (offline, not queueable), “Not sent. Chat is disconnected.” (not connected at write time).
+Other refusals: “Still working on the last request. Try again.” (another send in flight), “Not sent. Start Fallout 76 first.”, “Not sent. No live data from the game. Check that bridge mode is on.”, “Not sent. No other player found.” and “Not sent. This channel needs a connection.” (game channels), “Not sent. Only plain Global, Trade and Event messages wait for a connection.” (offline, not queueable), “Not sent. Chat is disconnected.” (not connected at write time).
 
 While a game channel cannot send, the composer also shows the [bridge messages](../bridge/server-bridge.md#overlay-state-and-send-rule). The draft stays and sending resumes without reselection.
 
@@ -132,7 +132,7 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 ### Composer
 
 - Enter sends. Shift+Enter adds a line. Enter during IME composition is ignored. The box grows to 90 px, then scrolls. Pasted text is plain.
-- The placeholder is “Type a message...”. Without an account the box is disabled and says “Sign in to chat.” or “No account selected.”.
+- The placeholder is “Type a message...”. Without an account the box is disabled and says “Sign in to chat.” or “No account linked yet.”.
 - When the route leads elsewhere than the selected view, a line “To {channel or peer}” or “Command to {channel or peer}” shows the destination, and the input takes its color.
 - The page keeps one draft per channel and per whisper peer, in memory. Edits reach Rust one at a time, newest only, and Rust returns route and count. A change from Rust never replaces text that Rust has not seen. A send clears only the submitted text. There is no input log and no arrow recall.
 - After `@` and 1 to 32 name characters, the box suggests up to four recent public senders whose name starts with them. A `/` at the start suggests commands and event calls by case-insensitive prefix. The list opens upward, with the last entry or the exact match selected. Arrows wrap. Enter or Tab inserts the choice and a space. Escape dismisses.

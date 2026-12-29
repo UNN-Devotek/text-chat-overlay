@@ -3,7 +3,6 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import process from 'node:process'
-import { bridge } from '../bridge.mjs'
 import { archive, measure, packages, products, version } from './files.mjs'
 import { index, receipts, verifyAsset } from './metadata.mjs'
 
@@ -13,9 +12,8 @@ const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 
 const api = (...args) => JSON.parse(gh('api', ...args))
 
 const names = packages(PLATFORM)
-const raw = { ...names, 'bridge-mod': bridge }
 const archives = Object.fromEntries(Object.keys(names).map(kind => ['zip-' + kind, archive(kind)]))
-assert.deepEqual(readdirSync('artifacts').sort(), Object.values(raw).sort())
+assert.deepEqual(readdirSync('artifacts').sort(), Object.values(names).sort())
 assert.deepEqual(readdirSync('archives').sort(), Object.values(archives).sort())
 const records = {}
 function collect(directory, names) {
@@ -24,7 +22,7 @@ function collect(directory, names) {
     records[kind] = { path, ...measure(path) }
   }
 }
-collect('artifacts', raw)
+collect('artifacts', names)
 collect('archives', archives)
 collect('packaging/cli', {
   'install-ps1': 'install.ps1', 'install-sh': 'install.sh', 'uninstall-sh': 'uninstall.sh',

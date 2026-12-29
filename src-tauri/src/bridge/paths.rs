@@ -2,7 +2,7 @@ use crate::storage::installations::{Installation, data_folders};
 use std::path::{Path, PathBuf};
 
 /// The user folder of the game's Proton prefix, relative to a Steam library.
-pub(super) const PROTON_USER: &str = "steamapps/compatdata/1151340/pfx/drive_c/users/steamuser";
+const PROTON_USER: &str = "steamapps/compatdata/1151340/pfx/drive_c/users/steamuser";
 
 const XSCAL_FILE: &str = "textchatbridge.json";
 const ZFE_FILE: &str = "Storage/TextChatServerBridge/state.json";

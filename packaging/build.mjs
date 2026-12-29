@@ -3,7 +3,6 @@ import process from 'node:process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
-import { bridge, extractBridge } from './bridge.mjs'
 import { writeGuide } from './guides.mjs'
 import './icons.mjs'
 
@@ -15,11 +14,6 @@ const channel = production ? 'prod' : 'dev'
 const windows = process.platform === 'win32'
 const config = production ? prod : dev
 const { productName, version, mainBinaryName } = config
-
-if (!existsSync(`bridge-mod/${bridge}`)) {
-  throw new Error(`Missing bridge-mod/${bridge}. Build it with python3 package.py in bridge-mod`)
-}
-process.env.TCO_BRIDGE_ARCHIVE = extractBridge('bridge-mod')
 
 const notices = 'THIRD-PARTY-NOTICES.txt'
 const rule = 'text-chat-overlay-keepabove.kwinrule'

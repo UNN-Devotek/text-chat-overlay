@@ -3,7 +3,6 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { extractBridge } from '../bridge.mjs'
 import { writeGuide } from '../guides.mjs'
 import { archive, packages, products, version } from '../release/files.mjs'
 
@@ -22,8 +21,6 @@ const extras = {
   'linux-appimage': { [rule]: join(root, 'packaging/linux', rule) },
 }
 const common = {
-  'Server Bridge/Data/TextChatServerBridge.ba2': extractBridge('artifacts'),
-  'Server Bridge/INSTALL.txt': join(root, 'bridge-mod/INSTALL.txt'),
   'THIRD-PARTY-NOTICES.txt': 'packaging/generated/THIRD-PARTY-NOTICES.txt',
   ...(channel === 'dev' && { 'DEV-BUILD.txt': join(root, 'packaging/guides/DEV-BUILD.txt') }),
 }

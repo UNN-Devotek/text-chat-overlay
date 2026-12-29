@@ -90,7 +90,7 @@ test('a panel closes open popups, holds the focus and gives it back', async () =
 test('a panel gives the focus to the composer when its opener is gone', async () => {
   const user = userEvent.setup()
   await act(async () => fake.set('account', { status: 'none', selected: null, canSignIn: false }))
-  await user.click(screen.getByRole('button', { name: 'Account' }))
+  await user.click(screen.getByRole('button', { name: 'Show steps' }))
   await act(async () => fake.set('account', { status: 'ready', selected: { source: 'mod', id: '42' } }))
   await user.keyboard('{Escape}')
   expect(document.activeElement).toBe(composer())

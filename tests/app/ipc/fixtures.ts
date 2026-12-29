@@ -1,5 +1,5 @@
 import type {
-  BridgeMod, Change, Code, Command, Commands, Draft, Fault, GestureMode, Row, State, Submission, Update, View,
+  BridgeMode, Change, Code, Command, Commands, Draft, Fault, GestureMode, Row, State, Submission, Update, View,
 } from '../../../src/ipc/types'
 
 const bounds = { x: -1200, y: 60, width: 520, height: 500 }
@@ -40,7 +40,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
     { kind: 'chooseRoot', index: 0 },
     { kind: 'setName', name: 'PlayerA' },
   ],
-  bridge_mod: [{ kind: 'check' }, { kind: 'install' }, { kind: 'remove' }],
+  bridge_mode: [{ kind: 'check' }, { kind: 'turnOn' }, { kind: 'turnOff' }],
   panel: [
     { kind: 'openSettings' }, { kind: 'openAccount' }, { kind: 'close' },
     { kind: 'finish', bindings: [{ action: 'focus', keybind: 'Insert', accepted: true }] },
@@ -112,12 +112,12 @@ const draft: Draft = {
 }
 
 export const results: {
-  draft: Draft[], submit: Submission[], gesture: GestureMode[], bridge_mod: BridgeMod[], fault: Fault[]
+  draft: Draft[], submit: Submission[], gesture: GestureMode[], bridge_mode: BridgeMode[], fault: Fault[]
 } = {
   draft: [draft, { view: { kind: 'inbox' }, text: '', route: { kind: 'unavailable', reason: 'usage' }, used: 0, limit: null }],
   submit: ['written', 'queued', 'help', 'keybinds', 'opened', 'hidden'],
   gesture: ['native', 'captured'],
-  bridge_mod: ['unavailable', 'needsLoader', 'absent', 'outdated', 'installed'],
+  bridge_mode: ['needsMod', 'off', 'on'],
   fault: [
     ...(Object.keys(codes) as Code[]).map(code => ({ code, owner: null })),
     { code: 'conflict', owner: 'preset1' },

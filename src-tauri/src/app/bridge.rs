@@ -3,12 +3,12 @@ use tauri::Manager;
 use super::{App, Event};
 use crate::{
     account,
-    bridge::{self, Effect, Fallback, install},
+    bridge::{self, Effect, Fallback, mode},
     chat,
     ids::{Channel, Id},
     ipc::{
         request::Reply,
-        types::{BridgeMod, BridgeModOp, Code},
+        types::{BridgeMode, BridgeModeOp, Code},
     },
     storage::installations::{self, Roots},
 };
@@ -95,28 +95,23 @@ impl App {
         }
     }
 
-    pub(super) fn bridge_mod(&mut self, op: BridgeModOp, reply: Reply<BridgeMod>) {
-        if op != BridgeModOp::Check && !self.game.pids.is_empty() {
+    pub(super) fn bridge_mode(&mut self, op: BridgeModeOp, reply: Reply<BridgeMode>) {
+        if op != BridgeModeOp::Check && !self.game.pids.is_empty() {
             return reply.send(Err(Code::GameRunning.into()));
         }
         let Some(game) = self.account.installation().cloned() else {
             return reply.send(Err(Code::Unavailable.into()));
         };
         let request = self.next_id();
-        self.waiting.bridge_mod.insert(request, reply);
-        let app = self.handle.clone();
+        self.waiting.bridge_mode.insert(request, reply);
         self.poster.work(move || {
-            let documents = match cfg!(windows) {
-                true => app.path().document_dir().ok(),
-                false => None,
-            };
-            let result = install::run(op, &game, documents.as_deref());
-            Event::BridgeMod(request, result.map_err(Into::into))
+            let result = mode::run(op, &game.root);
+            Event::BridgeMode(request, result.map_err(Into::into))
         });
     }
 
-    pub(super) fn bridge_mod_done(&mut self, request: Id, result: Result<BridgeMod, Code>) {
-        if let Some(reply) = self.waiting.bridge_mod.remove(&request) {
+    pub(super) fn bridge_mode_done(&mut self, request: Id, result: Result<BridgeMode, Code>) {
+        if let Some(reply) = self.waiting.bridge_mode.remove(&request) {
             reply.send(result.map_err(Into::into));
         }
     }

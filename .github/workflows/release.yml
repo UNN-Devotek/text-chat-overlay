@@ -39,35 +39,9 @@ jobs:
           runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
           test "$runs" -gt 0
 
-  bridge:
-    needs: checked
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    steps:
-      - &checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - name: Install Haxe
-        run: |
-          curl -fsSLo haxe.tar.gz https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz
-          echo 'a156b3d039daa572f1f9329870ee753e3c39b7514fe8c818069323579659acca  haxe.tar.gz' | sha256sum -c
-          mkdir "$RUNNER_TEMP/haxe"
-          tar -xzf haxe.tar.gz -C "$RUNNER_TEMP/haxe" --strip-components=1
-          echo "$RUNNER_TEMP/haxe" >> "$GITHUB_PATH"
-          echo "HAXE_STD_PATH=$RUNNER_TEMP/haxe/std" >> "$GITHUB_ENV"
-      - run: python3 package.py
-        working-directory: bridge-mod
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: bridge-mod
-          path: bridge-mod/*.zip
-          if-no-files-found: error
-          retention-days: 1
-
   sign:
     if: inputs.platform != 'linux'
-    needs: bridge
+    needs: checked
     runs-on: windows-2025
     timeout-minutes: 75
     permissions:
@@ -83,7 +57,10 @@ jobs:
       SIGNING_TIMESTAMP_URL: ${{ vars.SIGNING_TIMESTAMP_URL }}
       SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
     steps:
-      - *checkout
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - &node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -91,11 +68,6 @@ jobs:
           package-manager-cache: false
       - run: ./packaging/release/prepare.ps1
       - run: npm ci --ignore-scripts
-      - &bridge-mod
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: bridge-mod
-          path: bridge-mod
       - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -114,7 +86,7 @@ jobs:
 
   linux:
     if: inputs.platform != 'windows'
-    needs: bridge
+    needs: checked
     runs-on: ubuntu-22.04
     timeout-minutes: 75
     steps:
@@ -125,7 +97,6 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio
       - run: npm ci --ignore-scripts
-      - *bridge-mod
       - run: npm run package -- --prod
         env:
           NO_STRIP: 'true'
@@ -217,9 +188,7 @@ jobs:
       - *node
       - *windows
       - *linux
-      - *bridge-mod
       - run: |
-          cp bridge-mod/*.zip artifacts/
           npm ci --ignore-scripts
           node packaging/notices.mjs
           node packaging/archives/build.mjs "$(jq -r .version src-tauri/tauri.prod.conf.json)" "$PLATFORM"
