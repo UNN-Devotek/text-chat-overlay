@@ -11,7 +11,7 @@
   --tco-chat-line: 18px;
   --tco-tab-spacing: 0.04em;
   --tco-scanline: 0.08;
-  --tco-panel-bg: rgb(8 12 8 / 0.985);
+  --tco-panel-bg: rgb(8 12 8);
   --tco-panel-head: rgb(14 22 14 / 0.94);
   --tco-control-bg: rgb(20 32 20 / 0.92);
   --tco-danger: #ff6644;

@@ -336,6 +336,7 @@ describe('Panels', () => {
     expect(host.textContent).toContain('the in-game chat window is disabled')
     await press('Turn on bridge mode')
     expect(host.textContent).toContain('Bridge mode is on.')
+    expect(host.textContent).toContain('Players on the server, including you: 2.')
     await press('Turn off bridge mode')
     expect(host.textContent).toContain('Close Fallout 76 first.')
     const kinds = calls.filter(c => c.command === 'bridge_mode').map(c => (c.input as { kind: string }).kind)

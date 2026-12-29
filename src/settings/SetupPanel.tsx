@@ -129,11 +129,9 @@ export function SetupPanel() {
           <>
             <AccountSection showFolder={!hasUsableAccount} onError={setError} />
             {needsRegistration(account) && <BridgeModeSection onError={setError} />}
-            {!hasUsableAccount && (
+            {!hasUsableAccount && account.canSignIn && (
               <p className="tco-note">
-                {account.canSignIn
-                  ? 'Sign in, or choose the game folder if you already signed in with the Text Chat mod.'
-                  : 'Choose the game folder if the overlay does not find it.'}
+                Sign in, or choose the game folder if you already signed in with the Text Chat mod.
               </p>
             )}
           </>

@@ -26,6 +26,7 @@ Setup and the Identity tab of the settings show the mode in the selected game fo
 - Replace each file in one step. A read-only file stops the operation.
 - Without a linked account the overlay offers only to [turn it off](../auth/auth-and-token-storage.md#account-and-session-states).
 - Say beside the buttons that the in-game chat window is disabled while bridge mode is on.
+- While it is on, also show whether data arrives and the number of players on the server, including this one.
 
 ## Bridge mod
 
