@@ -25,12 +25,13 @@ export const scenarios: Record<string, (fake: Fake) => void> = {
     set('session', { phase: 'reauthenticationRequired' })
     set('account', { status: 'expired' })
   },
+  unregistered({ set }) {
+    set('session', { phase: 'reauthenticationRequired' })
+    set('account', { status: 'unregistered', canSignIn: false })
+  },
   unreadable: ({ set }) => set('account', { status: 'unreadable' }),
   unsaved: ({ set }) => set('account', { refreshUnsaved: true }),
-  expiring({ set }) {
-    const choices = sample.account.choices.map(choice => ({ ...choice, expiryMs: String(Date.now() + 120_000) }))
-    set('account', { choices })
-  },
+  expiring: ({ set }) => set('account', { expiryMs: String(Date.now() + 120_000) }),
   unconfigured: ({ set }) => set('session', { phase: 'unconfigured' }),
   noBridge({ set }) {
     set('bridge', { status: 'waiting', names: [], count: 0, sendable: [] })

@@ -13,7 +13,7 @@ export type Fault = {code: Code, owner: BindingTarget | null}
 export type AccountRef = {source: "service" | "mod", id: Id}
 export type AccountOp =
   | {kind: "discover" | "pickFolder" | "retry" | "retrySave" | "signIn" | "cancelSignIn" | "signOut"}
-  | {kind: "chooseRoot", index: number} | {kind: "chooseAccount", account: AccountRef}
+  | {kind: "chooseRoot", index: number}
   | {kind: "setName", name: string}
 export type BridgeModOp = {kind: "check" | "install" | "remove"}
 export type BridgeMod = "unavailable" | "needsLoader" | "absent" | "outdated" | "installed"
@@ -54,7 +54,7 @@ export type View = {kind: "combined"} | {kind: "inbox"} | {kind: "channel", id: 
 export type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 export type Target = {kind: "wiki", term: string | null}
-  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader"}
+  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat" | "register"}
 export type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target}
 export type Route = {kind: "message" | "command", channel: number, peer: string | null}
   | {kind: "help" | "keybinds" | "hide"} | {kind: "lookup", target: Target}
@@ -72,13 +72,12 @@ export type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "
 export type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",
   time: number, first: Id | null, last: Id | null, count: number}
 
-export type Choice = {account: AccountRef, expiryMs: string | null, available: boolean}
 export type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
     portable: boolean, profiling: boolean}
-  account: {roots: string[], selectedRoot: string | null, choices: Choice[],
+  account: {roots: string[], selectedRoot: string | null,
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}

@@ -34,7 +34,7 @@ use crate::{
     ipc::{
         request::{Reply, Request},
         stream::Stream,
-        types::{BridgeMod, Build, Code, State, Submission, UiAction, UpdateBody},
+        types::{BridgeMod, BridgeStatus, Build, Code, State, Submission, UiAction, UpdateBody},
     },
     lifecycle::{Lifecycle, Shortcuts as Scope},
     platform::{DetectionError, GameSample, Owner, WindowError},
@@ -207,6 +207,8 @@ struct App {
     sign_in: account::SignIn,
     chat_settings: chat::Applied,
     bridge_shared: bridge::Shared,
+    /// The status in the log and whether the world ID is known.
+    bridge_logged: Option<(BridgeStatus, bool)>,
     game: GameSample,
     samplers: samplers::Samplers,
     waiting: Waiting,

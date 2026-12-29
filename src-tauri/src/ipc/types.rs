@@ -83,7 +83,6 @@ pub enum AccountOp {
     CancelSignIn,
     SignOut,
     ChooseRoot { index: u32 },
-    ChooseAccount { account: AccountRef },
     SetName { name: String },
 }
 
@@ -234,6 +233,9 @@ pub enum Target {
     Updates,
     #[serde(rename = "hudmodloader")]
     HudModLoader,
+    #[serde(rename = "textchat")]
+    TextChat,
+    Register,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -465,24 +467,16 @@ pub struct Account {
     /// Display labels, not paths.
     pub roots: Vec<String>,
     pub selected_root: Option<String>,
-    pub choices: Vec<Choice>,
     pub selected: Option<AccountRef>,
     pub status: AccountStatus,
+    /// The sign-in of the selected account.
+    pub expiry_ms: Option<Millis>,
     /// The name to correct. Present only while the player must enter one.
     pub name_entry: Option<String>,
     pub can_sign_in: bool,
     pub sign_in_failed: bool,
     pub refresh_unsaved: bool,
     pub onboarded: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(Deserialize))]
-#[serde(rename_all = "camelCase")]
-pub struct Choice {
-    pub account: AccountRef,
-    pub expiry_ms: Option<Millis>,
-    pub available: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -495,6 +489,7 @@ pub enum AccountStatus {
     Ready,
     Expired,
     Invalid,
+    Unregistered,
     /// The relay compares a name that no source supplies.
     NameNeeded,
     SignedOut,

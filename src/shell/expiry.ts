@@ -7,10 +7,8 @@ const LONGEST_WAIT_MS = 0x7fffffff
 
 /** Text during the last minutes of the sign-in while chat is connected. */
 export function useExpiryWarning(): string | null {
-  const { selected, choices } = useProjection(({ state }) => state.account)
   const connected = useProjection(({ state }) => state.session.phase === 'connected')
-  const expiry = Number(choices.find(({ account: { source, id } }) =>
-    source === selected?.source && id === selected.id)?.expiryMs ?? 0)
+  const expiry = Number(useProjection(({ state }) => state.account.expiryMs) ?? 0)
   const start = expiry - WARNING_MS
   const [now, setNow] = useState(0)
   useEffect(() => {

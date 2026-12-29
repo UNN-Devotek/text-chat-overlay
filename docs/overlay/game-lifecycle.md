@@ -169,7 +169,8 @@ One `log::Log` implementation in `diagnostics` writes the log. The `log` feature
 - The default level is info. Debug applies when the `debugLogging` setting is on, when `TCO_DEBUG` or `TCO_VERBOSE` is `1`, `true`, `yes`, `on`, `verbose` or `debug` (trimmed, any case), or when an argument is `--tco-debug`, `--debug` or `--verbose`. The environment or argument wins over the setting.
 - Only records whose target starts with the application crate name are accepted, because the WebSocket library logs whole frames at trace level.
 - Components: `account`, `bridge`, `chat`, `desktop`, `diagnostics`, `lifecycle`, `platform`, `relay`, `session`, `settings`, `storage`, `window`. Any other module is `app`.
-- Only fixed message text is written. A formatted message becomes `redacted line=<n>`. The only fields are `error`, `kind`, `owner`, `phase`, `running`, `runtime`, `source` and `window`. Never log tokens, headers, frames, chat, names, paths, arguments, environment values or raw errors.
+- Only fixed message text is written. A formatted message becomes `redacted line=<n>`. The only fields are `commit`, `error`, `kind`, `owner`, `phase`, `players`, `running`, `runtime`, `source`, `window` and `world`. Never log tokens, headers, frames, chat, names, paths, arguments, environment values or raw errors.
+- Info lines for support: the commit of the build after the start, the kind of a rejected sign-in, the reason of a closed connection, and the bridge status with the number of players and whether the world ID is known. The bridge line appears when the status or `world` changes. The commit is `local` outside GitHub Actions.
 - A log failure is ignored and never ends chat.
 
 ### Crashes and recovery

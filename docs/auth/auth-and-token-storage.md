@@ -64,7 +64,7 @@ These rules apply to the token file of the mod. The [file schema](../api/backend
 - The mod writes one warning line that starts with `//` above the JSON. Reading skips it and writing keeps it.
 - The JSON and `tokens` must be objects. Missing or empty `tokens` means no token.
 - The key is the account ID: two unsigned 32-bit numbers of the game, joined as decimal text without padding. It has up to 20 digits and can exceed 64 bits. Each selectable key must be a canonical decimal integer. The original key is kept and IDs reach the webview as strings, to avoid JavaScript rounding.
-- An entry must be an object with a nonempty opaque string `token` and a finite nonnegative numeric `expiresAt` in Unix milliseconds. Decimal timestamps such as `123.0` are accepted. The secret is never trimmed. A malformed account is unavailable and its siblings stay. A different account is never chosen silently.
+- An entry must be an object with a nonempty opaque string `token` and a finite nonnegative numeric `expiresAt` in Unix milliseconds. Decimal timestamps such as `123.0` are accepted. The secret is never trimmed. A malformed account is unavailable and its siblings stay.
 - Rust reads the file at the start of every connection attempt, on manual Retry and on resume. While no account is usable and a game folder is set, it reads every 2 seconds. It retries unstable, incomplete or temporarily inaccessible reads after 100, 300 and 900 ms and never repairs a partial file. Overlapping reads coalesce and unchanged results are ignored.
 - A file change or file error never closes a healthy socket. Unrelated edits and unchanged credentials are ignored. A different token for the selected account becomes the next connection's credential. If the file is missing or invalid, the overlay reconnects with the token in memory and shows `unreadable` only when no token is held. When disconnected or awaiting reauthentication, a changed token starts a fresh attempt if sign-in is requested and retry limits allow.
 
@@ -80,9 +80,9 @@ Names are trimmed and have 1 to 64 UTF-16 units without control characters. With
 
 ## Account and session states
 
-The overlay uses the saved selection and resumes that account unless signed out. It selects an account automatically only when there is no saved selection and it is not signed out: the service account first, else a sole mod account.
+The overlay uses the saved selection and resumes that account unless signed out. Without a saved selection, or if the token file no longer has the selected account, it selects an account itself unless signed out: the service account first, else the mod account whose sign-in expires last.
 
-With several mod accounts the [onboarding panel](../settings/settings-reference.md#setup-gates) shows **Choose account** beside **Sign in**. It lists player IDs in numeric order, source, expiry in local time and availability. Malformed entries are disabled. Selection ignores the displayed expiry. If the selected account disappears, the player must choose again. The profile offers **Switch account**. The overlay shows the selected player ID only.
+There is no account list. If the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) shows that the game runs with another account of the token file, the overlay switches to that account. Malformed entries are never selected. The panel shows the selected player ID and its source.
 
 Rust binds each socket, pending write and callback to the installation, selected ID and session generation. On switch or sign-out it invalidates the generation, cancels retries, closes the socket and clears secrets, chat, drafts, outgoing queues and the replay cursor before another account can connect. This transition is serialized with the refresh commit. Late events are discarded.
 
@@ -96,10 +96,20 @@ Rust binds each socket, pending write and callback to the installation, selected
 | ready | None. `session` supplies the status. | Allow connection attempts. |
 | expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token and offer Retry. The local clock alone never ends a session or blocks an attempt. |
 | invalid | “Sign-in rejected. Sign in again.” | On `authError` code `invalid` or any other code, stop using the token and offer Retry. |
+| unregistered | “The chat service does not know this account. Register it with the Text Chat mod in the game first.” | On [chat instead of `connected`](../api/backend-api-spec.md#connection-lifecycle), stop using the token and offer Retry. |
 | nameNeeded | “Enter your in-game name to connect.” | Only for a selected mod account. No connection until a [source supplies the name](#name-for-the-sign-in). |
-| signedOut | “Signed out of the overlay. Sign in to reconnect.” Without a sign-in page only the first sentence. | No account is selected automatically, also after a restart, until the player signs in or chooses an account. |
+| signedOut | “Signed out of the overlay. Sign in to reconnect.” Without a sign-in page only the first sentence. | No account is selected automatically, also after a restart, until the player signs in. Without a sign-in page **Sign in again** and the chat notice resume the mod account. |
 
-A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired or rejected mod account, a renewal by the in-game mod also restores the session. A build without a sign-in page tells the player to sign in with the in-game mod.
+A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired, rejected or unregistered mod account, a renewal by the in-game mod also restores the session.
+
+In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps** for an unregistered account.
+
+1. Install Text Chat 7.0 or later and xScal 0.7.45 or later.
+2. Enter a world with bridge mode off. The in-game chat shows a verification code. The player enters it on the [registration page](https://www.fo76.chat/#reg), which the step opens, and links a Discord account. The relay then sends the token to the mod.
+3. Turn on bridge mode in the xScal plugin settings of Text Chat. Without that setting, close the game and set `bridgeMode = true` at the top of `Data/configuration/chatmod.ini`. In [bridge mode](../bridge/server-bridge.md#bridge-file) the mod opens no relay connection, so it cannot register an account.
+4. Restart the game and enter a world. Select Retry if the overlay does not connect by itself.
+
+The steps also say that bridge mode disables the in-game chat window of the Text Chat mod and that turning it off brings the window back.
 
 `session` owns connection states. It shows “Signing in as {id}…” while authenticating and “Connected as {id}.” after `connected`. Chat is enabled only then.
 
@@ -143,7 +153,7 @@ The single [overlay window](../overlay/window-and-rendering.md) and its webview 
 | Surface | Allowed operations |
 | --- | --- |
 | Chat overlay | Read sanitized chat and status, send typed chat actions, control its own interaction state, open settings and request approved links. |
-| Account and onboarding | Read status and account summaries, launch the native picker, start or cancel sign-in, choose an offered account, retry, sign out and complete onboarding. |
+| Account and onboarding | Read status and the selected account, launch the native picker, start or cancel sign-in, retry, sign out and complete onboarding. |
 | Settings | Read and change validated preferences, manage hotkeys, open account controls and request approved help links. |
 | Tray | Rust only. No webview permission to supply an endpoint, download, install, launch a process or restart. The application contains no updater. See [game lifecycle](../overlay/game-lifecycle.md). |
 

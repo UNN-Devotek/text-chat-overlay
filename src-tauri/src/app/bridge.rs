@@ -30,7 +30,22 @@ impl App {
         for effect in self.bridge.handle(now, event) {
             self.bridge_effect(effect);
         }
+        self.log_bridge();
         self.share_bridge();
+    }
+
+    fn log_bridge(&mut self) {
+        let now = self.now();
+        let projection = self.bridge.projection(now);
+        let has_world = self.bridge.snapshot(now).is_some_and(|s| s.world.is_some());
+        let current = Some((projection.status, has_world));
+        if current != self.bridge_logged {
+            self.bridge_logged = current;
+            log::info!(
+                phase:? = projection.status, world = has_world, players = projection.count;
+                "bridge changed"
+            );
+        }
     }
 
     fn bridge_effect(&mut self, effect: Effect) {

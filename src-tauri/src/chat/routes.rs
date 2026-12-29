@@ -53,6 +53,8 @@ pub fn page(target: &Target) -> Option<String> {
         Target::Minerva => "minerva",
         Target::ServerStatus => "serverstatus",
         Target::HudModLoader => "hudmodloader",
+        Target::TextChat => "textchat",
+        Target::Register => "register",
         Target::Updates => {
             let id = option_env!("NEXUS_MOD_ID")
                 .and_then(|id| id.parse::<u64>().ok())
@@ -64,7 +66,7 @@ pub fn page(target: &Target) -> Option<String> {
         }
     };
     let base = pages.get(name)?;
-    if !base.starts_with("https://") || base.contains(['?', '#']) {
+    if !base.starts_with("https://") || !suffix.is_empty() && base.contains(['?', '#']) {
         return None;
     }
     format::web_url(base)?;

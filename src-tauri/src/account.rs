@@ -236,7 +236,10 @@ impl Account {
                 generation,
                 credential,
             } => self.renewed(generation, credential),
-            Event::Named { id, name } => self.remember_name(id, name, &mut out),
+            Event::Named { id, name } => {
+                self.remember_name(id, name, &mut out);
+                self.follow_game(id);
+            }
             Event::BrowserOpened { attempt, opened } => {
                 if self.is_attempt(attempt) {
                     let result = if opened {
@@ -298,6 +301,9 @@ impl Account {
             }
             AccountOp::Retry => {
                 self.rejection = None;
+                if std::mem::take(&mut self.signed_out) {
+                    self.save_setup(out);
+                }
                 self.disk.want_read(self.disk.service.is_none());
                 self.discover(out);
                 Ok(Wait::Idle)
@@ -325,11 +331,6 @@ impl Account {
                 .map(|installation| self.transition = Some(Transition::Root(installation)))
                 .map(|()| Wait::Idle)
                 .ok_or(Code::Stale),
-            AccountOp::ChooseAccount { account } => self
-                .stored(account)
-                .map(|_| self.transition = Some(Transition::Select(account)))
-                .map(|()| Wait::Idle)
-                .ok_or(Code::Stale),
             AccountOp::SetName { name } => self.set_name(&name, out),
         };
         match started {
@@ -349,6 +350,22 @@ impl Account {
         if self.names.get(&id) != Some(&name) {
             self.names.insert(id, name);
             self.save_setup(out);
+        }
+    }
+
+    /// The game can run with another account of the token file.
+    fn follow_game(&mut self, id: PlayerId) {
+        let played = AccountRef {
+            source: Source::Mod,
+            id,
+        };
+        if self.selects(Source::Mod)
+            && self.selected != Some(played)
+            && self.sign_in.is_none()
+            && self.transition.is_none()
+            && self.stored(played).is_some()
+        {
+            self.transition = Some(Transition::Select(played));
         }
     }
 
@@ -447,6 +464,7 @@ impl Account {
         if generation == self.generation && !self.is_exchanging() {
             let status = match code {
                 AuthErrorCode::Expired => AccountStatus::Expired,
+                AuthErrorCode::Unregistered => AccountStatus::Unregistered,
                 AuthErrorCode::Invalid | AuthErrorCode::Other => AccountStatus::Invalid,
             };
             self.rejection = Some((credential, status));

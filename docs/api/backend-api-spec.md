@@ -46,7 +46,7 @@ The token goes only in the `auth` payload. The webview never opens this socket a
 | Connecting | Upgrade succeeds | Send exactly one `auth` as the first application message. Enter Authenticating |
 | Authenticating | Valid `connected` | Process playback before later live events. Enter Connected |
 | Authenticating | Missing or malformed `connected` | Wait for the authentication deadline, then enter Backoff |
-| Authenticating | `message` and no `connected` by the deadline | The relay does not know the account. Treat it as `authError` with `invalid` |
+| Authenticating | `message` and no `connected` within 3 seconds, or by the deadline if that is earlier | The relay does not know the account. Close the socket and enter Reauthentication required with the state [unregistered](../auth/auth-and-token-storage.md#account-and-session-states) |
 | Authenticating or Connected | `newAuthToken`, `config` or `error` | Apply the message rules. State and timers stay unchanged |
 | Connecting, Authenticating or Connected | Retryable failure | Keep the account cursor and feed. Enter Backoff |
 | Backoff | Delay expires, connection still requested | Recheck credentials. Enter Connecting, authenticating the new socket with the current token, or Reauthentication required |

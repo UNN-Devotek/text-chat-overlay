@@ -16,6 +16,8 @@ use secrecy::SecretString;
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
+/// Chat before `connected` means an unknown account, unless `connected` follows in this time.
+const CHAT_GRACE: Duration = Duration::from_secs(3);
 /// A connection that ends earlier counts as a failure in the retry delay.
 const STABLE: Duration = Duration::from_secs(60);
 

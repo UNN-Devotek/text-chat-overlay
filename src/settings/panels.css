@@ -169,6 +169,30 @@
   color: var(--tco-text);
 }
 
+.tco-guide {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
+.tco-guide li {
+  margin-bottom: 5px;
+}
+
+.tco-guide code {
+  white-space: nowrap;
+}
+
+.tco-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tco-accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .tco-note {
   margin: 4px 0 10px;
   font-size: 11px;
@@ -514,13 +538,6 @@
 
 .tco-card.selected {
   border-color: var(--tco-accent);
-}
-
-.tco-card-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
 }
 
 .tco-card-sub {

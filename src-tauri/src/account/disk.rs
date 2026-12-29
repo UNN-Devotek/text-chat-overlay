@@ -206,7 +206,11 @@ impl Account {
     }
 
     fn select_automatically(&mut self) {
-        let is_open = self.selected.is_none()
+        // The file is read, but it no longer has the account.
+        let is_gone = self.held.is_none()
+            && self.selects(Source::Mod)
+            && self.disk.file == TokenFile::Readable;
+        let is_open = (self.selected.is_none() || is_gone)
             && !self.signed_out
             && self.sign_in.is_none()
             && self.transition.is_none();
@@ -217,19 +221,15 @@ impl Account {
             source: Source::Service,
             id: held.id,
         });
-        let sole = match self.disk.accounts.as_slice() {
-            [
-                ModAccount {
-                    id,
-                    credential: Some(_),
-                },
-            ] => Some(AccountRef {
+        let accounts = self.disk.accounts.iter();
+        let newest = accounts
+            .filter_map(|entry| Some((entry.credential.as_ref()?.expires_ms, entry.id)))
+            .max()
+            .map(|(_, id)| AccountRef {
                 source: Source::Mod,
-                id: *id,
-            }),
-            _ => None,
-        };
-        self.transition = service.or(sole).map(Transition::Select);
+                id,
+            });
+        self.transition = service.or(newest).map(Transition::Select);
     }
 
     pub(super) fn saved(&mut self, tag: Id, outcome: SaveOutcome, out: &mut Vec<Effect>) {

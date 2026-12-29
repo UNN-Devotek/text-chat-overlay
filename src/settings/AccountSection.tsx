@@ -1,30 +1,10 @@
 import { useId, useState } from 'react'
-import type { AccountOp, Choice, State } from '../ipc/types'
+import type { AccountOp, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
 import { accountText, codeMessage } from '../shell/messages'
 import { formatFault, isFault, type OnError } from './faults'
-
-function compareNumericId(a: string, b: string): number {
-  try {
-    const ba = BigInt(a)
-    const bb = BigInt(b)
-    return ba < bb ? -1 : ba > bb ? 1 : 0
-  } catch {
-    return a.localeCompare(b)
-  }
-}
-
-function sortChoices(choices: Choice[]): Choice[] {
-  return [...choices].sort((a, b) => compareNumericId(a.account.id, b.account.id))
-}
-
-function formatExpiry(expiryMs: string | null): string {
-  if (!expiryMs) return 'No expiry'
-  const ms = Number(expiryMs)
-  if (!Number.isFinite(ms)) return 'Unknown expiry'
-  return new Date(ms).toLocaleString()
-}
+import { RegisterSteps } from './RegisterSteps'
 
 function statusMessage(account: State['account'], session: State['session']): string {
   const text = accountText(account)
@@ -178,13 +158,15 @@ function NameEntry({ saved, busy, onSave }: { saved: string, busy: boolean, onSa
 export function AccountSection({ showFolder, onError }: { showFolder: boolean, onError: OnError }) {
   const account = useProjection(({ state }) => state.account)
   const session = useProjection(({ state }) => state.session)
-  const isDev = useProjection(({ state }) => state.build.channel === 'dev')
   const { busy, run } = useAccountOp(onError)
+  const store = useStore()
 
-  const orderedChoices = sortChoices(account.choices)
-  // The overlay chooses an account by itself only when there is no other choice.
-  const mustChoose = orderedChoices.some(choice => choice.available)
-    && (account.status === 'none' || account.status === 'signedOut')
+  const openPage = (kind: 'textchat' | 'register') => {
+    store.call('open_link', { kind: 'app', target: { kind } }).catch(err => onError(formatFault(err)))
+  }
+  const canRetry = ['unreadable', 'expired', 'invalid', 'unregistered'].includes(account.status)
+  const mustRegister = !account.canSignIn
+    && ['none', 'expired', 'invalid', 'unregistered'].includes(account.status)
   const expiryWarning = useExpiryWarning()
   const canSignOut = account.selected !== null
     || (account.status !== 'none' && account.status !== 'signedOut')
@@ -252,15 +234,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
         <div className="tco-inline-err" role="alert">{codeMessage('signInFailed')}</div>
       )}
 
-      {mustChoose && <p className="tco-note">Choose an account below.</p>}
-      {!mustChoose && !account.canSignIn && !['ready', 'signingIn', 'nameNeeded'].includes(account.status) && (
-        <p className="tco-note">
-          Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
-            ? 'Then choose the account here.'
-            : 'The overlay then connects by itself.'}
-          {isDev && ' A Dev build reads textchat-dev.json. Copy textchat.json to that name in Data/modsdata.'}
-        </p>
-      )}
+      {mustRegister && <RegisterSteps canRetry={canRetry} onRegister={() => openPage('register')} />}
 
       <div className="tco-inline-actions tco-row">
         {account.canSignIn && account.status !== 'signingIn' && (
@@ -283,7 +257,26 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
             Cancel
           </button>
         )}
-        {['unreadable', 'expired', 'invalid'].includes(account.status) && (
+        {mustRegister && (
+          <button
+            type="button"
+            className="tco-btn"
+            onClick={() => openPage('textchat')}
+          >
+            Get the Text Chat mod
+          </button>
+        )}
+        {!account.canSignIn && account.status === 'signedOut' && (
+          <button
+            type="button"
+            className="tco-btn tco-btn-primary"
+            disabled={busy}
+            onClick={() => void run({ kind: 'retry' })}
+          >
+            Sign in again
+          </button>
+        )}
+        {canRetry && (
           <button
             type="button"
             className="tco-btn"
@@ -304,41 +297,6 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
           </button>
         )}
       </div>
-
-      {orderedChoices.length > 0 && (
-        <>
-          <h3 className="tco-sec">Choose account</h3>
-          <div className="tco-list" aria-label="Available accounts">
-            {orderedChoices.map(choice => {
-              const isSelected = account.selected?.source === choice.account.source
-                && account.selected?.id === choice.account.id
-              return (
-                <div
-                  key={`${choice.account.source}:${choice.account.id}`}
-                  className={isSelected ? 'tco-card selected' : 'tco-card'}
-                >
-                  <div className="tco-card-meta">
-                    <span>
-                      ID {choice.account.id} ({choice.account.source === 'service' ? 'Service' : 'Mod'})
-                    </span>
-                    <span className="tco-card-sub">
-                      {choice.available ? 'Available' : 'Unavailable'} · Expires: {formatExpiry(choice.expiryMs)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className={isSelected ? 'tco-btn tco-btn-sm tco-btn-active' : 'tco-btn tco-btn-sm'}
-                    disabled={busy || !choice.available}
-                    onClick={() => void run({ kind: 'chooseAccount', account: choice.account })}
-                  >
-                    {isSelected ? 'Active' : 'Switch account'}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        </>
-      )}
 
       {showFolder && <FolderControls onError={onError} />}
     </div>

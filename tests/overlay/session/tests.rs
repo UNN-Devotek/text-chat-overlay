@@ -165,7 +165,7 @@ fn rejection_wins_over_close_until_token_changes() {
 }
 
 #[test]
-fn chat_instead_of_connected_rejects_the_account_at_the_deadline() {
+fn chat_instead_of_connected_means_an_unknown_account_after_a_short_wait() {
     let mut s = start();
     s.handle(now(0), socket(1, Wire::Opened));
     s.handle(now(1), socket(1, written()));
@@ -173,13 +173,13 @@ fn chat_instead_of_connected_rejects_the_account_at_the_deadline() {
     assert!(s.handle(now(2), socket(1, notice())).is_empty());
     assert_eq!(s.projection().phase, Phase::Authenticating);
     assert!(matches!(
-        s.handle(now(15_000), tick()).as_slice(),
+        s.handle(now(3_002), tick()).as_slice(),
         [
             Effect::Close,
-            Effect::Rejected(Id(1), _, AuthErrorCode::Invalid)
+            Effect::Rejected(Id(1), _, AuthErrorCode::Unregistered)
         ]
     ));
-    s.handle(now(15_001), socket(1, Wire::Closed(Failure::Local)));
+    s.handle(now(3_003), socket(1, Wire::Closed(Failure::Local)));
     assert_eq!(s.projection().phase, Phase::ReauthenticationRequired);
 
     let mut s = start();

@@ -182,7 +182,7 @@ The [lifecycle](../overlay/game-lifecycle.md) supplies foreground and game prese
 
 Setup works without the game. Back keeps unsaved choices. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true. Only the first setup needs every step. Later a usable account is enough, and chat requires authentication.
 
-1. **Sign in.** Offers the mod accounts, and **Sign in** in a build with a sign-in page, under the [account rules](../auth/auth-and-token-storage.md#account-and-session-states). It shows IDs, source, expiry and availability only. Next stays disabled without a usable account. A network outage alone does not erase setup.
+1. **Sign in.** Shows the selected account, or the steps to register with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only. Next stays disabled without a usable account. A network outage alone does not erase setup.
 2. **Server bridge.** Explains that only Local, Party and Server sends need the [bridge mod](../bridge/server-bridge.md#bridge-mod) and offers its [installation](../bridge/server-bridge.md#installation). The step can be skipped.
    - It revalidates the saved folder, detects installations and offers a native folder picker, and shows the local bridge status. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
    - With several installations, Next stays disabled until the player selects one or skips.
