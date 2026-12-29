@@ -260,6 +260,25 @@ describe('Panels', () => {
     expect(r5.host.textContent).toContain('Sign-in failed. Try again.')
   })
 
+  test('only a moderator sees the tag and the option to stay open', async () => {
+    const find = (host: HTMLElement) => [...host.querySelectorAll('label')]
+      .find(label => label.textContent === 'Stay open without the game')
+    const player = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(player.host, 'Identity')
+    expect(player.host.textContent).not.toMatch(/\[MOD\]|moderator/i)
+    expect(find(player.host)).toBeUndefined()
+
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.session.moderator = true
+    })
+    expect(host.querySelector('.tco-notice')?.textContent).toContain('Connected as 42. [MOD]')
+    await act(async () => find(host)!.click())
+    expect(calls).toContainEqual({
+      command: 'preferences', input: { kind: 'edit', change: { kind: 'stayOpen', value: true } },
+    })
+  })
+
   test('a missing name is entered once and a rejected one is corrected', async () => {
     const missing = renderPanels(s => {
       s.window.panel = 'account'

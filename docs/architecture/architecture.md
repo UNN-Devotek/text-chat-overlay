@@ -139,10 +139,10 @@ type Appearance = {
 type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
 type LayoutEdit = {order: number[], hidden: number[],
   defaultKey: number | null, colors: Record<string, string>}
-type Layout = LayoutEdit & {ignoredSenders: string[], alwaysShowServerStats: boolean, recentEmoji: string[]}
+type Layout = LayoutEdit & {ignoredSenders: string[], alwaysShowServerStats: boolean, stayOpen: boolean, recentEmoji: string[]}
 type Idle = {fadeWhenIdle: boolean, autoHideMode: "tabs" | "full", idleCollapseSeconds: number}
 type Replacement<T> = {[K in keyof T]: {kind: K, value: T[K]}}[keyof T]
-type Change = Replacement<Appearance & Notifications & Idle & {alwaysShowServerStats: boolean, layout: LayoutEdit}>
+type Change = Replacement<Appearance & Notifications & Idle & {alwaysShowServerStats: boolean, stayOpen: boolean, layout: LayoutEdit}>
 type PreferenceOp = {kind: "edit", change: Change}
   | {kind: "resetDefaults" | "resetLayout" | "retrySave"}
   | {kind: "savePreset" | "recallPreset", slot: number}
@@ -196,7 +196,7 @@ type State = {
       | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
-    | "reauthenticationRequired" | "unconfigured", problem: Code | null}
+    | "reauthenticationRequired" | "unconfigured", problem: Code | null, moderator: boolean}
   window: {running: boolean, visible: boolean, focused: boolean,
     mode: "expanded" | "collapsing" | "collapsed" | "expanding",
     pointer: "normal" | "manual" | "automatic", panel: "none" | "setup" | "account" | "settings",

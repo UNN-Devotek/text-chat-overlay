@@ -111,6 +111,7 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
         Change::AutoHideMode(v) => idle.auto_hide_mode = v,
         Change::IdleCollapseSeconds(v @ 5..=120) => idle.idle_collapse_seconds = v,
         Change::AlwaysShowServerStats(v) => layout(s)?.always_show_server_stats = v,
+        Change::StayOpen(v) => layout(s)?.stay_open = v,
         Change::Layout(v) => apply_layout(layout(s)?, v)?,
         _ => return Err(Code::Invalid),
     }

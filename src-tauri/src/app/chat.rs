@@ -145,13 +145,7 @@ impl App {
 
     pub(super) fn share_chat_settings(&mut self) {
         let settings = self.settings.settings();
-        let layout = settings
-            .setup
-            .active_account
-            .filter(|_| !settings.setup.signed_out)
-            .and_then(|account| settings.accounts.get(&account.id))
-            .cloned()
-            .unwrap_or_default();
+        let layout = settings.layout().cloned().unwrap_or_default();
         let dots = settings.appearance.show_unread_dots;
         let wanted = (layout, settings.notifications.clone(), dots);
         if self.chat_settings.as_ref() == Some(&wanted) {

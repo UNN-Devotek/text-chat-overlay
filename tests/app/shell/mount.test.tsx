@@ -565,7 +565,7 @@ test('a connection problem stays visible and can be retried', async () => {
   await act(async () => fake.set('session', { phase: 'stopped', problem: 'transport' }))
   await user.click(screen.getByRole('button', { name: 'Retry' }))
   expect(calls('account')).toEqual([{ kind: 'retry' }])
-  await act(async () => fake.set('session', { phase: 'connected', problem: null }))
+  await act(async () => fake.set('session', { phase: 'connected', problem: null, moderator: false }))
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
 })
 

@@ -72,7 +72,10 @@ fn online() -> Session {
     s
 }
 fn connected() -> Wire {
-    Wire::Frame(ServerFrame::Connected { playback: vec![] })
+    Wire::Frame(ServerFrame::Connected {
+        playback: vec![],
+        moderator: false,
+    })
 }
 fn written() -> Wire {
     Wire::Write(WriteResult::Written)
@@ -111,6 +114,7 @@ fn auth_and_playback_precede_chat_and_resume_with_maximum() {
     ));
     let playback = Wire::Frame(ServerFrame::Connected {
         playback: vec![row(5), row(3)],
+        moderator: false,
     });
     assert!(
         matches!(s.handle(now(3),socket(1,playback)).as_slice(),[Effect::Playback(rows)] if rows[0].timestamp==5 && rows[1].timestamp==3)
@@ -129,6 +133,30 @@ fn auth_and_playback_precede_chat_and_resume_with_maximum() {
     assert!(
         matches!(s.handle(now(1005),socket(2,Wire::Opened)).as_slice(),[Effect::Authenticate(ClientFrame::Auth{last_msg_got:Some(7),credential})] if credential.token.expose_secret()=="b")
     );
+}
+
+#[test]
+fn the_moderator_flag_outlives_a_lost_connection_but_not_the_account() {
+    let answer = |moderator| {
+        Wire::Frame(ServerFrame::Connected {
+            playback: vec![],
+            moderator,
+        })
+    };
+    let mut s = start();
+    assert_eq!(s.moderator(), None);
+    s.handle(now(0), socket(1, Wire::Opened));
+    s.handle(now(1), socket(1, written()));
+    s.handle(now(2), socket(1, answer(true)));
+    s.handle(now(3), socket(1, Wire::Closed(Failure::Remote(Some(1000)))));
+    assert_eq!(s.moderator(), Some(true));
+    s.handle(now(1002), tick());
+    s.handle(now(1003), socket(2, Wire::Opened));
+    s.handle(now(1004), socket(2, written()));
+    s.handle(now(1005), socket(2, answer(false)));
+    assert_eq!(s.moderator(), Some(false));
+    s.handle(now(1006), account(2, "b"));
+    assert_eq!(s.moderator(), None);
 }
 
 #[test]
@@ -424,7 +452,8 @@ fn rate_limit_survives_manual_retry_and_permanent_failure_stops() {
         s.projection(),
         Projection {
             phase: Phase::Stopped,
-            problem: Some(Code::Protocol)
+            problem: Some(Code::Protocol),
+            moderator: false,
         }
     );
     assert_eq!(s.next_deadline(), None);

@@ -45,6 +45,16 @@ impl Default for Settings {
     }
 }
 
+impl Settings {
+    /// None without an active account, and for one that still has the defaults.
+    pub fn layout(&self) -> Option<&Layout> {
+        self.setup
+            .active_account
+            .filter(|_| !self.setup.signed_out)
+            .and_then(|account| self.accounts.get(&account.id))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
@@ -316,6 +326,7 @@ pub struct Desktop {
 pub struct Layout {
     pub ignored_senders: BTreeSet<String>,
     pub always_show_server_stats: bool,
+    pub stay_open: bool,
     pub order: Vec<Channel>,
     pub hidden: BTreeSet<Channel>,
     /// None opens the feed of all channels.
@@ -329,6 +340,7 @@ impl Default for Layout {
         Self {
             ignored_senders: BTreeSet::new(),
             always_show_server_stats: true,
+            stay_open: false,
             order: Vec::new(),
             hidden: BTreeSet::new(),
             default_key: None,

@@ -10,10 +10,10 @@ use crate::{
         opener,
         tray::{Action, State, Tray},
     },
-    ipc::types::{Code, PointerMode},
+    ipc::types::{Change, Code, PointerMode, PreferenceOp},
     lifecycle,
     settings::{
-        bindings,
+        self, bindings,
         model::{Action as Shortcut, BindingTarget},
     },
     window,
@@ -85,6 +85,12 @@ impl App {
                     self.apply_login(Some(!enabled));
                 }
             }
+            Action::StayOpen => {
+                let change = Change::StayOpen(!self.stay_open());
+                self.event(Event::Settings(settings::Event::Preference(
+                    PreferenceOp::Edit { change },
+                )));
+            }
             Action::PanelHide => {
                 self.change_desktop(|desktop| desktop.kde_panel_hide_in_game ^= true);
             }
@@ -103,6 +109,19 @@ impl App {
         self.integration.shown = None;
     }
 
+    fn stay_open(&self) -> bool {
+        self.settings
+            .settings()
+            .layout()
+            .is_some_and(|layout| layout.stay_open)
+    }
+
+    /// Before the first answer of the relay the saved choice counts. Only a moderator can make it.
+    pub(super) fn update_residency(&mut self) {
+        let resident = self.stay_open() && self.session.moderator() != Some(false);
+        self.lifecycle(lifecycle::Event::Resident(resident));
+    }
+
     pub(super) fn refresh_tray(&mut self) {
         let settings = self.settings.settings();
         let desktop = settings.desktop;
@@ -112,6 +131,11 @@ impl App {
             click_through: pointer == PointerMode::Manual,
             automatic: pointer == PointerMode::Automatic,
             login: self.integration.login,
+            stay_open: self
+                .session
+                .projection()
+                .moderator
+                .then(|| self.stay_open()),
             panel_hide: desktop.kde_panel_hide_in_game,
             debug: desktop.debug_logging,
             focus: bindings::all(&settings.shortcuts)
