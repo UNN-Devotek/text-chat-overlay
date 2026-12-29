@@ -23,7 +23,7 @@ fn fixtures_match_every_type() {
     let all = fixtures();
     let inputs = &all["inputs"];
     round_trip::<AccountOp>(&inputs["account"]);
-    round_trip::<BridgeModOp>(&inputs["bridge_mod"]);
+    round_trip::<BridgeModeOp>(&inputs["bridge_mode"]);
     round_trip::<PanelOp>(&inputs["panel"]);
     round_trip::<PreferenceOp>(&inputs["preferences"]);
     round_trip::<BindingOp>(&inputs["binding"]);
@@ -41,7 +41,7 @@ fn fixtures_match_every_type() {
     round_trip::<Draft>(&results["draft"]);
     round_trip::<Submission>(&results["submit"]);
     round_trip::<GestureMode>(&results["gesture"]);
-    round_trip::<BridgeMod>(&results["bridge_mod"]);
+    round_trip::<BridgeMode>(&results["bridge_mode"]);
     round_trip::<Fault>(&results["fault"]);
     round_trip::<Update>(&all["updates"]);
 }
@@ -70,7 +70,7 @@ fn reject_missing_and_extra<T: DeserializeOwned>(values: &Value) {
 fn inputs_reject_extra_and_missing_keys() {
     let inputs = &fixtures()["inputs"];
     reject_missing_and_extra::<AccountOp>(&inputs["account"]);
-    reject_missing_and_extra::<BridgeModOp>(&inputs["bridge_mod"]);
+    reject_missing_and_extra::<BridgeModeOp>(&inputs["bridge_mode"]);
     reject_missing_and_extra::<PanelOp>(&inputs["panel"]);
     reject_missing_and_extra::<PreferenceOp>(&inputs["preferences"]);
     reject_missing_and_extra::<BindingOp>(&inputs["binding"]);

@@ -6,7 +6,7 @@ import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
 import { useExpiryWarning } from './expiry'
 import { chatZoom, visualRect } from './geometry'
-import { accountText, messageOf } from './messages'
+import { accountText, messageOf, needsRegistration } from './messages'
 import { useShell } from './surface'
 
 const TOAST_MS = 3500
@@ -72,7 +72,7 @@ function usePersistent(): { text: string, action?: string, run?: () => Promise<n
     if (status === 'signingIn') return { text, action: 'Cancel', run: account('cancelSignIn') }
     if (status === 'signedOut' && !canSignIn) return { text, action: 'Sign in', run: account('retry') }
     if (status === 'unreadable') return { text, action: 'Retry', run: account('retry') }
-    const action = canSignIn && status !== 'nameNeeded' ? 'Sign in' : status === 'unregistered' ? 'Show steps' : 'Account'
+    const action = needsRegistration({ status, canSignIn }) ? 'Show steps' : canSignIn && status !== 'nameNeeded' ? 'Sign in' : 'Account'
     return { text, action, run: () => store.call('panel', { kind: 'openAccount' }) }
   }
   if (refreshUnsaved) {

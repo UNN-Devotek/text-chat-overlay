@@ -20,7 +20,7 @@ const MESSAGES: Record<Code, string> = {
   uncertain: 'Delivery unconfirmed. Check chat before sending again.',
   usage: 'Not sent. Check the command. /help lists them.',
   noReplyPeer: 'Not sent. No one has whispered to you yet.',
-  noBridge: 'Not sent. No live data from the server bridge mod.',
+  noBridge: 'Not sent. No live data from the game. Check that bridge mode is on.',
   noGameRoute: 'Not sent. No other player found.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
   gameRunning: 'Close Fallout 76 first.',
@@ -86,8 +86,12 @@ const ACCOUNT: Record<Exclude<State['account']['status'], 'ready'>, string> = {
   signedOut: 'Signed out of the overlay. Sign in to reconnect.',
 }
 
+/** Only the Text Chat mod in the game can link the account. */
+export const needsRegistration = ({ status, canSignIn }: Pick<State['account'], 'status' | 'canSignIn'>) =>
+  !canSignIn && ['none', 'expired', 'invalid', 'unregistered'].includes(status)
+
 export function accountText({ status, canSignIn }: Pick<State['account'], 'status' | 'canSignIn'>): string | null {
-  if (!canSignIn && status === 'none') return 'No account selected.'
+  if (!canSignIn && status === 'none') return 'Link your Fallout 76 account to start chatting.'
   if (!canSignIn && status === 'signedOut') return 'Signed out of the overlay.'
   return status === 'ready' ? null : ACCOUNT[status]
 }

@@ -15,8 +15,8 @@ export type AccountOp =
   | {kind: "discover" | "pickFolder" | "retry" | "retrySave" | "signIn" | "cancelSignIn" | "signOut"}
   | {kind: "chooseRoot", index: number}
   | {kind: "setName", name: string}
-export type BridgeModOp = {kind: "check" | "install" | "remove"}
-export type BridgeMod = "unavailable" | "needsLoader" | "absent" | "outdated" | "installed"
+export type BridgeModeOp = {kind: "check" | "turnOn" | "turnOff"}
+export type BridgeMode = "needsMod" | "off" | "on"
 export type PanelOp = {kind: "openSettings" | "openAccount" | "close"}
   | {kind: "finish", bindings: Binding[]}
 export type Action = "focus" | "toggle" | "settings" | "nextChannel" | "prevChannel"
@@ -114,7 +114,7 @@ export type GestureMode = "native" | "captured"
 
 export type Commands = {
   account: [AccountOp, null]
-  bridge_mod: [BridgeModOp, BridgeMod]
+  bridge_mode: [BridgeModeOp, BridgeMode]
   panel: [PanelOp, null]
   preferences: [PreferenceOp, null]
   binding: [BindingOp, null]

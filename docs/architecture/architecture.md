@@ -72,7 +72,7 @@ Follow the [trust boundary](../auth/auth-and-token-storage.md#tauri-2-trust-boun
 | --- | --- | --- | --- |
 | `subscribe` | `{stream: Channel<Update>}` | `null` | Initial snapshot sent |
 | `account` | `{input: AccountOp}` | `null` | Requested discovery, picker or account transaction complete. `signIn` returns when the browser is open |
-| `bridge_mod` | `{input: BridgeModOp}` | `BridgeMod` | [State of the mod](../bridge/server-bridge.md#installation) after the operation |
+| `bridge_mode` | `{input: BridgeModeOp}` | `BridgeMode` | [Bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod after the operation |
 | `panel` | `{input: PanelOp}` | `null` | Open applied, close flushed or setup committed |
 | `preferences` | `{accountGeneration: Id, input: PreferenceOp}` | `null` | Continuous edit accepted, discrete commit or recall complete |
 | `binding` | `{input: BindingOp}` | `null` | Capture applied or registration plan and save complete |
@@ -113,8 +113,8 @@ type AccountOp =
   | {kind: "discover" | "pickFolder" | "retry" | "retrySave" | "signIn" | "cancelSignIn" | "signOut"}
   | {kind: "chooseRoot", index: number}
   | {kind: "setName", name: string}
-type BridgeModOp = {kind: "check" | "install" | "remove"}
-type BridgeMod = "unavailable" | "needsLoader" | "absent" | "outdated" | "installed"
+type BridgeModeOp = {kind: "check" | "turnOn" | "turnOff"}
+type BridgeMode = "needsMod" | "off" | "on"
 type PanelOp = {kind: "openSettings" | "openAccount" | "close"}
   | {kind: "finish", bindings: Binding[]}
 type Action = "focus" | "toggle" | "settings" | "nextChannel" | "prevChannel"

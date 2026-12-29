@@ -4,8 +4,7 @@ import sys
 from pathlib import Path, PureWindowsPath
 from zipfile import ZipFile
 
-COMMON = ["INSTALL.txt", "Server Bridge/Data/TextChatServerBridge.ba2", "Server Bridge/INSTALL.txt",
-          "THIRD-PARTY-NOTICES.txt"]
+COMMON = ["INSTALL.txt", "THIRD-PARTY-NOTICES.txt"]
 
 expected = json.load(sys.stdin)
 assert sorted(Path("archives").iterdir()) == sorted(Path("archives", name + ".zip") for name in expected)
@@ -20,9 +19,8 @@ for name, files in expected.items():
             assert not entry.extra and entry.date_time == (1980, 1, 1, 0, 0, 0)
         package = PureWindowsPath(files[0]).name
         assert archive.read(files[0]) == package.encode()
-        assert archive.read("Server Bridge/Data/TextChatServerBridge.ba2")[:4] == b"BTDX"
         guide = archive.read("INSTALL.txt")
-        assert all(word in guide for word in (b"INSTALL\n", b"REMOVE\n", b"HUDModLoader 72"))
+        assert all(word in guide for word in (b"INSTALL\n", b"REMOVE\n", b"Turn on bridge mode"))
         assert (b"kdotool" in guide) == ("Linux" in name)
         dev = "-dev." in name
         product = b"Text Chat Overlay Dev" if dev else b"Text Chat Overlay"

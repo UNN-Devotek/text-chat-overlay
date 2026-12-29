@@ -6,8 +6,8 @@ Text Chat Overlay runs over Fallout 76 on Windows and Linux. It uses Tauri 2,
 a Rust backend and a React and TypeScript frontend.
 
 It replaces the reference Electron overlay and keeps its features. It uses the Text Chat
-backend (`relay.fo76.chat`) instead of the Fallout Chat Mod backend. The optional Haxe
-server bridge mod enables sending on Local, Party and Server.
+backend (`relay.fo76.chat`) instead of the Fallout Chat Mod backend. The bridge
+mode of the Text Chat mod enables sending on Local, Party and Server.
 
 ## Reference repository
 
@@ -122,9 +122,10 @@ the released state and receives only pull requests from `dev`. Both are [protect
   - The token file of its channel, and only to store a token received in `newAuthToken`. The file is
     `data/modsdata/textchat.json` in Prod and `data/modsdata/textchat-dev.json` in Dev. A Dev build must
     never open `textchat.json`.
-  - The three files that [install the bridge mod](docs/bridge/server-bridge.md#installation), and only
-    when the player selects it.
-- The bridge mod reads only data that the game gives its HUD and the world ID with its details that xScal reports. It
+  - The line `bridgeMode` in `Data/configuration/chatmod.ini`, and only when the player
+    [switches bridge mode](docs/bridge/server-bridge.md#bridge-mode). Turning it on also removes the line of the
+    project's own bridge mod from `Data/hudmodloader.ini`.
+- The project's own bridge mod in `bridge-mod/` is not part of any package. It reads only data that the game gives its HUD and the world ID with its details that xScal reports. It
   writes only the [bridge file](docs/bridge/server-bridge.md#bridge-file). It uses no network, credentials or input.
 
 ## Documentation rules

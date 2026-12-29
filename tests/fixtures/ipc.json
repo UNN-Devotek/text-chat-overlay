@@ -31,15 +31,15 @@
     "name": "PlayerA"
    }
   ],
-  "bridge_mod": [
+  "bridge_mode": [
    {
     "kind": "check"
    },
    {
-    "kind": "install"
+    "kind": "turnOn"
    },
    {
-    "kind": "remove"
+    "kind": "turnOff"
    }
   ],
   "panel": [
@@ -697,12 +697,10 @@
    "native",
    "captured"
   ],
-  "bridge_mod": [
-   "unavailable",
-   "needsLoader",
-   "absent",
-   "outdated",
-   "installed"
+  "bridge_mode": [
+   "needsMod",
+   "off",
+   "on"
   ],
   "fault": [
    {

@@ -15,7 +15,7 @@ Three workflows publish the [release archives](build-and-packaging.md#release-ar
 gh workflow run dev-release.yml --ref dev -f platform=all
 ```
 
-- The workflow needs a successful `ci.yml` push run of that commit on `dev`. It downloads the bridge and the packages built and tested for the selected platforms.
+- The workflow needs a successful `ci.yml` push run of that commit on `dev`. It downloads the packages built and tested for the selected platforms.
 - `N` is one more than the highest build number in a tag or release record for that version. The tag points to the commit. If a failed upload leaves a draft or tag, a rerun uses the next number.
 - One Dev release runs at a time. A new request replaces an older pending request while a release is running.
 - The release holds the archives and `SHA256SUMS.txt`. Its notes are `packaging/release/dev-notes.md` and the merged pull requests that GitHub lists.
@@ -127,7 +127,7 @@ A file group exists only after a manual upload. To set up a page:
 ## Support and privacy
 
 - Players report problems in the comments of the Nexus page. Turn GitHub issues off.
-- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and with the bridge mod also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
+- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and in bridge mode also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
 
 ## Security
 

@@ -1,6 +1,6 @@
 import type { Backend } from '../../../src/ipc/backend'
 import { state as sample } from '../ipc/fixtures'
-import type { BridgeMod, Command, Commands, Fault, Id, Row, State, UiAction, Update } from '../../../src/ipc/types'
+import type { BridgeMode, Command, Commands, Fault, Id, Row, State, UiAction, Update } from '../../../src/ipc/types'
 import { draftOf } from './routes'
 import { samples } from './rows'
 
@@ -15,7 +15,7 @@ const reject = (code: Fault['code']): never => {
 /** Imitates the Rust process, so that the interface runs in a normal browser. */
 export function createFake(rowCount = 120) {
   let state: State = structuredClone(sample)
-  let bridgeMod: BridgeMod = 'absent'
+  let bridgeMode: BridgeMode = 'off'
   let key = 0
   let generation: Id = '1'
   let emit: (update: Body) => void = () => {}
@@ -48,10 +48,10 @@ export function createFake(rowCount = 120) {
       if (input.kind === 'signIn') set('account', { status: 'signingIn' })
       if (input.kind === 'cancelSignIn') set('account', { status: 'signedOut' })
     },
-    bridge_mod(input) {
-      if (input.kind === 'install') bridgeMod = 'installed'
-      if (input.kind === 'remove') bridgeMod = 'absent'
-      return bridgeMod
+    bridge_mode(input) {
+      if (input.kind === 'turnOn') bridgeMode = 'on'
+      if (input.kind === 'turnOff') bridgeMode = 'off'
+      return bridgeMode
     },
     preferences(input) {
       if (input.kind === 'resetDefaults') set('preferences', structuredClone(sample.preferences))

@@ -1,6 +1,6 @@
 mod export;
 mod held;
-pub mod install;
+pub mod mode;
 mod paths;
 mod sender;
 

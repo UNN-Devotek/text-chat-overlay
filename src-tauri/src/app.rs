@@ -34,7 +34,7 @@ use crate::{
     ipc::{
         request::{Reply, Request},
         stream::Stream,
-        types::{BridgeMod, BridgeStatus, Build, Code, State, Submission, UiAction, UpdateBody},
+        types::{BridgeMode, BridgeStatus, Build, Code, State, Submission, UiAction, UpdateBody},
     },
     lifecycle::{Lifecycle, Shortcuts as Scope},
     platform::{DetectionError, GameSample, Owner, WindowError},
@@ -70,7 +70,7 @@ enum Event {
     Account(crate::account::Event),
     Settings(crate::settings::Event),
     Bridge(crate::bridge::Event),
-    BridgeMod(Id, Result<BridgeMod, Code>),
+    BridgeMode(Id, Result<BridgeMode, Code>),
     Chat(crate::chat::Event),
     Shortcuts(shortcuts::Event),
     Tray(tray::Action),
@@ -163,7 +163,7 @@ impl Poster {
 #[derive(Default)]
 struct Waiting {
     account: HashMap<Id, Reply<()>>,
-    bridge_mod: HashMap<Id, Reply<BridgeMod>>,
+    bridge_mode: HashMap<Id, Reply<BridgeMode>>,
     saved: Vec<settings::Saved>,
     submission: Option<Reply<Submission>>,
     sizes: VecDeque<Reply<Option<Bounds>>>,
@@ -259,7 +259,7 @@ impl App {
                 }
             }
             Event::Bridge(event) => self.bridge(event),
-            Event::BridgeMod(request, result) => self.bridge_mod_done(request, result),
+            Event::BridgeMode(request, result) => self.bridge_mode_done(request, result),
             Event::Chat(event) => self.chat(event),
             Event::Shortcuts(event) => self.shortcuts(event),
             Event::Tray(action) => self.tray(action),

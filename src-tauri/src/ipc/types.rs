@@ -88,10 +88,10 @@ pub enum AccountOp {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
-pub enum BridgeModOp {
+pub enum BridgeModeOp {
     Check,
-    Install,
-    Remove,
+    TurnOn,
+    TurnOff,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -402,15 +402,11 @@ pub enum Submission {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
-pub enum BridgeMod {
-    /// This build carries no mod.
-    Unavailable,
-    /// The game does not load HUDModLoader.
-    NeedsLoader,
-    Absent,
-    /// Another version, or an entry in a mod list is missing.
-    Outdated,
-    Installed,
+pub enum BridgeMode {
+    /// No Text Chat mod with a bridge mode has run in the game.
+    NeedsMod,
+    Off,
+    On,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

@@ -384,7 +384,7 @@ Rust must merge typed changes so sliders preserve tray choices. [Reference](http
 | SET-011 | New · Game directory · gameDirectory | — | Optional absolute path, initially null. Used by the [bridge](../bridge/server-bridge.md) and mod accounts. On confirmation Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes accounts. `lastGameDirectory` holds the folder in use for a start without the game. | Adapted | docs/api/backend-api-spec.md auth |
 | SET-012 | New · Active account · activeAccount | — | Save optional source (service or mod) and account ID, initially null. Expose decimal strings. Switching offered accounts disconnects, clears account state and queue, then authenticates. | Adapted | docs/api/backend-api-spec.md auth |
 
-The tab also offers the [installation of the bridge mod](../bridge/server-bridge.md#installation).
+The tab also switches the [bridge mode of the Text Chat mod](../bridge/server-bridge.md#bridge-mode).
 
 ### Keybinds
 
@@ -511,7 +511,7 @@ Paths in this table refer to the [reference repository](https://github.com/UNN-D
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
-| BRG-001 | Optional HUD bridge | Separate credential-free HUDModLoader archive | Extend the [mod](../bridge/server-bridge.md#bridge-mod) for party and nearby names | Adapted | game-mods/FCMBridge/hudmodloader-bridge/package.py build |
+| BRG-001 | Optional HUD bridge | Separate credential-free HUDModLoader archive | Use the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod. Keep the own [mod](../bridge/server-bridge.md#bridge-mod) as a fallback outside the packages | Adapted | game-mods/FCMBridge/hudmodloader-bridge/package.py build |
 | BRG-002 | Windows discovery | Running install, Steam libraries and ZFE fallbacks | Check the same roots in Rust | Adapted | cross-platform-overlay/local-bridge-paths.js discoverBridgePaths |
 | BRG-003 | Proton discovery | Process metadata, Steam manifests and matching prefixes | Preserve discovery bounds and precedence | Parity | cross-platform-overlay/local-bridge-paths.js steamLibraries |
 | BRG-004 | ZFE support | Scoped storage and fallback locations | Read the same locations under the new mod name | Parity | game-mods/FCMBridge/hudmodloader-bridge/FcmBridgeStorage.hx save |
@@ -564,7 +564,7 @@ Each ZIP inherits the enclosed artifact's installation, replacement and removal 
 | BLD-017 | Packaged dev | Local builds use production profiles. | Produce setup, portable, AppImage and deb with `P Dev` and V, locally, as CI artifacts or as a [Dev release](../build/publishing.md#dev-release). Apply normal format lifecycle in separate roots. | Adapted | `cross-platform-overlay/scripts/build-dev.mjs` passthrough, BUILD_CHANNEL |
 | BLD-018 | Experimental portable | Experimental portable EXE or AppImage. | Use Dev portable EXE. No adjacent AppImage data. | Adapted | `cross-platform-overlay/scripts/build-portable-experimental.mjs` common, fcmExperimental |
 | BLD-019 | Installer coexistence | Assisted per-user setup with directory choice, desktop and Start menu shortcuts. | Keep wizard and shortcuts. Limit upgrades and shutdown to selected Tauri product. Preserve Electron installs. | Adapted | `cross-platform-overlay/assets/install/installer.nsh` customInit, `cross-platform-overlay/package.json` build.nsis |
-| BLD-020 | Optional bridge payload | Optional bundled bridge. | Carry the mod in every overlay for the [installation on request](../bridge/server-bridge.md#installation). Also include the mod in the folder `Server Bridge` of each archive for a manual installation. List the required mods in the guide. | Adapted | `Packaging/package-downloads.ps1` Expand-OptionalBridge, `Packaging/qc2-package-contract.py` validate_overlay |
+| BLD-020 | Optional bridge payload | Optional bundled bridge. | Carry no mod. Switch the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod on request. | Adapted | `Packaging/package-downloads.ps1` Expand-OptionalBridge, `Packaging/qc2-package-contract.py` validate_overlay |
 | BLD-021 | Update notice | Electron receives app:update-available over chat and offers manual download. | Needs release metadata from the backend. See LIFE-043 in [game lifecycle](../overlay/game-lifecycle.md). Until then omit the notice and keep manual replacement and CLI upgrades. | Follow-up | `docs/overlay/auto-update.md` app:update-available |
 | BLD-022 | Signed releases | Both Windows outputs signed. | Require signature, hash, launch and scan evidence for the exact distributed files. | Adapted | `.github/workflows/build-windows.yml` build-windows, `Packaging/release.ps1` $portableVtExit |
 
@@ -572,7 +572,7 @@ Every archive includes a root `SHA256SUMS.txt` covering all staged files with re
 
 Exact source filenames for nonproduction EXEs are **Unverified**.
 
-The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. Packaging takes the BA2 from this archive. An installer must never write to the game. Only the running overlay does.
+The separate `FCM HUD Mod-V (TARGET).zip` is a game widget with its own version. It is outside desktop builds. CI tests and builds the bridge mod from `bridge-mod/` with a pinned Haxe 4.3 compiler. The archive contains only the BA2 with `Interface/TextChatServerBridge.swf` and the guide. No package contains it. An installer must never write to the game. Only the running overlay does.
 
 Source paths refer to the [reference repository](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6).
 

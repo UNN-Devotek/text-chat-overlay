@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import test from 'node:test'
-import { bridge } from '../../../packaging/bridge.mjs'
 import { version as v } from '../../../packaging/release/files.mjs'
 
 const rule = 'text-chat-overlay-keepabove.kwinrule'
@@ -32,24 +31,17 @@ function workspace(t, product) {
   for (const file of [...files.map(name => product + name), 'credential.dat']) {
     writeFileSync(join(cwd, 'artifacts', file), file)
   }
-  const makeBridge = symbol => execFileSync('python3', [
-    '-B', join(import.meta.dirname, 'fixture.py'), join(cwd, 'artifacts', bridge), symbol,
-  ], { timeout: 5000 })
-  makeBridge('TextChatServerBridge')
   const build = (...args) => execFileSync(process.execPath,
     [join(import.meta.dirname, '../../../packaging/archives/build.mjs'), ...args],
     { cwd, stdio: 'pipe', timeout: 15000 })
   const verify = archives => execFileSync('python3', [join(import.meta.dirname, 'verify.py')], {
     cwd, input: JSON.stringify(archives), timeout: 10000,
   })
-  return { cwd, makeBridge, build, verify }
+  return { cwd, build, verify }
 }
 
 test('release ZIPs contain only the expected payload and reproducible checksums', t => {
-  const { cwd, makeBridge, build, verify } = workspace(t, 'Text Chat Overlay')
-  makeBridge('URLLoader')
-  assert.throws(() => build(v, 'all'), /unexpectedly contains/)
-  makeBridge('TextChatServerBridge')
+  const { cwd, build, verify } = workspace(t, 'Text Chat Overlay')
   build(v, 'all')
   const archives = expected('Text Chat Overlay', v, 'prod')
   const outputs = () => Object.keys(archives).map(name => readFileSync(join(cwd, 'archives', name + '.zip')))

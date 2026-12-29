@@ -2,10 +2,11 @@ import { useState } from 'react'
 import type { Binding, BindingTarget } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { AccountSection, FolderControls } from './AccountSection'
-import { BridgeModSection } from './BridgeModSection'
+import { BridgeModeSection } from './BridgeModeSection'
 import { ShortcutButton } from './controls'
 import { Dialog } from './Dialog'
 import { ACTION_META, bindingTargetLabel, formatFault } from './faults'
+import { needsRegistration } from '../shell/messages'
 
 type Step = 1 | 2 | 3
 
@@ -91,15 +92,16 @@ export function SetupPanel() {
   return (
     <Dialog title="Setup" closeLabel="Close setup" closeOnBackdrop={false} onClose={() => void close()}>
       <div className="tco-steps" aria-label="Setup steps">
-        <span className={step === 1 ? 'tco-step active' : 'tco-step'}>1. Sign in</span>
-        <span className={step === 2 ? 'tco-step active' : 'tco-step'}>2. Server bridge</span>
-        <span className={step === 3 ? 'tco-step active' : 'tco-step'}>3. Choose keys</span>
+        <span className={step === 1 ? 'tco-step active' : 'tco-step'}>1. Account</span>
+        <span className={step === 2 ? 'tco-step active' : 'tco-step'}>2. Bridge mode</span>
+        <span className={step === 3 ? 'tco-step active' : 'tco-step'}>3. Keys</span>
       </div>
 
       <div className="tco-body">
         {step === 1 && (
           <>
             <AccountSection showFolder={!hasUsableAccount} onError={setError} />
+            {needsRegistration(account) && <BridgeModeSection onError={setError} />}
             {!hasUsableAccount && (
               <p className="tco-note">
                 {account.canSignIn
@@ -112,14 +114,11 @@ export function SetupPanel() {
 
         {step === 2 && (
           <>
-            <p className="tco-note">
-              Only Local, Party and Server sends need the optional server bridge mod. All other channels work without it.
-            </p>
-            <FolderControls onError={setError} />
-            <BridgeModSection onError={setError} />
+            {account.selectedRoot === null && <FolderControls onError={setError} />}
+            <BridgeModeSection onError={setError} />
             {needsRootChoice && (
               <div className="tco-inline-warn" role="alert">
-                Multiple Fallout 76 installations were found. Select one above or skip this step.
+                Multiple Fallout 76 installations were found. Select the one you play.
               </div>
             )}
           </>
@@ -170,6 +169,7 @@ export function SetupPanel() {
           </button>
         )}
         <span className="tco-spacer" />
+        {step === 1 && !hasUsableAccount && <span className="tco-note" role="status">Waiting for your account…</span>}
         {step === 1 && (
           <button
             type="button"
@@ -181,23 +181,7 @@ export function SetupPanel() {
           </button>
         )}
         {step === 2 && (
-          <>
-            <button
-              type="button"
-              className="tco-btn"
-              onClick={() => goTo(3)}
-            >
-              Skip
-            </button>
-            <button
-              type="button"
-              className="tco-btn tco-btn-primary"
-              disabled={needsRootChoice}
-              onClick={() => goTo(3)}
-            >
-              Next
-            </button>
-          </>
+          <button type="button" className="tco-btn tco-btn-primary" onClick={() => goTo(3)}>Next</button>
         )}
         {step === 3 && (
           <button

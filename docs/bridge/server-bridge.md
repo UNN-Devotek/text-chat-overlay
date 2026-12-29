@@ -1,16 +1,35 @@
 # Server bridge
 
-The optional bridge lets the overlay send on Local (0), Party (4) and Server (7). Sign-in and all other channels work without it.
+The bridge lets the overlay send on Local (0), Party (4) and Server (7). Sign-in and all other channels work without it.
 
-1. The bridge mod runs in the game. It writes player names from the HUD and the world ID and details from xScal to a file.
+1. A mod in the game writes the player names from the HUD and the world ID and details from xScal to a file. Players use the [bridge mode](#bridge-mode) of the Text Chat mod.
 2. The overlay reads that file once per second.
 3. The overlay sends the names to the relay, which selects the recipients.
 
 The player can edit the file, so the names prove neither identity nor membership. Never describe these channels as private.
 
+## Bridge mode
+
+[Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 and later writes the [bridge file](#bridge-file) in its bridge mode. It needs xScal 0.7.45 or later. While bridge mode is on, the mod disables its in-game chat window and opens no relay connection. The setting is the line `bridgeMode = true` before the first section of `Data/configuration/chatmod.ini`. The mod reads it when the game starts and writes the line itself if it is missing.
+
+Setup and the Identity tab of the settings show the mode in the selected game folder. The overlay writes only when the player selects a button there.
+
+| State | Condition | Actions |
+| --- | --- | --- |
+| Needs the mod | `Data/ChatMod.ba2` or `chatmod.ini` is missing, or `chatmod.ini` has no line `bridgeMode` | Open the page of the Text Chat mod, check again |
+| Off | The value is not `true` | Turn on bridge mode |
+| On | The value is `true` | Turn off bridge mode |
+
+- Change only the value. Keep all other bytes of the file. Never add the line, because a version without it has no bridge mode.
+- Turning bridge mode on first removes the line `TextChatServerBridge` from `Data/hudmodloader.ini`. Only one mod may write the bridge file, and early test builds installed that one.
+- Refuse both changes while the game runs. The buttons are disabled then, beside “Close Fallout 76 to change this.”
+- Replace each file in one step. A read-only file stops the operation.
+- Without a linked account the overlay offers only to [turn it off](../auth/auth-and-token-storage.md#account-and-session-states).
+- Say beside the buttons that the in-game chat window is disabled while bridge mode is on.
+
 ## Bridge mod
 
-The mod `TextChatServerBridge` is written in Haxe in `bridge-mod/`. It started as a copy of the [reference mod](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6/game-mods/FCMBridge/hudmodloader-bridge). `package.py` compiles it to `Interface/TextChatServerBridge.swf` and packs that into `Data/TextChatServerBridge.ba2`. The same build serves the Dev and the Prod overlay.
+The project's own mod `TextChatServerBridge` in `bridge-mod/` writes the same file. It is a reference and a fallback. No package contains it and the overlay does not install it. It is written in Haxe and started as a copy of the [reference mod](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6/game-mods/FCMBridge/hudmodloader-bridge). `package.py` compiles it to `Interface/TextChatServerBridge.swf` and packs that into `Data/TextChatServerBridge.ba2`. The same build serves the Dev and the Prod overlay.
 
 - It needs [HUDModLoader](https://www.nexusmods.com/fallout76/mods/3144) 72 or later and a script extender, xScal 0.2.17 or later or ZFE with `zfe-storage-v1`. With both it uses xScal.
 - It must read only data that the game gives its HUD and the [world ID and details](#world-id) from xScal. It must have no visible element, menu, input listener, network access or credentials, and must not change the game or another mod.
@@ -18,28 +37,7 @@ The mod `TextChatServerBridge` is written in Haxe in `bridge-mod/`. It started a
 - Keep the order and split of its methods. The script runtime of the game rejects some equivalent code when it enters a method, for example `observe` and `decode` as one method. It also lacks `Array.removeAt`, which `Array.remove` of Haxe calls. The tests run outside the game and show neither.
 - The game shows no script error. Until its first document the mod therefore writes `{"error":"<step>: <reason>"}` to the [bridge file](#bridge-file), once per reason. The overlay ignores it, because it has no `name`.
 - Only one copy works at a time. A second copy checks every two seconds whether it can take over, because the game can replace the HUD.
-
-### Installation
-
-Every package carries the BA2. Setup and the Identity tab of the settings show its state in the selected game folder. The overlay writes only when the player selects Install, Update or Remove there.
-
-For manual installation, `Server Bridge/` in the release archive contains the BA2 under `Data/` and [the installation guide](../../bridge-mod/INSTALL.txt).
-
-| State | Condition | Actions |
-| --- | --- | --- |
-| Needs HUDModLoader | `Data/HUDModLoader.ba2` or `Data/hudmodloader.ini` is missing, or no archive list names `HUDModLoader.ba2` | Open the HUDModLoader page, check again |
-| Absent | `Data/TextChatServerBridge.ba2` is missing | Install |
-| Outdated | The BA2 differs from the carried one, or an entry is missing | Update, Remove |
-| Installed | The BA2 is equal and every entry exists | Remove |
-
-An archive list is a line `key=a.ba2,b.ba2` of `Fallout76Custom.ini`, or of `Project76Custom.ini` in the Game Pass edition. The file is in `My Games/Fallout 76` under the system Documents folder on Windows and under `Documents` or `My Documents` of the [Proton user folder](#discovery-and-bounded-reads) on Linux.
-
-- Install and Update write the BA2, then add the line `TextChatServerBridge` to `hudmodloader.ini`, then insert `TextChatServerBridge.ba2` directly after `HUDModLoader.ba2` in each archive list that names it. Remove deletes both entries, then the BA2.
-- Refuse all three while the game runs.
-- Add an entry only once. Keep all other bytes of both lists, except that a last line without a line end gets one. Never create a list.
-- Replace each file in one step. A read-only file stops the operation. A repetition completes an interrupted one.
-- Tell the player the two requirements that the overlay does not check: the version of HUDModLoader and the script extender.
-- Removing the overlay keeps the mod.
+- [INSTALL.txt](../../bridge-mod/INSTALL.txt) describes its manual installation.
 
 ### HUD data
 
@@ -73,7 +71,7 @@ All players on one game server have the same world ID. The mod calls `Server.Get
 
 ## Bridge file
 
-Any mod may write this file. The Dev and the Prod overlay read the same one. The Text Chat mod 7.0 and later writes it in its bridge mode (`bridgeMode = true` at the top of `Data/configuration/chatmod.ini`) and then replaces the bridge mod of this project.
+Any mod may write this file. The Dev and the Prod overlay read the same one.
 
 ```json
 {"time":1800000000000,"name":"PlayerA","id":"42","worldId":"00000000000000A1","worldType":1,"worldRegion":2,"isOwner":false,"wanted":false,"server":["PlayerB"],"party":["PlayerC"],"nearby":[]}
@@ -167,7 +165,7 @@ The data is live while a file counts. Held values are live data.
 | First matching condition | Message |
 | --- | --- |
 | The game is closed | “Start Fallout 76 to send to {channel}.” |
-| No file has counted since the game started | “Install the server bridge mod and enter a world to send to {channel}.” |
+| No file has counted since the game started | “Turn on bridge mode and enter a world to send to {channel}.” |
 | The data is no longer live | “Enter a world to send to {channel}.” |
 | The overlay is not connected | “Not connected. Sending to {channel} needs a connection.” |
 | The recipients are missing | “No other player found in {channel}.” |

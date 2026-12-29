@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import type { AccountOp, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
-import { accountText, codeMessage } from '../shell/messages'
+import { accountText, codeMessage, needsRegistration } from '../shell/messages'
 import { formatFault, isFault, type OnError } from './faults'
 import { RegisterSteps } from './RegisterSteps'
 
@@ -33,9 +33,9 @@ function bridgeStatusLabel(bridge: State['bridge']): string {
     case 'live':
       return `Bridge live (${bridge.count} observed)`
     case 'waiting':
-      return 'Waiting for the server bridge'
+      return 'Waiting for the bridge mode of the Text Chat mod'
     case 'expired':
-      return 'No recent data from the server bridge'
+      return 'No recent data from the Text Chat mod'
   }
 }
 
@@ -148,8 +148,8 @@ function NameEntry({ saved, busy, onSave }: { saved: string, busy: boolean, onSa
         </button>
       </div>
       <p className="tco-note">
-        Use the exact name of the Fallout 76 account that signed in with the Text Chat mod. With the
-        server bridge mod, enter a world once and the overlay takes the name from the game.
+        Use the exact name of the Fallout 76 account that you linked with the Text Chat mod. In bridge mode,
+        enter a world once and the overlay takes the name from the game.
       </p>
     </form>
   )
@@ -165,8 +165,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
     store.call('open_link', { kind: 'app', target: { kind } }).catch(err => onError(formatFault(err)))
   }
   const canRetry = ['unreadable', 'expired', 'invalid', 'unregistered'].includes(account.status)
-  const mustRegister = !account.canSignIn
-    && ['none', 'expired', 'invalid', 'unregistered'].includes(account.status)
+  const mustRegister = needsRegistration(account)
   const expiryWarning = useExpiryWarning()
   const canSignOut = account.selected !== null
     || (account.status !== 'none' && account.status !== 'signedOut')
