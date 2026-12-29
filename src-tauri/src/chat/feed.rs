@@ -116,6 +116,8 @@ impl Chat {
             }
             let peer = (msg.channel == Dm).then(|| self.peer(&msg.sender, target.as_deref()));
             let tag = format::tag(msg.tag);
+            let mention =
+                msg.has_mention || !self.is_own(&msg.sender) && self.own_names.mentioned_in(&text);
             let row = Row {
                 key: Id(self.sequence),
                 timestamp: Millis(msg.timestamp),
@@ -129,7 +131,7 @@ impl Chat {
                 msg_color: format::color(msg.msg_color.as_deref()),
                 peer,
                 spans,
-                mention: msg.has_mention,
+                mention,
                 keyword: keyword(&self.keywords, &text),
                 playback,
             };

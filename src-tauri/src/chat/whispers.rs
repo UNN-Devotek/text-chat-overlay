@@ -22,6 +22,18 @@ impl OwnNames {
     pub fn contain(&self, name: &str) -> bool {
         self.known.iter().any(|own| same_name(own, name))
     }
+    /// The relay misses names that end in a hyphen and marks no mentions in playback.
+    pub fn mentioned_in(&self, text: &str) -> bool {
+        let text = text.to_lowercase();
+        self.known.iter().any(|own| {
+            let mention = format!("@{}", own.trim().to_lowercase());
+            text.match_indices(&mention).any(|(start, _)| {
+                let rest = text[start + mention.len()..].trim_start_matches('.');
+                !text[..start].ends_with(char::is_alphanumeric)
+                    && !rest.starts_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '-'))
+            })
+        })
+    }
     /// Another player can send the same public text, so one echo does not prove the name.
     pub fn is_repeated(&mut self, sender: &str) -> bool {
         self.candidate

@@ -155,6 +155,11 @@ impl Session {
         (self.phase == Phase::Connected).then_some(self.generation)
     }
 
+    /// The name that the relay knows this player by.
+    pub fn own_name(&self) -> Option<&str> {
+        self.credential.as_ref()?.name.as_deref()
+    }
+
     /// Without `players` a game channel reaches nobody.
     pub fn message(
         &self,
