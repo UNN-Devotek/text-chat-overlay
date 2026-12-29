@@ -163,6 +163,10 @@ fn wiki_term_stays_in_one_path_segment() {
         Some("https://fallout.wiki/wiki/Special:Search/a%2Fb%20%3F%23%25")
     );
     assert_eq!(wiki(" "), page(&Target::Wiki { term: None }));
+    assert_eq!(
+        page(&Target::Register).as_deref(),
+        Some("https://www.fo76.chat/#reg")
+    );
     for invalid in ["..", ".", "a\nb"] {
         assert!(wiki(invalid).is_none());
     }

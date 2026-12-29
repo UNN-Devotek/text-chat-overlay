@@ -105,9 +105,11 @@ A cancelled sign-in returns to the previous state. A failed or expired one also 
 In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps** for an unregistered account.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later.
-2. Enter a world with bridge mode off. The mod shows a web address and a verification code that link the account.
+2. Enter a world with bridge mode off. The in-game chat shows a verification code. The player enters it on the [registration page](https://www.fo76.chat/#reg), which the step opens, and links a Discord account. The relay then sends the token to the mod.
 3. Turn on bridge mode in the xScal plugin settings of Text Chat. Without that setting, close the game and set `bridgeMode = true` at the top of `Data/configuration/chatmod.ini`. In [bridge mode](../bridge/server-bridge.md#bridge-file) the mod opens no relay connection, so it cannot register an account.
 4. Restart the game and enter a world. Select Retry if the overlay does not connect by itself.
+
+The steps also say that bridge mode disables the in-game chat window of the Text Chat mod and that turning it off brings the window back.
 
 `session` owns connection states. It shows “Signing in as {id}…” while authenticating and “Connected as {id}.” after `connected`. Chat is enabled only then.
 

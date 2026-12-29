@@ -1,4 +1,4 @@
-export function RegisterSteps({ canRetry }: { canRetry: boolean }) {
+export function RegisterSteps({ canRetry, onRegister }: { canRetry: boolean, onRegister: () => void }) {
   return (
     <div className="tco-note">
       <p>Register once with the Text Chat mod in the game, then turn on its bridge mode:</p>
@@ -7,8 +7,9 @@ export function RegisterSteps({ canRetry }: { canRetry: boolean }) {
           <b>Install the mod.</b> You need Text Chat 7.0 or later and xScal 0.7.45 or later, both from Nexus Mods.
         </li>
         <li>
-          <b>Link your account.</b> Start Fallout 76 and enter a world. The mod shows a web address and a
-          verification code. Open the address in your browser and enter the code. Bridge mode must be off for this.
+          <b>Link your account.</b> Start Fallout 76 and enter a world with bridge mode off. The in-game chat shows a
+          verification code. Open <button type="button" className="tco-link" onClick={onRegister}>fo76.chat</button>,
+          agree to the rules, enter the code and select Link Discord. Stay in the game until you are registered.
         </li>
         <li>
           <b>Turn on bridge mode.</b> Open the xScal plugin settings, select Text Chat and set Bridge mode to On. If
@@ -22,8 +23,12 @@ export function RegisterSteps({ canRetry }: { canRetry: boolean }) {
         </li>
       </ol>
       <p>
-        In bridge mode the Text Chat mod hides its own chat window and tells the overlay your name and the players
-        around you. It replaces the server bridge mod. Remove that one, because only one of them may run.
+        <b>While bridge mode is on, the in-game chat window of the Text Chat mod is disabled.</b> You chat in the
+        overlay instead. Turn bridge mode off to get the in-game window back.
+      </p>
+      <p>
+        Bridge mode tells the overlay your name and the players around you. It replaces the server bridge mod.
+        Remove that one, because only one of them may run.
       </p>
     </div>
   )

@@ -2,8 +2,9 @@ FALLOUT 76
 Set the display mode to Borderless Windowed. No overlay can show over
 exclusive fullscreen.
 
-Register once with the in-game Text Chat mod. In a world it shows a web address
-and a verification code. Open the address and enter the code. If this is a Dev
+Register once with the in-game Text Chat mod. In a world its chat shows a
+verification code. Open https://www.fo76.chat/#reg, agree to the rules, enter
+the code and select Link Discord. Stay in the game until then. If this is a Dev
 build, follow the sign-in steps in DEV-BUILD.txt in the ZIP. Start the overlay
 and enter your in-game name, or install the server bridge and enter a world so
 the overlay can read the name. Choose your chat keys in setup and select
@@ -25,5 +26,8 @@ Text Chat 7.0 or later can do the same job without this mod in its bridge
 mode. Open the xScal plugin settings, select Text Chat and set Bridge mode to
 On. If you do not find the setting, close the game, open
 Data/configuration/chatmod.ini in the game folder, set the line
-bridgeMode = true at the very top and save. The Text Chat mod then hides its
-own chat window. Use only one of the two. Register before you turn it on.
+bridgeMode = true at the very top and save. Register before you turn it on,
+and use only one of the two mods for this job.
+
+While bridge mode is on, the in-game chat window of the Text Chat mod is
+disabled. You chat in the overlay instead. Turn it off to get the window back.

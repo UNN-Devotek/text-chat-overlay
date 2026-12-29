@@ -242,7 +242,10 @@ describe('Panels', () => {
     expect(steps[2]).toContain('xScal plugin settings')
     expect(steps[2]).toContain('bridgeMode = true')
     expect(steps[3]).toContain('If it does not, select Retry.')
+    expect(unknown.host.textContent).toContain('the in-game chat window of the Text Chat mod is disabled')
     expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
+    clickButton(unknown.host, 'fo76.chat')
+    expect(unknown.calls).toContainEqual({ command: 'open_link', input: { kind: 'app', target: { kind: 'register' } } })
     clickButton(unknown.host, 'Get the Text Chat mod')
     expect(unknown.calls).toContainEqual({ command: 'open_link', input: { kind: 'app', target: { kind: 'textchat' } } })
 

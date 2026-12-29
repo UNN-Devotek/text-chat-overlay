@@ -161,6 +161,9 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
   const { busy, run } = useAccountOp(onError)
   const store = useStore()
 
+  const openPage = (kind: 'textchat' | 'register') => {
+    store.call('open_link', { kind: 'app', target: { kind } }).catch(err => onError(formatFault(err)))
+  }
   const canRetry = ['unreadable', 'expired', 'invalid', 'unregistered'].includes(account.status)
   const mustRegister = !account.canSignIn
     && ['none', 'expired', 'invalid', 'unregistered'].includes(account.status)
@@ -231,7 +234,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
         <div className="tco-inline-err" role="alert">{codeMessage('signInFailed')}</div>
       )}
 
-      {mustRegister && <RegisterSteps canRetry={canRetry} />}
+      {mustRegister && <RegisterSteps canRetry={canRetry} onRegister={() => openPage('register')} />}
 
       <div className="tco-inline-actions tco-row">
         {account.canSignIn && account.status !== 'signingIn' && (
@@ -258,10 +261,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
           <button
             type="button"
             className="tco-btn"
-            onClick={() => {
-              store.call('open_link', { kind: 'app', target: { kind: 'textchat' } })
-                .catch(err => onError(formatFault(err)))
-            }}
+            onClick={() => openPage('textchat')}
           >
             Get the Text Chat mod
           </button>

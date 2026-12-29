@@ -235,6 +235,7 @@ pub enum Target {
     HudModLoader,
     #[serde(rename = "textchat")]
     TextChat,
+    Register,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

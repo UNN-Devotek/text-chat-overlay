@@ -88,7 +88,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
   open_link: [
     { kind: 'chat', key: '7', span: 1 },
     { kind: 'app', target: { kind: 'wiki', term: 'Mothman' } },
-    ...(['camp', 'minerva', 'nukecodes', 'serverstatus', 'updates', 'hudmodloader', 'textchat'] as const)
+    ...(['camp', 'minerva', 'nukecodes', 'serverstatus', 'updates', 'hudmodloader', 'textchat', 'register'] as const)
       .map(kind => ({ kind: 'app', target: { kind } }) as const),
   ],
   probe: (['shellCommit', 'inputReady', 'rangeCommit', 'composerFocus', 'sync'] as const)

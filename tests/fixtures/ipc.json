@@ -610,6 +610,12 @@
     "target": {
      "kind": "textchat"
     }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "register"
+    }
    }
   ],
   "probe": [
