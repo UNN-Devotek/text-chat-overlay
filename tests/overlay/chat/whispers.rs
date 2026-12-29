@@ -24,6 +24,7 @@ fn game_name(name: &str) -> Event {
         socket: None,
         own_name: Some(name.into()),
         sendable: vec![],
+        in_world: false,
     }
 }
 fn peers(c: &Chat) -> Vec<String> {

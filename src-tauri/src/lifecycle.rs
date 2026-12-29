@@ -155,8 +155,8 @@ impl Lifecycle {
             Host::Windows => self.game_shortcuts_available(),
             Host::Linux => {
                 self.running
-                    && (!self.detection
-                        || matches!(self.owner, Some(Owner::Game | Owner::Unidentified)))
+                    && self.shared != Some(false)
+                    && (!self.detection || self.owner == Some(Owner::Game))
             }
         }
     }

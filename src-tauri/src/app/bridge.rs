@@ -19,6 +19,7 @@ pub(super) struct Shared {
     socket: Option<Id>,
     own_name: Option<String>,
     sendable: Vec<Channel>,
+    in_world: bool,
 }
 
 impl App {
@@ -123,6 +124,7 @@ impl App {
             socket: self.session.can_send(),
             own_name: self.bridge.snapshot(now).map(|snapshot| snapshot.own_name),
             sendable: self.bridge.projection(now).sendable,
+            in_world: self.bridge.is_in_world(now),
         };
         if wanted == self.bridge_shared {
             return;
@@ -132,6 +134,7 @@ impl App {
             socket: wanted.socket,
             own_name: wanted.own_name,
             sendable: wanted.sendable,
+            in_world: wanted.in_world,
         });
     }
 }

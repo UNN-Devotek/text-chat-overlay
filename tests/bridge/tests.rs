@@ -131,6 +131,28 @@ fn values_last_through_a_reload_and_end_after_five_minutes() {
 }
 
 #[test]
+fn the_player_left_the_world_thirty_seconds_after_the_last_document() {
+    let mut b = started(&["file"]);
+    pass(&mut b, 0, sample(1));
+    assert!(!b.is_in_world(now(0)));
+    pass(
+        &mut b,
+        1000,
+        with(2, json!({"worldId": FIRST, "server": []})),
+    );
+    assert!(b.is_in_world(now(30_999)));
+    assert!(!b.is_in_world(now(31_000)));
+    assert_eq!(b.projection(now(31_000)).status, BridgeStatus::Live);
+    pass(&mut b, 60_000, sample(3));
+    assert!(b.is_in_world(now(60_000)));
+
+    let mut b = started(&["file"]);
+    pass(&mut b, 0, sample(1));
+    pass(&mut b, 1000, with(2, json!({"server": []})));
+    assert!(!b.is_in_world(now(1000)));
+}
+
+#[test]
 fn a_new_hud_keeps_the_values_that_it_cannot_read_yet() {
     let mut b = in_world();
     let unknown = json!({"server": null, "party": null});

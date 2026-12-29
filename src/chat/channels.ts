@@ -10,9 +10,7 @@ const CLAN = 5
 const SERVER = 7
 /** The relay needs the players from the bridge file for these channels. */
 const BRIDGED = [0, 4, SERVER]
-/** These channels have a tab only after Rust has revealed them. */
-const REVEALED = [0, 4]
-const DEFAULT_ORDER = [GLOBAL, SERVER, 6, 3, ...REVEALED, CLAN]
+const DEFAULT_ORDER = [GLOBAL, SERVER, 6, 3, 0, 4, CLAN]
 const COLORS: Record<number, string> = { 1: '#C8A840', 3: '#4A9FE0', 6: '#50C878' }
 
 export const EMPTY_LAYOUT: LayoutEdit = { order: [], hidden: [], defaultKey: null, colors: {} }
@@ -30,8 +28,9 @@ export const channelView = (id: number) => ({ kind: 'channel', id }) as View
 export const orderOf = ({ order }: LayoutEdit): number[] =>
   [...order, ...DEFAULT_ORDER.filter(id => !order.includes(id))]
 
+/** Rust tells which bridged channels have a tab now. */
 export const visibleTabs = (layout: LayoutEdit, revealed: number[]) =>
-  orderOf(layout).filter(id => !layout.hidden.includes(id) && (!REVEALED.includes(id) || revealed.includes(id)))
+  orderOf(layout).filter(id => !layout.hidden.includes(id) && (!BRIDGED.includes(id) || revealed.includes(id)))
 
 /** The source takes the place of the target. */
 export function moveTab(layout: LayoutEdit, source: number, target: number): LayoutEdit {

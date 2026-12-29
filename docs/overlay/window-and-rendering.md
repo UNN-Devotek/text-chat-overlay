@@ -46,11 +46,13 @@ Rust owns one policy per window. The first matching state applies. Only successf
 | 2 | Settings or onboarding open, or a captured gesture active | Whole client. |
 | 3 | Manual click-through | Empty. Insert and Home clear it. |
 | 4 | Automatic hover | Union of the visible UI rectangles, or empty without a valid report. A fully hidden window keeps only the wake strip. |
-| 5 | Game has the foreground, overlay not focused, 800 ms focus guard not running | Empty. |
+| 5 | Game has the foreground on the output of the overlay, overlay not focused, 800 ms focus guard not running | Empty. |
 | 6 | Otherwise | Whole client. A collapsed window gets the client clipped to the strip height, which is 1 logical pixel for the full hide. |
 
 - Each active show starts the focus guard for 800 ms.
 - On Linux without foreground detection, a running game counts as having the foreground.
+- On Linux a window without a class is not the game. KWin shows X11 programs such a window while a Wayland window is active.
+- On Linux a game on another output never makes the overlay click-through. On an unknown output it counts as on the same one. On Windows only the foreground decides.
 - Manual click-through also makes the window not focusable, so a click or Alt+Tab cannot focus it. Manual click-through and automatic hover replace each other. Both are off by default. Toggling manual click-through shows "Click-through on." or "Click-through off." for 1500 ms.
 - Turning manual click-through off while the game has the foreground activates the overlay. Turning it on while the overlay is focused starts the return to the game.
 

@@ -189,6 +189,13 @@ impl Bridge {
             .find_map(|(_, file)| file.snapshot(now.mono))
     }
 
+    /// Ends long before the held values, which also cover a long loading screen.
+    pub fn is_in_world(&self, now: Now) -> bool {
+        self.files
+            .iter()
+            .any(|(_, file)| file.is_in_world(now.mono))
+    }
+
     /// A read every second also covers the end of held values and the player list timer.
     pub fn deadline(&self) -> Option<Duration> {
         (self.running && !self.busy).then_some(self.next)

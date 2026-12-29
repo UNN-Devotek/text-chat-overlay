@@ -169,6 +169,24 @@ fn linux_gate_requires_two_consecutive_misses_and_preserves_explicit_hide() {
     assert!(!l.user_hidden);
 }
 #[test]
+fn on_linux_only_a_game_in_front_on_the_same_output_owns_the_pointer() {
+    let mut l = Lifecycle::new(Host::Linux);
+    for event in [start(false), Event::Detection(true), game(true), game(true)] {
+        l.handle(at(0), event);
+    }
+    for (owner, shared, expected) in [
+        (Owner::Game, None, true),
+        (Owner::Game, Some(true), true),
+        (Owner::Game, Some(false), false),
+        (Owner::Unidentified, Some(true), false),
+        (Owner::Other, Some(true), false),
+    ] {
+        l.handle(at(1), Event::SharedOutput(shared));
+        l.handle(at(1), Event::Foreground(Ok(owner)));
+        assert_eq!(l.game_owns_pointer(), expected, "{owner:?} {shared:?}");
+    }
+}
+#[test]
 fn a_mention_wakes_a_shown_overlay_without_showing_it_again() {
     let mut l = Lifecycle::new(Host::Windows);
     for event in [start(false), game(true), game(true), visible(true)] {

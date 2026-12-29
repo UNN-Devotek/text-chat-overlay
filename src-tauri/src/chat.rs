@@ -54,6 +54,7 @@ pub enum Event {
         socket: Option<Id>,
         own_name: Option<String>,
         sendable: Vec<Channel>,
+        in_world: bool,
     },
     Navigate(Navigation),
     Cycle {
@@ -116,6 +117,11 @@ pub struct Chat {
     bridge: bool,
     sendable: BTreeSet<Channel>,
     revealed: BTreeSet<Channel>,
+    in_world: bool,
+    /// Stays without a world, because the player was typing in it.
+    kept: Option<Channel>,
+    /// Left without a world. It returns with the next one.
+    away: Option<View>,
     layout: Layout,
     keywords: Vec<String>,
     sound: bool,
@@ -147,6 +153,9 @@ impl Default for Chat {
             bridge: false,
             sendable: BTreeSet::new(),
             revealed: BTreeSet::new(),
+            in_world: false,
+            kept: None,
+            away: None,
             layout: Layout::default(),
             keywords: Vec::new(),
             sound: false,
@@ -188,7 +197,7 @@ impl Chat {
             jump: self.jump(),
             unread,
             queued: self.outbox.len(),
-            revealed: self.revealed.iter().copied().collect(),
+            revealed: self.present_game_channels(),
         }
     }
 
@@ -277,6 +286,7 @@ impl Chat {
                 if !running {
                     self.server = false;
                     self.clear_bridge();
+                    self.set_in_world(false);
                     self.purge_server(&mut effects);
                 }
             }
@@ -284,8 +294,10 @@ impl Chat {
                 socket,
                 own_name,
                 sendable,
+                in_world,
             } if self.active && self.game && (socket.is_none() || socket == self.socket) => {
                 self.clear_bridge();
+                self.set_in_world(in_world);
                 if let Some(own) = own_name.filter(|n| !n.trim().is_empty()) {
                     self.bridge = true;
                     if self.learn_name(&own, false, &mut effects) {

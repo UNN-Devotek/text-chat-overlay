@@ -15,7 +15,46 @@ impl Chat {
     pub(super) fn visible(&self, id: Channel) -> bool {
         id == Alert
             || (!self.layout.hidden.contains(&id)
-                && (!matches!(id, Local | Party) || self.revealed.contains(&id)))
+                && (!id.needs_game_context() || self.is_present(id)))
+    }
+    fn is_present(&self, id: Channel) -> bool {
+        let has_world = self.in_world || self.kept == Some(id);
+        match id {
+            Server => has_world,
+            Local => has_world && self.revealed.contains(&id),
+            _ => self.revealed.contains(&id),
+        }
+    }
+    pub(super) fn present_game_channels(&self) -> Vec<Channel> {
+        let mut channels = vec![Local, Party, Server];
+        channels.retain(|&id| self.is_present(id));
+        channels
+    }
+    pub(super) fn set_in_world(&mut self, in_world: bool) {
+        if self.in_world == in_world {
+            return;
+        }
+        self.in_world = in_world;
+        self.kept = match self.view {
+            View::Channel { id } if !in_world && self.drafts.contains_key(&self.view) => Some(id),
+            _ => None,
+        };
+        if self.startup || !self.valid(&self.public) {
+            self.public = self.initial();
+        }
+        if self.startup {
+            self.view = self.public.clone();
+        } else if !self.valid(&self.view) {
+            self.away = Some(std::mem::replace(&mut self.view, self.public.clone()));
+        } else if in_world
+            && !self.drafts.contains_key(&self.view)
+            && let Some(view) = self.away.take()
+            && self.valid(&view)
+        {
+            self.public = view.clone();
+            self.view = view;
+        }
+        self.mark_read();
     }
     pub(super) fn valid(&self, view: &View) -> bool {
         match view {
@@ -42,7 +81,8 @@ impl Chat {
         let before = self.initial();
         self.revealed.insert(id);
         let moved = self.startup && self.initial() != before;
-        let server_opened = id == Server && !std::mem::replace(&mut self.server, true);
+        let server_opened =
+            id == Server && self.is_present(Server) && !std::mem::replace(&mut self.server, true);
         let reapply =
             server_opened && self.layout.default_key == Some(Server) && self.visible(Server);
         if moved || (reapply && !self.drafts.contains_key(&self.view)) {
@@ -122,6 +162,10 @@ impl Chat {
     }
     fn activate(&mut self, view: View) {
         self.startup = false;
+        self.away = None;
+        if view != self.view {
+            self.kept = None;
+        }
         if matches!(view, View::Combined | View::Channel { .. }) {
             self.public = view.clone();
         }
