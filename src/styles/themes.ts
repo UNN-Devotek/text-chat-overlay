@@ -21,8 +21,6 @@ export const FONT_OPTIONS: readonly { id: FontId, label: string, family: string 
   { id: 'mono', label: 'Monospace', family: MONOSPACE_FONT },
 ]
 
-export const FONT_SAMPLE = 'The quick brown fox — Il1 O0 0123456789 · Café'
-
 const BASE_FONT_SIZE = 14
 const SCALE_MIN = 0.5
 const SCALE_MAX = 2.5

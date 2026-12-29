@@ -370,16 +370,6 @@
   font-weight: 700;
 }
 
-.tco-font-preview {
-  padding: 6px 8px;
-  margin-top: 4px;
-  margin-bottom: 10px;
-  font-size: 14px;
-  line-height: 1.45;
-  background: var(--tco-control-bg);
-  border: 1px solid color-mix(in srgb, var(--tco-accent) 22%, transparent);
-}
-
 .tco-kbblock {
   margin-bottom: 6px;
 }
