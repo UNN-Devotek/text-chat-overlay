@@ -8,13 +8,11 @@ const FOCUSABLE = 'button:enabled, input:enabled, select:enabled, textarea:enabl
  * Takes the focus when it opens and gives it back to the element that had it before, else to the composer.
  * The chat around it stays usable.
  */
-export function Dialog({ title, detail, closeLabel, onClose, showsChat = false, children }: {
+export function Dialog({ title, detail, closeLabel, onClose, children }: {
   title: string
   detail?: string
   closeLabel: string
   onClose: () => void
-  /** Leaves the upper part of the window to the chat. */
-  showsChat?: boolean
   children: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
@@ -52,7 +50,7 @@ export function Dialog({ title, detail, closeLabel, onClose, showsChat = false, 
   }, [])
 
   return (
-    <div className={showsChat ? 'tco-layer below-chat' : 'tco-layer'}>
+    <div className="tco-layer">
       <div ref={panel} className="tco-panel" role="dialog" aria-labelledby={titleId} tabIndex={-1}>
         <div className="tco-head" data-drag="">
           <h2 id={titleId} className="tco-title">{title}</h2>

@@ -7,16 +7,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 6px 16px;
 }
 
-/* The settings change the chat while the player sees it. */
+/* The header and the first messages stay visible, because the settings change them at once. */
 @media (min-height: 480px) {
-  .tco-layer.below-chat {
-    top: 40%;
-  }
-  #root:has(> .tco-layer.below-chat) #chat-root {
-    height: 40%;
+  .tco-layer {
+    padding: 104px 16px 16px;
+    align-items: flex-start;
   }
 }
 
