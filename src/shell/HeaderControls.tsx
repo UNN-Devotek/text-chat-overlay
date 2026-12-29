@@ -7,6 +7,9 @@ import { ModeratorTag } from './ModeratorTag'
 import { Menu, Popup, type Anchor } from './Popup'
 import { useShell } from './surface'
 
+/** Time to cross the space between the button and its popup. */
+const LEAVE_MS = 250
+
 function below(element: Element): Anchor {
   const { right, bottom } = visualRect(element)
   return { x: right, y: bottom + 4, alignX: 'end', alignY: 'below' }
@@ -19,15 +22,29 @@ function Status() {
   const pinned = useProjection(({ state }) => state.preferences.layout?.alwaysShowServerStats)
   const button = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
+  const inside = useRef(false)
+  const leaving = useRef(0)
   const open = () => setAt(below(button.current!))
   const close = () => setAt(null)
+  const enter = () => {
+    inside.current = true
+    clearTimeout(leaving.current)
+    open()
+  }
+  const leave = () => {
+    inside.current = false
+    leaving.current = window.setTimeout(close, LEAVE_MS)
+  }
+  // A press in the popup takes the focus from the button.
+  const blur = () => { if (!inside.current) close() }
   const live = status === 'live'
   const connected = session.phase === 'connected'
   const observed = live ? `${count} observed on Server` : 'Server players: unavailable'
-  return <>
+  // The popup is a child here too, so its pointer events count as inside.
+  return <span className="status" onPointerEnter={enter} onPointerLeave={leave}>
     <button ref={button} type="button" className={`header-button${connected ? '' : ' offline'}`}
       aria-label="Connection status" aria-expanded={at !== null}
-      onPointerEnter={open} onPointerLeave={close} onFocus={open} onBlur={close} onClick={open}>
+      onFocus={open} onBlur={blur} onClick={open}>
       ●<span className="status-text"> {connected ? 'Live' : 'Offline'}</span>
     </button>
     {pinned && live && <span className="server-count" title={observed}>{count} Server</span>}
@@ -39,7 +56,7 @@ function Status() {
         {live && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
       </Popup>
     )}
-  </>
+  </span>
 }
 
 export function HeaderControls() {

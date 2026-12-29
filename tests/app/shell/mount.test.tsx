@@ -579,6 +579,28 @@ test('a connection problem stays visible and can be retried', async () => {
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
 })
 
+test('the player list stays while the pointer is on it', async () => {
+  vi.useFakeTimers()
+  try {
+    const button = screen.getByRole('button', { name: 'Connection status' })
+    const wait = (ms: number) => act(async () => { vi.advanceTimersByTime(ms) })
+    fireEvent.pointerEnter(button)
+    act(() => button.focus())
+    const popup = screen.getByRole('tooltip')
+    fireEvent.pointerOut(button, { relatedTarget: document.body })
+    await wait(200)
+    fireEvent.pointerOver(popup, { relatedTarget: document.body })
+    await wait(1000)
+    act(() => button.blur())
+    expect(screen.queryByRole('tooltip')).toBe(popup)
+    fireEvent.pointerOut(popup, { relatedTarget: document.body })
+    await wait(250)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('the menu refreshes an open connection', async () => {
   const user = userEvent.setup()
   await act(async () => fake.set('session', { phase: 'connected' }))
