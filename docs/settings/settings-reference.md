@@ -161,7 +161,7 @@ Escape is not a bindable key. With no panel open, bare Escape in a focused contr
 5. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure. Setup checks its drafts against each other and the presets, and Rust checks again on Finish.
 6. A key fires on press only. The platform adapters suppress repeats while the key is held, and each action is throttled for 250 ms.
 
-A key is active, pending (waiting for focus or registration), suspended (not eligible now), unavailable (cannot be parsed or registered) or conflicting (duplicate, or held by another program). One notice names all keys held by other programs, once per key.
+A key is active, pending (waiting for focus or registration), suspended (not eligible now), unavailable (cannot be parsed or registered) or conflicting (duplicate, or held by another program). The panels label only unavailable and conflicting keys, because the overlay pauses other keys itself, for example while the panel has the focus. One notice names all keys held by other programs, once per key.
 
 ### Registration scope
 

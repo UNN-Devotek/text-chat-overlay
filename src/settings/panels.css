@@ -420,19 +420,8 @@
   padding: 1px 5px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border: 1px solid color-mix(in srgb, var(--tco-accent) 40%, transparent);
-}
-
-.tco-badge-conflicting,
-.tco-badge-unavailable {
   color: var(--tco-danger);
-  border-color: color-mix(in srgb, var(--tco-danger) 60%, transparent);
-}
-
-.tco-badge-suspended,
-.tco-badge-pending {
-  color: var(--tco-warn);
-  border-color: color-mix(in srgb, var(--tco-warn) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tco-danger) 60%, transparent);
 }
 
 .tco-preset {
