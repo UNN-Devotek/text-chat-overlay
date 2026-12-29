@@ -20,9 +20,9 @@ function useEscape() {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-      // An open panel closes itself after it has saved pending changes.
-      if (store.get()!.state.window.panel !== 'none') return
       const { activeElement } = document
+      // An open panel closes itself after it has saved pending changes, unless the player is in the chat.
+      if (store.get()!.state.window.panel !== 'none' && !activeElement?.closest('#chat-root')) return
       if (activeElement instanceof HTMLElement) activeElement.blur()
       void store.call('surface', { kind: 'returnFocus' }).catch(() => null)
     }
@@ -61,7 +61,7 @@ export function App() {
   const store = useStore()
   const { toast, notify } = useToast()
   const [surface] = useState(() => createSurface(store))
-  const modal = useProjection(({ state }) => state.window.panel !== 'none')
+  const hasPanel = useProjection(({ state }) => state.window.panel !== 'none')
   const generation = useProjection(projection => projection.generation)
   const shell = useMemo<Shell>(() => ({
     surface, notify,
@@ -94,7 +94,7 @@ export function App() {
   return (
     <ShellContext value={shell}>
       {import.meta.env.MODE === 'perf-probes' && <StartupProbes />}
-      <main id="chat-root" data-chat-root="" inert={modal}>
+      <main id="chat-root" data-chat-root="" data-panel={hasPanel || undefined}>
         <Chat key={generation} notice={<Notice toast={toast} />} hints={<Hints />} />
       </main>
       <Panels />

@@ -245,6 +245,16 @@ body {
 .resize-n {
   height: 4px;
 }
+/* They reach the border of a panel, which looks like the border of the window. */
+#root:has(> .tco-layer) .resize-s {
+  height: 8px;
+}
+#root:has(> .tco-layer) :is(.resize-e, .resize-w) {
+  width: 8px;
+}
+#root:has(> .tco-layer:not(.below-chat)) .resize-n {
+  height: 8px;
+}
 .resize-ne, .resize-nw {
   width: 8px;
   height: 8px;

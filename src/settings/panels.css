@@ -1,8 +1,9 @@
-.tco-backdrop {
+/* Only the panel takes the pointer. The chat around it stays usable. */
+.tco-layer {
   position: fixed;
   inset: 0;
   z-index: 9000;
-  background: rgb(0 0 0 / 0.14);
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11,16 +12,16 @@
 
 /* The settings change the chat while the player sees it. */
 @media (min-height: 480px) {
-  .tco-backdrop.below-chat {
+  .tco-layer.below-chat {
     top: 40%;
-    background: none;
   }
-  #root:has(> .tco-backdrop.below-chat) #chat-root {
+  #root:has(> .tco-layer.below-chat) #chat-root {
     height: 40%;
   }
 }
 
 .tco-panel {
+  pointer-events: auto;
   width: min(520px, 100%);
   max-height: 100%;
   display: flex;

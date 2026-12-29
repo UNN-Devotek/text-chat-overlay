@@ -169,6 +169,25 @@ test('the first key press on a tab after a drag selects it', async () => {
   expect(calls('navigate')).toContainEqual({ kind: 'select', view: { kind: 'channel', id: 3 } })
 })
 
+test('the overlay stays usable around an open panel', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('window', { panel: 'settings' }))
+  await user.click(document.querySelector('[data-tab="3"]')!)
+  expect(calls('navigate')).toContainEqual({ kind: 'select', view: { kind: 'channel', id: 3 } })
+
+  await user.click(composer('Trade'))
+  await user.keyboard('hello')
+  expect(composer('Trade')).toHaveProperty('value', 'hello')
+  await user.keyboard('{Escape}')
+  expect(calls('surface')).toContainEqual({ kind: 'returnFocus' })
+  expect(calls('panel')).toEqual([])
+
+  const header = document.querySelector<HTMLElement>('.channel-row')!
+  header.setPointerCapture = () => {}
+  await act(async () => { fireEvent(header, new MouseEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })) })
+  expect(calls('gesture')).toContainEqual({ kind: 'begin', edge: 'drag' })
+})
+
 test('a drag ends when the panel under the pointer closes', async () => {
   await act(async () => fake.set('window', { panel: 'settings' }))
   const head = document.querySelector<HTMLElement>('.tco-head')!
