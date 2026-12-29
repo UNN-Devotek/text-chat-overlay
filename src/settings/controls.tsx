@@ -352,8 +352,8 @@ export function ShortcutButton({
       <div className="tco-kbrow">
         <span className="tco-kb-lbl">
           {label}
-          {keybind && status && status !== 'active' && (
-            <span className={`tco-badge tco-badge-${status}`}>{status}</span>
+          {keybind && (status === 'conflicting' || status === 'unavailable') && (
+            <span className="tco-badge">{status}</span>
           )}
         </span>
         <button

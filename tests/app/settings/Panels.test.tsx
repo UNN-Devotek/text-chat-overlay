@@ -168,6 +168,12 @@ describe('Panels', () => {
     })
   })
 
+  test('only a key that cannot work has a label', () => {
+    const { host } = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(host, 'Keybinds')
+    expect([...host.querySelectorAll('.tco-badge')].map(badge => badge.textContent)).toEqual(['conflicting', 'unavailable'])
+  })
+
   test('appearance and notification sliders enforce documented ranges and steps', () => {
     const { host } = renderPanels(s => {
       s.window.panel = 'settings'
