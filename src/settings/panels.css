@@ -30,6 +30,7 @@
   color: var(--tco-text);
   font-family: var(--tco-font);
   font-size: 12px;
+  color-scheme: dark;
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.75);
   overflow: hidden;
 }
@@ -169,8 +170,12 @@
   color: var(--tco-text);
 }
 
+.tco-note p {
+  margin: 0;
+}
+
 .tco-guide {
-  margin: 6px 0;
+  margin: 8px 0;
   padding-left: 18px;
 }
 
@@ -255,7 +260,6 @@
 .tco-input-num {
   width: 82px;
   margin-left: 6px;
-  color-scheme: dark;
 }
 
 .tco-range {
@@ -275,10 +279,34 @@
 }
 
 .tco-checkbox {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
   width: 15px;
   height: 15px;
-  accent-color: var(--tco-accent);
+  margin: 0;
+  background: var(--tco-control-bg);
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 55%, transparent);
   cursor: pointer;
+}
+
+.tco-checkbox:checked {
+  background: var(--tco-accent);
+  border-color: var(--tco-accent);
+}
+
+.tco-checkbox:checked::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--tco-panel-bg);
+  clip-path: polygon(14% 44%, 0 62%, 40% 100%, 100% 18%, 84% 4%, 38% 66%);
+}
+
+.tco-checkbox:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .tco-select {
@@ -511,11 +539,23 @@
   margin: 0 0 6px;
 }
 
+.tco-inline-warn p:last-child,
+.tco-notice p:last-child {
+  margin-bottom: 0;
+}
+
 .tco-inline-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+/* Beside a button the flex row centers the text. */
+.tco-inline-actions > .tco-note,
+.tco-footer > .tco-note,
+.tco-line > .tco-lbl {
+  margin: 0;
 }
 
 .tco-list {
@@ -571,11 +611,13 @@
 
 .tco-steps {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   padding: 6px 14px;
   background: var(--tco-panel-head);
   border-bottom: 1px solid color-mix(in srgb, var(--tco-accent) 20%, transparent);
   font-size: 10px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -586,7 +628,6 @@
 
 .tco-step.active {
   color: var(--tco-accent);
-  font-weight: 700;
 }
 
 .tco-footer {

@@ -3,7 +3,7 @@
   --tco-accent-dim: #c9a84e;
   --tco-text: #faf4da;
   --tco-bg: 10 9 7;
-  --tco-panel-bg: rgb(12 10 8 / 0.985);
+  --tco-panel-bg: rgb(12 10 8);
   --tco-panel-head: rgb(18 15 11 / 0.95);
   --tco-control-bg: rgb(26 22 16 / 0.92);
 }
@@ -13,7 +13,7 @@
   --tco-accent-dim: #0ea843;
   --tco-text: #18ff62;
   --tco-bg: 10 15 10;
-  --tco-panel-bg: rgb(8 12 8 / 0.985);
+  --tco-panel-bg: rgb(8 12 8);
   --tco-panel-head: rgb(12 20 12 / 0.95);
   --tco-control-bg: rgb(16 28 16 / 0.92);
 }
@@ -23,7 +23,7 @@
   --tco-accent-dim: #b07000;
   --tco-text: #ffb000;
   --tco-bg: 15 10 0;
-  --tco-panel-bg: rgb(14 10 2 / 0.985);
+  --tco-panel-bg: rgb(14 10 2);
   --tco-panel-head: rgb(22 15 4 / 0.95);
   --tco-control-bg: rgb(30 21 6 / 0.92);
 }
@@ -33,7 +33,7 @@
   --tco-accent-dim: #a0a0a0;
   --tco-text: #f0f0f0;
   --tco-bg: 10 10 10;
-  --tco-panel-bg: rgb(10 10 10 / 0.985);
+  --tco-panel-bg: rgb(10 10 10);
   --tco-panel-head: rgb(18 18 18 / 0.95);
   --tco-control-bg: rgb(26 26 26 / 0.92);
 }

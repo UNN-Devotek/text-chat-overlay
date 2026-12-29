@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
-import type { BridgeMode, BridgeModeOp } from '../ipc/types'
+import type { BridgeMode, BridgeModeOp, State } from '../ipc/types'
 import { needsRegistration } from '../shell/messages'
 import { formatFault, type OnError } from './faults'
 
@@ -13,11 +13,23 @@ const TEXT: Record<BridgeMode, string> = {
     + 'Turn bridge mode off to get the window back.',
 }
 
+function statusText({ status, count }: State['bridge']): string {
+  switch (status) {
+    case 'live':
+      return `Receiving data. Players on the server, including you: ${count}.`
+    case 'waiting':
+      return 'No data yet. Enter a world.'
+    case 'expired':
+      return 'No recent data from the Text Chat mod.'
+  }
+}
+
 export function BridgeModeSection({ onError }: { onError: OnError }) {
   const store = useStore()
   const root = useProjection(({ state }) => state.account.selectedRoot)
   const mustRegister = useProjection(({ state }) => needsRegistration(state.account))
   const isGameRunning = useProjection(({ state }) => state.window.running)
+  const bridge = useProjection(({ state }) => state.bridge)
   const [found, setFound] = useState<{ root: string | null, mode: BridgeMode } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -58,6 +70,7 @@ export function BridgeModeSection({ onError }: { onError: OnError }) {
           ? 'Bridge mode is on. The Text Chat mod can link your account only while it is off.'
           : TEXT[mode]}
       </p>
+      {mode === 'on' && !mustRegister && <p className="tco-note" role="status">{statusText(bridge)}</p>}
       <div className="tco-inline-actions">
         {mode === 'needsMod' && (
           <>

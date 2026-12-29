@@ -28,17 +28,6 @@ function statusMessage(account: State['account'], session: State['session']): st
   }
 }
 
-function bridgeStatusLabel(bridge: State['bridge']): string {
-  switch (bridge.status) {
-    case 'live':
-      return `Bridge live (${bridge.count} observed)`
-    case 'waiting':
-      return 'Waiting for the bridge mode of the Text Chat mod'
-    case 'expired':
-      return 'No recent data from the Text Chat mod'
-  }
-}
-
 function useAccountOp(onError: OnError) {
   const store = useStore()
   const [busy, setBusy] = useState(false)
@@ -61,18 +50,13 @@ function useAccountOp(onError: OnError) {
 
 export function FolderControls({ onError }: { onError: OnError }) {
   const account = useProjection(({ state }) => state.account)
-  const bridge = useProjection(({ state }) => state.bridge)
   const { busy, run } = useAccountOp(onError)
 
   return (
     <div className="tco-section">
       <h3 className="tco-sec">Game directory</h3>
       <div className="tco-row">
-        <div className="tco-note">
-          {account.selectedRoot
-            ? `Selected folder: ${account.selectedRoot}`
-            : 'Choose your Fallout 76 installation.'}
-        </div>
+        {account.selectedRoot === null && <div className="tco-note">Choose your Fallout 76 installation.</div>}
         {account.roots.length > 0 && (
           <div className="tco-list" role="radiogroup" aria-label="Detected Fallout 76 installations">
             {account.roots.map((root, index) => {
@@ -113,9 +97,6 @@ export function FolderControls({ onError }: { onError: OnError }) {
             Detect installations
           </button>
         </div>
-      </div>
-      <div className="tco-note" role="status">
-        Bridge status: {bridgeStatusLabel(bridge)}
       </div>
     </div>
   )

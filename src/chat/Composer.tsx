@@ -16,7 +16,7 @@ import { alarmFrom, mentionInsert, replyText, suggest, warnFrom, type Suggestion
 import { SuggestionList } from './SuggestionList'
 import { visibleName } from './whispers'
 
-const MAX_HEIGHT = 90
+const MAX_HEIGHT = 93
 
 export type ComposerHandle = { mention: (name: string) => void, reply: (name: string) => void }
 type Props = {
