@@ -171,10 +171,9 @@ export function SetupPanel() {
         {step === 3 && tab === 'keys' && (
           <>
             <p className="tco-note">
-              Choose separate overlay shortcuts and in-game mod chat keys so they do not compete.
-              {platform === 'windows'
-                ? ' On Windows, registered shortcuts are captured from ordinary game input, and F12 is reserved by the OS.'
-                : ' On Linux, global shortcuts require X11 or XWayland and may conflict with compositor grabs.'}
+              Click a key and press the new one. Esc clears it. Pick keys that the game and its chat do not use.
+              They also work while you play with a controller.
+              {platform === 'windows' && ' Windows reserves F12.'}
             </p>
             {ACTION_META.map(meta => {
               const current = drafts[meta.id]

@@ -13,6 +13,15 @@ describe('shortcuts', () => {
     expect(accelFromEvent({ key: 'Unidentified', code: 'Tab', shiftKey: true })).toBe('Shift+Tab')
   })
 
+  test('keeps the numpad apart from the main keys', () => {
+    expect(accelFromEvent({ key: '5', code: 'Numpad5' })).toBe('Numpad5')
+    expect(accelFromEvent({ key: 'Enter', code: 'NumpadEnter', altKey: true })).toBe('Alt+NumpadEnter')
+    expect(accelFromEvent({ key: '5', code: 'Digit5' })).toBe('5')
+    expect(accelFromEvent({ key: 'Insert', code: 'Numpad0' })).toBe('Numpad0')
+    expect(accelFromEvent({ key: 'Insert', code: 'Numpad0' }, true)).toBe('Insert')
+    expect(prettyAccel('Alt+NumpadAdd')).toBe('Alt + Num Add')
+  })
+
   test('ignores keys that cannot be registered', () => {
     for (const key of ['Escape', 'Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Pause', 'Unidentified', 'Dead', 'DeadAcute', 'Power',
       'AudioVolumeUp', 'F25', 'é', 'ß', 'ж']) {

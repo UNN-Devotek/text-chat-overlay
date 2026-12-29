@@ -44,11 +44,7 @@ impl Adapter {
     }
 
     fn apply(&self, op: &Operation) -> Result<(), Code> {
-        let key = op
-            .key
-            .replace("Return", "Enter")
-            .parse::<HotKey>()
-            .map_err(|_| Code::Invalid)?;
+        let key = hotkey(&op.key).ok_or(Code::Invalid)?;
         let result = if op.register {
             self.manager.register(key)
         } else {
@@ -65,5 +61,102 @@ impl Adapter {
             generations.remove(&key.id());
         }
         Ok(())
+    }
+}
+
+fn hotkey(key: &str) -> Option<HotKey> {
+    key.replace("Return", "Enter").parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::bindings;
+    use std::{
+        sync::mpsc::channel,
+        time::{Duration, Instant},
+    };
+    use windows::Win32::UI::{
+        Input::KeyboardAndMouse::{
+            INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
+            SendInput, VIRTUAL_KEY, VK_ADD, VK_F9, VK_SHIFT,
+        },
+        WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW},
+    };
+
+    fn press(keys: &[VIRTUAL_KEY]) {
+        let input = |key: &VIRTUAL_KEY, flags| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: *key,
+                    dwFlags: flags,
+                    ..Default::default()
+                },
+            },
+        };
+        let down = keys
+            .iter()
+            .map(|key| input(key, KEYBD_EVENT_FLAGS::default()));
+        let up = keys.iter().rev().map(|key| input(key, KEYEVENTF_KEYUP));
+        let inputs = down.chain(up).collect::<Vec<_>>();
+        // SAFETY: Each entry is an initialized keyboard input, and the size is that of `INPUT`.
+        let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+        assert_eq!(sent as usize, inputs.len());
+    }
+
+    /// Controller mappers send keys this way.
+    #[test]
+    fn every_bindable_key_registers_and_injected_keys_fire() {
+        let manager = GlobalHotKeyManager::new().unwrap();
+        let characters = (b'!'..=b'~').map(|character| char::from(character).to_string());
+        // F12 belongs to the debugger.
+        let functions = (1..=24).filter(|n| *n != 12).map(|n| format!("F{n}"));
+        for key in bindings::NAMED
+            .iter()
+            .map(|name| name.to_string())
+            .chain(functions)
+            .chain(characters)
+        {
+            let key = bindings::canonical(&key).unwrap();
+            let hotkey = hotkey(&key).unwrap_or_else(|| panic!("{key} is not a hotkey"));
+            match manager.register(hotkey) {
+                Ok(()) => manager.unregister(hotkey).unwrap(),
+                Err(global_hotkey::Error::AlreadyRegistered(_)) => {}
+                Err(error) => panic!("{key}: {error}"),
+            }
+        }
+
+        let (sender, presses) = channel();
+        GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+            if event.state == HotKeyState::Pressed {
+                sender.send(event.id).unwrap();
+            }
+        }));
+        for (key, codes) in [
+            ("NumpadAdd", &[VK_ADD][..]),
+            ("Shift+F9", &[VK_SHIFT, VK_F9]),
+        ] {
+            let hotkey = hotkey(key).unwrap();
+            manager.register(hotkey).unwrap();
+            press(codes);
+            let end = Instant::now() + Duration::from_secs(5);
+            let fired = loop {
+                let mut message = MSG::default();
+                // SAFETY: `message` outlives both calls, and the window belongs to this thread.
+                while unsafe { PeekMessageW(&mut message, None, 0, 0, PM_REMOVE) }.as_bool() {
+                    unsafe { DispatchMessageW(&message) };
+                }
+                if let Ok(id) = presses.try_recv() {
+                    break Some(id);
+                }
+                if Instant::now() > end {
+                    break None;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            assert_eq!(fired, Some(hotkey.id()), "{key} did not fire");
+            manager.unregister(hotkey).unwrap();
+        }
     }
 }

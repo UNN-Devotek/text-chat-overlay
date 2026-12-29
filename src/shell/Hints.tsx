@@ -2,7 +2,7 @@ import { useProjection } from '../ipc/store'
 import type { Action, Key } from '../ipc/types'
 
 const SHORT: [RegExp, string][] = [
-  [/CommandOrControl/, 'Ctrl'], [/PageUp/, 'PgUp'], [/PageDown/, 'PgDn'], [/Insert/, 'Ins'], [/Delete/, 'Del'],
+  [/CommandOrControl/, 'Ctrl'], [/Numpad/, 'Num '], [/PageUp/, 'PgUp'], [/PageDown/, 'PgDn'], [/Insert/, 'Ins'], [/Delete/, 'Del'],
 ]
 const shortKey = (keybind: string) =>
   SHORT.reduce((text, [pattern, short]) => text.replace(pattern, short), keybind)

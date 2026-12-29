@@ -323,7 +323,7 @@ export function ShortcutButton({
         void submitBinding('', false)
         return
       }
-      const accel = accelFromEvent(e)
+      const accel = accelFromEvent(e, store.get()!.state.build.platform === 'windows')
       if (!accel) return
       const warning = gameReservedWarning(accel)
       if (warning) {

@@ -249,9 +249,18 @@ fn chord(key: &str) -> Option<(Keysym, ModMask)> {
         "PrintScreen" => 0xff61,
         "Insert" => 0xff63,
         "Delete" => 0xffff,
+        "NumpadEnter" => 0xff8d,
+        "NumpadMultiply" => 0xffaa,
+        "NumpadAdd" => 0xffab,
+        "NumpadSubtract" => 0xffad,
+        "NumpadDecimal" => 0xffae,
+        "NumpadDivide" => 0xffaf,
         _ => match name.as_bytes() {
             [character] => character.to_ascii_lowercase().into(),
-            _ => 0xffbd + name.strip_prefix('F')?.parse::<Keysym>().ok()?,
+            _ => match name.strip_prefix("Numpad") {
+                Some(digit) => 0xffb0 + digit.parse::<Keysym>().ok()?,
+                None => 0xffbd + name.strip_prefix('F')?.parse::<Keysym>().ok()?,
+            },
         },
     };
     Some((symbol, modifiers))

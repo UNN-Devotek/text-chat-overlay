@@ -235,6 +235,11 @@
   font-weight: 700;
 }
 
+.tco-btn:is(.tco-btn-primary, .tco-btn-active):focus-visible {
+  outline: 1px solid var(--tco-text);
+  outline-offset: 2px;
+}
+
 .tco-btn-active {
   border-color: var(--tco-accent);
   background: color-mix(in srgb, var(--tco-accent) 24%, var(--tco-control-bg));

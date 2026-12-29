@@ -130,6 +130,24 @@ fn replacement_failure_rolls_back_and_reports_broken_restoration() {
 }
 
 #[test]
+fn keys_that_type_text_pause_while_the_overlay_has_the_focus() {
+    for (key, registered) in [
+        ("Shift+G", false),
+        ("Shift+Space", false),
+        ("Numpad5", false),
+        ("Ctrl+G", true),
+        ("Alt+Numpad5", true),
+        ("F8", true),
+    ] {
+        let mut settings = Shortcuts::default();
+        let key = bindings::normalize(key).unwrap();
+        settings.keybinds.insert(Action::Focus, key.clone());
+        let m = Manager::new(settings, scope(Foreground::Overlay));
+        assert_eq!(m.desired().contains_key(&FOCUS), registered, "{key}");
+    }
+}
+
+#[test]
 fn deferred_binding_avoids_typing_but_recovers_without_tray() {
     let mut m = manager();
     m.handle(now(0), Event::Availability(scope(Foreground::Overlay)));

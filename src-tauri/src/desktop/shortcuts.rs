@@ -88,6 +88,12 @@ pub struct Manager {
     closing: bool,
 }
 
+/// A chat message needs these keys. Shift only selects another character.
+fn types_text(key: &str) -> bool {
+    let key = key.strip_prefix("Shift+").unwrap_or(key);
+    key.len() == 1 || key == "Space" || key.starts_with("Numpad")
+}
+
 impl Manager {
     pub fn new(settings: Shortcuts, availability: Availability) -> Self {
         Self {
@@ -121,7 +127,7 @@ impl Manager {
         match self.availability.foreground {
             Foreground::Game => true,
             Foreground::Overlay => {
-                key.len() != 1 && key != "Space" && !self.availability.reserved.contains(&action)
+                !types_text(key) && !self.availability.reserved.contains(&action)
             }
             Foreground::Other => {
                 !self.availability.tray

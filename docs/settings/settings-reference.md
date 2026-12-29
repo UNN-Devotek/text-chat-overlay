@@ -156,7 +156,7 @@ Escape is not a bindable key. With no panel open, bare Escape in a focused contr
 
 1. Selecting a binding starts capture, and Rust suspends all grabs. The next valid keydown commits. Escape clears only that binding. A press outside the binding, a lost window focus or a closed page cancels the capture and restores the registrations. A closed picker or menu restores normal handling.
 2. The panel turns an event into a canonical accelerator and ignores every key Rust cannot register. It folds Control and Meta into `CommandOrControl`, then adds `Alt` and `Shift`. Letters are uppercase, space is `Space`, Arrow keys are `Left`, `Right`, `Up` and `Down`, and Enter is `Return`. It shows `Ctrl` on both platforms. Shifted punctuation folds into its physical key plus `Shift`. A literal plus is a key, not a separator.
-3. Rust accepts one printable ASCII character, `F1` to `F24`, `Space`, `Return`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down` and `PrintScreen`. Modifier-only presses and all other keys leave the capture listening.
+3. Rust accepts one printable ASCII character, `F1` to `F24`, `Space`, `Return`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down`, `PrintScreen`, `Numpad0` to `Numpad9` and `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal` and `NumpadEnter`. The numpad is separate from the main keys. Windows reports it without Num Lock as the ordinary Insert, Home and so on, and cannot tell its Enter from Return. Modifier-only presses and all other keys leave the capture listening.
 4. A bare Tab (Pip-Boy), Space (jump), E (interact), R (reload), Q (quick action), F (melee or take all), C (crouch), V (bash), T (voice), W, A, S or D (movement) needs confirmation, for actions and presets. The panel names the game action, warns that capture can block game input or the game may also respond, and suggests a modifier. Rust answers with a warning until the request carries the confirmation. "Keep previous" retains the old binding. A modifier removes the warning.
 5. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure. Setup checks its drafts against each other and the presets, and Rust checks again on Finish.
 6. A key fires on press only. The platform adapters suppress repeats while the key is held, and each action is throttled for 250 ms.
@@ -170,12 +170,13 @@ Rust owns all registrations (`global-hotkey` on Windows, `x11rb` on Linux) on th
 | Context | Registered keys |
 | --- | --- |
 | Game foreground | All nonempty actions and presets that have saved geometry. |
-| Overlay focused | The same, except bare single characters and bare Space. An editor also gives up bindings whose key, with any modifier, is Left, Right, Up, Down, Tab, Return or Backspace. A menu or picker also gives up Home, End, Delete, PageUp and PageDown. |
+| Overlay focused | The same, except single characters, Space and numpad keys, alone or with Shift, because they type text. An editor also gives up bindings whose key, with any modifier, is Left, Right, Up, Down, Tab, Return or Backspace. A menu or picker also gives up Home, End, Delete, PageUp and PageDown. |
 | Another application foreground | None. Without a tray, Open chat input and Show / hide overlay stay registered as the summon route. |
 | Capture, rebind, reset, shutdown | Suspended grabs are released before a replacement. Shutdown unregisters every owned shortcut. Rust recomputes the set after a change of focus, game, tray or settings and skips an unchanged set. |
 
 The [lifecycle](../overlay/game-lifecycle.md) supplies foreground and game presence. A second launch or tray Show restores a hidden window.
 
+- The overlay reads no controller. A controller does not affect the keys, and a key that a controller mapper such as Steam Input sends counts as a key press.
 - **Windows** uses `RegisterHotKey`. The overlay swallows a registered key from ordinary game keyboard input while it holds it. F12 is reserved for the debugger.
 - **X11** uses passive root-window grabs, one per state of Caps Lock and Num Lock. XWayland sends no key release when the focus moves while a grabbed key is held, so the listener reads the key state of the X server to end the press and releases the active keyboard grab. A conflicting grab fails. Under XWayland the grabs apply to the X server that receives the events. Delivery depends on compositor routing and on the game sharing that X server.
 - **Native Wayland** is not supported. The overlay does not start without an X11 or XWayland display. A shortcut registered through XWayland does not control native clients.
@@ -192,7 +193,7 @@ Setup works without the game. Back keeps unsaved choices. Closing setup early hi
    - **Look:** theme, font, mention color, opacity, scanlines, scale, footer hints and unread dots.
    - **Chat:** timestamps, observed players, channel order, visibility and colors.
    - **Window:** size and idle behavior.
-   - **Keys:** shows defaults, conflicts and platform limits, and recommends separate overlay and mod chat keys. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
+   - **Keys:** shows defaults and conflicts, and recommends keys that the game and its chat do not use. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
    - Finish stores the validated keys and `onboarded` together, restores the visibility policy and shows setup status. One notice names the keys that other programs hold.
 
 ## Persistence contract
