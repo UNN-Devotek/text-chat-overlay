@@ -37,6 +37,7 @@ pub enum Event {
     Connected {
         account: Id,
         socket: Id,
+        own_name: Option<String>,
         playback: Vec<IncomingMessage>,
     },
     Live {
@@ -237,6 +238,7 @@ impl Chat {
             Event::Connected {
                 account,
                 socket,
+                own_name,
                 playback,
             } if self.active
                 && account == self.account
@@ -251,6 +253,11 @@ impl Chat {
                     .is_some_and(|start| time.saturating_sub(start) > Duration::from_secs(30));
                 if std::mem::take(&mut self.slept) || offline {
                     effects.push(notice(Code::MissedMessages));
+                }
+                if let Some(own) = own_name.filter(|n| !n.trim().is_empty())
+                    && self.learn_name(&own, false, &mut effects)
+                {
+                    effects.push(Effect::Snapshot);
                 }
                 self.receive(time, playback, true, &mut effects);
                 self.flush(time, &mut effects);

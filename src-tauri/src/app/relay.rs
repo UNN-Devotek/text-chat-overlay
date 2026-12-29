@@ -120,6 +120,7 @@ impl App {
                 self.chat(chat::Event::Connected {
                     account: self.account_generation,
                     socket,
+                    own_name: self.session.own_name().map(str::to_owned),
                     playback,
                 });
                 self.bridge(bridge::Event::Connected {

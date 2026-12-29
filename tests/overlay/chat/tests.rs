@@ -39,6 +39,7 @@ fn connect(socket: u64, playback: Vec<IncomingMessage>) -> Event {
     Event::Connected {
         account: Id(1),
         socket: Id(socket),
+        own_name: None,
         playback,
     }
 }
@@ -123,6 +124,39 @@ fn long_messages_leave_the_feed_before_the_row_limit() {
     assert_eq!(c.rows.len(), 4);
     c.handle(now(1), live(msg(Global, "short")));
     assert_eq!(c.rows.front().unwrap().row.key, Id(3));
+}
+
+#[test]
+fn a_message_to_the_sign_in_name_is_a_mention_without_the_flag_of_the_relay() {
+    let mut c = account();
+    let connected = Event::Connected {
+        account: Id(1),
+        socket: Id(1),
+        own_name: Some("Tester-".into()),
+        playback: vec![msg(Global, "@Tester- hi")],
+    };
+    c.handle(now(0), connected);
+    assert!(c.rows[0].row.mention);
+    let own = IncomingMessage {
+        sender: "Tester-".into(),
+        ..msg(Global, "@Tester- hi")
+    };
+    for (message, mention) in [
+        (msg(Global, "hi @tester-, ok"), true),
+        (msg(Global, "<b>@Tester-</b>..."), true),
+        (msg(Global, "@Tester-x hi"), false),
+        (msg(Global, "@Tester-.x hi"), false),
+        (msg(Global, "a@Tester- hi"), false),
+        (msg(Global, "@Tester hi"), false),
+        (msg(Global, "Tester- hi"), false),
+        (own, false),
+    ] {
+        let text = message.message.clone();
+        let effects = c.handle(now(1), live(message));
+        assert_eq!(c.rows.back().unwrap().row.mention, mention, "{text}");
+        let appears = effects.iter().any(|e| matches!(e, Effect::AutoAppear));
+        assert_eq!(appears, mention, "{text}");
+    }
 }
 
 #[test]

@@ -388,7 +388,7 @@ mod tests {
                 ],
             ),
             (
-                "<font color='#ff0000'>a<font size='90'>b</font>\r\n<font color='#[[MENTION_COLOR]]'>@c</font></font>d",
+                "<font color='#ff0000'>a<font size='90'>b</font>\r\n<font color=\"#[[MENTION_COLOR]]\" class=\"mention\">@c</font></font>d",
                 vec![
                     styled("ab", |s| s.color = Some(TextColor::Rgb(Rgb(0xff0000)))),
                     ChatSpan::Break,
