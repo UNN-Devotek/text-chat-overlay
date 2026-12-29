@@ -62,6 +62,7 @@ pub enum ServerFrame {
     /// Invalid playback rows are already removed.
     Connected {
         playback: Vec<IncomingMessage>,
+        moderator: bool,
     },
     Config(PlayerListSchedule),
     NewAuthToken {

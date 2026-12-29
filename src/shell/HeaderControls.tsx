@@ -3,6 +3,7 @@ import { useProjection, useStore } from '../ipc/store'
 import type { SurfaceOp } from '../ipc/types'
 import { visualRect } from './geometry'
 import { sessionText } from './messages'
+import { ModeratorTag } from './ModeratorTag'
 import { Menu, Popup, type Anchor } from './Popup'
 import { useShell } from './surface'
 
@@ -33,7 +34,7 @@ function Status() {
     {at && (
       <Popup at={at} layer="popup" role="tooltip" label="Connection status" className="status-popup"
         opener={button.current} onClose={close}>
-        <div>{sessionText({ session, account })}</div>
+        <div>{sessionText({ session, account })}<ModeratorTag /></div>
         <div>{observed}</div>
         {live && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
       </Popup>

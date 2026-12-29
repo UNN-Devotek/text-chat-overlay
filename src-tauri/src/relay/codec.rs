@@ -155,6 +155,7 @@ pub(super) fn decode(text: &str) -> Option<ServerFrame> {
     Some(match v["type"].as_str()? {
         "connected" => ServerFrame::Connected {
             playback: v["oldMsgs"].as_array()?.iter().filter_map(row).collect(),
+            moderator: v["isMod"] == true,
         },
         "message" => ServerFrame::Message(row(&v)?),
         "config" => ServerFrame::Config(PlayerListSchedule {
@@ -215,7 +216,7 @@ mod tests {
             rows.push(bad);
         }
         rows.push(valid.clone());
-        let Some(ServerFrame::Connected { playback }) =
+        let Some(ServerFrame::Connected { playback, .. }) =
             decode(&json!({"type":"connected","oldMsgs":rows}).to_string())
         else {
             panic!()
@@ -232,6 +233,24 @@ mod tests {
         }
     }
     #[test]
+    fn only_a_true_flag_makes_a_moderator() {
+        let flags = [json!(true), json!(false), json!("true"), Value::Null];
+        for (flag, expected) in flags.into_iter().zip([true, false, false, false]) {
+            let frame = json!({"type": "connected", "oldMsgs": [], "isMod": flag});
+            assert!(matches!(
+                decode(&frame.to_string()),
+                Some(ServerFrame::Connected { moderator, .. }) if moderator == expected
+            ));
+        }
+        assert!(matches!(
+            decode(r#"{"type":"connected","oldMsgs":[]}"#),
+            Some(ServerFrame::Connected {
+                moderator: false,
+                ..
+            })
+        ));
+    }
+    #[test]
     fn rows_of_the_live_relay_are_accepted() {
         for target in ["whisperTarget", "whipserTarget"] {
             let row = json!({
@@ -239,7 +258,7 @@ mod tests {
                 "msgColor": "#ff0000", "sender": "PlayerB",
                 "channel": 8, "message": "Hi", "old": false, target: "PlayerA", "hasMention": true
             });
-            let Some(ServerFrame::Connected { playback }) =
+            let Some(ServerFrame::Connected { playback, .. }) =
                 decode(&json!({"type": "connected", "oldMsgs": [row]}).to_string())
             else {
                 panic!()

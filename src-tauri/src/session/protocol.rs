@@ -177,12 +177,15 @@ impl Session {
             ServerFrame::Error(ErrorCode::Unsupported) => {}
             ServerFrame::Error(ErrorCode::Other) => out.push(Effect::Notice(Code::Unavailable)),
             ServerFrame::Config(schedule) => out.push(Effect::Schedule(schedule)),
-            ServerFrame::Connected { playback }
-                if self.phase == Phase::Authenticating
-                    && !matches!(self.sign_in, Some(SignIn::Sent(_))) =>
+            ServerFrame::Connected {
+                playback,
+                moderator,
+            } if self.phase == Phase::Authenticating
+                && !matches!(self.sign_in, Some(SignIn::Sent(_))) =>
             {
                 self.phase = Phase::Connected;
                 self.connected_once = true;
+                self.moderator = Some(moderator);
                 self.deadline = None;
                 self.slow_at = None;
                 self.problem = None;

@@ -310,6 +310,7 @@ impl App {
     }
 
     fn settle(&mut self) {
+        self.update_residency();
         if self.stream.is_open() {
             let state = self.state();
             self.stream.publish(state);
@@ -334,16 +335,12 @@ impl App {
     }
 
     fn state(&self) -> State {
-        let session = self.session.projection();
         State {
             build: self.build.clone(),
             account: self
                 .account
                 .projection(self.settings.settings().setup.onboarded),
-            session: crate::ipc::types::Session {
-                phase: session.phase,
-                problem: session.problem,
-            },
+            session: self.session.projection(),
             window: self.window.projection(self.integration.has_tray()),
             preferences: self.settings.projection(self.shortcuts.keys()),
             chat: self.chat.section(),

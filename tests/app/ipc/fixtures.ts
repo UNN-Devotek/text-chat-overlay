@@ -29,6 +29,7 @@ const changes: Change[] = [
   { kind: 'autoHideMode', value: 'full' },
   { kind: 'idleCollapseSeconds', value: 30 },
   { kind: 'alwaysShowServerStats', value: false },
+  { kind: 'stayOpen', value: true },
   { kind: 'layout', value: layoutEdit },
   { kind: 'layout', value: { order: [], hidden: [], defaultKey: null, colors: {} } },
 ]
@@ -133,7 +134,7 @@ export const state: State = {
     selected: { source: 'service', id: '42' }, status: 'ready', expiryMs: '1900000000000', nameEntry: null,
     canSignIn: true, signInFailed: false, refreshUnsaved: false, onboarded: true,
   },
-  session: { phase: 'connected', problem: null },
+  session: { phase: 'connected', problem: null, moderator: false },
   window: {
     running: true, visible: true, focused: true, mode: 'expanded', pointer: 'normal', panel: 'none',
     generation: '1', collapseGeneration: '0', tray: true, bounds,
@@ -149,7 +150,7 @@ export const state: State = {
     notifications: { notifyKeywords: [], notifySoundEnabled: false, notifySoundVolume: 0.5 },
     layout: {
       order: [], hidden: [], defaultKey: null, colors: {}, ignoredSenders: [],
-      alwaysShowServerStats: true, recentEmoji: [],
+      alwaysShowServerStats: true, stayOpen: false, recentEmoji: [],
     },
     presets: Array.from({ length: 8 }, (_, i) => ({ keybind: `Shift+F${i + 1}`, bounds: i ? null : bounds })),
     keys: [

@@ -105,6 +105,8 @@ pub struct Session {
     connected_at: Option<Duration>,
     slow_at: Option<Duration>,
     connected_once: bool,
+    /// None until the relay has answered for this account.
+    moderator: Option<bool>,
 }
 
 impl Default for Session {
@@ -136,15 +138,21 @@ impl Default for Session {
             connected_at: None,
             slow_at: None,
             connected_once: false,
+            moderator: None,
         }
     }
 }
 
 impl Session {
+    pub fn moderator(&self) -> Option<bool> {
+        self.moderator
+    }
+
     pub fn projection(&self) -> Projection {
         Projection {
             phase: self.phase,
             problem: self.problem,
+            moderator: self.moderator == Some(true),
         }
     }
 
@@ -222,6 +230,7 @@ impl Session {
                     self.rejected = None;
                     self.permanent = None;
                     self.connected_once = false;
+                    self.moderator = None;
                 }
                 if matches!(self.sign_in, Some(SignIn::Accepted)) {
                     self.sign_in = None;

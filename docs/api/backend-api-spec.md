@@ -171,8 +171,9 @@ Playback is history without live notifications. Keep the array order. Accept equ
 | --- | --- | --- | --- | --- |
 | `type` | string | Yes | `connected` | Authentication success |
 | `oldMsgs` | array | Yes | Received `message` objects | May be empty |
+| `isMod` | boolean | No | `true` | Sent only to a moderator |
 
-**Client.** Accept once, while Authenticating. Require an array. Validate each item against [message receive](#message-receive) and skip invalid entries without losing valid siblings.
+**Client.** Accept once, while Authenticating. The account is a moderator only if `isMod` is `true`. Any other value counts as absent. The last answer holds until the next `connected` or another account. It opens the [moderator option](../overlay/game-lifecycle.md#staying-open-without-the-game) and grants nothing on the relay. Require an array. Validate each item against [message receive](#message-receive) and skip invalid entries without losing valid siblings.
 
 ### config
 

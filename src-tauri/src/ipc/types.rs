@@ -158,6 +158,7 @@ pub enum Change {
     AutoHideMode(HideMode),
     IdleCollapseSeconds(u8),
     AlwaysShowServerStats(bool),
+    StayOpen(bool),
     Layout(LayoutEdit),
 }
 
@@ -496,6 +497,7 @@ pub enum AccountStatus {
 pub struct Session {
     pub phase: Phase,
     pub problem: Option<Code>,
+    pub moderator: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

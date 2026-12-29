@@ -53,6 +53,38 @@ fn presence_errors_break_streak_and_hidden_game_maintains_demand() {
     assert!(!l.user_hidden);
 }
 #[test]
+fn a_resident_overlay_stays_open_and_connected_without_the_game() {
+    for host in [Host::Linux, Host::Windows] {
+        let mut l = Lifecycle::new(host);
+        for event in [start(false), game(true), game(true), visible(true)] {
+            l.handle(at(0), event);
+        }
+        l.handle(at(1), Event::Resident(true));
+        for _ in 0..3 {
+            let effects = l.handle(at(2), game(false));
+            assert!(!effects.iter().any(|effect| matches!(
+                effect,
+                Effect::Window(Window::Hide { .. }) | Effect::SocketDemand(_)
+            )));
+        }
+        assert!(!l.running());
+        l.handle(at(3), Event::Hide);
+        l.handle(at(3), visible(false));
+        l.handle(at(20003), Event::Deadline);
+        assert!(l.demand());
+        let shown = l.handle(at(20004), Event::TrayShow);
+        assert!(shown.contains(&Effect::Window(Window::Show(Show::Active))));
+        l.handle(at(20005), visible(true));
+        let ended = l.handle(at(20006), Event::Resident(false));
+        assert!(ended.contains(&Effect::Window(Window::Hide { explicit: false })));
+        l.handle(at(20007), visible(false));
+        assert!(
+            l.handle(at(40007), Event::Deadline)
+                .contains(&Effect::SocketDemand(false))
+        );
+    }
+}
+#[test]
 fn closing_setup_hides_the_overlay_until_the_next_recovery() {
     let mut l = Lifecycle::new(Host::Linux);
     l.handle(at(0), start(true));

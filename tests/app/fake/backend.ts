@@ -61,7 +61,7 @@ export function createFake(rowCount = 120) {
       if (kind in appearance) set('preferences', { appearance: { ...appearance, [kind]: value } })
       else if (kind in notifications) set('preferences', { notifications: { ...notifications, [kind]: value } })
       else if (kind === 'layout') set('preferences', { layout: { ...layout!, ...value } })
-      else if (kind === 'alwaysShowServerStats') set('preferences', { layout: { ...layout!, [kind]: value } })
+      else if (kind === 'alwaysShowServerStats' || kind === 'stayOpen') set('preferences', { layout: { ...layout!, [kind]: value } })
       else set('preferences', { [kind]: value })
     },
     binding(input) {

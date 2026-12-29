@@ -86,6 +86,7 @@ impl Reader {
                 .filter(|s| !s.is_empty())
                 .collect(),
             always_show_server_stats: self.field(v, "alwaysShowServerStats", true),
+            stay_open: self.field(v, "stayOpen", false),
             order: self.channels(v, "order", edit::tab),
             ..Layout::default()
         };

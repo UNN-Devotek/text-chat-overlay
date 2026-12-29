@@ -3,6 +3,7 @@ import { useProjection, useStore } from '../ipc/store'
 import { AccountSection } from './AccountSection'
 import { AppearanceTab } from './AppearanceTab'
 import { BridgeModeSection } from './BridgeModeSection'
+import { ModeratorSection } from './ModeratorSection'
 import { TabBar, type Tab } from './TabBar'
 import { Dialog } from './Dialog'
 import { useEdits } from './edits'
@@ -88,6 +89,7 @@ export function SettingsPanel() {
         {tab === 'identity' && (
           <>
             <AccountSection showFolder onError={setError} />
+            <ModeratorSection edits={edits} />
             <BridgeModeSection onError={setError} />
           </>
         )}

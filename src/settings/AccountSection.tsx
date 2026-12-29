@@ -3,6 +3,7 @@ import type { AccountOp, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
 import { accountText, codeMessage, needsRegistration } from '../shell/messages'
+import { ModeratorTag } from '../shell/ModeratorTag'
 import { formatFault, isFault, type OnError } from './faults'
 import { RegisterSteps } from './RegisterSteps'
 
@@ -155,7 +156,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
     <div className="tco-section">
       <h3 className="tco-sec">Account</h3>
       <div className="tco-notice" role="status">
-        <p>{statusMessage(account, session)}</p>
+        <p>{statusMessage(account, session)}<ModeratorTag /></p>
         {account.selected && (
           <div className="tco-card-sub">
             Account ID: {account.selected.id} · Source: {account.selected.source === 'service' ? 'Service' : 'Mod'}

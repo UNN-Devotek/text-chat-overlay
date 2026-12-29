@@ -33,13 +33,18 @@ pub enum Shortcuts {
 }
 #[derive(Debug)]
 pub enum Event {
-    Start { setup: bool, tray: bool },
+    Start {
+        setup: bool,
+        tray: bool,
+    },
     Setup(bool),
     SecondLaunch,
     Game(Result<GameSample, DetectionError>),
     Foreground(Result<Owner, WindowError>),
     Detection(bool),
     SharedOutput(Option<bool>),
+    /// The overlay may stay open and connected without the game.
+    Resident(bool),
     Window(Status),
     Context(InputContext),
     Hide,
@@ -78,6 +83,7 @@ pub struct Lifecycle {
     intent: Intent,
     pending_second_launch: bool,
     user_hidden: bool,
+    resident: bool,
     running: bool,
     presence_streak: u8,
     game_focused: bool,
@@ -101,6 +107,7 @@ impl Lifecycle {
             intent: Intent::Hidden,
             pending_second_launch: false,
             user_hidden: false,
+            resident: false,
             running: false,
             presence_streak: 0,
             game_focused: false,
@@ -131,7 +138,7 @@ impl Lifecycle {
     }
     pub fn demand(&self) -> bool {
         self.phase != Phase::Quitting
-            && (self.running || self.status.visible || self.grace.is_some())
+            && (self.running || self.resident || self.status.visible || self.grace.is_some())
     }
     fn gated(&self) -> bool {
         self.host == Host::Linux && self.running && self.detection && self.shared == Some(true)
@@ -140,7 +147,7 @@ impl Lifecycle {
         if self.gated() {
             self.game_focused
         } else {
-            self.running || self.phase == Phase::Setup
+            self.running || self.resident || self.phase == Phase::Setup
         }
     }
     fn game_owns_pointer(&self) -> bool {
@@ -219,6 +226,7 @@ impl Lifecycle {
                 self.detection = active;
                 self.seed_focus();
             }
+            Event::Resident(value) => self.resident = value,
             Event::SharedOutput(value) => self.shared = value,
             Event::Window(status) => {
                 if status.visible {

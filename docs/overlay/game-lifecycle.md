@@ -1,6 +1,6 @@
 # Game and overlay lifecycle
 
-Rust owns startup, desktop integration, game detection, visibility, connection demand and shutdown on Windows and Linux x64. **Fallout 76 does not start the overlay.** The resident process starts at login or manually. It shows the window when it detects the game and returns it to the tray when the game exits. After Quit, launching the game alone must do nothing.
+Rust owns startup, desktop integration, game detection, visibility, connection demand and shutdown on Windows and Linux x64. **Fallout 76 does not start the overlay.** The resident process starts at login or manually. It shows the window when it detects the game and returns it to the tray when the game exits, unless a moderator lets it [stay open](#staying-open-without-the-game). After Quit, launching the game alone must do nothing.
 
 ## Rust state machine
 
@@ -40,11 +40,11 @@ State holds the phase (Starting, Setup, Ready, Quitting), the window intent (Hid
 
 Automatic rule: if `userHidden` is set or the overlay is not eligible, hide without setting `userHidden`. Otherwise show inactive if the window is hidden or minimized. A window that is already shown keeps its focus.
 
-Eligibility, in this order. No backend role or command overrides it.
+Eligibility, in this order:
 
 1. Linux, game running, focus detection working and output confirmed the same: eligible only while `gameFocused` is set, also during Setup.
-2. Otherwise eligible while the game runs or the phase is Setup.
-3. Ready without a game is never eligible.
+2. Otherwise eligible while the game runs, the phase is Setup or the overlay [stays open](#staying-open-without-the-game).
+3. Any other Ready state without a game is not eligible.
 
 Windows focus never decides visibility. On another or unknown output, or without detection, the overlay stays visible during Alt-Tab.
 
@@ -69,6 +69,15 @@ Linux focus, with a foreground helper:
 
 Shortcuts: none while Starting, Quitting or capturing a key. With overlay focus, no bare printable key. In the game scope (Windows: the game owns the foreground; Linux: the game runs and detection is off or `gameFocused`), all keys. Otherwise, with no tray, only Focus to chat and Toggle. See the [settings reference](../settings/settings-reference.md).
 
+## Staying open without the game
+
+A moderator can let the overlay stay open and connected after the game closes. The relay names moderators in [`connected`](../api/backend-api-spec.md#connected).
+
+- The option is `accounts.<id>.stayOpen`, off by default, in the tray and in the Identity tab of Settings. Both show it only while the relay names the account a moderator. Other players see neither the option nor the `[MOD]` tag beside their account.
+- It applies while it is on and the relay has not answered without the flag. Before the first answer of a start the saved choice counts, so the overlay also opens and connects when it starts without the game. A lost connection changes nothing.
+- While it applies, the overlay is eligible without the game and [socket demand](#socket-demand) stays on, also while the overlay is hidden. The rules for a running game stay the same.
+- Turning it off without the game hides the overlay and starts the grace period.
+
 ## Sampling budget
 
 - One presence worker starts with the app. Passes start every 2500 ms. An overrunning pass delays the next, with no catch-up. A gap over 30 s between passes (system sleep) tells chat, the account and the connection that the system resumed.
@@ -88,7 +97,7 @@ The Linux pass also reads `gamescope` options before `--`. `--force-grab-cursor`
 
 - Start hidden without grace. A visible window clears the grace deadline.
 - Hiding a visible window sets a 20000 ms grace deadline. Later hidden status never extends it. The deadline clears only when it passes.
-- Demand is on while the game runs, the window is visible or grace is set, and the phase is not Quitting. The session checks credential availability before it connects.
+- Demand is on while the game runs, the overlay [stays open](#staying-open-without-the-game), the window is visible or grace is set, and the phase is not Quitting. The session checks credential availability before it connects.
 - On demand, open one connection and keep healthy ones. Retry only under the [API contract](../api/backend-api-spec.md).
 - When demand ends, cancel retries and close. Invalid credentials and Quit bypass grace.
 - Never send presence or synthetic keepalives. Only the [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) tells the relay where the player is.
@@ -129,7 +138,7 @@ Menu order, with separators where shown:
 6. `Focus to chat (<key>)`, with the current binding and `CommandOrControl` shown as `Ctrl`, or `Focus to chat` without a binding
 7. Click-through (always) (check)
 8. Auto click-through (interactive on hover) (check)
-9. Start at login (check)
+9. Start at login (check), then for moderators `Stay open without the game (moderators)` (check)
 10. Linux only: separator, `Linux fixes` (disabled), `Fix FO76 cursor lock (Wayland)`, `Hide taskbar while in-game (KDE)` (check)
 11. separator
 12. Debug logging (verbose) (check)

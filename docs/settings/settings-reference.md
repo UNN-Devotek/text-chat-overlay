@@ -16,11 +16,13 @@ The panel has the tabs Identity, Keybinds and Appearance. It starts on Identity 
 | In-game name | `setup.names` | Map from player ID to a name of 1 to 64 UTF-16 units without control characters | empty |
 | Signed out | `setup.signedOut` | true or false | false |
 | Onboarded | `setup.onboarded` | true or false | false |
+| Stay open without the game | `accounts.<id>.stayOpen` | true or false | false |
 
 - The [bridge](../bridge/server-bridge.md) and mod accounts use the game directory. After a choice Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes the accounts. The last game directory serves a start without the game.
 - Switching the active account disconnects, clears account state and queue, then authenticates.
 - `names` holds the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of mod accounts.
 - Sign-out saves `signedOut` at once and stops automatic sign-in until the player signs in. Only Finish in the [setup gates](#setup-gates) sets `onboarded`.
+- Only a moderator sees [Stay open without the game](../overlay/game-lifecycle.md#staying-open-without-the-game).
 - The tab also switches the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod.
 
 ### Keybinds
