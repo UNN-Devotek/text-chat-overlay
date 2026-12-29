@@ -145,13 +145,13 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       // The browser rounds a written position, and recording the rounded value would move the rows a little each time.
       const own = written.current !== null && Math.abs(top - written.current) < 1
       written.current = null
-      // The player cannot scroll a feed behind a panel. WebKit can bring back a position from before the last layout.
-      if (!own && feed.closest('[inert]')) {
+      const input = dragging || Date.now() < gestureUntil
+      // A panel changes the layout, and WebKit can bring back a position from before the last one.
+      if (!own && !input && !pressed && feed.closest('[data-panel]')) {
         const place = latest.current.first === null ? feed.scrollHeight : anchor.current?.scroll
         if (place !== undefined) scrollTo(feed, place)
         return
       }
-      const input = dragging || Date.now() < gestureUntil
       // A row can arrive in the same frame as a scroll by the scrollbar or by a text selection.
       if (input || pressed || !(own || resized)) {
         if (returning && follow(input ? NEAR_BOTTOM : AT_END)) return
