@@ -209,7 +209,6 @@ describe('Panels', () => {
       s.account.canSignIn = false
     })
     expect(r2.host.textContent).toContain('Can’t read the Text Chat file.')
-    expect(r2.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
     expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Sign in')).toBe(false)
     expect([...r2.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
 
@@ -225,9 +224,7 @@ describe('Panels', () => {
       ]
     })
     expect(r3.host.textContent).toContain('Sign-in expired. Sign in again.')
-    expect(r3.host.textContent).toContain('Sign in with the Text Chat mod in the game.')
-    expect(r3.host.textContent).toContain('The overlay then connects by itself.')
-    expect(r3.host.textContent).toContain('Copy textchat.json to that name')
+    expect(r3.host.textContent).toContain('Register once with the Text Chat mod in the game')
     expect(r3.host.textContent).toContain('Sign-in renewed for this session only.')
     // Numeric ordering: ID 20 appears before ID 100, and unavailable choice is disabled
     const text = r3.host.textContent ?? ''
@@ -249,7 +246,12 @@ describe('Panels', () => {
       s.account.canSignIn = false
     })
     expect(unknown.host.textContent).toContain('The chat service does not know this account.')
-    expect(unknown.host.textContent).toContain('Ask its developer to copy yours, then select Retry.')
+    const steps = [...unknown.host.querySelectorAll('ol li')].map(step => step.textContent)
+    expect(steps).toHaveLength(5)
+    expect(steps[1]).toContain('verification code')
+    expect(steps[2]).toContain('Ask its developer to copy yours.')
+    expect(steps[3]).toContain('bridgeMode = true')
+    expect(steps[4]).toContain('If it does not, select Retry.')
     expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
     clickButton(unknown.host, 'Get the Text Chat mod')
     expect(unknown.calls).toContainEqual({ command: 'open_link', input: { kind: 'app', target: { kind: 'textchat' } } })

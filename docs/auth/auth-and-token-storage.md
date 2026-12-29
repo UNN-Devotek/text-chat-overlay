@@ -96,11 +96,19 @@ Rust binds each socket, pending write and callback to the installation, selected
 | ready | None. `session` supplies the status. | Allow connection attempts. |
 | expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token and offer Retry. The local clock alone never ends a session or blocks an attempt. |
 | invalid | “Sign-in rejected. Sign in again.” | On `authError` code `invalid` or any other code, stop using the token and offer Retry. |
-| unregistered | “The chat service does not know this account. Sign in with the Text Chat mod in the game.” | On [chat instead of `connected`](../api/backend-api-spec.md#connection-lifecycle), stop using the token and offer Retry. |
+| unregistered | “The chat service does not know this account. Register it with the Text Chat mod in the game first.” | On [chat instead of `connected`](../api/backend-api-spec.md#connection-lifecycle), stop using the token and offer Retry. |
 | nameNeeded | “Enter your in-game name to connect.” | Only for a selected mod account. No connection until a [source supplies the name](#name-for-the-sign-in). |
 | signedOut | “Signed out of the overlay. Sign in to reconnect.” Without a sign-in page only the first sentence. | No account is selected automatically, also after a restart, until the player signs in or chooses an account. |
 
-A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired, rejected or unregistered mod account, a renewal by the in-game mod also restores the session. A build without a sign-in page tells the player to sign in with the in-game mod and opens its [download page](https://www.nexusmods.com/fallout76/mods/151). For an unregistered account a Dev build says that the developer of the Dev service must copy it.
+A cancelled sign-in returns to the previous state. A failed or expired one also shows “Sign-in failed. Try again.” in a notice, and in the account panel until the next attempt. For an expired, rejected or unregistered mod account, a renewal by the in-game mod also restores the session.
+
+In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps** for an unregistered account.
+
+1. Install Text Chat 7.0 or later and xScal 0.7.45 or later.
+2. Enter a world with bridge mode off. The mod shows a web address and a verification code that link the account.
+3. Dev build only: the developer of the Dev service copies the account, and the player copies `textchat.json` to `textchat-dev.json`.
+4. Close the game and set `bridgeMode = true` at the top of `Data/configuration/chatmod.ini`. In [bridge mode](../bridge/server-bridge.md#bridge-file) the mod opens no relay connection, so it cannot register an account.
+5. Enter a world again. Select Retry if the overlay does not connect by itself.
 
 `session` owns connection states. It shows “Signing in as {id}…” while authenticating and “Connected as {id}.” after `connected`. Chat is enabled only then.
 

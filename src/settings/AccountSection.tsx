@@ -4,6 +4,7 @@ import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
 import { accountText, codeMessage } from '../shell/messages'
 import { formatFault, isFault, type OnError } from './faults'
+import { RegisterSteps } from './RegisterSteps'
 
 function compareNumericId(a: string, b: string): number {
   try {
@@ -186,8 +187,9 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
   // The overlay chooses an account by itself only when there is no other choice.
   const mustChoose = orderedChoices.some(choice => choice.available)
     && (account.status === 'none' || account.status === 'signedOut')
-  const needsMod = !mustChoose && !account.canSignIn
-    && !['ready', 'signingIn', 'nameNeeded'].includes(account.status)
+  const canRetry = ['unreadable', 'expired', 'invalid', 'unregistered'].includes(account.status)
+  const mustRegister = !mustChoose && !account.canSignIn
+    && ['none', 'expired', 'invalid', 'unregistered'].includes(account.status)
   const expiryWarning = useExpiryWarning()
   const canSignOut = account.selected !== null
     || (account.status !== 'none' && account.status !== 'signedOut')
@@ -256,15 +258,9 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
       )}
 
       {mustChoose && <p className="tco-note">Choose an account below.</p>}
-      {needsMod && (
-        <p className="tco-note">
-          Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
-            ? 'Then choose the account here.'
-            : 'The overlay then connects by itself.'}
-          {isDev && (account.status === 'unregistered'
-            ? ' The Dev service has its own accounts. Ask its developer to copy yours, then select Retry.'
-            : ' A Dev build reads textchat-dev.json. Copy textchat.json to that name in Data/modsdata.')}
-        </p>
+      {mustRegister && <RegisterSteps isDev={isDev} canRetry={canRetry} />}
+      {!mustChoose && !account.canSignIn && account.status === 'signedOut' && (
+        <p className="tco-note">Sign in with the Text Chat mod in the game. Then choose the account here.</p>
       )}
 
       <div className="tco-inline-actions tco-row">
@@ -288,7 +284,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
             Cancel
           </button>
         )}
-        {needsMod && (
+        {mustRegister && (
           <button
             type="button"
             className="tco-btn"
@@ -300,7 +296,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
             Get the Text Chat mod
           </button>
         )}
-        {['unreadable', 'expired', 'invalid', 'unregistered'].includes(account.status) && (
+        {canRetry && (
           <button
             type="button"
             className="tco-btn"

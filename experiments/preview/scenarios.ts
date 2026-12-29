@@ -25,6 +25,10 @@ export const scenarios: Record<string, (fake: Fake) => void> = {
     set('session', { phase: 'reauthenticationRequired' })
     set('account', { status: 'expired' })
   },
+  unregistered({ set }) {
+    set('session', { phase: 'reauthenticationRequired' })
+    set('account', { status: 'unregistered', canSignIn: false })
+  },
   unreadable: ({ set }) => set('account', { status: 'unreadable' }),
   unsaved: ({ set }) => set('account', { refreshUnsaved: true }),
   expiring({ set }) {

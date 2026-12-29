@@ -2,10 +2,12 @@ FALLOUT 76
 Set the display mode to Borderless Windowed. No overlay can show over
 exclusive fullscreen.
 
-Register once with the in-game Text Chat mod. If this is a Dev build, follow
-the sign-in steps in DEV-BUILD.txt in the ZIP. Start the overlay and enter
-your in-game name, or install the server bridge and enter a world so the
-overlay can read the name. Choose your chat keys in setup and select Finish.
+Register once with the in-game Text Chat mod. In a world it shows a web address
+and a verification code. Open the address and enter the code. If this is a Dev
+build, follow the sign-in steps in DEV-BUILD.txt in the ZIP. Start the overlay
+and enter your in-game name, or install the server bridge and enter a world so
+the overlay can read the name. Choose your chat keys in setup and select
+Finish.
 
 SERVER BRIDGE MOD, OPTIONAL
 The mod gives the overlay your in-game name. Sending on Local, Party and
@@ -18,3 +20,8 @@ you remove the overlay.
 
 To install it by hand, use the folder Server Bridge of the ZIP. It holds a
 Data folder for the game and its own INSTALL.txt.
+
+Text Chat 7.0 or later can do the same job without this mod. Close the game,
+open Data/configuration/chatmod.ini in the game folder, set the line
+bridgeMode = true at the very top and save. The Text Chat mod then hides its
+own chat window. Use only one of the two. Register before you turn it on.

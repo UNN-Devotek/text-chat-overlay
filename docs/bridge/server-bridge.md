@@ -73,7 +73,7 @@ All players on one game server have the same world ID. The mod calls `Server.Get
 
 ## Bridge file
 
-Any mod may write this file. The Dev and the Prod overlay read the same one.
+Any mod may write this file. The Dev and the Prod overlay read the same one. The Text Chat mod 7.0 and later writes it in its bridge mode (`bridgeMode = true` at the top of `Data/configuration/chatmod.ini`) and then replaces the bridge mod of this project.
 
 ```json
 {"time":1800000000000,"name":"PlayerA","id":"42","worldId":"00000000000000A1","worldType":1,"worldRegion":2,"isOwner":false,"wanted":false,"server":["PlayerB"],"party":["PlayerC"],"nearby":[]}

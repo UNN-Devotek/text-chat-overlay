@@ -71,7 +71,8 @@ function usePersistent(): { text: string, action?: string, run?: () => Promise<n
   if (text) {
     if (status === 'signingIn') return { text, action: 'Cancel', run: account('cancelSignIn') }
     if (status === 'unreadable') return { text, action: 'Retry', run: account('retry') }
-    return { text, action: canSignIn && status !== 'nameNeeded' ? 'Sign in' : 'Account', run: () => store.call('panel', { kind: 'openAccount' }) }
+    const action = canSignIn && status !== 'nameNeeded' ? 'Sign in' : status === 'unregistered' ? 'Show steps' : 'Account'
+    return { text, action, run: () => store.call('panel', { kind: 'openAccount' }) }
   }
   if (refreshUnsaved) {
     return {
