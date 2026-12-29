@@ -18,6 +18,22 @@ pub(crate) const NAMED: &[&str] = &[
     "Up",
     "Down",
     "PrintScreen",
+    "Numpad0",
+    "Numpad1",
+    "Numpad2",
+    "Numpad3",
+    "Numpad4",
+    "Numpad5",
+    "Numpad6",
+    "Numpad7",
+    "Numpad8",
+    "Numpad9",
+    "NumpadAdd",
+    "NumpadSubtract",
+    "NumpadMultiply",
+    "NumpadDivide",
+    "NumpadDecimal",
+    "NumpadEnter",
 ];
 
 pub fn normalize(input: &str) -> Result<String, Fault> {

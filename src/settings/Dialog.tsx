@@ -43,7 +43,7 @@ export function Dialog({ title, detail, closeLabel, onClose, children }: {
       const inside = index >= 0 && index !== (event.shiftKey ? 0 : stops.length - 1)
       if (inside) return
       event.preventDefault()
-      stops.at(event.shiftKey ? -1 : 0)?.focus()
+      stops.at(event.shiftKey ? -1 : 0)?.focus({ focusVisible: true })
     }
     window.addEventListener('keydown', keyDown)
     return () => window.removeEventListener('keydown', keyDown)

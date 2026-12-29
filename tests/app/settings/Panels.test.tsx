@@ -321,7 +321,7 @@ describe('Panels', () => {
     clickButton(ready.host, 'Next')
     clickButton(ready.host, 'Next')
     for (const [tab, section] of [['Look', 'Theme and font'], ['Chat', 'Channel layout and colors'],
-      ['Window', 'Idle behavior'], ['Keys', 'Choose separate overlay shortcuts']]) {
+      ['Window', 'Idle behavior'], ['Keys', 'Click a key and press the new one']]) {
       clickButton(ready.host, tab)
       expect(ready.host.textContent).toContain(section)
     }
