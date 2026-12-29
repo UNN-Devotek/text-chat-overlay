@@ -1,7 +1,7 @@
 mod review;
 mod whispers;
 use super::*;
-use Channel::{Clan, Dm, Global, Server, Trade};
+use Channel::{Clan, Dm, Global, Local, Party, Server, Trade};
 use review::has_notice;
 
 fn now(seconds: u64) -> Now {
@@ -357,31 +357,32 @@ fn delivery_keeps_newer_draft_and_matches_decoded_echo() {
     assert_eq!(c.draft(&c.view).text, "/en");
 }
 
-#[test]
-fn server_default_reveals_without_granting_access() {
+fn bridge(in_world: bool, sendable: Vec<Channel>) -> Event {
+    Event::Bridge {
+        socket: Some(Id(1)),
+        own_name: Some("Self".into()),
+        sendable,
+        in_world,
+    }
+}
+fn server_default() -> Chat {
     let mut c = account();
-    c.handle(
-        now(0),
-        settings(Layout {
-            default_key: Some(Server),
-            ..Default::default()
-        }),
-    );
+    let layout = Layout {
+        default_key: Some(Server),
+        ..Default::default()
+    };
+    c.handle(now(0), settings(layout));
     c.handle(now(0), Event::Game(true));
+    c
+}
+
+#[test]
+fn server_default_opens_with_each_world_and_keeps_a_draft() {
+    let mut c = server_default();
     c.handle(now(1), connect(1, vec![msg(Server, "old")]));
+    assert_eq!(c.view, View::Combined);
+    c.handle(now(2), bridge(true, vec![Server]));
     assert_eq!(c.view, View::Channel { id: Server });
-    assert!(matches!(
-        &c.handle(now(1), submit(&c, "hey"))[..],
-        [Effect::Submitted(Err(Code::NoBridge))]
-    ));
-    c.handle(
-        now(2),
-        Event::Bridge {
-            socket: Some(Id(1)),
-            own_name: Some("Self".into()),
-            sendable: vec![Server],
-        },
-    );
     assert_eq!(c.game_error(Server), None);
     c.handle(
         now(2),
@@ -389,29 +390,72 @@ fn server_default_reveals_without_granting_access() {
             socket: None,
             own_name: None,
             sendable: vec![],
+            in_world: true,
         },
     );
     assert_eq!(c.game_error(Server), Some(Code::NoBridge));
+    assert!(matches!(
+        &c.handle(now(2), submit(&c, "hey"))[..],
+        [Effect::Submitted(Err(Code::NoBridge))]
+    ));
     c.handle(now(3), Event::Game(false));
     assert!(c.rows.is_empty());
     assert_eq!(c.game_error(Server), Some(Code::GameNotRunning));
     assert_eq!(c.draft(&c.view).text, "hey");
 
-    let row = || Event::Live {
-        socket: Id(1),
-        message: msg(Server, "joined"),
-    };
     let trade = View::Channel { id: Trade };
-    c.handle(now(4), select(trade.clone()));
-    c.handle(now(5), row());
-    assert_eq!(c.view, View::Channel { id: Server });
-    c.handle(now(6), select(trade.clone()));
-    c.handle(now(7), row());
+    for (typing, expected) in [(false, View::Channel { id: Server }), (true, trade.clone())] {
+        c.handle(now(4), select(trade.clone()));
+        c.handle(now(4), Event::Game(false));
+        c.handle(now(4), Event::Game(true));
+        if typing {
+            c.drafts.insert(trade.clone(), "typing".into());
+        }
+        c.handle(now(5), bridge(true, vec![Server]));
+        assert_eq!(c.view, expected);
+    }
+}
+
+#[test]
+fn server_and_local_leave_in_the_main_menu_and_return_with_the_world() {
+    let mut c = account();
+    let server = View::Channel { id: Server };
+    let trade = View::Channel { id: Trade };
+    c.handle(now(0), Event::Game(true));
+    let rows = [Server, Local, Party].map(|id| msg(id, "old")).to_vec();
+    c.handle(now(1), connect(1, rows));
+    assert_eq!(c.section().revealed, [Party]);
+    c.handle(now(2), bridge(true, vec![Server]));
+    assert_eq!(c.section().revealed, [Local, Party, Server]);
+
+    c.handle(now(3), select(server.clone()));
+    c.handle(now(4), bridge(false, vec![Server]));
+    assert_eq!(
+        (&c.view, c.section().revealed),
+        (&View::Combined, vec![Party])
+    );
+    c.handle(now(5), bridge(true, vec![Server]));
+    assert_eq!(c.view, server);
+
+    c.handle(now(6), bridge(false, vec![Server]));
+    c.handle(now(7), select(trade.clone()));
+    c.handle(now(8), bridge(true, vec![Server]));
     assert_eq!(c.view, trade);
-    c.handle(now(8), Event::Game(false));
-    c.drafts.insert(trade.clone(), "typing".into());
-    c.handle(now(10), row());
-    assert_eq!(c.view, trade);
+}
+
+#[test]
+fn a_channel_stays_without_a_world_while_the_player_types_in_it() {
+    let mut c = account();
+    let server = View::Channel { id: Server };
+    c.handle(now(0), Event::Game(true));
+    c.handle(now(1), connect(1, vec![]));
+    c.handle(now(2), bridge(true, vec![Server]));
+    c.handle(now(3), select(server.clone()));
+    c.drafts.insert(server.clone(), "hello wor".into());
+    c.handle(now(4), bridge(false, vec![Server]));
+    assert_eq!((&c.view, c.section().revealed), (&server, vec![Server]));
+    c.handle(now(5), select(View::Combined));
+    assert!(c.section().revealed.is_empty());
 }
 
 #[test]
@@ -452,19 +496,16 @@ fn validate_final_body_and_fence_completion_across_accounts() {
 #[test]
 fn the_row_keeps_the_saved_order_and_hides_channels_without_a_player() {
     let mut c = account();
-    assert_eq!(c.tabs(), [Global, Server, Channel::Event, Trade, Clan]);
+    assert_eq!(c.tabs(), [Global, Channel::Event, Trade, Clan]);
     let mut layout = Layout {
         order: vec![Channel::Party, Clan, Trade, Global],
         ..Default::default()
     };
     layout.hidden.insert(Global);
     c.handle(now(0), settings(layout.clone()));
-    assert_eq!(c.tabs(), [Clan, Trade, Server, Channel::Event]);
+    assert_eq!(c.tabs(), [Clan, Trade, Channel::Event]);
     c.handle(now(1), connect(1, vec![msg(Channel::Party, "hey")]));
-    assert_eq!(
-        c.tabs(),
-        [Channel::Party, Clan, Trade, Server, Channel::Event]
-    );
+    assert_eq!(c.tabs(), [Channel::Party, Clan, Trade, Channel::Event]);
     assert_eq!(c.view, View::Combined);
     c.handle(now(2), Event::Cycle { backward: false });
     assert_eq!(c.view, View::Channel { id: Channel::Party });

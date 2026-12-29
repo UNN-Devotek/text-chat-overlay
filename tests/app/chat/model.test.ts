@@ -15,11 +15,11 @@ const row = (key: number, change: Partial<Row> = {}): Row => ({
 })
 
 test('moving a tab keeps the saved place of a channel that has no tab', () => {
-  expect(visibleTabs(EMPTY_LAYOUT, [])).toEqual([1, 7, 6, 3, 5])
+  expect(visibleTabs(EMPTY_LAYOUT, [])).toEqual([1, 6, 3, 5])
   const moved = moveTab({ ...EMPTY_LAYOUT, order: [1, 0, 3, 6] }, 6, 1)
   expect(moved.order).toEqual([6, 1, 0, 3, 7, 4, 5])
-  expect(visibleTabs(moved, [])).toEqual([6, 1, 3, 7, 5])
-  expect(visibleTabs(moved, [0])).toEqual([6, 1, 0, 3, 7, 5])
+  expect(visibleTabs(moved, [])).toEqual([6, 1, 3, 5])
+  expect(visibleTabs(moved, [0, 7])).toEqual([6, 1, 0, 3, 7, 5])
 })
 
 test('hiding the default channel opens all channels and removes its rows from them', () => {

@@ -33,6 +33,7 @@ pub enum Event {
     /// Trades the browser code on a new connection. `None` cancels.
     Exchange(Option<Exchange>),
     Shutdown,
+    /// Also replaces a healthy connection.
     Retry,
     /// After system sleep. An old socket can look open for minutes.
     Resumed,
@@ -256,6 +257,9 @@ impl Session {
             Event::Retry => {
                 self.permanent = None;
                 self.rejected = None;
+                if self.phase == Phase::Connected {
+                    self.stop(&mut effects);
+                }
             }
             Event::Resumed => {
                 if self.sign_in.is_none() {

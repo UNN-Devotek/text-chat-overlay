@@ -6,20 +6,21 @@ The [backend contract](../api/backend-api-spec.md) owns the wire format. Rust ow
 
 One row holds every destination: All, the channels, then PM. The default channel order is Global, Server, Event, Trade, Local, Party, Clan. All is the feed of every channel.
 
-- The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) reveals Local and Party when it supplies a send route. The first row that is not ignored reveals them too. A revealed channel stays until the account changes, so its tab stays readable when the route is lost.
+- The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) reveals Local and Party when it supplies a send route. The first row that is not ignored reveals them too. They stay revealed until the account changes.
+- Server and Local show only while the player is [in a world](../bridge/server-bridge.md#overlay-state-and-send-rule), so not in the main menu. If the selected one leaves, the startup view takes its place and it returns with the next world, unless the player selected another view or has a draft in the present one. A selected channel with a draft stays until the player selects another view, so the text cannot go to another channel.
 - The bridge send rule controls sending on game channels. Receiving never enables Send.
 - Every delivered row appears in its own channel. Never infer Discord, Raid or Infest channels from text. Guild means Clan, never Party. The [API spec](../api/backend-api-spec.md#channels-and-limits) owns IDs and limits.
 
 | Id | Name | Presentation |
 | --- | --- | --- |
-| 0 | Local | Hidden until revealed |
+| 0 | Local | Hidden until revealed. Only in a world |
 | 1 | Global | Tab. All sends to it |
 | 2 | Alert | Read-only system rows in All and in every channel. A toast in PM. No composer, no tab |
 | 3 | Trade | Tab |
 | 4 | Party | Hidden until revealed. Current game team only |
 | 5 | Clan | Tab. The relay enforces membership. An empty feed does not show membership |
 | 6 | Event | Tab |
-| 7 | Server | Tab. Current world only |
+| 7 | Server | Only in a world. Current world only |
 | 8 | PM | Inbox and threads. See [whispers](#whispers) |
 
 - All shows the rows of every visible channel and Alert in arrival order. It excludes ignored senders and whispers.
@@ -28,7 +29,7 @@ One row holds every destination: All, the channels, then PM. The default channel
 
 ### Default channel
 
-Server becomes available with its first row or bridge route after the overlay starts, and again after each game exit. A default of Server is then selected from any view, unless Server is hidden or the current view holds a draft.
+Server becomes available with the first world after the overlay starts, and again after each game exit. A default of Server is then selected from any view, unless Server is hidden or the current view holds a draft.
 
 Until the player selects a view or types, the selected view follows the default as channels appear. The startup view is the saved default if its tab is visible, else All. [Settings](../settings/settings-reference.md) owns the saved default and its repair.
 
@@ -214,6 +215,6 @@ Every foreground, channel colors included, needs a contrast of at least 4.5 to 1
 ## Status and notices
 
 - The header shows “Live” after `connected`, else “Offline”. Hover, focus or click opens the connection text, then “{n} observed on Server” with the names, or “Server players: unavailable”. The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) supplies them. With pinned server statistics on and live data, the header also shows `{n} Server`.
-- The actions menu offers Refresh while not connected, Settings, Minimize and, without a tray, Quit. The close button hides the overlay.
+- The actions menu offers Refresh, Settings, Minimize and, without a tray, Quit. Refresh reads the account again and replaces the connection, so the relay sends the present role of the account and the chat since the last row. The feed and the drafts stay. The close button hides the overlay.
 - A local notice is one replaceable toast of 3.5 seconds, drawn above open popups and hidden while the overlay is collapsed. It never enters the feed. Below the toast these states stay as a line with their action until they end: no usable account, an unsaved renewal, a connection problem and an expiry within 5 minutes.
 - The footer shows the bound keys, `/help` and `v{version}`, plus ` [DEV]` in a Dev build. [Settings](../settings/settings-reference.md) can turn it off.

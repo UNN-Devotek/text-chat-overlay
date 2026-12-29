@@ -151,6 +151,8 @@ An Expedition, a Daily Op and a Raid replace the HUD for one to two minutes. The
 
 ## Overlay state and send rule
 
+The player is in a world while the last document that counts is less than 30 seconds old and a world ID or a player of the server is known. The writer is silent in the main menu, so the file has no other sign for it. The held values last longer, because sending must survive a long loading screen.
+
 The data is live while a file counts. Held values are live data.
 
 - The players of the server are the distinct names of `server`, `party` and `nearby`. Show them with `name`, and their count. Show unavailable without live data.
@@ -159,7 +161,7 @@ The data is live while a file counts. Held values are live data.
 - Send [`serverList`](../api/backend-api-spec.md#serverlist) with `wanted` and the players of the server when live data first counts, for a new world and then on a timer. Send it after `joinServer` on the first ID of a connection and on an ID change. A change to the details alone neither sends a list nor resets the timer. Send nothing without live data.
 - The timer takes `playerListPeriodMs` ± `playerListJitterMs` from [`config`](../api/backend-api-spec.md#config), by default 60 ± 5 seconds. Choose the deviation at random once per connection. Limit the result to between 5 seconds and one hour.
 - Add `nearby` to a message on Local. Add `party` and `name` to a message on Party, because the relay ignores a party without the sender. Add nothing on Server.
-- Enable a channel while connected and while the live data supplies its recipients. Local and Party need another player in their list. Server needs a world ID or another player on the server. Without a world ID the relay groups players by their lists, which can fail. Reveal the tab at that moment or with its first row, whichever comes first.
+- Enable a channel while connected and while the live data supplies its recipients. Local and Party need another player in their list. Server needs a world ID or another player on the server. Without a world ID the relay groups players by their lists, which can fail. [Channels](../chat/chat-functionality.md) define when a tab shows.
 - When a channel is unavailable, show the message below and retain the draft. Resume without reselection. Never queue, redirect or automatically retry these sends. Apply the same rule to `/s`, `/p` and `/l`.
 - A message sent just after a world change may still reach the previous world.
 

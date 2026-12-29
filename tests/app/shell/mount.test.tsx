@@ -569,6 +569,14 @@ test('a connection problem stays visible and can be retried', async () => {
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
 })
 
+test('the menu refreshes an open connection', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('session', { phase: 'connected' }))
+  await user.click(screen.getByRole('button', { name: 'Overlay actions' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Refresh' }))
+  expect(calls('account')).toEqual([{ kind: 'retry' }])
+})
+
 test('the menu offers Quit only without a tray', async () => {
   const user = userEvent.setup()
   const opener = screen.getByRole('button', { name: 'Overlay actions' })

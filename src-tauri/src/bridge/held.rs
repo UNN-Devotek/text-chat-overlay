@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, time::Duration};
 
 /// Covers a HUD reload of two minutes, the first write of the new HUD and a slow computer.
 const HOLD: Duration = Duration::from_secs(300);
+/// Three write intervals. The mod writes nothing in the main menu.
+const LEFT: Duration = Duration::from_secs(30);
 /// A new HUD can show empty lists before the game fills them.
 const SETTLE: Duration = Duration::from_secs(15);
 
@@ -30,6 +32,13 @@ impl File {
 
     pub fn snapshot(&self, now: Duration) -> Option<Snapshot> {
         self.held.as_ref()?.snapshot(now)
+    }
+
+    pub fn is_in_world(&self, now: Duration) -> bool {
+        self.held.as_ref().is_some_and(|held| {
+            now < held.updated + LEFT
+                && (held.world_at(now).is_some() || !held.server.at(now).is_empty())
+        })
     }
 }
 
