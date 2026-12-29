@@ -301,7 +301,11 @@ describe('Panels', () => {
     })
     clickButton(ready.host, 'Next')
     clickButton(ready.host, 'Next')
-    expect(ready.host.textContent).toContain('Choose separate overlay shortcuts')
+    for (const [tab, section] of [['Look', 'Theme and font'], ['Chat', 'Channel layout and colors'],
+      ['Window', 'Idle behavior'], ['Keys', 'Choose separate overlay shortcuts']]) {
+      clickButton(ready.host, tab)
+      expect(ready.host.textContent).toContain(section)
+    }
     await act(async () => {
       clickButton(ready.host, 'Finish')
     })

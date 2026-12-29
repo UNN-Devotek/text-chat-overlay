@@ -2,13 +2,24 @@ import { useState } from 'react'
 import type { Binding, BindingTarget } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { AccountSection, FolderControls } from './AccountSection'
+import { Channels, IdleBehavior, LiveStatus, OpacityAndScale, ThemeAndFont, Timestamps, WindowSize } from './AppearanceSections'
 import { BridgeModeSection } from './BridgeModeSection'
 import { ShortcutButton } from './controls'
 import { Dialog } from './Dialog'
+import { useEdits } from './edits'
 import { ACTION_META, bindingTargetLabel, formatFault } from './faults'
+import { TabBar, type Tab } from './TabBar'
 import { needsRegistration } from '../shell/messages'
 
 type Step = 1 | 2 | 3
+type TabId = 'look' | 'chat' | 'window' | 'keys'
+
+const TABS: readonly Tab<TabId>[] = [
+  { id: 'look', label: 'Look' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'window', label: 'Window' },
+  { id: 'keys', label: 'Keys' },
+]
 
 export function SetupPanel() {
   const store = useStore()
@@ -19,6 +30,7 @@ export function SetupPanel() {
   const tray = useProjection(({ state }) => state.window.tray)
 
   const [step, setStep] = useState<Step>(1)
+  const [tab, setTab] = useState<TabId>('look')
   const [drafts, setDrafts] = useState<Record<string, Binding>>(() => {
     const map: Record<string, Binding> = {}
     for (const meta of ACTION_META) {
@@ -33,6 +45,7 @@ export function SetupPanel() {
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const edits = useEdits(setError)
 
   function goTo(next: Step) {
     setError(null)
@@ -42,6 +55,7 @@ export function SetupPanel() {
   async function close() {
     setError(null)
     try {
+      if (!await edits.flush()) return
       await store.call('panel', { kind: 'close' })
     } catch (err) {
       setError(formatFault(err))
@@ -80,6 +94,7 @@ export function SetupPanel() {
     setBusy(true)
     setError(null)
     try {
+      if (!await edits.flush()) return
       const bindings = ACTION_META.map(meta => drafts[meta.id])
       await store.call('panel', { kind: 'finish', bindings })
     } catch (err) {
@@ -90,14 +105,26 @@ export function SetupPanel() {
   }
 
   return (
-    <Dialog title="Setup" closeLabel="Close setup" closeOnBackdrop={false} onClose={() => void close()}>
+    <Dialog title="Setup" closeLabel="Close setup" closeOnBackdrop={false} showsChat={step === 3} onClose={() => void close()}>
       <div className="tco-steps" aria-label="Setup steps">
         <span className={step === 1 ? 'tco-step active' : 'tco-step'}>1. Account</span>
         <span className={step === 2 ? 'tco-step active' : 'tco-step'}>2. Bridge mode</span>
-        <span className={step === 3 ? 'tco-step active' : 'tco-step'}>3. Keys</span>
+        <span className={step === 3 ? 'tco-step active' : 'tco-step'}>3. Customize</span>
       </div>
 
-      <div className="tco-body">
+      {step === 3 && (
+        <TabBar
+          label="Customize"
+          tabs={TABS}
+          selected={tab}
+          onSelect={id => {
+            setError(null)
+            setTab(id)
+          }}
+        />
+      )}
+
+      <div key={`${step} ${tab}`} className="tco-body" role={step === 3 ? 'tabpanel' : undefined}>
         {step === 1 && (
           <>
             <AccountSection showFolder={!hasUsableAccount} onError={setError} />
@@ -124,7 +151,26 @@ export function SetupPanel() {
           </>
         )}
 
-        {step === 3 && (
+        {step === 3 && tab === 'look' && (
+          <div className="tco-section">
+            <ThemeAndFont edits={edits} />
+            <OpacityAndScale edits={edits} />
+          </div>
+        )}
+        {step === 3 && tab === 'chat' && (
+          <div className="tco-section">
+            <Timestamps edits={edits} />
+            <LiveStatus edits={edits} />
+            <Channels edits={edits} onError={setError} />
+          </div>
+        )}
+        {step === 3 && tab === 'window' && (
+          <div className="tco-section">
+            <WindowSize />
+            <IdleBehavior edits={edits} />
+          </div>
+        )}
+        {step === 3 && tab === 'keys' && (
           <>
             <p className="tco-note">
               Choose separate overlay shortcuts and in-game mod chat keys so they do not compete.
