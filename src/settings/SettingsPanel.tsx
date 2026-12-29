@@ -65,7 +65,7 @@ export function SettingsPanel() {
   }
 
   return (
-    <Dialog title="Settings" detail={`v${version}`} closeLabel="Close settings" showsChat onClose={() => void close()}>
+    <Dialog title="Settings" detail={`v${version}`} closeLabel="Close settings" onClose={() => void close()}>
       <TabBar label="Settings sections" tabs={TABS} selected={tab} onSelect={selectTab} />
 
       <div key={tab} className="tco-body" role="tabpanel">

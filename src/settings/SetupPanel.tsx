@@ -105,7 +105,7 @@ export function SetupPanel() {
   }
 
   return (
-    <Dialog title="Setup" closeLabel="Close setup" showsChat={step === 3} onClose={() => void close()}>
+    <Dialog title="Setup" closeLabel="Close setup" onClose={() => void close()}>
       <div className="tco-steps" aria-label="Setup steps">
         <span className={step === 1 ? 'tco-step active' : 'tco-step'}>1. Account</span>
         <span className={step === 2 ? 'tco-step active' : 'tco-step'}>2. Bridge mode</span>
