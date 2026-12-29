@@ -243,6 +243,17 @@ describe('Panels', () => {
     expect(r4.host.textContent).toContain('Sign-in rejected. Sign in again.')
     expect([...r4.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
 
+    const unknown = renderPanels(s => {
+      s.window.panel = 'account'
+      s.account.status = 'unregistered'
+      s.account.canSignIn = false
+    })
+    expect(unknown.host.textContent).toContain('The chat service does not know this account.')
+    expect(unknown.host.textContent).toContain('Ask its developer to copy yours, then select Retry.')
+    expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
+    clickButton(unknown.host, 'Get the Text Chat mod')
+    expect(unknown.calls).toContainEqual({ command: 'open_link', input: { kind: 'app', target: { kind: 'textchat' } } })
+
     const r5 = renderPanels(s => {
       s.window.panel = 'account'
       s.account.status = 'signedOut'

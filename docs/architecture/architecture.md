@@ -159,7 +159,7 @@ type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 |
 type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 type Target = {kind: "wiki", term: string | null}
-  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader"}
+  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat"}
 type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target}
 type Route = {kind: "message" | "command", channel: number, peer: string | null}
   | {kind: "help" | "keybinds" | "hide"} | {kind: "lookup", target: Target}
@@ -194,7 +194,7 @@ type State = {
     portable: boolean, profiling: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}

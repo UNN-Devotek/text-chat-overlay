@@ -113,6 +113,7 @@ fn install(
     diagnostics::install(profile.logs(), version, saved.desktop.debug_logging)
         .map_err(|_| "The log is not available.")?;
     log::info!("started");
+    log::info!(commit = config::COMMIT; "build");
 
     let poster = Poster(app.clone());
     let unusable = |_| "The overlay window is not available.";
@@ -166,6 +167,7 @@ fn install(
         sign_in: Default::default(),
         chat_settings: None,
         bridge_shared: Default::default(),
+        bridge_logged: None,
         game: GameSample::default(),
         samplers: Samplers::default(),
         waiting: Waiting::default(),

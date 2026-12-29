@@ -54,7 +54,7 @@ export type View = {kind: "combined"} | {kind: "inbox"} | {kind: "channel", id: 
 export type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 export type Target = {kind: "wiki", term: string | null}
-  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader"}
+  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat"}
 export type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target}
 export type Route = {kind: "message" | "command", channel: number, peer: string | null}
   | {kind: "help" | "keybinds" | "hide"} | {kind: "lookup", target: Target}
@@ -78,7 +78,7 @@ export type State = {
     portable: boolean, profiling: boolean}
   account: {roots: string[], selectedRoot: string | null, choices: Choice[],
     selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null}

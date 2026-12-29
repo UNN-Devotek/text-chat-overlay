@@ -90,6 +90,7 @@ impl App {
                 }
             }
             Effect::Rejected(generation, credential, code) => {
+                log::info!(kind:? = code; "sign-in rejected");
                 self.account(account::Event::Rejected {
                     generation,
                     credential,
@@ -155,7 +156,8 @@ impl App {
                 let operation = self.link.writes.pop_front().flatten();
                 operation.map(|operation| (operation, outcome(result)))
             }
-            transport::Event::Closed(_) => {
+            transport::Event::Closed(reason) => {
+                log::info!(error:? = reason; "connection closed");
                 self.link.connection = None;
                 self.link.open = false;
                 None

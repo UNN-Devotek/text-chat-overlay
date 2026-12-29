@@ -52,8 +52,11 @@ impl Account {
 
     fn name_entry(&self, status: AccountStatus) -> Option<String> {
         let id = self.unnamed()?;
-        matches!(status, AccountStatus::NameNeeded | AccountStatus::Invalid)
-            .then(|| self.names.get(&id).cloned().unwrap_or_default())
+        matches!(
+            status,
+            AccountStatus::NameNeeded | AccountStatus::Invalid | AccountStatus::Unregistered
+        )
+        .then(|| self.names.get(&id).cloned().unwrap_or_default())
     }
 
     fn choices(&self) -> Vec<Choice> {

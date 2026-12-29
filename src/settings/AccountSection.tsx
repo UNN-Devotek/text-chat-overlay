@@ -180,11 +180,14 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
   const session = useProjection(({ state }) => state.session)
   const isDev = useProjection(({ state }) => state.build.channel === 'dev')
   const { busy, run } = useAccountOp(onError)
+  const store = useStore()
 
   const orderedChoices = sortChoices(account.choices)
   // The overlay chooses an account by itself only when there is no other choice.
   const mustChoose = orderedChoices.some(choice => choice.available)
     && (account.status === 'none' || account.status === 'signedOut')
+  const needsMod = !mustChoose && !account.canSignIn
+    && !['ready', 'signingIn', 'nameNeeded'].includes(account.status)
   const expiryWarning = useExpiryWarning()
   const canSignOut = account.selected !== null
     || (account.status !== 'none' && account.status !== 'signedOut')
@@ -253,12 +256,14 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
       )}
 
       {mustChoose && <p className="tco-note">Choose an account below.</p>}
-      {!mustChoose && !account.canSignIn && !['ready', 'signingIn', 'nameNeeded'].includes(account.status) && (
+      {needsMod && (
         <p className="tco-note">
           Sign in with the Text Chat mod in the game. {account.status === 'signedOut'
             ? 'Then choose the account here.'
             : 'The overlay then connects by itself.'}
-          {isDev && ' A Dev build reads textchat-dev.json. Copy textchat.json to that name in Data/modsdata.'}
+          {isDev && (account.status === 'unregistered'
+            ? ' The Dev service has its own accounts. Ask its developer to copy yours, then select Retry.'
+            : ' A Dev build reads textchat-dev.json. Copy textchat.json to that name in Data/modsdata.')}
         </p>
       )}
 
@@ -283,7 +288,19 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
             Cancel
           </button>
         )}
-        {['unreadable', 'expired', 'invalid'].includes(account.status) && (
+        {needsMod && (
+          <button
+            type="button"
+            className="tco-btn"
+            onClick={() => {
+              store.call('open_link', { kind: 'app', target: { kind: 'textchat' } })
+                .catch(err => onError(formatFault(err)))
+            }}
+          >
+            Get the Text Chat mod
+          </button>
+        )}
+        {['unreadable', 'expired', 'invalid', 'unregistered'].includes(account.status) && (
           <button
             type="button"
             className="tco-btn"

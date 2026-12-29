@@ -20,7 +20,7 @@ impl Session {
     pub(super) fn time_out(&mut self, at: Duration, random: u32, out: &mut Vec<Effect>) {
         self.close(out);
         if self.chat_before_connected {
-            self.refuse(AuthErrorCode::Invalid, out);
+            self.refuse(AuthErrorCode::Unregistered, out);
         } else {
             self.failure(at, Failure::Io, random, out);
         }
@@ -194,7 +194,10 @@ impl Session {
                 self.cursor = self.cursor.max(Some(row.timestamp));
                 out.push(Effect::Live(row));
             }
-            ServerFrame::Message(_) => self.chat_before_connected = true,
+            ServerFrame::Message(_) if !self.chat_before_connected => {
+                self.chat_before_connected = true;
+                self.deadline = self.deadline.map(|end| end.min(at + CHAT_GRACE));
+            }
             _ => {}
         }
     }

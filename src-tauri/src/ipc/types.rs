@@ -234,6 +234,8 @@ pub enum Target {
     Updates,
     #[serde(rename = "hudmodloader")]
     HudModLoader,
+    #[serde(rename = "textchat")]
+    TextChat,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -495,6 +497,7 @@ pub enum AccountStatus {
     Ready,
     Expired,
     Invalid,
+    Unregistered,
     /// The relay compares a name that no source supplies.
     NameNeeded,
     SignedOut,

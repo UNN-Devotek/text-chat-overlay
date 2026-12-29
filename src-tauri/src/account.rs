@@ -447,6 +447,7 @@ impl Account {
         if generation == self.generation && !self.is_exchanging() {
             let status = match code {
                 AuthErrorCode::Expired => AccountStatus::Expired,
+                AuthErrorCode::Unregistered => AccountStatus::Unregistered,
                 AuthErrorCode::Invalid | AuthErrorCode::Other => AccountStatus::Invalid,
             };
             self.rejection = Some((credential, status));

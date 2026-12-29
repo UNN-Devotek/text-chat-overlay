@@ -76,6 +76,8 @@ pub enum ServerFrame {
 pub enum AuthErrorCode {
     Invalid,
     Expired,
+    /// Not on the wire. The relay answers an unknown account with chat.
+    Unregistered,
     Other,
 }
 

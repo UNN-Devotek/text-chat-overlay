@@ -611,6 +611,12 @@
     "target": {
      "kind": "hudmodloader"
     }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "textchat"
+    }
    }
   ],
   "probe": [

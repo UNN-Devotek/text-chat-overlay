@@ -486,6 +486,17 @@ fn retry_offers_a_rejected_token_again() {
 }
 
 #[test]
+fn an_unknown_account_keeps_its_own_status() {
+    let mut harness = Harness::with_mod_account();
+    harness.send(Event::Rejected {
+        generation: harness.account.generation(),
+        credential: pair(42, "token-old"),
+        code: AuthErrorCode::Unregistered,
+    });
+    assert_eq!(harness.status(), AccountStatus::Unregistered);
+}
+
+#[test]
 fn an_attempt_keeps_the_token_of_an_unreadable_file_but_not_of_a_removed_account() {
     let mut harness = Harness::with_mod_account();
     let resumed = harness.send(Event::Resumed);

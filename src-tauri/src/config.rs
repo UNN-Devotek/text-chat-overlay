@@ -7,6 +7,12 @@ pub const CHANNEL: &str = if cfg!(feature = "prod") {
 };
 pub const PORTABLE: bool = cfg!(feature = "portable");
 
+/// GitHub Actions sets the variable. A release tag names the same commit.
+pub const COMMIT: &str = match option_env!("GITHUB_SHA") {
+    Some(commit) => commit,
+    None => "local",
+};
+
 pub const RELAY_URL: Option<&str> = if cfg!(feature = "prod") {
     Some("wss://relay.fo76.chat")
 } else if cfg!(feature = "loopback-relay") {

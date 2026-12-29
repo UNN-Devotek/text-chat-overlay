@@ -25,7 +25,8 @@
     "serverstatus": "https://bethesda.net/en/status",
     "nukecodes": "https://nukacrypt.com",
     "minerva": "https://www.falloutbuilds.com/fo76/minerva",
-    "hudmodloader": "https://www.nexusmods.com/fallout76/mods/3144"
+    "hudmodloader": "https://www.nexusmods.com/fallout76/mods/3144",
+    "textchat": "https://www.nexusmods.com/fallout76/mods/151"
   },
   "events": {
     "/acp": "A Colossal Problem",
