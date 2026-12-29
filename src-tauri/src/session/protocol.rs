@@ -193,6 +193,9 @@ impl Session {
                 self.cursor = self.cursor.max(playback.iter().map(|m| m.timestamp).max());
                 out.push(Effect::Playback(playback));
             }
+            ServerFrame::Connected { moderator, .. } if self.phase == Phase::Connected => {
+                self.moderator = Some(moderator);
+            }
             ServerFrame::Message(row) if self.phase == Phase::Connected => {
                 self.cursor = self.cursor.max(Some(row.timestamp));
                 out.push(Effect::Live(row));

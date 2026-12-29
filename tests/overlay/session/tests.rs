@@ -160,6 +160,28 @@ fn the_moderator_flag_outlives_a_lost_connection_but_not_the_account() {
 }
 
 #[test]
+fn a_refresh_signs_in_again_and_a_repeated_answer_updates_the_moderator() {
+    let mut s = online();
+    let answer = Wire::Frame(ServerFrame::Connected {
+        playback: vec![row(9)],
+        moderator: true,
+    });
+    assert!(s.handle(now(3), socket(1, answer)).is_empty());
+    assert_eq!(s.moderator(), Some(true));
+
+    assert!(matches!(
+        s.handle(now(4), Event::Retry).as_slice(),
+        [Effect::Close]
+    ));
+    assert!(s.handle(now(4), Event::Retry).is_empty());
+    assert!(matches!(
+        s.handle(now(5), socket(1, Wire::Closed(Failure::Local)))
+            .as_slice(),
+        [Effect::Open(Id(2))]
+    ));
+}
+
+#[test]
 fn retry_sends_a_rejected_token_once_more() {
     let mut s = start();
     s.handle(now(0), socket(1, Wire::Opened));

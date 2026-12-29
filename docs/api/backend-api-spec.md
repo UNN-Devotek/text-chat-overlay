@@ -62,7 +62,7 @@ The relay decides whether a credential is valid. The client never closes a sessi
 - For the consecutive failure index `n`, starting at zero, wait `U × min(16000, 1000 × 2^n)` ms with an independent uniform `0 ≤ U < 1`. The exponent saturates at 4. Reset `n` only when a connection stayed connected for 60 s, so that a relay that accepts and then closes is not contacted twice per second.
 - Try the next resolved address every 250 ms and use the first that connects. A failed name lookup is retryable.
 - Never send a WebSocket Ping. The Dev relay takes it for a message and closes the connection. Treat 120 s without any frame as an I/O failure. Cloudflare ends a WebSocket after 100 s without a frame, so a live relay sends one earlier.
-- After system sleep, replace the connection at once and keep the cursor.
+- After system sleep and on a manual refresh, replace the connection at once and keep the cursor.
 - Retry quietly while requested. Never resend a write whose delivery is uncertain.
 
 | Outcome | Client action |
@@ -173,7 +173,7 @@ Playback is history without live notifications. Keep the array order. Accept equ
 | `oldMsgs` | array | Yes | Received `message` objects | May be empty |
 | `isMod` | boolean | No | `true` | Sent only to a moderator |
 
-**Client.** Accept once, while Authenticating. The account is a moderator only if `isMod` is `true`. Any other value counts as absent. The last answer holds until the next `connected` or another account. It opens the [moderator option](../overlay/game-lifecycle.md#staying-open-without-the-game) and grants nothing on the relay. Require an array. Validate each item against [message receive](#message-receive) and skip invalid entries without losing valid siblings.
+**Client.** Accept the playback once, while Authenticating. A repeated `connected` on the same socket updates only the moderator flag. The account is a moderator only if `isMod` is `true`. Any other value counts as absent. The last answer holds until the next `connected` or another account. It opens the [moderator option](../overlay/game-lifecycle.md#staying-open-without-the-game) and grants nothing on the relay. Require an array. Validate each item against [message receive](#message-receive) and skip invalid entries without losing valid siblings.
 
 ### config
 

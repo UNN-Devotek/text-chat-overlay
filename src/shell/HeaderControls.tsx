@@ -45,7 +45,6 @@ function Status() {
 export function HeaderControls() {
   const store = useStore()
   const { report } = useShell()
-  const connected = useProjection(({ state }) => state.session.phase === 'connected')
   const queued = useProjection(({ state }) => state.chat.queued)
   const tray = useProjection(({ state }) => state.window.tray)
   const arrow = useRef<HTMLButtonElement>(null)
@@ -66,7 +65,7 @@ export function HeaderControls() {
       <button type="button" className="header-button header-icon header-close" title="Close" aria-label="Close"
         onClick={surface('hide')}>✕</button>
       {at && <Menu at={at} label="Overlay actions" opener={arrow.current} onClose={() => setAt(null)} items={[
-        ...(connected ? [] : [{ label: 'Refresh', run: () => void store.call('account', { kind: 'retry' }).catch(report) }]),
+        { label: 'Refresh', run: () => void store.call('account', { kind: 'retry' }).catch(report) },
         { label: 'Settings', run: () => void store.call('panel', { kind: 'openSettings' }).catch(report) },
         { label: 'Minimize', run: () => void surface('minimize')() },
         ...(tray ? [] : [{ label: 'Quit', run: () => void surface('quit')() }]),

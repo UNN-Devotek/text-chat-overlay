@@ -215,6 +215,6 @@ Every foreground, channel colors included, needs a contrast of at least 4.5 to 1
 ## Status and notices
 
 - The header shows “Live” after `connected`, else “Offline”. Hover, focus or click opens the connection text, then “{n} observed on Server” with the names, or “Server players: unavailable”. The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) supplies them. With pinned server statistics on and live data, the header also shows `{n} Server`.
-- The actions menu offers Refresh while not connected, Settings, Minimize and, without a tray, Quit. The close button hides the overlay.
+- The actions menu offers Refresh, Settings, Minimize and, without a tray, Quit. Refresh reads the account again and replaces the connection, so the relay sends the present role of the account and the chat since the last row. The feed and the drafts stay. The close button hides the overlay.
 - A local notice is one replaceable toast of 3.5 seconds, drawn above open popups and hidden while the overlay is collapsed. It never enters the feed. Below the toast these states stay as a line with their action until they end: no usable account, an unsaved renewal, a connection problem and an expiry within 5 minutes.
 - The footer shows the bound keys, `/help` and `v{version}`, plus ` [DEV]` in a Dev build. [Settings](../settings/settings-reference.md) can turn it off.
