@@ -43,18 +43,6 @@ and needs a relay certificate that the system trusts.
 See the [build guide](docs/build/build-and-packaging.md) for production packages and the
 [documentation index](docs/README.md) for other topics.
 
-Before a pull request run the npm checks from the repository root and the Cargo checks from `src-tauri`:
-
-```sh
-npm run lint
-npm run typecheck
-npm test -- --silent
-npm run test:packaging
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked --lib
-```
-
 `npm run dev` shows the interface with simulated data in a browser at `/experiments/preview/`. To test the whole overlay, use a build for the local
 [mock relay](docs/api/mock-relay.md). Only mock relay builds have a browser sign-in.
 
@@ -67,6 +55,10 @@ cargo run --locked --manifest-path tests/relay/Cargo.toml
 
 Start `src-tauri/target/debug/text-chat-overlay-dev` and sign in with any name and the access code.
 The browser warns about the test certificate.
+
+## Contributing
+
+Open pull requests against `dev`. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checks.
 
 ## Privacy
 
