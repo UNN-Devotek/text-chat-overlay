@@ -77,8 +77,10 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 | --- | --- |
 | `TextChatOverlay-<release version>-Windows-Setup.zip` | Windows setup |
 | `TextChatOverlay-<release version>-Windows-Portable.zip` | Folder `P Portable` with the portable EXE and `TCOData/<channel>/KEEP-TCOData-WITH-THE-EXE.txt`. The user drags the folder to its place |
-| `TextChatOverlay-<release version>-Linux-AppImage.zip` | AppImage, `uninstall.sh` and `text-chat-overlay-keepabove.kwinrule` |
-| `TextChatOverlay-<release version>-Linux-deb.zip` | Debian package and `uninstall.sh` |
+| `TextChatOverlay-<release version>-Linux-AppImage.zip` | AppImage and `text-chat-overlay-keepabove.kwinrule` |
+| `TextChatOverlay-<release version>-Linux-deb.zip` | Debian package |
+
+No archive may hold a script, because Nexus Mods can flag it. The guides give the commands for a removal instead.
 
 Every archive also holds:
 
@@ -129,14 +131,14 @@ On Steam Deck use the native AppImage in Desktop Mode. [Game mode and nested Gam
 
 ### Command-line installers
 
-`install.ps1`, `install.sh` and `uninstall.sh` in `packaging/cli/` are release assets. As release assets they manage Prod only. `packaging/guides.mjs` writes `uninstall.sh` with the names of the build channel into both Linux packages (`/usr/share/<package>/`) and both Linux ZIPs. A user starts them. They read `releases/latest/download/index.json` over HTTPS, take URL, size and SHA-256 from it, and refuse a URL outside `releases/download/`. They never register a login entry. The [app](../overlay/game-lifecycle.md) does that for both Linux formats.
+`install.ps1`, `install.sh` and `uninstall.sh` in `packaging/cli/` are release assets. They manage Prod only. A user starts them. They read `releases/latest/download/index.json` over HTTPS, take URL, size and SHA-256 from it, and refuse a URL outside `releases/download/`. They never register a login entry. The [app](../overlay/game-lifecycle.md) does that for both Linux formats.
 
 - If the installed version is equal or newer, they ask "Install it again? [y/N]". No terminal or no `y` ends the script.
 - `install.ps1` needs one `windows-setup` entry. It checks size, SHA-256 and an Authenticode status of `Valid` with the publisher of the project, then runs the setup with `/S` and, for an installed copy, `/R /D=<registered folder>`, which opens the new version. The exit code must be 0.
 - `install.sh [--print-plan] [--format auto|appimage|deb]` detects distribution, package manager, compositor, session and FUSE (`/dev/fuse` and `fusermount3` or `fusermount`). `--print-plan` prints the result and exits before any download. `auto` chooses AppImage. On a Debian-family host with `apt-get` and a terminal it asks "Install system-wide with apt-get? [Y/n]" and chooses deb unless the answer is no. `--format deb` needs such a host, a terminal and `sudo`.
-- The AppImage goes to `$XDG_DATA_HOME/TextChatOverlay/` (default `~/.local/share`) as `Text Chat Overlay.AppImage` with the marker `.tco-version`, the guide, `uninstall.sh`, the KWin rule, `text-chat-overlay.png` and `text-chat-overlay.desktop`. The desktop entry adds `--appimage-extract-and-run` without FUSE. The script links the desktop file and icon into the user's `applications/` and `icons/` folders, and refuses a file that is not its own link or a link inside the installation folder. It does not import the KWin rule.
+- The AppImage goes to `$XDG_DATA_HOME/TextChatOverlay/` (default `~/.local/share`) as `Text Chat Overlay.AppImage` with the marker `.tco-version`, the guide, the KWin rule, `text-chat-overlay.png` and `text-chat-overlay.desktop`. The desktop entry adds `--appimage-extract-and-run` without FUSE. The script links the desktop file and icon into the user's `applications/` and `icons/` folders, and refuses a file that is not its own link or a link inside the installation folder. It does not import the KWin rule.
 - Before replacing a file, `install.sh` sends `TERM` to the overlay process of the current user that runs this installation. If it is still running after 15 seconds, the script stops with "Quit Text Chat Overlay and retry." It restores the previous AppImage if the marker cannot be written. After the replacement it opens the overlay again if it closed it.
-- `uninstall.sh [--purge]` stops with "Quit Text Chat Overlay from the tray and retry." while the overlay runs. It removes every Linux package of its channel: the Debian package through `sudo apt-get`, the managed AppImage with its siblings and links, and the AppImages with their package name beside the script. It also removes the autostart entry and the `text-chat-overlay-keepabove` group of `kwinrulesrc` with `kreadconfig` and `kwriteconfig` 6 or 5. `--purge` also deletes the folders of the identifier in the config, data and cache homes. An AppImage in another folder stays, which the script says at its end.
+- `uninstall.sh [--purge]` stops with "Quit Text Chat Overlay from the tray and retry." while the overlay runs. For a managed AppImage it removes the file, its siblings, the links and the autostart entry that launches it. It removes only the `text-chat-overlay-keepabove` group of `kwinrulesrc` with `kreadconfig` and `kwriteconfig` 6 or 5. `--purge` also deletes the `text-chat-overlay` folders in the config, data and cache homes. For the deb it prints the apt command.
 
 ## Branches
 

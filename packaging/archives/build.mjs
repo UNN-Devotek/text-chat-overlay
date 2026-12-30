@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { writeGuide, writeUninstaller } from '../guides.mjs'
+import { writeGuide } from '../guides.mjs'
 import { archive, packages, products, version } from '../release/files.mjs'
 
 const [, , build, platform] = process.argv
@@ -30,7 +30,6 @@ for (const [kind, name] of Object.entries(packages(platform, channel))) {
   const payload = {
     [(kind === 'windows-portable' ? portable : '') + name]: join('artifacts', name),
     'INSTALL.txt': writeGuide(kind, channel),
-    ...(kind.startsWith('linux') && { 'uninstall.sh': writeUninstaller(channel) }),
     ...extras[kind],
     ...common,
   }

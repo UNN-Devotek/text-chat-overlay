@@ -249,7 +249,7 @@ def smoke(channel, previous):
         if launch(version, identifier, installed) != 0:
             raise RuntimeError('The overlay did not exit cleanly')
     finally:
-        subprocess.run(['sh', f'/usr/share/{binary}/uninstall.sh'], check=True)
+        subprocess.run(['sudo', 'apt-get', 'remove', '-y', binary], check=True)
     if installed.exists():
         raise RuntimeError('Debian removal failed')
     updates((identifier, binary), image, deb, previous)

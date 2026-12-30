@@ -50,7 +50,7 @@ The folder `TCOData` beside the EXE holds your settings and your sign-in. Keep i
 
 ### Linux AppImage
 
-1. Move the AppImage and `uninstall.sh` to a permanent folder.
+1. Move the AppImage to a permanent folder.
 2. Allow execution in its properties, or run `chmod +x` on it.
 3. Open it. Without FUSE, run it in a terminal with the option `--appimage-extract-and-run`.
 
@@ -148,17 +148,25 @@ On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these pl
 
 Turn off bridge mode first if you want the in-game chat window back. No removal changes the files of the game or its mods.
 
-| Installation | Removal | Settings and sign-in |
-| --- | --- | --- |
-| Windows setup | **Settings**, **Apps**, **Installed apps**, **Text Chat Overlay**, **Uninstall**, or run `uninstall.exe` in the folder of the app | Stay, unless you select **Delete the application data** |
-| Windows portable | Quit from the tray and delete the folder | Deleted with the folder |
-| Downloaded AppImage | Quit from the tray and run `sh uninstall.sh` in the folder of the AppImage | Stay, unless you add `--purge` |
-| AppImage from `install.sh` | Quit from the tray and run `sh ~/.local/share/TextChatOverlay/uninstall.sh` | Stay, unless you add `--purge` |
-| Debian package | Quit from the tray and run `sh /usr/share/text-chat-overlay/uninstall.sh` | Stay, unless you add `--purge` |
+| Installation | Removal |
+| --- | --- |
+| Windows setup | **Settings**, **Apps**, **Installed apps**, **Text Chat Overlay**, **Uninstall**, or run `uninstall.exe` in the folder of the app. **Delete the application data** also deletes the settings and the sign-in |
+| Windows portable | Quit from the tray and delete the folder. It holds the settings and the sign-in |
+| Downloaded AppImage | Turn off **Start at login** in the tray menu, quit and delete the file |
+| Debian package | Turn off **Start at login** in the tray menu, quit and run `sudo apt remove text-chat-overlay` |
+| AppImage from the [install command](#install-with-a-command) | Quit from the tray and run the command below. `sh uninstall.sh --purge` also deletes the settings and the sign-in |
 
-Every package except the portable one ships its uninstaller. `uninstall.sh` is also in each Linux ZIP. It removes every Linux package of its channel, the AppImages beside it and the start at login. A Dev build has its own script.
+```sh
+curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/uninstall.sh && sh uninstall.sh
+```
 
-To remove everything, also delete the folders under [Settings and data](#settings-and-data). `--purge` does this on Linux. If you imported the KWin rule by hand, remove it in System Settings, Window Management, Window Rules. `uninstall.sh` also removes the rule that the overlay sets itself.
+On Linux the settings and the sign-in stay. This command deletes them:
+
+```sh
+rm -r ~/.config/text-chat-overlay ~/.local/share/text-chat-overlay ~/.cache/text-chat-overlay
+```
+
+On KDE also remove a rule of the overlay, if there is one, in System Settings, Window Management, Window Rules.
 
 ## Dev builds
 
@@ -173,7 +181,7 @@ A Dev build is a test build. It installs beside a release and shares nothing wit
 | Chat service | Release service | Dev service. Players of one do not see messages of the other |
 | Account file of the mod | `textchat.json` | `textchat-dev.json` |
 
-Use the names of the Dev build in the steps above. The sign-in needs more steps, which [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt) in the ZIP describes. The [commands](#install-with-a-command) manage releases only. The game has one bridge mode setting for both.
+Use the names of the Dev build in the steps above. The sign-in needs more steps, which [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt) in the ZIP describes. The [commands](#install-with-a-command) and `uninstall.sh` manage releases only. For the settings of a Dev build use `text-chat-overlay.dev` in the folder names. The game has one bridge mode setting for both.
 
 ## Troubleshooting
 
