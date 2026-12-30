@@ -15,22 +15,27 @@ const PART_COLORS: Partial<Record<ColorPart, string>> = {
 const GRADIENT_PARTS: Partial<Record<ColorPart, string>> = {
   ownName: '--tco-own-name-stops', otherNames: '--tco-other-names-stops', tabs: '--tco-tab-stops',
   selectedTab: '--tco-tab-selected-stops', frame: '--tco-frame-stops', lines: '--tco-line-stops',
+  popupFrame: '--tco-popup-frame-stops',
 }
 export const hasGradient = (part: ColorPart) => part in GRADIENT_PARTS
 export const stopsOf = (paint: Paint): string[] => typeof paint === 'string' ? [paint] : paint
 
 /** Foregrounds of the theme. They stay readable on a background that the player chose. */
 const THEME_COLORS = ['--tco-text', '--tco-danger', '--tco-warn', '--tco-caution', '--tco-alarm', '--tco-live']
+const inPopup = (name: string) => name.replace('--tco-', '--tco-popup-')
 
 function applyColors(root: HTMLElement, colors: Appearance['colors']): void {
   const { style } = root
   const names = [...Object.values(PART_COLORS), ...Object.values(GRADIENT_PARTS), ...THEME_COLORS]
-  for (const name of [...names, '--tco-accent', '--tco-accent-dim', '--tco-bg'])
+  for (const name of [...names, '--tco-accent', '--tco-accent-dim', '--tco-bg', ...[...THEME_COLORS, '--tco-accent', '--tco-bg'].map(inPopup)])
     style.removeProperty(name)
   delete root.dataset.background
+  delete root.dataset.popup
+  delete root.dataset.popupBackground
   if (!Object.keys(colors).length) return
 
   const theme = getComputedStyle(root)
+  const themeColors = THEME_COLORS.map(name => [name, theme.getPropertyValue(name)])
   const [background] = stopsOf(colors.background ?? [])
   const [ownAccent] = stopsOf(colors.accent ?? [])
   if (background) {
@@ -45,7 +50,7 @@ function applyColors(root: HTMLElement, colors: Appearance['colors']): void {
     style.setProperty('--tco-accent-dim', 'var(--tco-accent)')
   }
   if (background) {
-    for (const name of THEME_COLORS) set(name, theme.getPropertyValue(name))
+    for (const [name, color] of themeColors) set(name, color)
     // The strengths in chat.css are too weak on some backgrounds.
     set('--tco-time', dimmed(theme.getPropertyValue('--tco-text'), base.background, 0.45))
     set('--tco-tab', dimmed(theme.getPropertyValue('--tco-accent'), base.background, 0.72))
@@ -61,6 +66,22 @@ function applyColors(root: HTMLElement, colors: Appearance['colors']): void {
     const stops = stopsOf(color)
     style.setProperty(name, (stops.length === 1 && !(part in PART_COLORS) ? [...stops, ...stops] : stops).join(','))
   }
+  applyPopupColors(root, colors, Object.fromEntries(themeColors), { accent: ownAccent ?? accent, background: base.background })
+}
+
+function applyPopupColors(
+  { style, dataset }: HTMLElement, colors: Appearance['colors'], themeColors: Record<string, string>, chat: { accent: string, background: string },
+): void {
+  const { popupBackground, popupText, popupAccent } = colors
+  if (!popupBackground && !popupText && !popupAccent) return
+  dataset.popup = ''
+  const [own] = stopsOf(popupBackground ?? [])
+  if (own) dataset.popupBackground = isLight(own) ? 'light' : 'dark'
+  const base = { accent: stopsOf(popupAccent ?? chat.accent)[0], background: own ? rgbParts(own) : chat.background }
+  style.setProperty('--tco-popup-bg', base.background)
+  style.setProperty('--tco-popup-accent', readable(base.accent, base))
+  const shown = popupText ? { ...themeColors, '--tco-text': stopsOf(popupText)[0] } : themeColors
+  for (const [name, color] of Object.entries(shown)) style.setProperty(inPopup(name), readable(color, base))
 }
 
 export function applyAppearance(appearance: Appearance): void {

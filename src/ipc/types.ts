@@ -35,6 +35,7 @@ export type Preset = {keybind: Accelerator, bounds: Bounds | null}
 export type Paint = string | string[]
 export type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "tabs" | "selectedTab"
   | "frame" | "lines" | "background" | "accent"
+  | "popupBackground" | "popupText" | "popupAccent" | "popupFrame"
 export type Appearance = {
   themeId: "fo76-wasteland" | "text-chat" | "chevrons" | "shadows" | "vault-tec-green" | "amber" | "white"
   fontId: "theme" | "system" | "arial" | "verdana" | "mono"

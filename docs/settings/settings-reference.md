@@ -111,14 +111,19 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 | Lines | `lines` | Dividers, such as the line below the tabs, and the outline of the selected tab | Accent at 45% |
 | Background | `background` | Chat, popups, settings and setup. Background Opacity still sets the alpha of the chat | Theme background |
 | Accent | `accent` | Buttons, badges, dots, scrollbars, links, hints and every part above that follows the accent | Theme accent |
+| Pop-up background | `popupBackground` | Everything that opens over the chat: right-click menus, dropdowns, the status popup, the emoji picker, suggestions, toasts, settings and setup | Background |
+| Pop-up text | `popupText` | Text in them | Theme text |
+| Pop-up accent | `popupAccent` | Menu entries, headings, buttons and controls in them | Accent |
+| Pop-up frame | `popupFrame` | Their border | Pop-up accent |
 
 - The colors stay when the theme changes. They apply on top of every theme and at once while the picker is open.
-- [Chat functionality](../chat/chat-functionality.md#safe-text-and-media) defines the order of these colors and those of the relay, and the contrast rule. The picker shows the chosen color, the chat the readable one. Frame and lines are no text and keep the chosen colors.
-- Your name, other names, tabs, selected tab, frame and lines can show a gradient. The other parts take its first color. A gradient runs over the window for frame and lines, over the row for tabs, and over the name or the selected tab. Text gets one color per letter, because transparent text turns black on Linux.
+- [Chat functionality](../chat/chat-functionality.md#safe-text-and-media) defines the order of these colors and those of the relay, and the contrast rule. The picker shows the chosen color, the chat the readable one. Frames and lines are no text and keep the chosen colors.
+- Your name, other names, tabs, selected tab, frame, lines and pop-up frame can show a gradient. The other parts take its first color. A gradient runs over the window for frame and lines, over the popup for its frame, over the row for tabs, and over the name or the selected tab. Text gets one color per letter, because transparent text turns black on Linux.
 - The picker of these parts adds and removes colors and offers four gradients of the logo: Rainbow, Chevrons, Shadows and Gold.
 - The theme Text Chat is Fallout 76 (amber) with the gold frame of the logo and with lines and tabs in the colors of the flag. Chevrons and Shadows use the gradient of the same name for frame, lines and tabs.
 - On an own background the parts that show at a reduced strength get stronger where the contrast rule needs it.
 - An own background also replaces the background of the panels. On a light one the outline of the text is white.
+- The contrast rule matches the pop-up colors to the pop-up background.
 - Reset all colors clears `appearance.colors` and `appearance.mentionColor`. Channel colors stay.
 
 #### Channel layout

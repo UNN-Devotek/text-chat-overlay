@@ -188,6 +188,10 @@ pub enum ColorPart {
     Lines,
     Background,
     Accent,
+    PopupBackground,
+    PopupText,
+    PopupAccent,
+    PopupFrame,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

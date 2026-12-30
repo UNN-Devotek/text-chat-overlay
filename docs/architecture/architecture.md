@@ -132,6 +132,7 @@ type Preset = {keybind: Accelerator, bounds: Bounds | null}
 type Paint = string | string[]
 type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "tabs" | "selectedTab"
   | "frame" | "lines" | "background" | "accent"
+  | "popupBackground" | "popupText" | "popupAccent" | "popupFrame"
 type Appearance = {
   themeId: "fo76-wasteland" | "text-chat" | "chevrons" | "shadows" | "vault-tec-green" | "amber" | "white"
   fontId: "theme" | "system" | "arial" | "verdana" | "mono"

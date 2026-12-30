@@ -102,7 +102,15 @@ describe('useAppearance', () => {
     applyAppearance({ ...appearance, colors: { background: '#FFFFFF' } })
     for (const name of ['--tco-text', '--tco-time', '--tco-tab']) expect(shown(name)).toMatch(/^rgb\((11[56]) \1 \1\)$/)
 
+    applyAppearance({ ...appearance, colors: { popupBackground: '#FFFFFF' } })
+    expect(shown('--tco-bg')).toBe('')
+    expect(shown('--tco-popup-bg')).toBe('255 255 255')
+    expect(el.dataset.popupBackground).toBe('light')
+    for (const name of ['--tco-popup-text', '--tco-popup-accent']) expect(shown(name)).toMatch(/^rgb\((11[56]) \1 \1\)$/)
+
     applyAppearance({ ...appearance, themeId: 'white', colors: { tabs: '#4A9FE0' } })
+    expect(el.dataset.popup).toBeUndefined()
+    expect(shown('--tco-popup-bg')).toBe('')
     expect(shown('--tco-tab')).toBe('rgb(74 159 224)')
     applyAppearance({ ...appearance, colors: {} })
     expect(el.dataset.background).toBeUndefined()
