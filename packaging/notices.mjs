@@ -72,6 +72,13 @@ for (const { name, version, license, dir, license_file, authors, repository } of
 
 const snapshot = createHash('sha256').update(readFileSync('src/chat/emoji.json')).digest('hex')
 include(`Missive emoji data, snapshot SHA-256 ${snapshot} (MIT)`, read('src/chat/emoji.LICENSE'))
+for (const [label, file] of [
+  ['NSIS, the program of the Windows setup', 'NSIS'],
+  ['nsis-tauri-utils, plugin of the Windows setup (Apache-2.0 OR MIT)', 'nsis-tauri-utils'],
+  ['AppImage runtime, the start of the AppImage (MIT)', 'AppImage-runtime'],
+  ['linuxdeploy-plugin-gtk, start script in the AppImage (MIT)', 'linuxdeploy-plugin-gtk'],
+  ['Libraries in the AppImage', 'AppImage-libraries'],
+]) include(label, read(`packaging/archives/licenses/${file}.txt`))
 const separator = '\n\n=== END OF THIRD-PARTY NOTICE ===\n\n'
 for (const text of groups.keys()) {
   if (text.includes(separator.trim())) throw new Error('Ambiguous notice separator')

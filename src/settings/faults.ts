@@ -4,15 +4,15 @@ import { codeMessage } from '../shell/messages'
 /** `null` clears the message of the panel. */
 export type OnError = (message: string | null) => void
 
-export const ACTION_META: readonly { id: Action, label: string, defaultKey: string }[] = [
-  { id: 'focus', label: 'Open chat input', defaultKey: 'Insert' },
-  { id: 'toggle', label: 'Show / hide overlay', defaultKey: 'Delete' },
-  { id: 'settings', label: 'Open settings', defaultKey: 'Home' },
-  { id: 'nextChannel', label: 'Cycle channel (next)', defaultKey: 'PageDown' },
-  { id: 'prevChannel', label: 'Cycle channel (prev)', defaultKey: 'PageUp' },
-  { id: 'clanChat', label: 'Open clan chat', defaultKey: '' },
-  { id: 'goGlobal', label: 'Go to Global', defaultKey: '' },
-  { id: 'clickThrough', label: 'Toggle click-through', defaultKey: 'End' },
+export const ACTION_META: readonly { id: Action, label: string }[] = [
+  { id: 'focus', label: 'Open chat input' },
+  { id: 'toggle', label: 'Show / hide overlay' },
+  { id: 'settings', label: 'Open settings' },
+  { id: 'nextChannel', label: 'Cycle channel (next)' },
+  { id: 'prevChannel', label: 'Cycle channel (prev)' },
+  { id: 'clanChat', label: 'Open clan chat' },
+  { id: 'goGlobal', label: 'Go to Global' },
+  { id: 'clickThrough', label: 'Toggle click-through' },
 ]
 
 export const PRESET_TARGETS: readonly BindingTarget[] = [

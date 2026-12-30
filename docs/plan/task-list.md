@@ -36,7 +36,6 @@ Every coding task of phases 0 to 7 is built and merged. A person must still run 
 ## Known gaps
 
 - Without a usable `settings.json` the setup does not open.
-- `install.ps1` checks that the signature is valid, but not who signed.
 - No check looks for personal data in the release ZIPs.
 - The Linux package check does not run on Debian 12 or on a system without FUSE.
 - If the `github` job of the publishing workflow fails after the release is public, a rerun skips the Discord announcement.

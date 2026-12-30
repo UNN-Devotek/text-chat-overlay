@@ -1,6 +1,7 @@
 {
   "name": "text-chat-overlay",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

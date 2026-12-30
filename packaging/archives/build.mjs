@@ -21,6 +21,7 @@ const extras = {
   'linux-appimage': { [rule]: join(root, 'packaging/linux', rule) },
 }
 const common = {
+  'LICENSE.txt': join(root, 'LICENSE'),
   'THIRD-PARTY-NOTICES.txt': 'packaging/generated/THIRD-PARTY-NOTICES.txt',
   ...(channel === 'dev' && { 'DEV-BUILD.txt': join(root, 'packaging/guides/DEV-BUILD.txt') }),
 }

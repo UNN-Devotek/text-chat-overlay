@@ -17,8 +17,7 @@ export type AccountOp =
   | {kind: "setName", name: string}
 export type BridgeModeOp = {kind: "check" | "turnOn" | "turnOff"}
 export type BridgeMode = "needsMod" | "off" | "on"
-export type PanelOp = {kind: "openSettings" | "openAccount" | "close"}
-  | {kind: "finish", bindings: Binding[]}
+export type PanelOp = {kind: "openSettings" | "openAccount" | "close" | "finish"}
 export type Action = "focus" | "toggle" | "settings" | "nextChannel" | "prevChannel"
   | "clanChat" | "goGlobal" | "clickThrough"
 export type BindingTarget = Action | "preset1" | "preset2" | "preset3" | "preset4"

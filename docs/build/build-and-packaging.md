@@ -56,7 +56,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 `npm run package` builds Dev, `npm run package -- --prod` builds Prod, into `artifacts/`. The steps:
 
-1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. A component without a license fails the build.
+1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. It also covers NSIS, its Tauri plugin, the AppImage runtime and the libraries in the AppImage, with the texts in `packaging/archives/licenses/`. A component without a license fails the build. The AppImage carries the copyright file of each Ubuntu library and the texts of the GNU licenses, and the package check fails if one is missing.
 2. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
 3. Copy each output to the name below. The version inside a Dev Debian package is `V+<UTC time of the commit>`, because apt skips a package with the installed version.
 
@@ -86,6 +86,7 @@ Every archive also holds:
 
 - `INSTALL.txt`, the guide of its package. `packaging/guides.mjs` joins it from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. It uses the product and package names of the build channel. The installer and Linux packages carry the same guide.
 - `DEV-BUILD.txt`, only in Dev, with the limits of a test build and its sign-in.
+- `LICENSE.txt`, the MIT license of the overlay. The packages carry it too.
 - `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file).
 
 Entries have the timestamp 1980-01-01 and no extra fields.
@@ -131,10 +132,9 @@ On Steam Deck use the native AppImage in Desktop Mode. [Game mode and nested Gam
 
 ### Command-line installers
 
-`install.ps1`, `install.sh` and `uninstall.sh` in `packaging/cli/` are release assets. They manage Prod only. A user starts them. They read `releases/latest/download/index.json` over HTTPS, take URL, size and SHA-256 from it, and refuse a URL outside `releases/download/`. They never register a login entry. The [app](../overlay/game-lifecycle.md) does that for both Linux formats.
+`install.sh` and `uninstall.sh` in `packaging/cli/` are release assets for Linux. Windows has none, because scanners flag a script that downloads and starts a program. They manage Prod only. A user starts them. They read `releases/latest/download/index.json` over HTTPS, take URL, size and SHA-256 from it, and refuse a URL outside `releases/download/`. They never register a login entry. The [app](../overlay/game-lifecycle.md) does that for both Linux formats.
 
-- If the installed version is equal or newer, they ask "Install it again? [y/N]". No terminal or no `y` ends the script.
-- `install.ps1` needs one `windows-setup` entry. It checks size, SHA-256 and an Authenticode status of `Valid` with the publisher of the project, then runs the setup with `/S` and, for an installed copy, `/R /D=<registered folder>`, which opens the new version. The exit code must be 0.
+- If the installed version is equal or newer, `install.sh` asks "Install it again? [y/N]". No terminal or no `y` ends the script.
 - `install.sh [--print-plan] [--format auto|appimage|deb]` detects distribution, package manager, compositor, session and FUSE (`/dev/fuse` and `fusermount3` or `fusermount`). `--print-plan` prints the result and exits before any download. `auto` chooses AppImage. On a Debian-family host with `apt-get` and a terminal it asks "Install system-wide with apt-get? [Y/n]" and chooses deb unless the answer is no. `--format deb` needs such a host, a terminal and `sudo`.
 - The AppImage goes to `$XDG_DATA_HOME/TextChatOverlay/` (default `~/.local/share`) as `Text Chat Overlay.AppImage` with the marker `.tco-version`, the guide, the KWin rule, `text-chat-overlay.png` and `text-chat-overlay.desktop`. The desktop entry adds `--appimage-extract-and-run` without FUSE. The script links the desktop file and icon into the user's `applications/` and `icons/` folders, and refuses a file that is not its own link or a link inside the installation folder. It does not import the KWin rule.
 - Before replacing a file, `install.sh` sends `TERM` to the overlay process of the current user that runs this installation. If it is still running after 15 seconds, the script stops with "Quit Text Chat Overlay and retry." It restores the previous AppImage if the marker cannot be written. After the replacement it opens the overlay again if it closed it.
@@ -169,7 +169,7 @@ Anyone signed in to GitHub can download CI artifacts, so they hold no credential
 
 `packaging/release/previous.mjs` downloads the archives of the five newest published releases of the channel first. The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.py`. It runs in a disposable profile on a clean runner. It rejects a package that contains the `loopback-relay` test certificate or the `probe` command. The overlay must log ` started <version> <system>` and ` page ready <version> <system>` in `logs/main.log` within 60 seconds, stay alive, and log no ` ERROR `, `panic` or `fatal`.
 
-- Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
+- Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. A login entry that is turned off in Task Manager stays off. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
 - Update: each downloaded release is installed and started with a saved position, size and theme, then updated to the new package as a player does it: the setup, the portable EXE, the AppImage and the Debian package. The old program must end, exactly one new program must run, and the settings must be unchanged. This build is also updated to a changed copy of itself. A failure blocks the release, because both release workflows need this test.
 - Linux: the AppImage starts, also with `--appimage-extract-and-run`. The deb installs and is removed with apt, and the app exits with 0 on `SIGTERM`.
 
@@ -188,9 +188,9 @@ Publishes the Dev packages of a commit. See [Dev release](publishing.md#dev-rele
 5. `scan`: VirusTotal scan of both Windows EXEs. It polls every 15 seconds for up to 720 seconds per file and retries a read after HTTP 429 or a server error. Any other error or a timeout fails. A file passes if the analysis is complete, the SHA-256 matches, no verdict is malicious and at most 3 are suspicious.
 6. `package`: build the notices and [archives](#release-archives), then run `packaging/release/draft.mjs`. It refuses an existing release `vX.Y.Z`, uploads every file, reads back the final asset names (GitHub renames files with spaces), uploads the metadata and checks state, size and SHA-256 of every asset.
 
-The draft holds each package and its archive, the three scripts and the metadata below. A person can delete the draft and start again. [Publishing](publishing.md#prod-release) covers everything after the draft. The owner reviews the draft and adds notes. GitHub may reject the workflow token if the target commit changes a workflow file relative to the default branch. Start the run with the workflow files on `main` and `dev` in sync.
+The draft holds each package and its archive, the two scripts and the metadata below. A person can delete the draft and start again. [Publishing](publishing.md#prod-release) covers everything after the draft. The owner reviews the draft and adds notes. GitHub may reject the workflow token if the target commit changes a workflow file relative to the default branch. Start the run with the workflow files on `main` and `dev` in sync.
 
-`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. It holds one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, the same four with the prefix `zip-` for the archives, `install-ps1`, `install-sh` and `uninstall-sh`.
+`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. It holds one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, the same four with the prefix `zip-` for the archives, `install-sh` and `uninstall-sh`.
 
 `receipt-signing.json` and `receipt-scan.json` cover both Windows EXEs. A release without Windows has neither. `receipt-launch.json` covers every package. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file. A receipt hash must equal the hash of the uploaded file. `SHA256SUMS.txt` lists the assets in `index.json`.
 

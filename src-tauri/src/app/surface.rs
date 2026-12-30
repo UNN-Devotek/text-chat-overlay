@@ -163,7 +163,9 @@ impl App {
             return;
         }
         self.presentation.started = true;
-        let setup = lacks_credential || self.needs_setup();
+        // A player can finish the setup before the first account exists.
+        let had_account = self.settings.settings().setup.active_account.is_some();
+        let setup = self.needs_setup() || (lacks_credential && had_account);
         let tray = self.integration.has_tray();
         self.lifecycle(lifecycle::Event::Start { setup, tray });
     }

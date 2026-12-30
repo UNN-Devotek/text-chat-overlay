@@ -21,7 +21,7 @@ pub enum Event {
     Ignore { sender: String, ignored: bool },
     Recent(String),
     Binding(Binding),
-    Finish(Vec<Binding>),
+    Finish,
     Tick,
     Flush,
     Written(Id, Result<(), Code>),
@@ -275,8 +275,7 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             recent.truncate(16);
         }
         Event::Binding(binding) => s.shortcuts = bindings::plan(&s.shortcuts, vec![binding])?,
-        Event::Finish(bindings) if s.setup.active_account.is_some() && !s.setup.signed_out => {
-            s.shortcuts = bindings::plan(&s.shortcuts, bindings)?;
+        Event::Finish if !s.setup.signed_out => {
             s.setup.onboarded = true;
         }
         _ => return Err(Code::Invalid.into()),

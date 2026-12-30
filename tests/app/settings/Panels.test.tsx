@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { fireEvent, within } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi, onTestFinished } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../../../src/ipc/store'
@@ -315,15 +315,16 @@ describe('Panels', () => {
     expect(rejected.host.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe('Wrong')
   })
 
-  test('setup wizard gates step 1 on usable account and submits bindings on finish', async () => {
+  test('setup wizard can be finished without an account and ends with all settings', async () => {
     const blocked = renderPanels(s => {
       s.window.panel = 'setup'
-      s.account.status = 'none'
-      s.account.selected = null
+      Object.assign(s.account, { status: 'none', selected: null, canSignIn: false })
     })
-    const nextDisabled = [...blocked.host.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Next')
-    expect(nextDisabled?.disabled).toBe(true)
     expect(blocked.host.textContent).toContain('Waiting for your account…')
+    clickButton(blocked.host, 'Next')
+    expect(blocked.host.textContent).toContain('Link your account first.')
+    clickButton(blocked.host, 'Next')
+    expect(blocked.host.textContent).toContain('FINISH')
 
     const ready = renderPanels(s => {
       s.window.panel = 'setup'
@@ -332,19 +333,18 @@ describe('Panels', () => {
     })
     clickButton(ready.host, 'Next')
     clickButton(ready.host, 'Next')
-    for (const [tab, section] of [['Look', 'Theme and font'], ['Chat', 'Channel layout and colors'],
-      ['Window', 'Idle behavior'], ['Keys', 'Click a key and press the new one']]) {
-      clickButton(ready.host, tab)
-      expect(ready.host.textContent).toContain(section)
-    }
+    expect([...ready.host.querySelectorAll('[role="tab"]')].map(tab => tab.textContent))
+      .toEqual(['General', 'Keybinds', 'Appearance'])
     await act(async () => {
-      clickButton(ready.host, 'Finish')
+      clickButton(ready.host, 'FINISH')
     })
     const finishCall = ready.calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
     expect(finishCall).toBeDefined()
   })
 
   test('bridge mode is turned on and off on request while the game is closed', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
     let mode: BridgeMode = 'needsMod'
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
@@ -363,7 +363,7 @@ describe('Panels', () => {
     expect(host.textContent).toContain('It needs Text Chat 7.0 or later.')
 
     mode = 'off'
-    await press('Check again')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(host.textContent).toContain('the in-game chat window is disabled')
     const toggle = () => within(host).getByRole<HTMLInputElement>('checkbox', { name: 'Use bridge mode' })
     expect(toggle().checked).toBe(false)
@@ -654,21 +654,5 @@ describe('Panels', () => {
     const { host } = renderPanels(s => { s.window.panel = 'settings' })
     clickButton(host, 'Appearance')
     expect(swatch(host, 'Clan channel color').getAttribute('aria-label')).toBe('Clan channel color: #CEB1E2')
-  })
-
-  test('setup preserves accepted status for existing saved bindings on finish', async () => {
-    const { host, calls } = renderPanels(s => {
-      s.window.panel = 'setup'
-      s.account.status = 'ready'
-      s.account.selected = { source: 'service', id: '42' }
-      s.preferences.keys[0] = { action: 'focus', keybind: 'Tab', status: 'active' }
-    })
-    clickButton(host, 'Next')
-    clickButton(host, 'Next')
-    await act(async () => { clickButton(host, 'Finish') })
-    const finish = calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
-    expect((finish?.input as { bindings: { action: string, keybind: string, accepted: boolean }[] }).bindings[0]).toEqual({
-      action: 'focus', keybind: 'Tab', accepted: true,
-    })
   })
 })

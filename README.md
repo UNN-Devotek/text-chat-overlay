@@ -2,23 +2,35 @@
 
 # Text Chat Overlay
 
-A chat overlay for Fallout 76 on Windows and Linux. It connects to the Text Chat service and is built with Tauri 2, Rust, React and TypeScript.
+A chat window over Fallout 76 for Windows and Linux. It connects to the Text Chat service, so you chat with players in the game and in other overlays. It is built with Tauri 2, Rust, React and TypeScript.
 
 Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.
 
 ## Features
 
-- Reads and sends on Global, Trade, Event and Clan, and in private messages. With the bridge mode of the Text Chat mod also on Server, Party and Local.
-- Uses the account of the in-game mod. The setup helps to link it, to turn on bridge mode and to choose looks and keys.
-- Seven themes, with an own color for names, text, tabs, frame, background and more, picked inside the overlay.
-- Moves by its header, resizes at the edges and stores eight positions. It can fold to its tabs or hide while idle, and the mouse brings it back.
-- Global keys for every action, also beside a controller. Clicks go through to the game while you play.
-- Mentions, keywords, unread marks, emoji, message search in private messages, and copying of any text.
+- **Channels:** Global, Trade, Event, Clan and private messages. With the bridge mode of the Text Chat mod also Server, Party and Local.
+- **One account:** it uses the account of the in-game mod. The setup finds it, helps to turn on bridge mode and ends with all settings.
+- **Looks:** seven themes, with your own colors for names, text, tabs, frame, background and more. Tags, icons and colors of donors show as in the game.
+- **Notifications:** mentions, keywords and unread marks, with sounds that you choose or turn off.
+- **Commands:** suggestions for all chat commands and event calls while you type. Moderators also get their commands and a menu on each player.
+- **Window:** it shows itself with the game, folds or hides while idle, and stores eight positions. Clicks can go through to the game.
+- **Keys:** global keys for every action, also while you play with a controller.
 
 ## Installation
 
 Only [Dev builds](docs/build/installation.md#dev-builds) for testing are on the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) so far.
 The [installation guide](docs/build/installation.md) covers requirements, installation, first start, update and removal on Windows and Linux.
+
+The overlay does not read the memory of the game, change its code or inject anything. The guide lists [what it changes](docs/build/installation.md#what-the-overlay-changes) on your PC.
+
+## Documentation
+
+| Topic | Document |
+| --- | --- |
+| Install, update, remove, solve problems | [Installation](docs/build/installation.md) |
+| All settings and keys | [Settings reference](docs/settings/settings-reference.md) |
+| Everything else, from the relay contract to the packages | [Documentation index](docs/README.md) |
+| Take part | [Contributing](CONTRIBUTING.md) |
 
 ## Building from source
 
@@ -40,20 +52,7 @@ npm run package
 Dev packages go to `artifacts/`. Set the [Dev addresses](docs/build/build-and-packaging.md#build-variables) first.
 A Dev build reads the account from [its own token file](docs/auth/auth-and-token-storage.md#locate-the-file)
 and needs a relay certificate that the system trusts.
-See the [build guide](docs/build/build-and-packaging.md) for production packages and the
-[documentation index](docs/README.md) for other topics.
-
-Before a pull request run the npm checks from the repository root and the Cargo checks from `src-tauri`:
-
-```sh
-npm run lint
-npm run typecheck
-npm test -- --silent
-npm run test:packaging
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked --lib
-```
+See the [build guide](docs/build/build-and-packaging.md) for production packages.
 
 `npm run dev` shows the interface with simulated data in a browser at `/experiments/preview/`. To test the whole overlay, use a build for the local
 [mock relay](docs/api/mock-relay.md). Only mock relay builds have a browser sign-in.
@@ -68,6 +67,10 @@ cargo run --locked --manifest-path tests/relay/Cargo.toml
 Start `src-tauri/target/debug/text-chat-overlay-dev` and sign in with any name and the access code.
 The browser warns about the test certificate.
 
+## Contributing
+
+Open pull requests against `dev`. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checks.
+
 ## Privacy
 
 The overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to
@@ -77,7 +80,8 @@ It collects nothing else. Logs and crash records stay on the computer.
 
 ## License
 
-[MIT](LICENSE). Each overlay ZIP has THIRD-PARTY-NOTICES.txt with the dependency licenses.
+[MIT](LICENSE). Each overlay ZIP and package has this license as `LICENSE.txt` and the licenses of its components as
+`THIRD-PARTY-NOTICES.txt`. The emoji data in `src/chat/emoji.json` has its [own license](src/chat/emoji.LICENSE).
 
 The logo is based on the one of the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod, by its author.
 It uses the font [Fontdiner Swanky](https://fonts.google.com/specimen/Fontdiner+Swanky) by Font Diner,

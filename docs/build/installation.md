@@ -65,17 +65,7 @@ apt also installs the recommended helper programs that your distribution has. Th
 
 ### Install with a command
 
-The commands install the latest release, or update an installed one. They check the size and SHA-256 of the download. They do not install Dev builds.
-
-Windows, in PowerShell:
-
-```powershell
-irm https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.ps1 | iex
-```
-
-It runs the setup without questions, also checks its signature, and has no options. Start the overlay from the Start menu afterwards.
-
-Linux:
+This works only on Linux. The command installs the latest release, or updates an installed one. It checks the size and SHA-256 of the download. It does not install Dev builds.
 
 ```sh
 curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.sh && sh install.sh
@@ -88,28 +78,28 @@ curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/dow
 | `--format deb` | Installs the Debian package. Needs `apt-get`, a terminal and `sudo` |
 | `--print-plan` | Shows what the script detects and chooses. Downloads and changes nothing |
 
-If the installed version is the latest or newer, both scripts ask before they install it again.
+If the installed version is the latest or newer, the script asks before it installs it again.
 
 ### Windows SmartScreen
 
 The Windows files of releases and of the `dev` branch are signed. Dev builds up to `1.0.0-dev.4` are not. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new.
 
 1. Open **Properties** of the EXE, then **Digital Signatures**.
-2. Compare the name of the signer with the one in [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt). Releases and Dev builds have the same signer.
+2. The signer must be **Lance Strickland**, who signs for Devotek.
 3. Select **Details**. Windows must say that the signature is OK.
 4. If both are right, select **More info** and **Run anyway** in the warning. Otherwise delete the file.
 
 ## First start
 
-The setup of the overlay opens at the first start. It works without the game, except for linking an account.
+The setup of the overlay opens at the first start. You can go through it while the game is closed, also before you link an account. At the end a notification says that the overlay opens with the game.
 
 1. **Account.** The overlay uses the account of the in-game Text Chat mod.
    1. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later and xScal 0.7.45 or later from Nexus Mods. Follow the instructions on their pages.
    2. Start the game and enter a world. The in-game chat shows a verification code.
    3. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and select **Link Discord**. Stay in the game until you are registered.
-   4. Return to the overlay. It finds the account by itself. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
+   4. Return to the overlay. It finds the account by itself and goes on to the next step. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
 2. **Bridge mode.** Local, Party and Server need it. Close the game and turn on **Use bridge mode**. The in-game chat window is then disabled, and you chat in the overlay.
-3. **Customize.** Choose looks and keys, then select **Finish**.
+3. **Settings.** Change what you like under **General**, **Keybinds** and **Appearance**, then select **Finish**.
 
 Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later under **Settings**, **General**.
 
@@ -143,6 +133,20 @@ Quit the overlay from the tray. Move the whole folder with `TCOData`, then run t
 | AppImage and Debian package | `~/.config/text-chat-overlay` | `~/.local/share/text-chat-overlay` and `~/.cache/text-chat-overlay` |
 
 On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these places. **Open log folder** in the tray menu opens the logs. The account of the Text Chat mod stays in its own file in the game folder.
+
+## What the overlay changes
+
+| Place | Change |
+| --- | --- |
+| Login of the system | An installed version starts at login until you turn it off in the tray menu or in the system |
+| `Data/configuration/chatmod.ini` in the game folder | One line, only when you switch bridge mode |
+| `Data/hudmodloader.ini` in the game folder | Turning bridge mode on removes the line of an old bridge mod of this project |
+| `Data/modsdata/textchat.json` in the game folder | The overlay reads your sign-in of the Text Chat mod and stores a renewed one there |
+| Keys | It registers the keys that you see under **Keybinds**. It does not record other keys |
+| Processes | It looks for the game by its name. It does not read the memory of the game, change its code or inject anything |
+| Wayland on Linux | **Fix FO76 cursor lock (Wayland)** in the tray menu changes two values of the Proton prefix, only when you select it |
+
+It connects to the chat service only. The [README](../../README.md) says what it sends. It has no automatic updater.
 
 ## Uninstall
 
@@ -199,4 +203,4 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
 | No verification code in the game | Turn off bridge mode, start the game and enter a world |
 | "The chat service does not know this account." | Link the account as in [First start](#first-start), then select **Retry**. For a Dev build see `DEV-BUILD.txt` |
-| Bridge mode cannot be changed | Close the game. If the overlay offers **Get the Text Chat mod**, install it, start the game once and select **Check again** |
+| Bridge mode cannot be changed | Close the game. If the overlay offers **Get the Text Chat mod**, install it and start the game once. The overlay finds it by itself |

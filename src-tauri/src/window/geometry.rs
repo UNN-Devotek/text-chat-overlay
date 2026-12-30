@@ -109,15 +109,17 @@ impl Monitor {
         let area = self.logical(self.work);
         let width = b.width.max(320).min(area.width);
         let height = b.height.max(min_height).min(area.height);
-        let axis = |v: Option<i32>, start: i32, space: u32| {
+        let axis = |v: Option<i32>, default: u32, start: i32, space: u32| {
             Some(
-                v.unwrap_or(start.saturating_add(60))
+                v.unwrap_or(start.saturating_add_unsigned(default))
                     .clamp(start, start.saturating_add_unsigned(space)),
             )
         };
+        let (free_width, free_height) = (area.width - width, area.height - height);
+        // The chat window of the game is at the top left and shows the code that links an account.
         Bounds {
-            x: axis(b.x, area.x, area.width - width),
-            y: axis(b.y, area.y, area.height - height),
+            x: axis(b.x, 60, area.x, free_width),
+            y: axis(b.y, free_height / 2, area.y, free_height),
             width,
             height,
         }

@@ -140,6 +140,14 @@ foreach ($pass in 1, 2) {
     if (!(Get-ItemProperty $startup).$product) { throw 'Missing start at login' }
 }
 
+# Task Manager stores an entry that the player turned off like this.
+$approved = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+if (!(Test-Path $approved)) { New-Item $approved -Force | Out-Null }
+Set-ItemProperty $approved $product ([byte[]](3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8)) -Type Binary
+Test-Launch $app $profileRoot
+if ((Get-ItemProperty $approved).$product[0] -ne 3) { throw 'The overlay turned its login entry on again' }
+Remove-ItemProperty $approved $product
+
 $hash = (Get-FileHash -LiteralPath $app).Hash
 Test-Update 'this build, setup' $app $setup $app $hash $roaming "$profileRoot\logs\main.log"
 if (!(Get-ItemProperty $startup).$product) { throw 'The update removed start at login' }

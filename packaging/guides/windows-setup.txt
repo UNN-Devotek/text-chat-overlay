@@ -3,7 +3,12 @@
 INSTALL
 Run the Setup EXE and choose a folder. Stay online, because the setup may
 have to download Microsoft Edge WebView2. Then start <product> from
-the Start menu.
+the Start menu. It starts at login until you turn that off in the tray menu.
+
+If Windows SmartScreen warns, open Properties of the EXE, then Digital
+Signatures. The signer must be Lance Strickland, who signs for Devotek, and
+Details must say that the signature is OK. Then select More info and Run
+anyway. If one of them differs, delete the file.
 
 UPDATE
 Run a newer setup. It closes the overlay, replaces it and opens it again.

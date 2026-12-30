@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 description = "Text chat overlay for Fallout 76"
 authors = ["Text Chat Overlay contributors"]
+license = "MIT"
 
 [[bin]]
 name = "text-chat-overlay"

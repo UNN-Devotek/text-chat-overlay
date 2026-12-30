@@ -17,11 +17,13 @@ const config = production ? prod : dev
 const { productName, version, mainBinaryName } = config
 
 const notices = 'THIRD-PARTY-NOTICES.txt'
+const license = 'LICENSE.txt'
 const rule = 'text-chat-overlay-keepabove.kwinrule'
 if (windows) {
   config.bundle.resources = {
     [`../${writeGuide('windows-setup', channel)}`]: 'INSTALL.txt',
     [`../packaging/generated/${notices}`]: notices,
+    '../LICENSE': license,
   }
 } else {
   const share = `/usr/share/${mainBinaryName}`
@@ -29,11 +31,26 @@ if (windows) {
     [`${share}/${rule}`]: `../packaging/linux/${rule}`,
     [`/usr/share/doc/${mainBinaryName}/INSTALL.txt`]: `../${writeGuide(kind, channel)}`,
     [`/usr/share/doc/${mainBinaryName}/${notices}`]: `../packaging/generated/${notices}`,
+    [`/usr/share/doc/${mainBinaryName}/${license}`]: '../LICENSE',
   })
   config.bundle.linux = {
-    appimage: { files: files('linux-appimage'), bundleMediaFramework: true },
+    appimage: { files: { ...files('linux-appimage'), ...libraryLicenses() }, bundleMediaFramework: true },
     deb: { files: files('linux-deb'), recommends: ['kdotool', 'xdotool'] },
   }
+}
+
+/**
+ * linuxdeploy copies the copyright file of the linked libraries, but not of plugins and of those that Ubuntu
+ * registers under `/lib`. The files name the GNU licenses by their path on Ubuntu.
+ */
+function libraryLicenses() {
+  const packages = ['dconf-gsettings-backend', 'glib-networking', 'gstreamer1.0-gl', 'gstreamer1.0-plugins-base',
+    'gstreamer1.0-plugins-good', 'gstreamer1.0-x', 'libayatana-appindicator3-1', 'libbz2-1.0', 'libcap2', 'libdbus-1-3',
+    'libkeyutils1', 'liblzma5', 'libncurses6', 'libncursesw6', 'libpcre3', 'librsvg2-common', 'libselinux1', 'libtinfo6']
+  const texts = ['Apache-2.0', 'GFDL-1.2', 'GFDL-1.3', 'GPL-2', 'GPL-3', 'LGPL-2', 'LGPL-2.1', 'LGPL-3', 'MPL-1.1', 'MPL-2.0']
+  const paths = [...packages.map(name => `/usr/share/doc/${name}/copyright`),
+    ...texts.map(name => `/usr/share/common-licenses/${name}`)]
+  return Object.fromEntries(paths.filter(path => existsSync(path)).map(path => [path, path]))
 }
 
 const args = ['build', '--config', JSON.stringify(config)]

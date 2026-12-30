@@ -79,9 +79,9 @@ impl App {
                 self.lifecycle(lifecycle::Event::Panel(Panel::None));
                 self.change(settings::Event::Flush, Saved::new(reply));
             }
-            PanelOp::Finish { bindings } => {
+            PanelOp::Finish => {
                 let saved = Saved::finishing_setup(reply);
-                self.change(settings::Event::Finish(bindings), saved);
+                self.change(settings::Event::Finish, saved);
             }
         }
     }

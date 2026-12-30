@@ -336,6 +336,20 @@ test('an own message offers no action against the player', async () => {
     .toEqual(['Reply', 'Copy Message', 'Copy Username'])
 })
 
+test('the setup goes on by itself once the account of the mod appears', async () => {
+  await act(async () => {
+    fake.set('account', { selected: null, status: 'none', canSignIn: false })
+    fake.set('window', { panel: 'setup' })
+  })
+  expect(screen.getByText('Waiting for your account…')).toBeTruthy()
+  await act(async () => fake.set('account', { selected: { source: 'mod', id: '42' }, status: 'ready' }))
+  const page = () => screen.getByRole('group', { name: 'Setup pages' }).querySelector('span')?.textContent
+  expect(page()).toBe('Bridge mode')
+  await userEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+  expect(page()).toBe('Account')
+  await act(async () => fake.set('window', { panel: 'none' }))
+})
+
 test('a right click opens the text menu inside a panel', async () => {
   await act(async () => fake.set('window', { panel: 'settings' }))
   fireEvent.contextMenu(document.querySelector('.tco-line')!)

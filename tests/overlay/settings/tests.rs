@@ -298,10 +298,10 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
         ("Escape", Code::Invalid),
     ] {
         assert!(
-            matches!(&s.handle(now(0),Event::Finish(vec![binding(key)]))[..],[Effect::Rejected(f)] if f.code==code)
+            matches!(&s.handle(now(0),Event::Binding(binding(key)))[..],[Effect::Rejected(f)] if f.code==code)
         );
-        assert!(!s.settings().setup.onboarded);
     }
+    assert!(!s.settings().setup.onboarded);
     s.handle(
         now(0),
         Event::Ignore {
@@ -325,7 +325,8 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
     s.handle(now(0), account(2));
     assert_eq!(s.projection(vec![]).layout, Some(Layout::default()));
     s.handle(now(0), account(1));
-    s.handle(now(0), Event::Finish(vec![binding("Alt++")]));
+    s.handle(now(0), Event::Binding(binding("Alt++")));
+    s.handle(now(0), Event::Finish);
     let bounds = Bounds {
         x: Some(-10),
         y: Some(0),

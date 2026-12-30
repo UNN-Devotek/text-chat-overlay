@@ -120,7 +120,7 @@ Rust owns the registration. It is available for Windows MSI and NSIS installs an
 
 - Windows uses `auto-launch` for the current user only, also when the overlay runs elevated.
 - Linux writes one `<product name>.desktop` file in the `autostart` folder of the user configuration folder. An AppImage registers its own path, never its temporary mount.
-- Every start rewrites an enabled entry, so a moved program is followed.
+- Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray shows it as off. Selecting the tray item turns it on again.
 - `autoLaunch` stays null until the player chooses. A null value means on for Windows installs, Linux deb and an AppImage with an adjacent `.tco-version` file, and off for any other AppImage. A saved choice is never overridden.
 - The tray item and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
 

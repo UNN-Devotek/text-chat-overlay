@@ -45,7 +45,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 
 ### Keybinds
 
-An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions. See [Keyboard contract](#keyboard-contract).
+An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions. If Open chat input and Show / hide overlay are both unbound and there is no tray, the Keybinds tab warns that a hidden overlay stays hidden. See [Keyboard contract](#keyboard-contract).
 
 | Setting | Key under `shortcuts.keybinds` | Default |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ Escape is not a bindable key. With no panel open, bare Escape in a focused contr
 2. The panel turns an event into a canonical accelerator and ignores every key Rust cannot register. It folds Control and Meta into `CommandOrControl`, then adds `Alt` and `Shift`. Letters are uppercase, space is `Space`, Arrow keys are `Left`, `Right`, `Up` and `Down`, and Enter is `Return`. It shows `Ctrl` on both platforms. Shifted punctuation folds into its physical key plus `Shift`. A literal plus is a key, not a separator.
 3. Rust accepts one printable ASCII character, `F1` to `F24`, `Space`, `Return`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down`, `PrintScreen`, `Numpad0` to `Numpad9` and `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal` and `NumpadEnter`. The numpad is separate from the main keys. Windows reports it without Num Lock as the ordinary Insert, Home and so on, and cannot tell its Enter from Return. Modifier-only presses and all other keys leave the capture listening.
 4. A bare Tab (Pip-Boy), Space (jump), E (interact), R (reload), Q (quick action), F (melee or take all), C (crouch), V (bash), T (voice), W, A, S or D (movement) needs confirmation, for actions and presets. The panel names the game action, warns that capture can block game input or the game may also respond, and suggests a modifier. Rust answers with a warning until the request carries the confirmation. "Keep previous" retains the old binding. A modifier removes the warning.
-5. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure. Setup checks its drafts against each other and the presets, and Rust checks again on Finish.
+5. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure.
 6. A key fires on press only. The platform adapters suppress repeats while the key is held, and each action is throttled for 250 ms.
 
 A key is active, pending (waiting for focus or registration), suspended (not eligible now), unavailable (cannot be parsed or registered) or conflicting (duplicate, or held by another program). The panels label only unavailable and conflicting keys, because the overlay pauses other keys itself, for example while the panel has the focus. One notice names all keys held by other programs, once per key.
@@ -218,18 +218,14 @@ The [lifecycle](../overlay/game-lifecycle.md) supplies foreground and game prese
 
 ## Setup gates
 
-Setup works without the game. Back keeps unsaved choices. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true, and at a start without a stored credential. Only the first setup needs every step. Later a usable account is enough, and chat requires authentication.
+Setup works without the game. The head shows the name of the page between two arrows that turn the pages. Next in the footer goes on too. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true, and at a start where an account of an earlier session has no stored credential. The player can turn every page and finish without an account, for example while the game is closed. The chat then shows how to link one. When the setup opens again later, a usable account closes it.
 
 1. **Account.** Shows the selected account, or the steps to link one with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only.
-   - Next stays disabled without a usable account, beside “Waiting for your account…”. A network outage alone does not erase setup.
+   - Without an account the footer says “Waiting for your account…”. When the account becomes usable, the setup goes on to step 2 by itself. A network outage alone does not erase setup.
    - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
-2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. It also explains how to turn it on in the game: **XSCAL PLUGINS** below Settings in the main menu, then **Text Chat**. Both change the same line. The step can be passed without a change.
-3. **Customize.** Holds every setting of the [Appearance tab](#appearance), the keys, timestamps, observed players and idle behavior in four tabs. The settings apply at once.
-   - **Look:** theme, font, colors, opacity, scanlines, scale, footer hints and unread dots.
-   - **Chat:** timestamps, observed players, channel order, visibility and colors.
-   - **Window:** size and idle behavior.
-   - **Keys:** shows defaults and conflicts, and recommends keys that the game and its chat do not use. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
-   - Finish stores the validated keys and `onboarded` together, restores the visibility policy and shows setup status. One notice names the keys that other programs hold.
+2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. It also explains how to turn it on in the game: **XSCAL PLUGINS** below Settings in the main menu, then **Text Chat**. Both change the same line. A change in the game needs a restart only if the player already entered a world in this session. Before an account is linked, the page says to link it first instead. The step can be passed without a change.
+3. **Settings.** Holds all tabs of the settings panel: General, Keybinds and Appearance. The settings apply at once, also when the player closes the setup early.
+   - Finish stores `onboarded`, restores the visibility policy and shows setup status. One notice names the keys that other programs hold.
 
 ## Persistence contract
 

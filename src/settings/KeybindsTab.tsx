@@ -14,7 +14,9 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
   const store = useStore()
   const keys = useProjection(({ state }) => state.preferences.keys)
   const presets = useProjection(({ state }) => state.preferences.presets)
+  const tray = useProjection(({ state }) => state.window.tray)
   const run = useRun(onError)
+  const isBound = (action: string) => Boolean(keys.find(key => key.action === action)?.keybind)
 
   async function commitBinding(binding: Binding) {
     await store.call('binding', { kind: 'commit', binding })
@@ -39,6 +41,13 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
       <p className="tco-note">
         Click a binding and press your desired key combination. Press Esc to clear it. Unbound keys are hidden from the footer hint bar.
       </p>
+
+      {!tray && !isBound('focus') && !isBound('toggle') && (
+        <div className="tco-inline-warn" role="alert">
+          Open chat input and Show / hide overlay have no key and there is no tray icon. Bind at least one, or a hidden
+          overlay stays hidden.
+        </div>
+      )}
 
       <h3 className="tco-sec">Position presets</h3>
       <p className="tco-note">
