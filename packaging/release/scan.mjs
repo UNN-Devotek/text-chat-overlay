@@ -4,6 +4,8 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { hashes, packages } from './files.mjs'
 
+const ORIGINS = ['https://www.virustotal.com', 'https://bigfiles.virustotal.com']
+
 /** Whether the scan is complete. A Prod release also needs a clean result. */
 export function passed(report, sha256, strict = true) {
   const { status, stats } = report.data.attributes
@@ -20,7 +22,8 @@ export function passed(report, sha256, strict = true) {
 export async function request(address, signal, body) {
   const url = new globalThis.URL(address)
   if (url.protocol === 'http:') url.protocol = 'https:'
-  assert.equal(url.origin, 'https://www.virustotal.com')
+  // The key goes only to VirusTotal, which takes files at an address of its own.
+  assert(ORIGINS.includes(url.origin), `Unexpected address: ${url.origin}`)
   const response = await globalThis.fetch(url, {
     method: body ? 'POST' : 'GET', headers: { 'x-apikey': process.env.VT_API_KEY },
     body, signal, redirect: 'error',

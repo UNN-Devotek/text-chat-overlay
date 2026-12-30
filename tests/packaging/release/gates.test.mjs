@@ -76,7 +76,9 @@ test('scan upgrades upload URLs and tolerates transient errors only while readin
     return { status: 429 }
   })
   await assert.rejects(request('https://example.org/upload', undefined, {}))
+  await assert.rejects(request('https://bigfiles.virustotal.com.example.org/upload', undefined, {}))
   assert.equal(fetch.mock.callCount(), 0)
+  await assert.rejects(request('https://bigfiles.virustotal.com/upload', undefined, {}), /HTTP 429/)
   await assert.rejects(request('http://www.virustotal.com/upload', undefined, {}), /HTTP 429/)
   assert.equal(await request(api + '/analyses/id'), null)
   fetch.mock.mockImplementation(async () => ({ status: 503 }))
