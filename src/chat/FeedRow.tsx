@@ -3,6 +3,7 @@ import type { ChatSpan, Row } from '../ipc/types'
 import { selectedText } from '../shell/TextMenu'
 import { NAMES } from './channels'
 import { readable, type Palette } from './contrast'
+import { Letters } from './Letters'
 import { splitMentions } from './text'
 import { timeText } from './time'
 import { isOwnWhisper, speaker, visibleName } from './whispers'
@@ -15,7 +16,7 @@ export type RowActions = {
   menu: (row: Row, x: number, y: number) => void
 }
 type Props = {
-  row: Row, chip: string, nameColor: string | null, palette: Palette, timestamps: '12h' | '24h' | null, actions: RowActions
+  row: Row, chip: string, nameColor: string | readonly string[] | null, palette: Palette, timestamps: '12h' | '24h' | null, actions: RowActions
   /** Shows the moderator tag if the relay sent none. */
   moderator: boolean
 }
@@ -60,7 +61,9 @@ export const FeedRow = memo(function FeedRow({ row, chip, nameColor, palette, ti
   const { tag, tagColor } = !row.tag && moderator ? MODERATOR : row
   const time = timestamps && timeText(row.timestamp, timestamps)
   const name = speaker(row)
-  const nameTint = tint(readable(nameColor, palette))
+  const stops = Array.isArray(nameColor) ? nameColor as readonly string[] : []
+  const nameTint = tint(readable(typeof nameColor === 'string' ? nameColor : stops[0] ?? null, palette))
+  const label = stops.length > 1 ? <><Letters text={name} stops={stops} palette={palette} />:</> : `${name}:`
   const insert = () => actions.mention(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
   // The click that ends a selection does not count.
   const press = () => { if (!selectedText()) insert() }
@@ -77,9 +80,9 @@ export const FeedRow = memo(function FeedRow({ row, chip, nameColor, palette, ti
       {time && <time className="time">{time}</time>}
       {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}><Flair tag={tag} /></span>}
       {sender && (channel === 2
-        ? <b className="sender tint" style={nameTint}>{name}:</b>
+        ? <b className="sender tint" style={nameTint}>{label}</b>
         : <b role="button" tabIndex={0} className="sender name tint" style={nameTint}
-          onClick={press} onKeyDown={onKeys(insert)}>{name}:</b>)}
+          onClick={press} onKeyDown={onKeys(insert)}>{label}</b>)}
       <span className={msgColor ? 'body tint' : 'body'} style={msgColor ? tint(readable(msgColor, palette)) : undefined}>
         {spans.map((span, i) => <Span key={i} span={span} palette={palette} open={() => actions.openLink(key, i)} />)}
       </span>

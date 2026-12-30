@@ -8,7 +8,7 @@ use crate::{
     ids::{Channel, Id, Millis},
     settings::model::{
         Accelerator, AccountRef, Appearance, BindingTarget, Bounds, ClockFormat, ColorPart, Font,
-        HideMode, Idle, Layout, Notifications, Preset, Rgb, Theme,
+        HideMode, Idle, Layout, Notifications, Paint, Preset, Rgb, Theme,
     },
 };
 
@@ -151,7 +151,7 @@ pub enum Change {
     TimestampFormat(ClockFormat),
     #[serde(deserialize_with = "Option::deserialize")]
     MentionColor(Option<Rgb>),
-    Colors(BTreeMap<ColorPart, Rgb>),
+    Colors(BTreeMap<ColorPart, Paint>),
     NotifyKeywords(Vec<String>),
     NotifySoundEnabled(bool),
     NotifySoundVolume(f32),

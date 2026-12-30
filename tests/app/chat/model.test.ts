@@ -3,7 +3,7 @@ import { rows, state } from '../ipc/fixtures'
 import type { Row, View } from '../../../src/ipc/types'
 import { EMPTY_LAYOUT, blockedReason, hideTab, moveTab, rowsOf, visibleTabs } from '../../../src/chat/channels'
 import { overflowing } from '../../../src/chat/useOverflow'
-import { readable } from '../../../src/chat/contrast'
+import { mixed, readable } from '../../../src/chat/contrast'
 import { emojisIn } from '../../../src/chat/emoji'
 import { createHeights, mountedRange, shiftedStart } from '../../../src/chat/feedWindow'
 import { suggest } from '../../../src/chat/suggestions'
@@ -65,6 +65,9 @@ test('the combined feed drops played back server chat that is older than the oth
 
 test('an unreadable color keeps its hue and turns lighter or darker', () => {
   const palette = { accent: '#c8a840', background: '10 12 8' }
+  expect([-1, 0, 0.25, 0.5, 1, 2].map(place => mixed(['#000000', '#FF0000', '#FFFFFF'], place))).toEqual(
+    ['rgb(0 0 0)', 'rgb(0 0 0)', 'rgb(128 0 0)', 'rgb(255 0 0)', 'rgb(255 255 255)', 'rgb(255 255 255)'])
+  expect(mixed(['#4A9FE0'], 0.7)).toBe('rgb(74 159 224)')
   expect(readable('#4A9FE0', palette)).toBe('rgb(74 159 224)')
   expect(readable(null, palette)).toBe('rgb(200 168 64)')
   expect(readable('#2973d4', palette)).toBe('rgb(52 122 214)')

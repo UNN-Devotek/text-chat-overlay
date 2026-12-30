@@ -152,7 +152,7 @@ pub struct Appearance {
     /// None follows the theme.
     pub mention_color: Option<Rgb>,
     /// A part without an entry follows the theme.
-    pub colors: BTreeMap<ColorPart, Rgb>,
+    pub colors: BTreeMap<ColorPart, Paint>,
 }
 
 impl Default for Appearance {
@@ -185,6 +185,7 @@ pub enum ColorPart {
     Tabs,
     SelectedTab,
     Frame,
+    Lines,
     Background,
     Accent,
 }
@@ -193,6 +194,9 @@ pub enum ColorPart {
 #[serde(rename_all = "kebab-case")]
 pub enum Theme {
     Fo76Wasteland,
+    TextChat,
+    Chevrons,
+    Shadows,
     VaultTecGreen,
     Amber,
     White,
@@ -402,6 +406,29 @@ impl<'de> Deserialize<'de> for Rgb {
         String::deserialize(deserializer)?
             .parse()
             .map_err(de::Error::custom)
+    }
+}
+
+/// One color, or two to six for a gradient.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Paint {
+    Solid(Rgb),
+    Gradient(Stops),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<Rgb>")]
+pub struct Stops(Vec<Rgb>);
+
+impl TryFrom<Vec<Rgb>> for Stops {
+    type Error = &'static str;
+
+    fn try_from(colors: Vec<Rgb>) -> Result<Self, Self::Error> {
+        match colors.len() {
+            2..=6 => Ok(Self(colors)),
+            _ => Err("expected two to six colors"),
+        }
     }
 }
 

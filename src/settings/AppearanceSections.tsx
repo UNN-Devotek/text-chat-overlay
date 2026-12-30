@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import { toHex, usePalette } from '../chat/contrast'
-import type { ColorPart } from '../ipc/types'
+import type { ColorPart, Paint } from '../ipc/types'
 import { FONT_OPTIONS, THEMES } from '../styles/themes'
+import { hasGradient, stopsOf } from '../styles/useAppearance'
 import { ChannelLayout } from './ChannelLayout'
 import { ColorInput } from './ColorInput'
 import { SelectPopover, Slider, Toggle } from './controls'
@@ -134,27 +135,28 @@ export function ThemeAndFont({ edits: { send } }: Props) {
   )
 }
 
-const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent' | 'text' | 'background' }[] = [
+const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent' | 'text' | 'background' | 'tabs' | 'frame' | 'lines' }[] = [
   { part: 'ownName', label: 'Your name', fallback: 'accent' },
   { part: 'otherNames', label: 'Other names', fallback: 'accent' },
   { part: 'messageText', label: 'Message text', fallback: 'text' },
   { part: 'timestamps', label: 'Timestamps', fallback: 'text' },
   { part: 'inputText', label: 'Input text', fallback: 'text' },
-  { part: 'tabs', label: 'Tabs', fallback: 'accent' },
-  { part: 'selectedTab', label: 'Selected tab', fallback: 'accent' },
-  { part: 'frame', label: 'Frame', fallback: 'accent' },
+  { part: 'tabs', label: 'Tabs', fallback: 'tabs' },
+  { part: 'selectedTab', label: 'Selected tab', fallback: 'tabs' },
+  { part: 'frame', label: 'Frame', fallback: 'frame' },
+  { part: 'lines', label: 'Lines', fallback: 'lines' },
   { part: 'background', label: 'Background', fallback: 'background' },
   { part: 'accent', label: 'Accent', fallback: 'accent' },
 ]
 
-function ColorRow({ label, value, fallback, onChange }: {
-  label: string, value: string | null, fallback: string, onChange: (value: string | null) => void
+function ColorRow({ label, value, fallback, gradient, onChange }: {
+  label: string, value: Paint | null, fallback: string | string[], gradient?: boolean, onChange: (value: Paint | null) => void
 }) {
   return (
     <div className="tco-color-row">
       <span>{label}</span>
       <ColorInput label={`${label} color`} resetLabel={`Reset ${label.toLowerCase()} color`}
-        value={value} fallback={toHex(fallback)} onChange={onChange} />
+        value={value} fallback={stopsOf(fallback).map(toHex)} gradient={gradient} onChange={onChange} />
     </div>
   )
 }
@@ -163,7 +165,7 @@ export function Colors({ edits: { send } }: Props) {
   const { colors, mentionColor } = useProjection(({ state }) => state.preferences.appearance)
   const palette = usePalette()
 
-  function change(part: ColorPart, value: string | null) {
+  function change(part: ColorPart, value: Paint | null) {
     const next = { ...colors }
     if (value) next[part] = value
     else delete next[part]
@@ -179,11 +181,12 @@ export function Colors({ edits: { send } }: Props) {
       <h3 className="tco-sec">Colors</h3>
       <div className="tco-colors">
         {COLOR_PARTS.map(({ part, label, fallback }) => (
-          <ColorRow key={part} label={label} value={colors[part] ?? null} fallback={palette[fallback]}
+          <ColorRow key={part} label={label} value={colors[part] ?? null} gradient={hasGradient(part)}
+            fallback={palette[fallback].length ? palette[fallback] : palette.accent}
             onChange={value => change(part, value)} />
         ))}
         <ColorRow label="Mention" value={mentionColor} fallback={palette.accent}
-          onChange={value => send({ kind: 'mentionColor', value })} />
+          onChange={value => send({ kind: 'mentionColor', value: value && stopsOf(value)[0] })} />
       </div>
       <p className="tco-note">Colors that the server sends, such as those of donors, always come first.</p>
       <div className="tco-row">

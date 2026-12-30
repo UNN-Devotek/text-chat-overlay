@@ -31,14 +31,16 @@ export type Key = {action: BindingTarget, keybind: Accelerator,
   status: "active" | "suspended" | "conflicting" | "unavailable" | "pending"}
 export type Bounds = {x: number | null, y: number | null, width: number, height: number}
 export type Preset = {keybind: Accelerator, bounds: Bounds | null}
+/** One color, or the colors of a gradient. */
+export type Paint = string | string[]
 export type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "tabs" | "selectedTab"
-  | "frame" | "background" | "accent"
+  | "frame" | "lines" | "background" | "accent"
 export type Appearance = {
-  themeId: "fo76-wasteland" | "vault-tec-green" | "amber" | "white"
+  themeId: "fo76-wasteland" | "text-chat" | "chevrons" | "shadows" | "vault-tec-green" | "amber" | "white"
   fontId: "theme" | "system" | "arial" | "verdana" | "mono"
   fontSize: number, windowOpacity: number, textOpacity: number, scanlineIntensity: number
   showHints: boolean, showUnreadDots: boolean, showTimestamps: boolean, timestampFormat: "12h" | "24h"
-  mentionColor: string | null, colors: Partial<Record<ColorPart, string>>
+  mentionColor: string | null, colors: Partial<Record<ColorPart, Paint>>
 }
 export type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
 export type LayoutEdit = {order: number[], hidden: number[],

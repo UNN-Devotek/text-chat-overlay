@@ -80,13 +80,17 @@ impl Reader {
         list
     }
 
-    fn colors<K: Ord>(&mut self, v: &Value, parse: impl Fn(&str) -> Option<K>) -> BTreeMap<K, Rgb> {
+    fn colors<K: Ord, V: DeserializeOwned>(
+        &mut self,
+        v: &Value,
+        parse: impl Fn(&str) -> Option<K>,
+    ) -> BTreeMap<K, V> {
         let mut colors = BTreeMap::new();
         for (key, value) in self.section(v, "colors").as_object().into_iter().flatten() {
             if let Some(key) = self.valid(parse(key))
-                && let Some(rgb) = self.valid(value.as_str().and_then(|s| s.parse().ok()))
+                && let Some(color) = self.valid(serde_json::from_value(value.clone()).ok())
             {
-                colors.insert(key, rgb);
+                colors.insert(key, color);
             }
         }
         colors

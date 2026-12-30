@@ -670,6 +670,41 @@
   appearance: none;
 }
 
+.tco-stops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.tco-stop {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--tco-text) 45%, transparent);
+  background: var(--tco-control-bg);
+  color: var(--tco-text);
+  font-size: 12px;
+  line-height: 14px;
+  cursor: pointer;
+}
+
+.tco-stop[aria-pressed="true"] {
+  outline: 2px solid var(--tco-text);
+}
+
+.tco-stop:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tco-preset-gradient {
+  flex: 1 0 40%;
+  height: 14px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--tco-text) 45%, transparent);
+  cursor: pointer;
+}
+
 .tco-colors {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
