@@ -84,7 +84,7 @@ export type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "compo
 
 export type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
-    portable: boolean, profiling: boolean}
+    portable: boolean, profiling: boolean, update: string | null}
   account: {roots: string[], selectedRoot: string | null,
     selected: AccountRef | null, name: string | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
       | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,

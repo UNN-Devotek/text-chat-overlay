@@ -66,7 +66,7 @@ Secrets of the environment `release`, except that `VT_API_KEY` is a repository s
 
 ### Settings
 
-Repository variables. The Prod build also reads the first two to compile the address of the Nexus page. It has no access to the `release` environment. IDs are positive numbers without a leading zero.
+Repository variables. IDs are positive numbers without a leading zero.
 
 | Name | Required | Value |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ Nexus Mods gets the [packages](build-and-packaging.md#downloads) of the release 
 A file group exists only after a manual upload. To set up a page:
 
 1. Create a hidden page. Upload one placeholder file at version `0.0.1` with a description per group.
-2. Copy the group IDs from Advanced on the Files tab into the variables before the final Prod build, because the build embeds the page address.
+2. Copy the group IDs from Advanced on the Files tab into the variables.
 3. Write to the support of Nexus Mods before the first upload, because the guidelines ask for it for a program with a network connection. Give the reason and the address of the source code.
 4. Fill in the disclosure of the [AI policy](https://help.nexusmods.com/article/180-ai-policy-changes-2026) accurately, for the files and for the images and texts of the page. The project owner decides on the classification.
 5. Use the [texts of the page](../nexus/README.md). Say on the page what the overlay needs and does: the account of the Text Chat mod and its Discord link, the data that goes to the relay as in the [privacy section](#support-and-privacy), the WebView2 download of the setup, the [changes on the PC](installation.md#what-the-overlay-changes), and that there is no automatic updater.
@@ -132,7 +132,7 @@ A file group exists only after a manual upload. To set up a page:
 ## Support and privacy
 
 - Players report problems in the comments of the Nexus page. Turn GitHub issues off.
-- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and in bridge mode also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
+- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and in bridge mode also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that a release asks GitHub for the latest version. It says that nothing else is collected and that logs and crash records stay on the computer.
 
 ## Security
 

@@ -199,7 +199,7 @@ The page serializes edits by view, coalesces pending input and keeps newer DOM t
 ```ts
 type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
-    portable: boolean, profiling: boolean}
+    portable: boolean, profiling: boolean, update: string | null}
   account: {roots: string[], selectedRoot: string | null,
     selected: AccountRef | null, name: string | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
       | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
@@ -281,7 +281,7 @@ Choices:
 - `auto-launch` registers for the current user only. The Tauri plugin is not used, because an elevated run registers the app for all users and the uninstaller cannot remove that entry. Linux writes its own autostart entry.
 - `global-hotkey` is not used on Linux, because it ignores the next press after a lost key release. Linux grabs keys with `x11rb`.
 - `tauri-plugin-opener` is called as a library with no plugin registered. Linux starts `xdg-open`, then `gio open`, without the library paths of the AppImage.
-- The package has no second runtime, HTTP client, store, keyring, updater, process inventory library, generic shell plugin or JavaScript file access.
+- The package has no second runtime, HTTP client library, store, keyring, updater, process inventory library, generic shell plugin or JavaScript file access.
 
 ## Failure, exit and restart
 

@@ -197,7 +197,7 @@ async fn connect(url: &str, connector: Option<Connector>) -> Result<Socket, Fail
 }
 
 /// Starts the next address before the previous one fails, so that a dead IPv6 route costs little time.
-async fn dial(host: &str, port: u16) -> std::io::Result<TcpStream> {
+pub(crate) async fn dial(host: &str, port: u16) -> std::io::Result<TcpStream> {
     let attempts: Vec<_> = lookup_host((host, port))
         .await?
         .zip(0..)

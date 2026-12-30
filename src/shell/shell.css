@@ -114,6 +114,15 @@ body {
 .status-dot.live {
   color: var(--tco-live);
 }
+/* Two steps instead of a fade, because every frame costs a repaint. */
+.status-dot.update {
+  animation: tco-update 2s step-end infinite;
+}
+@keyframes tco-update {
+  50% {
+    color: var(--tco-danger);
+  }
+}
 .queued {
   margin-right: 4px;
   color: var(--tco-caution);

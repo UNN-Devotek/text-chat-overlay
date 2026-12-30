@@ -19,6 +19,7 @@ function below(element: Element): Anchor {
 
 function Status() {
   const session = useProjection(({ state }) => state.session)
+  const update = useProjection(({ state }) => state.build.update)
   const account = useProjection(({ state }) => state.account)
   const { names, count } = useProjection(({ state }) => state.bridge)
   const inWorld = useProjection(({ state }) => state.bridge.status === 'live' && state.chat.revealed.includes(SERVER))
@@ -52,8 +53,8 @@ function Status() {
   const observed = `${count} observed on Server`
   // The popup is a child here too, so its pointer events count as inside.
   return <span className="status" onPointerEnter={enter} onPointerLeave={leave}>
-    <button ref={button} type="button" className={`header-button status-dot${connected ? ' live' : ''}`}
-      aria-label={`Connection status: ${connected ? 'live' : 'offline'}`} aria-expanded={at !== null}
+    <button ref={button} type="button" className={`header-button status-dot${connected ? ' live' : ''}${update ? ' update' : ''}`}
+      aria-label={`Connection status: ${connected ? 'live' : 'offline'}${update ? ', update available' : ''}`} aria-expanded={at !== null}
       onFocus={open} onBlur={blur} onClick={open}>
       <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><circle cx="4" cy="4" r="4" /></svg>
     </button>
@@ -66,6 +67,7 @@ function Status() {
           setMenu(textAt(event))
         }}>
           <div>{sessionText({ session, account })}</div>
+          {update && <div>Update available: v{update}</div>}
           {inWorld && <div>{observed}</div>}
           {inWorld && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
         </div>
@@ -80,6 +82,7 @@ export function HeaderControls() {
   const { report } = useShell()
   const queued = useProjection(({ state }) => state.chat.queued)
   const tray = useProjection(({ state }) => state.window.tray)
+  const update = useProjection(({ state }) => state.build.update)
   const arrow = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
   const surface = (kind: 'hide' | 'minimize' | 'quit') => () => store.call('surface', { kind } satisfies SurfaceOp).catch(report)
@@ -98,6 +101,10 @@ export function HeaderControls() {
       <button type="button" className="header-button header-icon header-close" title="Close" aria-label="Close"
         onClick={surface('hide')}>✕</button>
       {at && <Menu at={at} label="Overlay actions" opener={arrow.current} onClose={() => setAt(null)} items={[
+        ...(update ? [{
+          label: `Download v${update}`,
+          run: () => void store.call('open_link', { kind: 'app', target: { kind: 'updates' } }).catch(report),
+        }] : []),
         { label: 'Refresh', run: () => void store.call('account', { kind: 'retry' }).catch(report) },
         { label: 'Settings', run: () => void store.call('panel', { kind: 'openSettings' }).catch(report) },
         { label: 'Minimize', run: () => void surface('minimize')() },

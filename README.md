@@ -78,6 +78,7 @@ Open pull requests against `dev`. [CONTRIBUTING.md](CONTRIBUTING.md) has the rul
 The overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to
 the relay. In bridge mode it also sends the ID of the game server, the wanted state, and
 the names of the players on the server, in the party and nearby.
+A release also asks GitHub for the version of the latest release, without any data about the player.
 It collects nothing else. Logs and crash records stay on the computer.
 
 ## License

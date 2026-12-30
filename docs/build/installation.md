@@ -148,7 +148,7 @@ On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these pl
 | Processes | It looks for the game by its name. It does not read the memory of the game, change its code or inject anything |
 | Wayland on Linux | **Fix FO76 cursor lock (Wayland)** in the tray menu changes two values of the Proton prefix, only when you select it |
 
-It connects to the chat service only. The [README](../../README.md) says what it sends. It has no automatic updater.
+It connects to the chat service and asks GitHub whether a newer version exists. The [README](../../README.md) says what it sends. It never installs an update itself. The dot in the header turns red every second when there is one.
 
 ## Uninstall
 

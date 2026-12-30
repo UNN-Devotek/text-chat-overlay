@@ -733,6 +733,21 @@ test('the dot tells the connection, and the players show only in a world', async
   expect(screen.getByRole('tooltip').textContent).not.toContain('Server')
 })
 
+test('a newer release turns the dot red in turns and is offered as a download', async () => {
+  const user = userEvent.setup()
+  await act(async () => {
+    fake.set('session', { phase: 'connected' })
+    fake.set('build', { update: '1.1.0' })
+  })
+  const dot = screen.getByRole('button', { name: 'Connection status: live, update available' })
+  expect(dot.classList.contains('update')).toBe(true)
+  await user.hover(dot)
+  expect(screen.getByRole('tooltip').textContent).toContain('Update available: v1.1.0')
+  await user.click(screen.getByRole('button', { name: 'Overlay actions' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Download v1.1.0' }))
+  expect(calls('open_link')).toEqual([{ kind: 'app', target: { kind: 'updates' } }])
+})
+
 test('the player list stays while the pointer is on it', async () => {
   vi.useFakeTimers()
   try {

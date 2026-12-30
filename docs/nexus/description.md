@@ -18,6 +18,7 @@ Text Chat Overlay is a small app for Windows and Linux that shows the chat of th
 - **Never miss your name.** Mentions, your own keywords, unread marks and a button that jumps to the mention.
 - **There when you play, gone when you do not.** It shows itself when Fallout 76 starts and hides when you quit. It can also fold to its tabs or fade out while the chat is quiet.
 - **Out of the way.** Clicks can go through to the game. Every action can have its own key, which also works while you play with a controller.
+- **Never out of date.** The dot at the top blinks red when a new version is out, and one click opens the download.
 - **All commands at hand.** Type / and pick from the list: nuke codes, Minerva, fishing, event calls, clans, giveaways, emotes and more.
 
 ## How is it different from the Text Chat mod?
@@ -46,7 +47,7 @@ The Text Chat mod draws its chat inside the game. The overlay is a separate wind
 ## Open and honest
 
 - **Open source.** Read every line, build it yourself or suggest a change: [github.com/UNN-Devotek/text-chat-overlay](https://github.com/UNN-Devotek/text-chat-overlay)
-- **No spyware, no ads, no tracking.** The overlay talks only to the Text Chat service. It sends your messages, your in-game name and account, and in bridge mode the players around you, so that Server, Party and Local reach the right people. Nothing else is collected, and logs stay on your PC.
+- **No spyware, no ads, no tracking.** The overlay talks to the Text Chat service, and it asks GitHub whether a newer version exists. The chat service gets your messages, your in-game name and account, and in bridge mode the players around you, so that Server, Party and Local reach the right people. Nothing else is collected, and logs stay on your PC.
 - **Hands off the game.** It does not read the memory of the game, inject anything or record your keys. It writes to the files of the Text Chat mod in only two cases. When the chat service sends a fresh sign-in token before the old one expires, the overlay saves it for the next start, just like the mod does. And when you turn bridge mode on or off, it changes that one setting.
 - **Light.** Written in Rust. The Windows setup is about 6 MB, because it uses the browser engine that Windows already has.
 - **Signed.** The Windows files are signed, and each release on GitHub links its VirusTotal scans.

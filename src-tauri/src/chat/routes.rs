@@ -1,4 +1,5 @@
 use super::*;
+use crate::release;
 use serde::Deserialize;
 use std::sync::LazyLock;
 
@@ -54,15 +55,7 @@ pub fn page(target: &Target) -> Option<String> {
         Target::HudModLoader => "hudmodloader",
         Target::TextChat => "textchat",
         Target::Register => "register",
-        Target::Updates => {
-            let id = option_env!("NEXUS_MOD_ID")
-                .and_then(|id| id.parse::<u64>().ok())
-                .filter(|id| !matches!(id, 0 | 4082))?;
-            if !cfg!(feature = "prod") || option_env!("NEXUS_GAME_DOMAIN") != Some("fallout76") {
-                return None;
-            }
-            return Some(format!("https://www.nexusmods.com/fallout76/mods/{id}"));
-        }
+        Target::Updates => return Some(release::PAGE.to_owned()),
     };
     let base = pages.get(name)?;
     if !base.starts_with("https://") || !suffix.is_empty() && base.contains(['?', '#']) {
