@@ -18,7 +18,7 @@ gh workflow run dev-release.yml --ref dev -f platform=all
 - The workflow needs a successful `ci.yml` push run of that commit on `dev`. It downloads the packages built and tested for the selected platforms.
 - `N` is one more than the highest build number in a tag or release record for that version. The tag points to the commit. If a failed upload leaves a draft or tag, a rerun uses the next number.
 - One Dev release runs at a time. A new request replaces an older pending request while a release is running.
-- The release holds the archives and `SHA256SUMS.txt`. Its notes are `packaging/release/dev-notes.md` and the merged pull requests that GitHub lists.
+- The release holds the archives, the signed setup EXE as `TextChatOverlay-X.Y.Z-dev.N-Windows-Setup.exe` and `SHA256SUMS.txt`. Browsers judge a download by its publisher only if they see a signature, which a ZIP cannot have. Its notes are `packaging/release/dev-notes.md` and the merged pull requests that GitHub lists.
 - A prerelease never becomes the latest release, so the [command-line installers](build-and-packaging.md#command-line-installers) ignore it.
 - The Windows files are signed as those of a Prod release. They are not scanned. Nexus Mods and Discord receive nothing.
 - The packages contain the readable [Dev relay address](build-and-packaging.md#build-variables).

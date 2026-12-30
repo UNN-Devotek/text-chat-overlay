@@ -24,7 +24,7 @@ const changes: Change[] = [
   { kind: 'timestampFormat', value: '24h' },
   { kind: 'mentionColor', value: '#4A9FE0' },
   { kind: 'mentionColor', value: null },
-  { kind: 'colors', value: { ownName: '#4A9FE0', lines: ['#1DAE85', '#D635D8'], background: '#101820' } },
+  { kind: 'colors', value: { ownName: '#4A9FE0', inputLine: '#E22016', inputIcons: '#7BCCE5', unreadDots: '#50C878', badges: '#E22016', helpText: ['#7BCCE5', '#F4AEC8'], lines: ['#1DAE85', '#D635D8'], background: '#101820' } },
   { kind: 'colors', value: { popupBackground: '#FFFFFF', popupText: '#101820', popupAccent: '#4A9FE0', popupFrame: ['#1DAE85', '#D635D8'] } },
   { kind: 'colors', value: {} },
   { kind: 'notifyKeywords', value: ['trade'] },

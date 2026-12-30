@@ -5,7 +5,9 @@ const STEPS = 20
 type Rgb = [number, number, number]
 
 function parse(color: string): Rgb | null {
-  const hex = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim())
+  // The build shortens colors of the themes, such as #fff.
+  const full = color.trim().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3')
+  const hex = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(full)
   if (hex) return [parseInt(hex[1], 16), parseInt(hex[2], 16), parseInt(hex[3], 16)]
   const parts = color.trim().replace(/^rgb\((.*)\)$/, '$1').split(/[\s,]+/).map(Number)
   return parts.length === 3 && parts.every(Number.isFinite) ? parts as Rgb : null
@@ -27,7 +29,7 @@ function contrast(a: Rgb, b: Rgb): number {
 type Base = { accent: string, background: string }
 /** `mention` is already readable. The lists hold the colors of a gradient, one color, or nothing for the default. */
 export type Palette = Base & { text: string, mention: string } & Record<
-  'ownName' | 'otherNames' | 'tabs' | 'selectedTab' | 'frame' | 'lines', string[]>
+  'ownName' | 'otherNames' | 'tabs' | 'selectedTab' | 'frame' | 'lines' | 'inputLine' | 'helpText', string[]>
 
 const WHITE: Rgb = [255, 255, 255]
 const BLACK: Rgb = [0, 0, 0]
@@ -76,7 +78,8 @@ function watchTheme(notify: () => void) {
 
 function themeKey() {
   const style = getComputedStyle(document.documentElement)
-  return ['accent', 'bg', 'text', 'mention', 'own-name-stops', 'other-names-stops', 'tab-stops', 'tab-selected-stops', 'frame-stops', 'line-stops']
+  return ['accent', 'bg', 'text', 'mention', 'own-name-stops', 'other-names-stops', 'tab-stops', 'tab-selected-stops', 'frame-stops', 'line-stops',
+    'input-line-stops', 'help-stops']
     .map(name => style.getPropertyValue(`--tco-${name}`)).join('|')
 }
 
@@ -84,9 +87,9 @@ export function usePalette(): Palette {
   const theme = useSyncExternalStore(watchTheme, themeKey)
   return useMemo(() => {
     const [accent, background, text, mention, ...lists] = theme.split('|')
-    const [ownName, otherNames, tabs, selectedTab, frame, lines] =
+    const [ownName, otherNames, tabs, selectedTab, frame, lines, inputLine, helpText] =
       lists.map(list => list.split(',').map(color => color.trim()).filter(Boolean))
     const base = { accent, background }
-    return { ...base, text, mention: readable(mention, base), ownName, otherNames, tabs, selectedTab, frame, lines }
+    return { ...base, text, mention: readable(mention, base), ownName, otherNames, tabs, selectedTab, frame, lines, inputLine, helpText }
   }, [theme])
 }

@@ -107,12 +107,17 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 | Message text | `messageText` | Message text without a color of the relay, and inbox previews | Theme text |
 | Timestamps | `timestamps` | Times in the feed and the inbox | Theme text at 45% |
 | Input text | `inputText` | Typed text and placeholder of the composer and the inbox search | Theme text, placeholder in the accent |
+| Line above input | `inputLine` | Line between the chat and the input | Lines |
+| Input icons | `inputIcons` | Arrow before the input, text cursor, emoji button and character counter. Near and over the limit the counter keeps the warning colors | Accent, the text cursor in the input text |
+| Help text | `helpText` | Keys and version below the input | Accent. In the themes with a gradient the one of the tabs |
 | Tabs | `tabs` | Tabs that are not selected | Accent at 72% |
 | Selected tab | `selectedTab` | Selected or hovered tab | Accent |
+| Unread dots | `unreadDots` | Dots on tabs with new messages | Accent |
+| Notification badges | `badges` | Numbers for mentions, keywords and private messages | Accent |
 | Frame | `frame` | Window border | Accent at 25% |
 | Lines | `lines` | Dividers, such as the line below the tabs, and the outline of the selected tab | Accent at 45% |
 | Background | `background` | Chat, popups, settings and setup. Background Opacity still sets the alpha of the chat | Theme background |
-| Accent | `accent` | Buttons, badges, dots, scrollbars, links, hints and every part above that follows the accent | Theme accent |
+| Accent | `accent` | Buttons, scrollbars, links and every part above that follows the accent | Theme accent |
 | Pop-up background | `popupBackground` | Everything that opens over the chat: right-click menus, dropdowns, the status popup, the emoji picker, suggestions, toasts, settings and setup | Background |
 | Pop-up text | `popupText` | Text in them | Theme text |
 | Pop-up accent | `popupAccent` | Menu entries, headings, buttons and controls in them | Accent |
@@ -120,9 +125,9 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 
 - The colors stay when the theme changes. They apply on top of every theme and at once while the picker is open.
 - [Chat functionality](../chat/chat-functionality.md#safe-text-and-media) defines the order of these colors and those of the relay, and the contrast rule. The picker shows the chosen color, the chat the readable one. Frames and lines are no text and keep the chosen colors.
-- Your name, other names, tabs, selected tab, frame, lines and pop-up frame can show a gradient. The other parts take its first color. A gradient runs over the window for frame and lines, over the popup for its frame, over the row for tabs, and over the name or the selected tab. Text gets one color per letter, because transparent text turns black on Linux.
+- Your name, other names, line above input, help text, tabs, selected tab, frame, lines and pop-up frame can show a gradient. The other parts take its first color. A gradient runs over the window for frame and lines, over the popup for its frame, over the row for tabs, and over the name or the selected tab. Text gets one color per letter, because transparent text turns black on Linux.
 - The picker of these parts adds and removes colors and offers four gradients of the logo: Rainbow, Chevrons, Shadows and Gold.
-- The theme Text Chat is Fallout 76 (amber) with the gold frame of the logo and with lines and tabs in the colors of the flag. Chevrons and Shadows use the gradient of the same name for frame, lines and tabs.
+- The theme Text Chat is Fallout 76 (amber) with the gold frame of the logo and with lines and tabs in the colors of the flag. Chevrons and Shadows use the gradient of the same name for frame, lines and tabs. All three show the help text in the colors of the tabs. Typed text always keeps the text color of the theme, unless the player chooses another one.
 - On an own background the parts that show at a reduced strength get stronger where the contrast rule needs it.
 - An own background also replaces the background of the panels. On a light one the outline of the text is white.
 - The contrast rule matches the pop-up colors to the pop-up background.

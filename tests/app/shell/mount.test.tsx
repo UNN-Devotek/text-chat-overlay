@@ -350,6 +350,23 @@ test('the setup goes on by itself once the account of the mod appears', async ()
   await act(async () => fake.set('window', { panel: 'none' }))
 })
 
+test('the player colors the help text and the line above the input', async () => {
+  const { appearance } = state.preferences
+  const paint = (colors: object) => act(async () => fake.set('preferences', { appearance: { ...appearance, colors } }))
+  const { style } = document.documentElement
+  await paint({ helpText: ['#7BCCE5', '#F4AEC8'], inputLine: '#E22016' })
+  expect(document.querySelectorAll('.hints .letters')).toHaveLength(2)
+  expect(style.getPropertyValue('--tco-input-line-stops')).toBe('#E22016,#E22016')
+  await paint({ helpText: '#F4AEC8', inputIcons: '#7BCCE5', unreadDots: '#50C878', badges: '#E22016' })
+  expect(style.getPropertyValue('--tco-unread')).not.toBe('')
+  expect(style.getPropertyValue('--tco-badge')).not.toBe('')
+  expect(style.getPropertyValue('--tco-input-icons')).not.toBe('')
+  expect(document.querySelector('.hints .letters')).toBeNull()
+  expect(style.getPropertyValue('--tco-help')).not.toBe('')
+  await paint({})
+  expect(style.getPropertyValue('--tco-help')).toBe('')
+})
+
 test('a right click opens the text menu inside a panel', async () => {
   await act(async () => fake.set('window', { panel: 'settings' }))
   fireEvent.contextMenu(document.querySelector('.tco-line')!)
