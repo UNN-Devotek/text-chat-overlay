@@ -89,7 +89,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 - Apply size clamps to the work area and a minimum of 320 by 280. The fields show the size that applied. The position restores on a usable monitor. Only expanded bounds are saved.
 - Mention color applies to `@name` tokens, to marked rows and to text that the relay sends in the [mention color](../chat/chat-functionality.md#safe-text-and-media). Reset returns to the theme accent.
 - Background Opacity sets the alpha of the chrome, independent of text. Popovers keep at least 0.96. Scanline Intensity 0 turns the [scanlines](../overlay/window-and-rendering.md#appearance) off.
-- Every slider changes the overlay while it moves. The change shows in the part of the chat that the [panel](../overlay/window-and-rendering.md#moving-and-resizing) leaves visible.
+- Every slider changes the overlay while it moves.
 - Scale zooms the chat root and the panels of settings and setup by `fontSize / 14`, clamped to 0.5 to 2.5. A factor within 0.005 of 1 clears the zoom. A panel keeps its width on the screen, and its focused control keeps its place, so that the slider stays under the pointer.
 
 RESET DEFAULTS asks for confirmation. It resets `appearance`, `notifications`, `window.fadeWhenIdle`, `window.autoHideMode`, `window.idleCollapseSeconds` and `shortcuts`, including the preset geometry. It discards slider edits that are not sent yet and waits for edits in progress. It keeps `setup`, `desktop`, `window.bounds` and the account layouts. CLOSE flushes pending edits first.
@@ -222,7 +222,7 @@ Setup works without the game. Back keeps unsaved choices. Closing setup early hi
    - Next stays disabled without a usable account, beside “Waiting for your account…”. A network outage alone does not erase setup.
    - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
 2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. The step can be passed without a change.
-3. **Customize.** Holds every setting of the [Appearance tab](#appearance), the keys, timestamps, observed players and idle behavior in four tabs. The settings apply at once, and the upper part of the window stays free for the chat.
+3. **Customize.** Holds every setting of the [Appearance tab](#appearance), the keys, timestamps, observed players and idle behavior in four tabs. The settings apply at once.
    - **Look:** theme, font, colors, opacity, scanlines, scale, footer hints and unread dots.
    - **Chat:** timestamps, observed players, channel order, visibility and colors.
    - **Window:** size and idle behavior.

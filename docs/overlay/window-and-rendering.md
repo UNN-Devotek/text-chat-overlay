@@ -219,7 +219,7 @@ Settings keep desktop logical bounds. The overlay selects monitors by physical r
 
 ### Moving and resizing
 
-- A panel (setup, account or settings) opens as a popover over the chat, which keeps its full size. It starts 32 px below the top, so that the header stays visible, or 104 px in a window of at least 640 px height, so that the first messages do too. In a window below 400 px height it takes the full height.
+- A panel (setup, account or settings) opens as a popover over the chat, which keeps its full size. It is as high as its content, at most the window height less 6 px at the top and bottom.
 - An open panel does not lock the overlay. Only the panel itself takes the pointer. The chat around it stays usable: its header moves the window, and its tabs and composer work. Escape in the chat returns to the game, elsewhere it closes the panel.
 - A gesture starts from any `data-drag` area. Controls, links, inputs and `data-no-drag` areas never start one. Windows uses `start_dragging` and keeps native Snap. A double click on a drag area toggles maximize. On Linux the gesture is captured.
 - A collapsed strip expands before a gesture anchors. During the gesture the logical size is fixed and the destination scale converts it. Idle collapse is off until the release.
