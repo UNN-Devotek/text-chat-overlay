@@ -487,11 +487,6 @@
     "kind": "size",
     "width": 520,
     "height": 500
-   },
-   {
-    "kind": "modalSize",
-    "width": 640,
-    "height": 560
    }
   ],
   "layout": [

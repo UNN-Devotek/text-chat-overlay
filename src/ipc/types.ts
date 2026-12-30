@@ -71,7 +71,7 @@ export type Measurement = {generation: Id, width: number, height: number, region
   context: "normal" | "editor" | "menu" | "picker" | "capture"}
 export type SurfaceOp = {kind: "hide" | "minimize" | "toggleMaximize" | "returnFocus" | "expand" | "quit"}
   | {kind: "collapse", height: number} | {kind: "settled", generation: Id}
-  | {kind: "size" | "modalSize", width: number, height: number}
+  | {kind: "size", width: number, height: number}
 export type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"}
   | {kind: "move" | "end" | "cancel"}
 export type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",

@@ -167,7 +167,7 @@ These values are never saved and start fresh on every launch.
 | --- | --- | --- |
 | Click-through (always), auto click-through | off | Kept until changed. |
 | Manual hide | off | An explicit restore, an eligible mention or a game launch clears it. |
-| Collapsed | expanded | The window never saves collapsed or modal dimensions. |
+| Collapsed | expanded | The window never saves collapsed dimensions. |
 | Selected channel | the account default | Follows the channel ID in the session. Account change or restart resets it. |
 | Dismissed mentions | none | Local message handles. |
 

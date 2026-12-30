@@ -191,15 +191,15 @@
 | WIN-017 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
 | WIN-018 | Done | `src-tauri/src/platform/linux/window.rs` | Trial |
 | WIN-019 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
-| WIN-020 | Done | `src/shell/gesture.ts` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
-| WIN-021 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
+| WIN-020 | Done | `src/shell/gesture.ts` | `a_panel_never_changes_the_size_or_position` |
+| WIN-021 | Done | `src-tauri/src/window/placement.rs` | `a_panel_never_changes_the_size_or_position` |
 | WIN-022 | Done | `src/shell/ResizeHandles.tsx` | `a_captured_resize_holds_the_opposite_edges_and_is_saved` |
 | WIN-023 | Done | `src-tauri/src/window/transition.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
 | WIN-024 | Done | `src-tauri/src/window/geometry.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
 | WIN-025 | Done | `src-tauri/src/window/placement.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
-| WIN-026 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
+| WIN-026 | Done | `src-tauri/src/window/placement.rs` | `a_panel_never_changes_the_size_or_position` |
 | WIN-027 | Done | `src-tauri/src/window/placement.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
-| WIN-028 | Done | `src-tauri/src/window/placement.rs` | `temporary_modal_placement_never_replaces_normal_origin` |
+| WIN-028 | Absent | — | — |
 | WIN-029 | Done | `src-tauri/src/window.rs` | `output_reconciliation_withdraws_stale_probes_and_ambiguous_intersections` |
 | WIN-030 | Done | `src/shell/useIdle.ts` | Trial |
 | WIN-031 | Done | `src-tauri/src/window/transition.rs` | `collapsed_move_keeps_origin_and_native_minimum_does_not_loop` |
@@ -316,7 +316,7 @@
 | SET-023 | Done | `src/chat/sound.ts` | `attention_is_live_only_and_combined_preserves_dots` |
 | SET-024 | Done | `src/chat/sound.ts` | `appearance and notification sliders enforce documented ranges and steps` |
 | SET-025 | Done | `src-tauri/src/settings/model.rs` | `migrate_fields_independently_without_restoring_cleared_bindings` |
-| SET-026 | Done | `src-tauri/src/app/commands.rs` | `modal_drag_keeps_the_saved_size_and_preset_supersedes_restore` |
+| SET-026 | Done | `src-tauri/src/app/commands.rs` | `a_panel_never_changes_the_size_or_position` |
 | SET-027 | Done | `src-tauri/src/window/geometry.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-028 | Done | `src-tauri/src/window/geometry.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-029 | Absent | — | — |

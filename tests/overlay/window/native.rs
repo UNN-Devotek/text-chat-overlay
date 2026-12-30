@@ -86,12 +86,11 @@ fn a_resize_with_an_open_panel_stays_after_it_closes() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(true));
     w.handle(at(0), Event::Panel(Panel::Settings));
-    assert_eq!((w.bounds.width, w.bounds.height), (560, 720));
     w.handle(at(1), Event::Gesture(Gesture::Begin { edge: Edge::Se }));
     drag(&mut w, at(2), 40., -90.);
     w.handle(at(3), Event::Gesture(Gesture::End));
     w.handle(at(4), Event::Panel(Panel::None));
-    assert_eq!((w.bounds.width, w.bounds.height), (600, 630));
+    assert_eq!((w.bounds.width, w.bounds.height), (560, 410));
     assert_eq!(w.saved, w.bounds);
 }
 #[test]
@@ -153,7 +152,7 @@ fn steps_of_a_placement_never_move_the_window() {
     assert_eq!(w.expanded_bounds().x, Some(90));
 }
 #[test]
-fn temporary_modal_placement_never_replaces_normal_origin() {
+fn a_maximized_window_with_a_panel_never_replaces_the_normal_origin() {
     for open_first in [false, true] {
         let mut w = window(Host::Windows);
         let ordinary = w.expanded_bounds();
@@ -172,7 +171,7 @@ fn temporary_modal_placement_never_replaces_normal_origin() {
         }
         w.handle(at(3), Event::Panel(Panel::None));
         assert_eq!(w.expanded_bounds(), ordinary);
-        assert_eq!(w.bounds == ordinary, open_first);
+        assert_ne!(w.bounds, ordinary);
     }
 }
 #[test]
@@ -299,9 +298,16 @@ fn a_placement_of_a_minimized_window_is_repeated_after_the_restore() {
             focused: false,
         }),
     );
-    w.handle(at(2), Event::Panel(Panel::Settings));
+    w.handle(
+        at(2),
+        Event::Preset(Bounds {
+            width: 600,
+            height: 400,
+            ..w.saved
+        }),
+    );
     let placed = w.placement();
-    assert_eq!((placed.width, placed.height), (560, 720));
+    assert_eq!((placed.width, placed.height), (600, 400));
     let effects = w.handle(at(3), visible(true));
     assert!(effects.contains(&Effect::Place(placed)));
 }
@@ -407,7 +413,6 @@ fn an_unchanged_display_report_keeps_a_pending_size_request() {
         Event::Size {
             width: 600,
             height: 540,
-            modal: false,
         },
     );
     let monitors = w.monitors.clone();
@@ -491,7 +496,7 @@ fn shutdown_keeps_a_resize_that_the_user_has_not_released() {
     drag(&mut w, at(3), 60., 40.);
     w.handle(at(4), Event::Shutdown);
     let saved = w.expanded_bounds();
-    assert_eq!((saved.width, saved.height), (620, 760));
+    assert_eq!((saved.width, saved.height), (580, 540));
     assert_eq!(w.next_deadline(), None);
 }
 
@@ -504,7 +509,6 @@ fn shutdown_leaves_the_pending_size_reply_for_the_app_to_close() {
         Event::Size {
             width: 600,
             height: 540,
-            modal: false,
         },
     );
     assert!(w.handle(at(2), Event::Shutdown).is_empty());
@@ -572,7 +576,6 @@ fn hiding_or_minimizing_cancels_a_pending_size_request() {
             Event::Size {
                 width: 600,
                 height: 540,
-                modal: false,
             },
         );
         let effects = w.handle(at(10), Event::Confirm(status));

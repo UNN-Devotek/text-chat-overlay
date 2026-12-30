@@ -296,11 +296,15 @@ fn the_strip_has_the_height_of_the_row_on_a_desktop_with_a_text_scale() {
     }
 }
 #[test]
-fn modal_drag_keeps_the_saved_size_and_preset_supersedes_restore() {
+fn a_panel_never_changes_the_size_or_position() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(true));
-    w.handle(at(0), Event::Panel(Panel::Settings));
-    assert_eq!(w.bounds.height, 720);
+    let before = w.placement();
+    for panel in [Panel::Settings, Panel::None, Panel::Settings] {
+        let effects = w.handle(at(0), Event::Panel(panel));
+        assert!(!effects.iter().any(|e| matches!(e, Effect::Place(_))));
+        assert_eq!(w.placement(), before);
+    }
     w.handle(at(0), Event::Gesture(Gesture::Begin { edge: Edge::Drag }));
     drag(&mut w, at(0), 0.4, 0.);
     assert_eq!(w.saved.x, Some(60));
@@ -332,11 +336,7 @@ fn modal_drag_keeps_the_saved_size_and_preset_supersedes_restore() {
 #[test]
 fn a_refused_size_answers_after_the_size_it_replaces() {
     let mut w = window(Host::Linux);
-    let size = |width| Event::Size {
-        width,
-        height: 400,
-        modal: false,
-    };
+    let size = |width| Event::Size { width, height: 400 };
     w.handle(at(0), size(400));
     let refused = w.handle(at(1), size(0));
     assert_eq!(
@@ -351,7 +351,6 @@ fn size_persists_only_observed_bounds_and_rejects_late_readback() {
     let size = Event::Size {
         width: 1,
         height: 1,
-        modal: false,
     };
     assert!(matches!(
         w.handle(at(0), size)[..],
