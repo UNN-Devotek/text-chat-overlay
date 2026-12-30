@@ -2,7 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use tauri::WebviewWindow;
 use windows::{
-    Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW},
+    Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONERROR, MB_OK, MB_YESNO, MessageBoxW},
     core::{HSTRING, w},
 };
 
@@ -10,6 +10,7 @@ pub(in crate::app) use crate::platform::windows::replace_other_build;
 use crate::{
     app::Poster,
     config,
+    desktop::opener::Destination,
     platform::{
         ForegroundSampler, GameDetector, OverlayWindow, Owner, PhysicalRect, WindowError,
         windows::{
@@ -24,6 +25,7 @@ pub(in crate::app) const FOREGROUND_INTERVAL: Duration = Duration::from_millis(1
 
 pub(in crate::app) const MISSING_WEBVIEW: &str = "Microsoft Edge WebView2 is not installed. \
     Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2";
+const WEBVIEW_PAGE: &str = "https://developer.microsoft.com/microsoft-edge/webview2";
 /// For scripts that start the portable edition.
 const NO_DIALOG: &str = "TCO_PORTABLE_NO_DIALOG";
 
@@ -40,9 +42,21 @@ pub(in crate::app) fn show_failure(message: String) {
     if config::PORTABLE && std::env::var_os(NO_DIALOG).is_some_and(|value| value == "1") {
         return;
     }
+    let (text, buttons) = if message == MISSING_WEBVIEW {
+        (format!("{message}\n\nOpen this page now?"), MB_YESNO)
+    } else {
+        (message, MB_OK)
+    };
     let title = w!("Text Chat Overlay");
     // SAFETY: both strings live until the dialog closes, and the dialog has no owner window.
-    unsafe { MessageBoxW(None, &HSTRING::from(message), title, MB_OK | MB_ICONERROR) };
+    let answer = unsafe { MessageBoxW(None, &HSTRING::from(text), title, buttons | MB_ICONERROR) };
+    if answer == IDYES
+        && Destination::new(WEBVIEW_PAGE)
+            .and_then(Destination::open)
+            .is_err()
+    {
+        eprintln!("The page did not open.");
+    }
 }
 
 pub(in crate::app) fn detector() -> impl GameDetector {

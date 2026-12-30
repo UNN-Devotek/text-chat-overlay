@@ -2,8 +2,8 @@
 
 INSTALL
 Drag the <product> Portable folder to a place where you can write, such as
-your desktop. Open the folder and run the EXE. If the overlay asks for
-Microsoft Edge WebView2, install the Evergreen Runtime from this page
+your desktop. Open the folder and run the EXE. If Microsoft Edge WebView2 is
+missing, select Yes to open this page, install the Evergreen Runtime from it
 and then run the EXE again.
 https://developer.microsoft.com/microsoft-edge/webview2/
 

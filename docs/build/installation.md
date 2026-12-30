@@ -44,7 +44,7 @@ The overlay then starts at login. **Start at login** in the tray menu turns this
 ### Windows portable
 
 1. Drag the folder `Text Chat Overlay Portable` to a place where you can write, such as the desktop.
-2. Run the EXE in it. If a message says that WebView2 is not installed, install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and run the EXE again.
+2. Run the EXE in it. Windows 11 and most Windows 10 systems have WebView2. If a message says that it is not installed, select **Yes** to open the page of Microsoft, install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and run the EXE again.
 
 The folder `TCOData` beside the EXE holds your settings and your sign-in. Keep it beside the EXE and never share it.
 
@@ -187,7 +187,7 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 
 | Problem | Solution |
 | --- | --- |
-| "Microsoft Edge WebView2 is not installed." | Install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
+| "Microsoft Edge WebView2 is not installed." | Select **Yes** and install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
 | "The folder of the app must be writable and hold its own TCOData folder." | Move the portable folder to a place where you can write |
 | "Choose an empty folder or the registered … folder." in the Windows setup | Quit the overlay from the tray and select Retry. If the folder holds another program, choose an empty one |
 | "Quit Text Chat Overlay and retry." or "Quit Text Chat Overlay from the tray and retry." in a Linux script | Quit from the tray and run the script again |

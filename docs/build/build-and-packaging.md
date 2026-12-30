@@ -119,7 +119,7 @@ It never uses an installed profile. Replacing the EXE keeps `TCOData`. Credentia
 
 The setup sets `bundle.windows.webviewInstallMode.type` to `embedBootstrapper`. It adds about 1.8 MB. If the runtime is missing, the bootstrapper downloads the Evergreen runtime, so setup needs a network then.
 
-Every Windows edition checks the runtime at startup. If it is missing, a native error shows "Microsoft Edge WebView2 is not installed. Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2" and the overlay exits. The portable EXE never installs the runtime.
+Every Windows edition checks the runtime at startup. If it is missing, a native error shows "Microsoft Edge WebView2 is not installed. Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2" and asks "Open this page now?". Yes opens the page in the browser. Then the overlay exits. The portable EXE never downloads or installs the runtime, because scanners flag a program that does.
 
 ## Linux baseline and command-line installers
 
