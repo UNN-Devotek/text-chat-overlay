@@ -46,6 +46,7 @@ Start `publish.yml` from `main` with the release version. It publishes the platf
 - The signing receipt must cover both Windows packages. The launch and scan receipts must cover every package of the release. Every file in a receipt must be `passed` and have the SHA-256 of the index.
 - A change to the draft after `check` stops the later jobs.
 - If the Prod tag already exists, it must point to the commit that built the draft. The jobs check this before uploading to Nexus Mods and before publishing on GitHub.
+- Edit the draft on the web page of GitHub. A change through the API must repeat `tag_name` and `target_commitish`, or the draft loses its version.
 - Put release notes in the draft body, in place of its first line and above the section Download, which stays. Nexus receives no notes. Write one `type(scope): description` line for each change, features first, in terms of the effect for the player. Use no headings or emojis. Notes that are empty or still hold the first line fail the check. Discord gets only the part above Download.
 - After a failure, fix the cause and rerun the failed jobs. Finished uploads and publication are skipped. An upload failure blocks publication and announcement. A manual upload followed by a rerun is allowed.
 
