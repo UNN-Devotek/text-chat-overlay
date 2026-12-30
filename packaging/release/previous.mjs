@@ -16,7 +16,6 @@ const releases = JSON.parse(gh('api', 'repos/{owner}/{repo}/releases?per_page=10
   .slice(0, NEWEST)
 mkdirSync(folder, { recursive: true })
 for (const { tag_name: tag } of releases) {
-  // Releases up to 1.0.0-dev.4 have archives, later ones the packages.
   gh('release', 'download', tag, '--pattern', `*${system}*`, '--dir', `${folder}/${tag}`)
 }
 process.stdout.write(`Published ${channel} releases for ${platform}: ${releases.map(({ tag_name: tag }) => tag).join(', ') || 'none'}\n`)

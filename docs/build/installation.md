@@ -2,7 +2,7 @@
 
 This guide is for players. It covers the installation, first start, update and removal of every package. [Build and packaging](build-and-packaging.md) describes how the packages work.
 
-The [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) has only Dev builds, marked as prereleases. Read [Dev builds](#dev-builds) before you install one. The [commands](#install-with-a-command) need a release and fail until the first one is published.
+The first release, 1.0.0, is in preparation. Until then the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) has no downloads, and the [commands](#install-with-a-command) fail.
 
 ## Requirements
 
@@ -84,7 +84,7 @@ If the installed version is the latest or newer, the script asks before it insta
 
 ### Warnings of the browser and of Windows
 
-The Windows files of releases and of the `dev` branch are signed. Dev builds up to `1.0.0-dev.4` are not. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new. For the same reason a browser can say that a file is not commonly downloaded. Then keep the file, and check its signature before you open it.
+The Windows files of releases and of the `dev` branch are signed. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new. For the same reason a browser can say that a file is not commonly downloaded. Then keep the file, and check its signature before you open it.
 
 1. Open **Properties** of the EXE, then **Digital Signatures**.
 2. The signer must be **Lance Strickland**, who signs for Devotek.

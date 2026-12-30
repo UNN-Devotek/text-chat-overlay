@@ -20,7 +20,7 @@ Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda S
 
 ## Installation
 
-Only [Dev builds](docs/build/installation.md#dev-builds) for testing are on the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) so far.
+The first release, 1.0.0, is in preparation. Until then the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) has no downloads.
 The [installation guide](docs/build/installation.md) covers requirements, installation, first start, update and removal on Windows and Linux.
 
 The overlay does not read the memory of the game, change its code or inject anything. The guide lists [what it changes](docs/build/installation.md#what-the-overlay-changes) on your PC.
