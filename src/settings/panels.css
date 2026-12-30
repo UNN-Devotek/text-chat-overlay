@@ -270,7 +270,12 @@
 
 .tco-input-num {
   width: 82px;
+  height: 30px;
   margin-left: 6px;
+}
+
+.tco-line > .tco-lbl {
+  margin-bottom: 0;
 }
 
 .tco-range {

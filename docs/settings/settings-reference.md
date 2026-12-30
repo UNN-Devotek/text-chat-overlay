@@ -4,9 +4,9 @@ Rust owns settings and global shortcuts. The webview gets only validated display
 
 ## Settings
 
-The panel has the tabs Identity, Keybinds and Appearance. It starts on Identity and reopens on the last tab of the session. A key is a field of [`settings.json`](#persistence-contract) as `section.field`. Keys under `accounts.<id>` belong to one account.
+The panel has the tabs General, Keybinds and Appearance. It starts on General and reopens on the last tab of the session. A key is a field of [`settings.json`](#persistence-contract) as `section.field`. Keys under `accounts.<id>` belong to one account.
 
-### Identity
+### General
 
 | Setting | Key | Values | Default |
 | --- | --- | --- | --- |
@@ -17,6 +17,16 @@ The panel has the tabs Identity, Keybinds and Appearance. It starts on Identity 
 | Signed out | `setup.signedOut` | true or false | false |
 | Onboarded | `setup.onboarded` | true or false | false |
 | Stay open without the game | `accounts.<id>.stayOpen` | true or false | false |
+| Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
+| Notify keywords | `notifications.notifyKeywords` | List of trimmed texts | empty |
+| Play a sound on mentions and keywords | `notifications.notifySoundEnabled` | true or false | false |
+| Notification volume | `notifications.notifySoundVolume` | 0 to 1, step 0.01 | 0.5 |
+| Ignored players | `accounts.<id>.ignoredSenders` | Set of trimmed sender names | empty |
+| Auto-hide chat when idle | `window.fadeWhenIdle` | true or false | false |
+| Auto-hide mode | `window.autoHideMode` | `tabs` (COLLAPSE TO TABS) or `full` (FULL AUTO-HIDE) | `tabs` |
+| Auto-hide delay | `window.idleCollapseSeconds` | Whole number 5 to 120, seconds | 25 |
+| Show message timestamps | `appearance.showTimestamps` | true or false | true |
+| Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - The [bridge](../bridge/server-bridge.md) and mod accounts use the game directory. After a choice Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes the accounts. The last game directory serves a start without the game.
 - Switching the active account disconnects, clears account state and queue, then authenticates.
@@ -24,6 +34,12 @@ The panel has the tabs Identity, Keybinds and Appearance. It starts on Identity 
 - Sign-out saves `signedOut` at once and stops automatic sign-in until the player signs in. Only Finish in the [setup gates](#setup-gates) sets `onboarded`.
 - Only a moderator sees [Stay open without the game](../overlay/game-lifecycle.md#staying-open-without-the-game).
 - The tab also switches the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod.
+- Always show observed server players pins the observed count of the [bridge file](../bridge/server-bridge.md#bridge-file) while available.
+- Keywords follow the [attention rules](../chat/chat-functionality.md#attention-and-ignore-rules). The field adds a chip on Enter or Tab and removes the last chip on Backspace in an empty field. It refuses a keyword under two characters with "Use at least 2 characters." Rust trims keywords and drops empty and case-insensitive duplicate entries.
+- The sound is a rate-limited ping. The volume slider sends its value like the other sliders.
+- Ignores match the exact trimmed sender name. See the [ignore rules](../chat/chat-functionality.md#attention-and-ignore-rules).
+- Turning off auto-hide expands at once. `tabs` keeps the channel row, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.
+- The time format shows only while timestamps are on, and its value is kept while they are off.
 
 ### Keybinds
 
@@ -49,15 +65,8 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | --- | --- | --- | --- |
 | Preset 1 to 8 key | `shortcuts.presets[i].keybind` | Accelerator or empty | `Shift+F1` to `Shift+F8` |
 | Preset 1 to 8 geometry (SET POS) | `shortcuts.presets[i].bounds` | `{x, y, width, height}` or null | null |
-| Notify keywords | `notifications.notifyKeywords` | List of trimmed texts | empty |
-| Play a sound on mentions and keywords | `notifications.notifySoundEnabled` | true or false | false |
-| Notification volume | `notifications.notifySoundVolume` | 0 to 1, step 0.01 | 0.5 |
-| Ignored players | `accounts.<id>.ignoredSenders` | Set of trimmed sender names | empty |
 
 - SET POS saves the expanded window geometry in logical pixels. Recall applies the same clamps as Apply size. A slot without geometry registers no key, and recall shows "This action is currently unavailable."
-- Keywords follow the [attention rules](../chat/chat-functionality.md#attention-and-ignore-rules). The field adds a chip on Enter or Tab and removes the last chip on Backspace in an empty field. It refuses a keyword under two characters with "Use at least 2 characters." Rust trims keywords and drops empty and case-insensitive duplicate entries.
-- The sound is a rate-limited ping. The volume slider sends its value like the other sliders.
-- Ignores match the exact trimmed sender name. See the [ignore rules](../chat/chat-functionality.md#attention-and-ignore-rules).
 
 ### Appearance
 
@@ -66,7 +75,6 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Width (px) | `window.bounds.width` | Whole number, at least 1 | 520 |
 | Height (px) | `window.bounds.height` | Whole number, at least 1 | 500 |
 | Position | `window.bounds.x`, `window.bounds.y` | Signed logical integers or null | null |
-| Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
 | Theme | `appearance.themeId` | `fo76-wasteland` (Fallout 76 (amber)), `text-chat` (Text Chat), `chevrons` (Chevrons), `shadows` (Shadows), `vault-tec-green` (Vault-Tec Green), `amber`, `white` | `fo76-wasteland` |
 | Font | `appearance.fontId` | `theme` (Theme default), `system`, `arial`, `verdana`, `mono` | `theme` |
 | Colors | `appearance.colors` | Map from [part](#colors) to `#RRGGBB`, or to a list of two to six of them for a gradient | empty |
@@ -77,20 +85,12 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Scale (font size) | `appearance.fontSize` | Whole number 9 to 22, shown in pt | 14 |
 | Show footer hints | `appearance.showHints` | true or false | true |
 | Show unread channel dots | `appearance.showUnreadDots` | true or false | true |
-| Auto-hide chat when idle | `window.fadeWhenIdle` | true or false | false |
-| Auto-hide mode | `window.autoHideMode` | `tabs` (COLLAPSE TO TABS) or `full` (FULL AUTO-HIDE) | `tabs` |
-| Auto-hide delay | `window.idleCollapseSeconds` | Whole number 5 to 120, seconds | 25 |
-| Show message timestamps | `appearance.showTimestamps` | true or false | true |
-| Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - Apply size clamps to the work area and a minimum of 320 by 280. The fields show the size that applied. The position restores on a usable monitor. Only expanded bounds are saved.
-- Always show observed server players pins the observed count of the [bridge file](../bridge/server-bridge.md#bridge-file) while available.
 - Mention color applies to `@name` tokens, to marked rows and to text that the relay sends in the [mention color](../chat/chat-functionality.md#safe-text-and-media). Reset returns to the theme accent.
 - Background Opacity sets the alpha of the chrome, independent of text. Popovers keep at least 0.96. Scanline Intensity 0 turns the [scanlines](../overlay/window-and-rendering.md#appearance) off.
 - Every slider changes the overlay while it moves. The change shows in the part of the chat that the [panel](../overlay/window-and-rendering.md#moving-and-resizing) leaves visible.
 - Scale zooms the chat root and the panels of settings and setup by `fontSize / 14`, clamped to 0.5 to 2.5. A factor within 0.005 of 1 clears the zoom. A panel keeps its width on the screen, and its focused control keeps its place, so that the slider stays under the pointer.
-- Turning off auto-hide expands at once. `tabs` keeps the channel row, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.
-- The time format shows only while timestamps are on, and its value is kept while they are off.
 
 RESET DEFAULTS asks for confirmation. It resets `appearance`, `notifications`, `window.fadeWhenIdle`, `window.autoHideMode`, `window.idleCollapseSeconds` and `shortcuts`, including the preset geometry. It discards slider edits that are not sent yet and waits for edits in progress. It keeps `setup`, `desktop`, `window.bounds` and the account layouts. CLOSE flushes pending edits first.
 
@@ -222,7 +222,7 @@ Setup works without the game. Back keeps unsaved choices. Closing setup early hi
    - Next stays disabled without a usable account, beside “Waiting for your account…”. A network outage alone does not erase setup.
    - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
 2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. The step can be passed without a change.
-3. **Customize.** Holds every setting of the [Appearance tab](#appearance) and the keys in four tabs. The settings apply at once, and the upper part of the window stays free for the chat.
+3. **Customize.** Holds every setting of the [Appearance tab](#appearance), the keys, timestamps, observed players and idle behavior in four tabs. The settings apply at once, and the upper part of the window stays free for the chat.
    - **Look:** theme, font, colors, opacity, scanlines, scale, footer hints and unread dots.
    - **Chat:** timestamps, observed players, channel order, visibility and colors.
    - **Window:** size and idle behavior.
