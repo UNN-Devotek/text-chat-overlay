@@ -16,9 +16,15 @@ BRIDGE MODE
 In bridge mode the Text Chat mod tells the overlay your name and the players
 around you. Local, Party and Server need it.
 
-Close the game and select Turn on bridge mode in the overlay setup or under
-Settings, Identity. The overlay changes one line in chatmod.ini for you.
+Link your account first, because the mod cannot do it in bridge mode. Close
+the game. Turn on bridge mode in the overlay setup or under Settings, General
+with the switch Use bridge mode. The overlay changes one line in chatmod.ini
+for you.
 
 While bridge mode is on, the in-game chat window of the Text Chat mod is
 disabled. You chat in the overlay instead. Turn it off in the same place to
 get the window back.
+
+MORE HELP
+The full guide with troubleshooting is at
+https://github.com/UNN-Devotek/text-chat-overlay/blob/dev/docs/build/installation.md
