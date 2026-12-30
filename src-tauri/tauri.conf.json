@@ -35,8 +35,8 @@
     "targets": ["nsis", "appimage", "deb"],
     "createUpdaterArtifacts": false,
     "icon": [
-      "icons/dev/32x32.png", "icons/dev/48x48.png", "icons/dev/64x64.png",
-      "icons/dev/256x256.png", "icons/dev/icon.ico"
+      "icons/dev/256x256.png", "icons/dev/32x32.png", "icons/dev/48x48.png",
+      "icons/dev/64x64.png", "icons/dev/icon.ico"
     ],
     "windows": {
       "nsis": { "installMode": "currentUser", "installerHooks": "../packaging/windows/hooks.nsh" },

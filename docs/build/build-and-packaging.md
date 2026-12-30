@@ -49,7 +49,7 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 
 Change `draw.py`, never a single SVG file. The SVG files hold the letters as outlines, so they do not need the font. No package contains the font.
 
-`npm run icons` renders the icons to `src-tauri/icons/<channel>/` as PNG files, a `tray.png` with 128 pixels and one `icon.ico` with 16, 24, 32, 48, 64 and 256 pixels. They are the source of every application, installer, tray and package icon. That folder is not committed, so run the command before Cargo.
+`npm run icons` renders the icons to `src-tauri/icons/<channel>/` as PNG files, a `tray.png` with 128 pixels and one `icon.ico` with 16, 24, 32, 48, 64 and 256 pixels. They are the source of every application, installer, tray and package icon. The largest PNG file comes first in the Tauri configuration, because Linux uses the first one for the window and the taskbar. That folder is not committed, so run the command before Cargo.
 
 ## Packages
 
