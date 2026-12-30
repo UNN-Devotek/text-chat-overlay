@@ -85,6 +85,8 @@ enum Event {
     },
     #[cfg(target_os = "linux")]
     CursorRepaired(&'static str),
+    /// A newer release with this version exists.
+    Update(String),
     DesktopRestored,
     /// The event loop has ended.
     Exiting,
@@ -274,6 +276,7 @@ impl App {
             Event::CursorInspected { missing } => self.cursor_inspected(missing),
             #[cfg(target_os = "linux")]
             Event::CursorRepaired(outcome) => self.cursor_repaired(outcome),
+            Event::Update(version) => self.build.update = Some(version),
             Event::DesktopRestored => self.desktop_restored(),
             Event::Exiting => self.save_at_exit(),
         }

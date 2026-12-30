@@ -12,6 +12,7 @@ pub mod ipc;
 pub mod lifecycle;
 pub mod platform;
 pub mod relay;
+pub mod release;
 pub mod session;
 pub mod settings;
 pub mod storage;

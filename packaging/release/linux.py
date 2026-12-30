@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import zipfile
 
 
 def check_glibc(path):
@@ -219,16 +218,8 @@ def updates(names, image, deb, previous):
         next_image, next_deb = next_builds(image, deb, binary, folder)
         cases = [('this build', image, deb, next_image, next_deb, True)]
         for release in sorted(Path(previous).iterdir()):
-            unpacked = folder / release.name
-            unpacked.mkdir()
-            for file in release.iterdir():
-                if file.suffix == '.zip':
-                    with zipfile.ZipFile(file) as packed:
-                        packed.extractall(unpacked)
-                else:
-                    shutil.copy(file, unpacked)
-            (old_image,) = (folder / release.name).rglob('*.AppImage')
-            (old_deb,) = (folder / release.name).rglob('*.deb')
+            (old_image,) = release.resolve().glob('*.AppImage')
+            (old_deb,) = release.resolve().glob('*.deb')
             cases.append((release.name, old_image, old_deb, image, deb, False))
         for name, old_image, old_deb, new_image, new_deb, reopens in cases:
             target = folder / 'installed.AppImage'

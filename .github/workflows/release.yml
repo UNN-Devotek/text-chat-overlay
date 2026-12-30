@@ -15,10 +15,6 @@ concurrency:
   group: prepare-release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  NEXUS_GAME_DOMAIN: ${{ vars.NEXUS_GAME_DOMAIN }}
-  NEXUS_MOD_ID: ${{ vars.NEXUS_MOD_ID }}
-
 jobs:
   checked:
     if: github.ref == 'refs/heads/main'
@@ -27,11 +23,6 @@ jobs:
     permissions:
       actions: read
     steps:
-      - name: Require the Nexus page
-        run: |
-          test "$NEXUS_GAME_DOMAIN" = fallout76
-          [[ "$NEXUS_MOD_ID" =~ ^[1-9][0-9]*$ ]]
-          test "$NEXUS_MOD_ID" != 4082
       - name: Require a successful CI run of this commit
         env:
           GH_TOKEN: ${{ github.token }}

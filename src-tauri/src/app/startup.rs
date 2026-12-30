@@ -24,7 +24,7 @@ use crate::{
     ipc::{self, types::Build},
     lifecycle::{self, Lifecycle, Shortcuts},
     platform::GameSample,
-    settings,
+    release, settings,
     window::Window,
 };
 
@@ -127,6 +127,9 @@ fn install(
     let shortcuts = saved.shortcuts.clone();
     let (timer, deadline) = watch::channel(None);
     async_runtime::spawn(run_timer(clock, deadline, poster.clone()));
+    if cfg!(feature = "prod") {
+        async_runtime::spawn(watch_releases(poster.clone()));
+    }
     #[cfg(target_os = "linux")]
     {
         if let Some(program) = crate::desktop::autostart::program(app) {
@@ -184,6 +187,15 @@ fn install(
     Ok(())
 }
 
+async fn watch_releases(poster: Poster) {
+    loop {
+        if let Some(version) = release::update().await {
+            poster.post(Event::Update(version));
+        }
+        tokio::time::sleep(release::INTERVAL).await;
+    }
+}
+
 fn build(app: &AppHandle) -> Build {
     Build {
         version: app.package_info().version.to_string(),
@@ -191,6 +203,7 @@ fn build(app: &AppHandle) -> Build {
         platform: std::env::consts::OS.into(),
         portable: config::PORTABLE,
         profiling: cfg!(feature = "perf-probes"),
+        update: None,
     }
 }
 

@@ -58,8 +58,6 @@ function Test-Launch($Path, $Root) {
     }
 }
 
-# Builds up to 1.0.0-dev.4 open their setup without an account and enlarge the window to a height of
-# 720. At the top of the small screen of the runner that does not move it.
 $wanted = [ordered]@{ x = 120; y = 0; width = 640; height = 480 }
 
 function Set-Profile($Root) {
@@ -176,13 +174,9 @@ foreach ($part in 'NSIS, the program of the Windows setup', "$product for Window
 $portableHash = (Get-FileHash -LiteralPath $portable).Hash
 foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
     $folder = "$env:RUNNER_TEMP\$($release.Name)"
-    Get-ChildItem $release.FullName | ForEach-Object {
-        $target = "$folder\$($_.BaseName)"
-        if ($_.Extension -eq '.zip') { Expand-Archive -LiteralPath $_.FullName -DestinationPath $target }
-        else { Copy-Item $_.FullName (New-Item -Type Directory $target -Force).FullName }
-    }
-    $oldSetup = (Get-ChildItem $folder -Recurse -Filter '*Setup*.exe').FullName
-    $oldPortable = (Get-ChildItem $folder -Recurse -Filter '*Portable*.exe').FullName
+    Copy-Item -Recurse -LiteralPath $release.FullName $folder
+    $oldSetup = (Get-ChildItem $folder -Filter '*Setup*.exe').FullName
+    $oldPortable = (Get-ChildItem $folder -Filter '*Portable*.exe').FullName
 
     Invoke-Installer $oldSetup
     Test-Update "$($release.Name), setup" $app $setup $app $hash $roaming "$profileRoot\logs\main.log"

@@ -32,6 +32,8 @@ gh workflow run release.yml --ref main -f platform=all
 gh workflow run publish.yml --ref main -f version=X.Y.Z -f dry_run=false
 ```
 
+With `-f github_only=true` it publishes on GitHub alone and needs no variable or secret of Nexus Mods and Discord. A later run without it uploads the same packages to Nexus Mods. It posts no announcement, because the release is public already. [`discord.ts`](#local-runs) can post it.
+
 Start `publish.yml` from `main` with the release version. It publishes the platforms of the draft. One run is active at a time. A new request replaces an older pending request. Every job uses the GitHub environment `release` and needs the previous job to succeed. The scripts are in `packaging/publish/`.
 
 | Job | Work | Result |
@@ -64,12 +66,12 @@ Secrets of the environment `release`, except that `VT_API_KEY` is a repository s
 
 ### Settings
 
-Repository variables. The Prod build also reads the first two to compile the address of the Nexus page. It has no access to the `release` environment. IDs are positive numbers without a leading zero.
+Repository variables. IDs are positive numbers without a leading zero.
 
 | Name | Required | Value |
 | --- | --- | --- |
-| `NEXUS_GAME_DOMAIN` | Yes | `fallout76` |
-| `NEXUS_MOD_ID` | Yes | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
+| `NEXUS_GAME_DOMAIN` | Except with `GITHUB_ONLY` | `fallout76` |
+| `NEXUS_MOD_ID` | Except with `GITHUB_ONLY` | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
 | `NEXUS_MOD_FILE_ID_WINDOWS` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the setup |
 | `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the portable EXE |
 | `NEXUS_MOD_FILE_ID_LINUX` | No | File group of the AppImage |
@@ -82,6 +84,7 @@ Repository variables. The Prod build also reads the first two to compile the add
 | --- | --- | --- |
 | `RELEASE_VERSION` | None | `X.Y.Z` without a leading v or a suffix |
 | `PUBLISH_DRY_RUN` | `true` | `false` publishes |
+| `GITHUB_ONLY` | `false` | `true` leaves out Nexus Mods and Discord |
 | `NEXUS_SKIP_WINDOWS` | `false` | `true` uploads no Windows package to Nexus Mods. GitHub still publishes both |
 | `DISCORD_SILENT` | `false` | `true` posts without a sound or badge |
 
@@ -104,7 +107,7 @@ Nexus Mods gets the [packages](build-and-packaging.md#downloads) of the release 
 A file group exists only after a manual upload. To set up a page:
 
 1. Create a hidden page. Upload one placeholder file at version `0.0.1` with a description per group.
-2. Copy the group IDs from Advanced on the Files tab into the variables before the final Prod build, because the build embeds the page address.
+2. Copy the group IDs from Advanced on the Files tab into the variables.
 3. Write to the support of Nexus Mods before the first upload, because the guidelines ask for it for a program with a network connection. Give the reason and the address of the source code.
 4. Fill in the disclosure of the [AI policy](https://help.nexusmods.com/article/180-ai-policy-changes-2026) accurately, for the files and for the images and texts of the page. The project owner decides on the classification.
 5. Use the [texts of the page](../nexus/README.md). Say on the page what the overlay needs and does: the account of the Text Chat mod and its Discord link, the data that goes to the relay as in the [privacy section](#support-and-privacy), the WebView2 download of the setup, the [changes on the PC](installation.md#what-the-overlay-changes), and that there is no automatic updater.
@@ -129,7 +132,7 @@ A file group exists only after a manual upload. To set up a page:
 ## Support and privacy
 
 - Players report problems in the comments of the Nexus page. Turn GitHub issues off.
-- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and in bridge mode also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
+- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and in bridge mode also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that a release asks GitHub for the latest version. It says that nothing else is collected and that logs and crash records stay on the computer.
 
 ## Security
 

@@ -137,9 +137,13 @@ async function verify(data: Data, settings: Settings, stage = false) {
 
 export async function check(settings: Settings, local?: string, stage = false) {
   const data = await releaseData(settings, local)
+  await verify(data, settings, stage)
+  if (settings.githubOnly) {
+    console.log(settings.dry ? 'Dry run' : 'Verified', settings.version, 'for GitHub only')
+    return data.snapshot
+  }
   message(settings, data.release.body, data.release.html_url,
     Object.fromEntries([...data.files].map(([kind, file]) => [kind, file.url])))
-  await verify(data, settings, stage)
   const uploads = await plan(settings, data.released, local)
   const webhook = await request(local || settings.webhook, { redirect: 'error' })
   if (!webhook.ok || !(await webhook.json()).id) throw new PublishError('Invalid Discord webhook')

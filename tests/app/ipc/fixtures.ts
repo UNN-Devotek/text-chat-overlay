@@ -134,7 +134,7 @@ export const results: {
 
 export const state: State = {
   build: {
-    version: '1.0.0', channel: 'dev', platform: 'linux', portable: false, profiling: false,
+    version: '1.0.0', channel: 'dev', platform: 'linux', portable: false, profiling: false, update: null,
   },
   account: {
     roots: ['Fallout 76 (Steam)'], selectedRoot: 'Fallout 76 (Steam)',

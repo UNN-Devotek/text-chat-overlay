@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createFake, type Fake } from '../fake/backend'
@@ -261,6 +261,18 @@ test('relay text never becomes markup', async () => {
   expect(document.querySelector('.feed img, .feed i')).toBeNull()
   expect(screen.getByText('<svg></svg>')).toBeTruthy()
   expect(screen.getByRole('log').textContent).toContain('<img src=x>')
+})
+
+test('donor characters become icons in an alert and stay text in chat', async () => {
+  await act(async () => {
+    fake.set('chat', { view: { kind: 'channel', id: 1 } })
+    fake.arrive(1, { channel: 2, spans: [{ kind: 'text', value: 'Flair: ¬ gear, » star' }] })
+    fake.arrive(1, { channel: 1, spans: [{ kind: 'text', value: '» 5 µ' }] })
+  })
+  const bodies = [...document.querySelectorAll('.row .body')].slice(-2)
+  expect(within(bodies[0] as HTMLElement).getAllByRole('img').map(icon => icon.getAttribute('aria-label'))).toEqual(['Donor 1', 'Donor 2'])
+  expect(bodies[0].textContent).toBe('Flair:  gear,  star')
+  expect(bodies[1].textContent).toBe('» 5 µ')
 })
 
 test('only whole donor tags become icons and other flair keeps its brackets', async () => {
@@ -731,6 +743,21 @@ test('the dot tells the connection, and the players show only in a world', async
   expect(screen.getByRole('button', { name: 'Connection status: offline' }).textContent).toBe('')
   expect(document.querySelector('.server-count')).toBeNull()
   expect(screen.getByRole('tooltip').textContent).not.toContain('Server')
+})
+
+test('a newer release turns the dot red in turns and is offered as a download', async () => {
+  const user = userEvent.setup()
+  await act(async () => {
+    fake.set('session', { phase: 'connected' })
+    fake.set('build', { update: '1.1.0' })
+  })
+  const dot = screen.getByRole('button', { name: 'Connection status: live, update available' })
+  expect(dot.classList.contains('update')).toBe(true)
+  await user.hover(dot)
+  expect(screen.getByRole('tooltip').textContent).toContain('Update available: v1.1.0')
+  await user.click(screen.getByRole('button', { name: 'Overlay actions' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Download v1.1.0' }))
+  expect(calls('open_link')).toEqual([{ kind: 'app', target: { kind: 'updates' } }])
 })
 
 test('the player list stays while the pointer is on it', async () => {

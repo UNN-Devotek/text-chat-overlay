@@ -202,9 +202,10 @@ After 12000 ms the process exits anyway and logs "closing before every step fini
 
 ## Update policy
 
-- The [protocol](../api/backend-api-spec.md) has no release metadata. The overlay shows no automatic update notice and no version dot.
-- Rust can open the download page `https://www.nexusmods.com/fallout76/mods/<id>`, but no control offers it yet. The address is compiled from the [publishing settings](../build/publishing.md#settings). It exists only in Prod builds with game domain `fallout76` and a mod ID that is not 0 or 4082 (the old listing).
-- Never poll services, download packages or install an updater. The player gets the new package.
+- A Prod build asks GitHub for the latest release at its start and every 6 hours. It sends one `HEAD` request to the page `releases/latest` of the repository and reads the version from the redirect. The request holds no data of the player. A failure changes nothing and shows nothing.
+- If that version is higher than its own, the status dot changes between its color and red every second, the popup of the dot names the version, and the menu of the arrow offers **Download vX.Y.Z**. It opens that page in the browser. A Dev build never asks.
+- GitHub calls only a full release the latest one. A prerelease or a release for one platform does not count.
+- The overlay never downloads or installs a package. The player gets the new one.
 - A build that starts while another build with the same identity runs asks that one to quit, waits up to 15 s and takes its place. Two builds differ if the bytes of their programs differ. A second start of the same build shows the running overlay.
 - On Linux the overlay looks at its own file every 2.5 s, the AppImage or the program of the Debian package. When a new executable file is complete there, it starts it, and the new build takes its place.
 - Position, size, theme and all other settings stay, because every quit saves them.

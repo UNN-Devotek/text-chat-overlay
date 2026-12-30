@@ -458,6 +458,8 @@ pub struct Build {
     pub platform: String,
     pub portable: bool,
     pub profiling: bool,
+    /// The version of a newer release.
+    pub update: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

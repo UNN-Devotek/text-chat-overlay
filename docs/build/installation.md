@@ -2,7 +2,7 @@
 
 This guide is for players. It covers the installation, first start, update and removal of every package. [Build and packaging](build-and-packaging.md) describes how the packages work.
 
-The [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) has only Dev builds, marked as prereleases. Read [Dev builds](#dev-builds) before you install one. The [commands](#install-with-a-command) need a release and fail until the first one is published.
+The packages are on the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases/latest).
 
 ## Requirements
 
@@ -84,7 +84,7 @@ If the installed version is the latest or newer, the script asks before it insta
 
 ### Warnings of the browser and of Windows
 
-The Windows files of releases and of the `dev` branch are signed. Dev builds up to `1.0.0-dev.4` are not. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new. For the same reason a browser can say that a file is not commonly downloaded. Then keep the file, and check its signature before you open it.
+The Windows files of releases and of the `dev` branch are signed. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new. For the same reason a browser can say that a file is not commonly downloaded. Then keep the file, and check its signature before you open it.
 
 1. Open **Properties** of the EXE, then **Digital Signatures**.
 2. The signer must be **Lance Strickland**, who signs for Devotek.
@@ -148,7 +148,7 @@ On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these pl
 | Processes | It looks for the game by its name. It does not read the memory of the game, change its code or inject anything |
 | Wayland on Linux | **Fix FO76 cursor lock (Wayland)** in the tray menu changes two values of the Proton prefix, only when you select it |
 
-It connects to the chat service only. The [README](../../README.md) says what it sends. It has no automatic updater.
+It connects to the chat service and asks GitHub whether a newer version exists. The [README](../../README.md) says what it sends. It never installs an update itself. The dot in the header turns red every second when there is one.
 
 ## Uninstall
 

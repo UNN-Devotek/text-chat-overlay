@@ -188,6 +188,13 @@
   padding: 4px 0;
   overflow: hidden auto;
   overflow-anchor: none;
+  /* The graphics card adds the halo once to the whole feed. As a text shadow the processor would draw it
+     again for every word with each new message. */
+  --halo: 0 0 transparent;
+  text-shadow: none;
+  filter:
+    drop-shadow(0 0 0.5px rgb(var(--tco-halo))) drop-shadow(0 0 1px rgb(var(--tco-halo)))
+    drop-shadow(0 0 2px rgb(var(--tco-halo))) drop-shadow(0 0 4px rgb(var(--tco-halo) / 0.6));
 }
 .row {
   padding: 1px 8px 1px 6px;

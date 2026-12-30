@@ -282,6 +282,14 @@ for (const rule of ['hash', 'version', 'coverage']) {
   })
 }
 
+test('a release for GitHub only needs neither Nexus Mods nor Discord', async t => {
+  const { base, state } = await fixture(t)
+  const { RELEASE_VERSION, GITHUB_REPOSITORY, GITHUB_TOKEN } = env
+  const only = config('check', { RELEASE_VERSION, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_ONLY: 'true', PUBLISH_DRY_RUN: 'false' })
+  assert.equal(await publish(only, await check(only, base), base), true)
+  assert.equal(state.writes, 1)
+})
+
 test('dry run is the default', () => assert.equal(settings.dry, true))
 const live = { ...settings, dry: false }
 for (const action of ['publish dry run', 'announce draft']) {
