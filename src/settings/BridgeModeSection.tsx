@@ -5,9 +5,11 @@ import { needsRegistration } from '../shell/messages'
 import { Toggle } from './controls'
 import { formatFault, type OnError } from './faults'
 
+const CHECK_MS = 2000
+
 const TEXT: Record<BridgeMode, string> = {
   needsMod: 'Local, Party and Server need the bridge mode of the Text Chat mod. It needs Text Chat 7.0 or later. '
-    + 'Install it and start the game once, then check again.',
+    + 'Install it and start the game once. The overlay then finds it by itself.',
   off: 'In bridge mode the Text Chat mod tells the overlay your name and the players around you. Local, Party and '
     + 'Server need it. While it is on, the in-game chat window is disabled and you chat in the overlay.',
   on: 'Bridge mode is on. The in-game chat window of the Text Chat mod is disabled and you chat in the overlay. '
@@ -51,6 +53,15 @@ export function BridgeModeSection({ onError }: { onError: OnError }) {
   }, [root, isGameRunning])
 
   const mode = found && found.root === root ? found.mode : null
+  useEffect(() => {
+    if (mode !== 'needsMod') return
+    const timer = setInterval(() => {
+      store.call('bridge_mode', { kind: 'check' }).then(next => {
+        if (next !== 'needsMod') setFound({ root, mode: next })
+      }, () => {})
+    }, CHECK_MS)
+    return () => clearInterval(timer)
+  }, [mode, root, store])
   if (!mode || (mustRegister && mode !== 'on')) return null
 
   return (
@@ -78,9 +89,6 @@ export function BridgeModeSection({ onError }: { onError: OnError }) {
             }}
           >
             Get the Text Chat mod
-          </button>
-          <button type="button" className="tco-btn" disabled={busy} onClick={() => void run('check')}>
-            Check again
           </button>
         </div>
       )}

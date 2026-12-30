@@ -16,7 +16,7 @@ Setup and the General tab of the settings show the mode in the selected game fol
 
 | State | Condition | Actions |
 | --- | --- | --- |
-| Needs the mod | `Data/ChatMod.ba2` or `chatmod.ini` is missing, or `chatmod.ini` has no line `bridgeMode` | Open the page of the Text Chat mod, check again |
+| Needs the mod | `Data/ChatMod.ba2` or `chatmod.ini` is missing, or `chatmod.ini` has no line `bridgeMode` | Open the page of the Text Chat mod. The section checks again every 2 seconds |
 | Off | The value is not `true` | Toggle “Use bridge mode”, off |
 | On | The value is `true` | Toggle “Use bridge mode”, on |
 

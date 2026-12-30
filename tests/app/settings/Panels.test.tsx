@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { fireEvent, within } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi, onTestFinished } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
 import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../../../src/ipc/store'
@@ -345,6 +345,8 @@ describe('Panels', () => {
   })
 
   test('bridge mode is turned on and off on request while the game is closed', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
     let mode: BridgeMode = 'needsMod'
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
@@ -363,7 +365,7 @@ describe('Panels', () => {
     expect(host.textContent).toContain('It needs Text Chat 7.0 or later.')
 
     mode = 'off'
-    await press('Check again')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(host.textContent).toContain('the in-game chat window is disabled')
     const toggle = () => within(host).getByRole<HTMLInputElement>('checkbox', { name: 'Use bridge mode' })
     expect(toggle().checked).toBe(false)

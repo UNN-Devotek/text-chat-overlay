@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Binding, BindingTarget } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { AccountSection, FolderControls } from './AccountSection'
@@ -74,6 +74,12 @@ export function SetupPanel() {
   }
 
   const hasUsableAccount = account.selected !== null && account.status === 'ready'
+  const wasUsable = useRef(hasUsableAccount)
+  useEffect(() => {
+    // The player waits in the game or on the web page for the account, so the setup goes on by itself.
+    if (hasUsableAccount && !wasUsable.current) setStep(current => current === 1 ? 2 : current)
+    wasUsable.current = hasUsableAccount
+  }, [hasUsableAccount])
   const needsRootChoice = account.roots.length > 1 && account.selectedRoot === null
 
   function findConflict(action: BindingTarget, keybind: string): BindingTarget | null {
