@@ -1,5 +1,5 @@
-!define TCO_HOOK_DIR "${__FILEDIR__}"
 !define MUI_CUSTOMFUNCTION_GUIINIT TcoUpdate
+VIAddVersionKey "CompanyName" "Devotek"
 
 ; The template would ask whether to uninstall first, which can delete the settings.
 ; It has no hook before its pages, so the setup starts itself again in the update mode.
@@ -12,17 +12,49 @@ Function TcoUpdate
   ${EndIf}
 FunctionEnd
 
+; Quits the installed overlay and waits until its file is free. The tray intercepts WM_CLOSE, so this sends
+; the end of the session, as Restart Manager does. That saves the settings. Restart Manager itself would
+; also end other programs that read the file.
 !macro TcoRelease
-  InitPluginsDir
-  File "/oname=$PLUGINSDIR\release.ps1" "${TCO_HOOK_DIR}\release.ps1"
   tco_retry:
-  ; A 32-bit PowerShell cannot read the path of a 64-bit process.
-  StrCpy $0 "$SYSDIR"
-  IfFileExists "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" 0 +2
-  StrCpy $0 "$WINDIR\Sysnative"
-  nsExec::Exec '"$0\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\release.ps1" "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"'
-  Pop $0
-  StrCmp $0 0 tco_ready
+  ; User files that outlive an earlier uninstall do not make the folder another product's.
+  IfFileExists "$INSTDIR\*.exe" 0 tco_ready
+  ReadRegStr $1 HKCU "${UNINSTKEY}" "InstallLocation"
+  ReadRegStr $2 HKCU "${UNINSTKEY}" "MainBinaryName"
+  ${If} $1 != '"$INSTDIR"'
+  ${OrIf} $2 != "${MAINBINARYNAME}.exe"
+    Goto tco_refused
+  ${EndIf}
+  IfFileExists "$INSTDIR\${MAINBINARYNAME}.exe" 0 tco_ready
+
+  ${For} $1 0 80
+    ClearErrors
+    FileOpen $2 "$INSTDIR\${MAINBINARYNAME}.exe" a
+    ${IfNot} ${Errors}
+      FileClose $2
+      Goto tco_ready
+    ${EndIf}
+    ${If} $1 = 0
+      ; The window of the single-instance plugin carries the identifier of this product.
+      FindWindow $2 "${BUNDLEID}-sic"
+      ${If} $2 <> 0
+        System::Call 'user32::GetWindowThreadProcessId(p r2, *i .r3)'
+        StrCpy $2 0
+        ${Do}
+          FindWindow $2 "Tao Thread Event Target" "" 0 $2
+          ${If} $2 = 0
+            ${Break}
+          ${EndIf}
+          System::Call 'user32::GetWindowThreadProcessId(p r2, *i .r4)'
+          ${If} $4 = $3
+            System::Call 'user32::PostMessage(p r2, i 0x16, p 1, p 1)'
+          ${EndIf}
+        ${Loop}
+      ${EndIf}
+    ${EndIf}
+    Sleep 250
+  ${Next}
+  tco_refused:
   IfSilent tco_abort
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Choose an empty folder or the registered ${PRODUCTNAME} folder. Close the installed overlay from the tray and retry." IDRETRY tco_retry
   tco_abort:

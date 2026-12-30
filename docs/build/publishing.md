@@ -20,7 +20,7 @@ gh workflow run dev-release.yml --ref dev -f platform=all
 - One Dev release runs at a time. A new request replaces an older pending request while a release is running.
 - The release holds the archives and `SHA256SUMS.txt`. Its notes are `packaging/release/dev-notes.md` and the merged pull requests that GitHub lists.
 - A prerelease never becomes the latest release, so the [command-line installers](build-and-packaging.md#command-line-installers) ignore it.
-- The Windows files are not signed or scanned. Nexus Mods and Discord receive nothing.
+- The Windows files are signed as those of a Prod release. They are not scanned. Nexus Mods and Discord receive nothing.
 - The packages contain the readable [Dev relay address](build-and-packaging.md#build-variables).
 
 ## Prod release

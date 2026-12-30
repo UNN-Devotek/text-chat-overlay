@@ -32,6 +32,7 @@
     "active": true,
     "category": "Game",
     "publisher": "Devotek",
+    "copyright": "Copyright (c) 2026 Devotek",
     "targets": ["nsis", "appimage", "deb"],
     "createUpdaterArtifacts": false,
     "icon": [

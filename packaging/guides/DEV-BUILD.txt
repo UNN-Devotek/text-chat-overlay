@@ -8,8 +8,8 @@ its own settings. On Debian and Ubuntu the package is text-chat-overlay-dev.
 It uses the Dev chat service. You do not see messages of the release service,
 and players there do not see yours.
 
-The files are not signed. If Windows SmartScreen warns, select More info and
-Run anyway.
+The Windows files are signed by Lance Strickland. SmartScreen can still warn
+while a build is new. Check the publisher, then select More info and Run anyway.
 
 SIGN IN
 1. Register with the in-game Text Chat mod.
