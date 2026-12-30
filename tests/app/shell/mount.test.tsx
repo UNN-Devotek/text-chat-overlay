@@ -593,7 +593,7 @@ test('the dot tells the connection, and the players show only in a world', async
     fake.set('session', { phase: 'backoff' })
     fake.set('chat', { revealed: [] })
   })
-  expect(screen.getByRole('button', { name: 'Connection status: offline' }).textContent).toBe('●')
+  expect(screen.getByRole('button', { name: 'Connection status: offline' }).textContent).toBe('')
   expect(document.querySelector('.server-count')).toBeNull()
   expect(screen.getByRole('tooltip').textContent).not.toContain('Server')
 })

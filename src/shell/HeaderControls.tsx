@@ -46,7 +46,7 @@ function Status() {
     <button ref={button} type="button" className={`header-button status-dot${connected ? ' live' : ''}`}
       aria-label={`Connection status: ${connected ? 'live' : 'offline'}`} aria-expanded={at !== null}
       onFocus={open} onBlur={blur} onClick={open}>
-      ●
+      <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><circle cx="4" cy="4" r="4" /></svg>
     </button>
     {pinned && inWorld && <span className="server-count" title={observed}>{count} Server</span>}
     {at && (

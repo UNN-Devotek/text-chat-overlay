@@ -96,6 +96,7 @@ body {
   display: contents;
 }
 .status-dot {
+  display: inline-flex;
   color: var(--tco-danger);
 }
 .status-dot.live {
