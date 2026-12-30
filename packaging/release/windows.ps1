@@ -62,7 +62,8 @@ $wanted = [ordered]@{ x = 120; y = 90; width = 640; height = 480 }
 
 function Set-Profile($Root) {
     New-Item -Type Directory -Path $Root -Force | Out-Null
-    @{ schemaVersion = 1; appearance = @{ themeId = 'amber' }; window = @{ bounds = $wanted } } |
+    # The setup panel of older builds enlarges the window.
+    @{ schemaVersion = 1; setup = @{ onboarded = $true }; appearance = @{ themeId = 'amber' }; window = @{ bounds = $wanted } } |
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$Root\settings.json"
 }
 
