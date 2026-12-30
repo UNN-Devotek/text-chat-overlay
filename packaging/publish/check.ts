@@ -162,11 +162,17 @@ export async function publish(settings: Settings, snapshot: string, local?: stri
   try {
     const response = await request(endpoint, {
       method: 'PATCH', headers: { ...headers, 'Content-Type': 'application/json' },
-      // The command-line installers of both platforms read the latest release.
-      body: JSON.stringify({ draft: false, make_latest: String(data.released.length === packages.length) }),
+      body: JSON.stringify({
+        draft: false,
+        // GitHub gives a draft a name without a version if a change leaves these out.
+        tag_name: data.release.tag_name, target_commitish: data.release.target_commitish,
+        // The command-line installers of both platforms read the latest release.
+        make_latest: String(data.released.length === packages.length),
+      }),
       redirect: 'error',
     })
-    if (!response.ok || (await response.json()).draft !== false) throw new PublishError('Publication failed')
+    const published: Release | null = response.ok ? await response.json() : null
+    if (published?.draft !== false || published.tag_name !== data.release.tag_name) throw new PublishError('Publication failed')
   } catch {
     const response = await request(endpoint, { headers, redirect: 'error' })
     if (!response.ok) throw new PublishError('Cannot confirm publication')
