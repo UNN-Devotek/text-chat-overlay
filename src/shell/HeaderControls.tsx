@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { SERVER } from '../chat/channels'
 import { useProjection, useStore } from '../ipc/store'
 import type { SurfaceOp } from '../ipc/types'
 import { visualRect } from './geometry'
@@ -18,7 +19,8 @@ function below(element: Element): Anchor {
 function Status() {
   const session = useProjection(({ state }) => state.session)
   const account = useProjection(({ state }) => state.account)
-  const { status, names, count } = useProjection(({ state }) => state.bridge)
+  const { names, count } = useProjection(({ state }) => state.bridge)
+  const inWorld = useProjection(({ state }) => state.bridge.status === 'live' && state.chat.revealed.includes(SERVER))
   const pinned = useProjection(({ state }) => state.preferences.layout?.alwaysShowServerStats)
   const button = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
@@ -37,23 +39,22 @@ function Status() {
   }
   // A press in the popup takes the focus from the button.
   const blur = () => { if (!inside.current) close() }
-  const live = status === 'live'
   const connected = session.phase === 'connected'
-  const observed = live ? `${count} observed on Server` : 'Server players: unavailable'
+  const observed = `${count} observed on Server`
   // The popup is a child here too, so its pointer events count as inside.
   return <span className="status" onPointerEnter={enter} onPointerLeave={leave}>
-    <button ref={button} type="button" className={`header-button${connected ? '' : ' offline'}`}
-      aria-label="Connection status" aria-expanded={at !== null}
+    <button ref={button} type="button" className={`header-button status-dot${connected ? ' live' : ''}`}
+      aria-label={`Connection status: ${connected ? 'live' : 'offline'}`} aria-expanded={at !== null}
       onFocus={open} onBlur={blur} onClick={open}>
-      ●<span className="status-text"> {connected ? 'Live' : 'Offline'}</span>
+      ●
     </button>
-    {pinned && live && <span className="server-count" title={observed}>{count} Server</span>}
+    {pinned && inWorld && <span className="server-count" title={observed}>{count} Server</span>}
     {at && (
       <Popup at={at} layer="popup" role="tooltip" label="Connection status" className="status-popup"
         opener={button.current} onClose={close}>
         <div>{sessionText({ session, account })}<ModeratorTag /></div>
-        <div>{observed}</div>
-        {live && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
+        {inWorld && <div>{observed}</div>}
+        {inWorld && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
       </Popup>
     )}
   </span>

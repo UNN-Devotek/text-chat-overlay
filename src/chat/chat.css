@@ -41,7 +41,7 @@
 }
 /* The space around a tab moves the window. */
 .tab-slot {
-  --space: 4px;
+  --space: 2.5px;
   flex: none;
   padding: 0 var(--space);
   background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat;
@@ -57,7 +57,7 @@
   gap: 4px;
   align-items: center;
   height: 24px;
-  padding: 3px 5px 1px;
+  padding: 3px 3px 1px;
   border: 0;
   background: none;
   color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
@@ -89,19 +89,11 @@
   box-shadow: inset -2px 0 var(--tco-accent);
 }
 @container (max-width: 380px) {
-  .tab-slot {
-    --space: 3px;
-  }
   .tab {
-    padding-right: 3px;
-    padding-left: 3px;
     letter-spacing: 0;
   }
-  .server-count, .status-text {
+  .server-count {
     display: none;
-  }
-  .header-button.offline {
-    color: #ffb000;
   }
 }
 .badge {

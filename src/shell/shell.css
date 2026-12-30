@@ -95,6 +95,12 @@ body {
 .status {
   display: contents;
 }
+.status-dot {
+  color: var(--tco-danger);
+}
+.status-dot.live {
+  color: #50c878;
+}
 .server-count {
   overflow: hidden;
   text-overflow: ellipsis;

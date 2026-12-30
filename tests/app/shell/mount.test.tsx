@@ -579,10 +579,29 @@ test('a connection problem stays visible and can be retried', async () => {
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
 })
 
+test('the dot tells the connection, and the players show only in a world', async () => {
+  const user = userEvent.setup()
+  await act(async () => {
+    fake.set('session', { phase: 'connected' })
+    fake.set('bridge', { status: 'live', count: 2, names: ['Self', 'Peer'], sendable: [] })
+    fake.set('chat', { revealed: [7] })
+  })
+  await user.hover(screen.getByRole('button', { name: 'Connection status: live' }))
+  expect(document.querySelector('.server-count')?.textContent).toBe('2 Server')
+  expect(screen.getByRole('tooltip').textContent).toContain('2 observed on Server')
+  await act(async () => {
+    fake.set('session', { phase: 'backoff' })
+    fake.set('chat', { revealed: [] })
+  })
+  expect(screen.getByRole('button', { name: 'Connection status: offline' }).textContent).toBe('●')
+  expect(document.querySelector('.server-count')).toBeNull()
+  expect(screen.getByRole('tooltip').textContent).not.toContain('Server')
+})
+
 test('the player list stays while the pointer is on it', async () => {
   vi.useFakeTimers()
   try {
-    const button = screen.getByRole('button', { name: 'Connection status' })
+    const button = screen.getByRole('button', { name: /^Connection status/ })
     const wait = (ms: number) => act(async () => { vi.advanceTimersByTime(ms) })
     fireEvent.pointerEnter(button)
     act(() => button.focus())
