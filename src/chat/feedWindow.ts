@@ -46,7 +46,7 @@ export function createHeights() {
     },
   }
 }
-export type Heights = ReturnType<typeof createHeights>
+type Heights = ReturnType<typeof createHeights>
 
 /** The first row to mount so that the viewport is covered, or null when it already is. */
 export function shiftedStart(

@@ -12,7 +12,7 @@ import { useShell } from './surface'
 const TOAST_MS = 3500
 const CLICK_THROUGH_MS = 1500
 
-export type Toast = { text: string, duration: number }
+type Toast = { text: string, duration: number }
 type Notify = (text: string, duration?: number) => void
 
 /** One replaceable toast. The newest text wins. */

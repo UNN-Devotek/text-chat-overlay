@@ -1,6 +1,6 @@
 import catalog from '../shared/commands.json'
 
-export type RelayCommand = { name: string, usage: string, description: string, moderator: boolean }
+type RelayCommand = { name: string, usage: string, description: string, moderator: boolean }
 
 /** The relay runs these. It refuses the ones of moderators to everyone else. */
 export const relayCommands = (moderator: boolean): RelayCommand[] =>

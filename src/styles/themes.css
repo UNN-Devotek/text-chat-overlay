@@ -119,7 +119,6 @@ body::after {
   display: none;
 }
 
-/* WIN-038: fixed subtle CRT overlay over chat for green and amber themes. */
 :root[data-scanlines="on"][data-theme="vault-tec-green"] [data-chat-root]::after,
 :root[data-scanlines="on"][data-theme="amber"] [data-chat-root]::after {
   content: "";
@@ -137,7 +136,7 @@ body::after {
   background-size: 100% 2px;
 }
 
-/* WIN-052: the settings panel takes the same zoom itself. */
+/* The settings panel takes the same zoom itself. */
 :root[data-chat-scaled="true"] [data-chat-root] {
   zoom: var(--tco-chat-zoom);
 }

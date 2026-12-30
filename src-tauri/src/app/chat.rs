@@ -72,9 +72,7 @@ impl App {
                 ignored: false,
             },
             Navigation::Recent { emoji } => settings::Event::Recent(emoji),
-            Navigation::Select { .. } | Navigation::Jump { .. } | Navigation::Dismiss { .. } => {
-                return Ok(());
-            }
+            Navigation::Select { .. } | Navigation::Jump { .. } => return Ok(()),
         };
         self.settings(event)
     }

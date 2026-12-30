@@ -3,7 +3,7 @@ import { visualRect } from '../shell/geometry'
 
 const THRESHOLD = 5
 
-export type Drop = { target: number, side: 'before' | 'after' }
+type Drop = { target: number, side: 'before' | 'after' }
 
 /** Reorders the children that carry `data-tab`. Only their buttons start a drag, the space around them moves the window. The captured pointer keeps the click of a drag away from them. */
 export function useTabDrag(tabs: number[], onMove: (source: number, target: number) => void) {

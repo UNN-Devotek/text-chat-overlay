@@ -14,7 +14,7 @@ export function speaker(row: Row): string {
   return row.channel === 2 && row.sender === 'SYSTEM' ? 'System' : row.sender
 }
 
-export type Thread = { peer: string, last: Row, unread: number, preview: string }
+type Thread = { peer: string, last: Row, unread: number, preview: string }
 
 /** One thread per exact name, newest first. */
 export function threads(rows: Row[], unread: Id[]): Thread[] {

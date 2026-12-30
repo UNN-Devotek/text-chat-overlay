@@ -143,7 +143,7 @@ export function createDrafts(store: Store) {
   }
 }
 
-export type Drafts = ReturnType<typeof createDrafts>
+type Drafts = ReturnType<typeof createDrafts>
 export const DraftsContext = createContext<Drafts | null>(null)
 
 export function useDrafts(): Drafts {

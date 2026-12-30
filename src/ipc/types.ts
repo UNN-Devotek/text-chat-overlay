@@ -61,7 +61,7 @@ export type PreferenceOp = {kind: "edit", change: Change}
 
 export type View = {kind: "combined"} | {kind: "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
   | {kind: "whisper", peer: string}
-export type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
+export type Navigation = {kind: "select", view: View} | {kind: "jump", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 export type Target = {kind: "wiki", term: string | null}
   | {kind: "camp" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat" | "register"}
