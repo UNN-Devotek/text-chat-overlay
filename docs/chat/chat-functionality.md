@@ -133,7 +133,7 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 
 ### Composer
 
-- Enter sends. Shift+Enter adds a line. Enter during IME composition is ignored. The box grows to 93 px, then scrolls. Pasted text is plain.
+- Enter sends. Shift+Enter adds a line. Enter during IME composition is ignored. The box grows to five lines, then scrolls. Pasted text is plain.
 - The placeholder is “Type a message...”. Without an account the box is disabled and says “Sign in to chat.” or “No account linked yet.”.
 - When the route leads elsewhere than the selected view, a line “To {channel or peer}” or “Command to {channel or peer}” shows the destination, and the input takes its color.
 - The page keeps one draft per channel and per whisper peer, in memory. Edits reach Rust one at a time, newest only, and Rust returns route and count. A change from Rust never replaces text that Rust has not seen. A send clears only the submitted text. There is no input log and no arrow recall.
