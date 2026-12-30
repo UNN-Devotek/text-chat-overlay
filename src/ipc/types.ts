@@ -36,7 +36,7 @@ export type Paint = string | string[]
 export type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "tabs" | "selectedTab"
   | "frame" | "lines" | "background" | "accent"
 export type Appearance = {
-  themeId: "text-chat" | "fo76-wasteland" | "vault-tec-green" | "amber" | "white"
+  themeId: "fo76-wasteland" | "text-chat" | "chevrons" | "shadows" | "vault-tec-green" | "amber" | "white"
   fontId: "theme" | "system" | "arial" | "verdana" | "mono"
   fontSize: number, windowOpacity: number, textOpacity: number, scanlineIntensity: number
   showHints: boolean, showUnreadDots: boolean, showTimestamps: boolean, timestampFormat: "12h" | "24h"

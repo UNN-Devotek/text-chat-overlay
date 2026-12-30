@@ -1,4 +1,4 @@
-:root:is([data-theme="fo76-wasteland"], [data-theme="text-chat"]) {
+:root:is([data-theme="fo76-wasteland"], [data-theme="text-chat"], [data-theme="chevrons"], [data-theme="shadows"]) {
   --tco-accent: #f5cb5b;
   --tco-accent-dim: #c9a84e;
   --tco-text: #faf4da;
@@ -13,6 +13,18 @@
   --tco-frame-stops: #ffd264, #efad3c, #a56431;
   --tco-line-stops: #e22016, #f28917, #efe524, #78b82a, #3f78d8, #a04cc8;
   --tco-tab-stops: #e22016, #f28917, #efe524, #78b82a, #3f78d8, #a04cc8;
+}
+
+:root[data-theme="chevrons"] {
+  --tco-frame-stops: #7bcce5, #f4aec8, #ffffff, #f4aec8, #7bcce5;
+  --tco-line-stops: #7bcce5, #f4aec8, #ffffff, #f4aec8, #7bcce5;
+  --tco-tab-stops: #7bcce5, #f4aec8, #ffffff, #f4aec8, #7bcce5;
+}
+
+:root[data-theme="shadows"] {
+  --tco-frame-stops: #1dae85, #d635d8;
+  --tco-line-stops: #1dae85, #d635d8;
+  --tco-tab-stops: #1dae85, #d635d8;
 }
 
 :root[data-theme="vault-tec-green"] {

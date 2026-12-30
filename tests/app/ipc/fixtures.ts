@@ -11,6 +11,8 @@ const views: View[] = [
 ]
 const changes: Change[] = [
   { kind: 'themeId', value: 'vault-tec-green' },
+  { kind: 'themeId', value: 'chevrons' },
+  { kind: 'themeId', value: 'shadows' },
   { kind: 'fontId', value: 'mono' },
   { kind: 'fontSize', value: 16 },
   { kind: 'windowOpacity', value: 0.9 },

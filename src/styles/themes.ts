@@ -7,8 +7,10 @@ const SYSTEM_FONT = '"Segoe UI", system-ui, sans-serif'
 export const MONOSPACE_FONT = '"Courier New", Courier, monospace'
 
 export const THEMES: readonly { id: ThemeId, label: string }[] = [
-  { id: 'text-chat', label: 'Text Chat' },
   { id: 'fo76-wasteland', label: 'Fallout 76 (amber)' },
+  { id: 'text-chat', label: 'Text Chat' },
+  { id: 'chevrons', label: 'Chevrons' },
+  { id: 'shadows', label: 'Shadows' },
   { id: 'vault-tec-green', label: 'Vault-Tec Green' },
   { id: 'amber', label: 'Amber' },
   { id: 'white', label: 'White' },
@@ -22,13 +24,14 @@ export const FONT_OPTIONS: readonly { id: FontId, label: string, family: string 
   { id: 'mono', label: 'Monospace', family: MONOSPACE_FONT },
 ]
 
+const SYSTEM_FONT_THEMES: ReadonlySet<ThemeId> = new Set(['fo76-wasteland', 'text-chat', 'chevrons', 'shadows'])
 const BASE_FONT_SIZE = 14
 const SCALE_MIN = 0.5
 const SCALE_MAX = 2.5
 const SCALE_UNSET_EPSILON = 0.005
 
 function themeDefaultFont(themeId: ThemeId): string {
-  return themeId === 'fo76-wasteland' || themeId === 'text-chat' ? SYSTEM_FONT : MONOSPACE_FONT
+  return SYSTEM_FONT_THEMES.has(themeId) ? SYSTEM_FONT : MONOSPACE_FONT
 }
 
 export function resolveFontFamily(fontId: string, themeId: ThemeId): string {

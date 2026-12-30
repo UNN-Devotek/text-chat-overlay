@@ -74,6 +74,20 @@
    {
     "kind": "edit",
     "change": {
+     "kind": "themeId",
+     "value": "chevrons"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "themeId",
+     "value": "shadows"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
      "kind": "fontId",
      "value": "mono"
     }

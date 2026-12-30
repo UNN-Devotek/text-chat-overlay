@@ -67,7 +67,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Height (px) | `window.bounds.height` | Whole number, at least 1 | 500 |
 | Position | `window.bounds.x`, `window.bounds.y` | Signed logical integers or null | null |
 | Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
-| Theme | `appearance.themeId` | `text-chat` (Text Chat), `fo76-wasteland` (Fallout 76 (amber)), `vault-tec-green` (Vault-Tec Green), `amber`, `white` | `fo76-wasteland` |
+| Theme | `appearance.themeId` | `fo76-wasteland` (Fallout 76 (amber)), `text-chat` (Text Chat), `chevrons` (Chevrons), `shadows` (Shadows), `vault-tec-green` (Vault-Tec Green), `amber`, `white` | `fo76-wasteland` |
 | Font | `appearance.fontId` | `theme` (Theme default), `system`, `arial`, `verdana`, `mono` | `theme` |
 | Colors | `appearance.colors` | Map from [part](#colors) to `#RRGGBB`, or to a list of two to six of them for a gradient | empty |
 | Mention color | `appearance.mentionColor` | `#RRGGBB` or null for the theme accent | null |
@@ -116,7 +116,7 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 - [Chat functionality](../chat/chat-functionality.md#safe-text-and-media) defines the order of these colors and those of the relay, and the contrast rule. The picker shows the chosen color, the chat the readable one. Frame and lines are no text and keep the chosen colors.
 - Your name, other names, tabs, selected tab, frame and lines can show a gradient. The other parts take its first color. A gradient runs over the window for frame and lines, over the row for tabs, and over the name or the selected tab. Text gets one color per letter, because transparent text turns black on Linux.
 - The picker of these parts adds and removes colors and offers four gradients of the logo: Rainbow, Chevrons, Shadows and Gold.
-- The theme Text Chat is Fallout 76 (amber) with the gold frame of the logo and with lines and tabs in the colors of the flag.
+- The theme Text Chat is Fallout 76 (amber) with the gold frame of the logo and with lines and tabs in the colors of the flag. Chevrons and Shadows use the gradient of the same name for frame, lines and tabs.
 - On an own background the parts that show at a reduced strength get stronger where the contrast rule needs it.
 - An own background also replaces the background of the panels. On a light one the outline of the text is white.
 - Reset all colors clears `appearance.colors` and `appearance.mentionColor`. Channel colors stay.
@@ -168,7 +168,7 @@ These values are never saved and start fresh on every launch.
 
 ## Control rules
 
-- The font picker previews the selected stack without fetching fonts. Theme default is system sans for `fo76-wasteland` and monospace otherwise. System is Segoe UI, then system-ui. Arial falls back to Liberation Sans, Verdana to DejaVu Sans, and monospace to Courier New, then Courier. Arrow keys, Home and End move in the picker. Escape closes it and returns focus to its button. Tab closes it without trapping focus.
+- The font picker previews the selected stack without fetching fonts. Theme default is system sans for `fo76-wasteland`, `text-chat`, `chevrons` and `shadows` and monospace otherwise. System is Segoe UI, then system-ui. Arial falls back to Liberation Sans, Verdana to DejaVu Sans, and monospace to Courier New, then Courier. Arrow keys, Home and End move in the picker. Escape closes it and returns focus to its button. Tab closes it without trapping focus.
 - The channel row and the settings share one account layout.
 - A preference cannot grant access or make Alert sendable. Visibility changes presentation only. Unavailable choices stay dormant per [chat functionality](../chat/chat-functionality.md).
 - Order and visibility apply without reconnecting. Selecting a default reveals it. Server is reapplied [when it becomes available](../chat/chat-functionality.md#default-channel).

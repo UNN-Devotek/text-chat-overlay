@@ -193,8 +193,10 @@ pub enum ColorPart {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Theme {
-    TextChat,
     Fo76Wasteland,
+    TextChat,
+    Chevrons,
+    Shadows,
     VaultTecGreen,
     Amber,
     White,
