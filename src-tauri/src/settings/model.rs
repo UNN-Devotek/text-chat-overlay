@@ -278,7 +278,7 @@ impl Default for Notifications {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Shortcuts {
     pub keybinds: BTreeMap<Action, Accelerator>,
@@ -295,17 +295,25 @@ impl Default for Shortcuts {
             presets: std::array::from_fn(|index| Preset {
                 keybind: format!("Shift+F{}", index + 1),
                 bounds: None,
+                look: None,
             }),
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct Preset {
     pub keybind: Accelerator,
     pub bounds: Option<Bounds>,
+    pub look: Option<Appearance>,
+}
+
+impl Preset {
+    pub fn is_empty(&self) -> bool {
+        self.bounds.is_none() && self.look.is_none()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

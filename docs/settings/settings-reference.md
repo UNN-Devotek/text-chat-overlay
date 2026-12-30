@@ -67,8 +67,9 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | --- | --- | --- | --- |
 | Preset 1 to 8 key | `shortcuts.presets[i].keybind` | Accelerator or empty | `Shift+F1` to `Shift+F8` |
 | Preset 1 to 8 geometry (SET POS) | `shortcuts.presets[i].bounds` | `{x, y, width, height}` or null | null |
+| Preset 1 to 8 look (SET LOOK) | `shortcuts.presets[i].look` | All settings of `appearance`, or null | null |
 
-- SET POS saves the expanded window geometry in logical pixels. Recall applies the same clamps as Apply size. A slot without geometry registers no key, and recall shows "This action is currently unavailable."
+- SET POS saves the expanded window geometry in logical pixels. Recall applies the same clamps as Apply size. A slot can hold a geometry, a look or both, and recall applies what it holds. Clear empties the slot and keeps its key. An empty slot registers no key, and recall shows "This action is currently unavailable."
 
 ### Appearance
 

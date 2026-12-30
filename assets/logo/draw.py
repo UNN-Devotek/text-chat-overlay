@@ -140,6 +140,35 @@ def logo(name, label, width, height, flag_place, words):
          [f'<g clip-path="url(#all)">{flag(*flag_place)}</g>', *words, frame])
 
 
+def wide_flag(scale, tip_x, tip_y):
+    """The flag without edges. The tip of the outer chevron is at the given place."""
+    a, b, c, d = (value * scale for value in FLAG[:4])
+    tip = CHEVRONS[0][0]
+    matrix = a, b, c, d, tip_x - a * tip - c * 312.5, tip_y - b * tip - d * 312.5
+    reach = 2500
+    parts = [f'<path d="M{-reach} {i * 104.17 if i else -reach:.4g}H{reach}V{reach}H{-reach}Z" fill="{color}"/>' for i, color in enumerate(STRIPES)]
+    parts += [f'<path d="M{tip - reach:g} {312.5 - reach * 312.5 / 288.5:.5g}L{tip:g} 312.5L{tip - reach:g} {312.5 + reach * 312.5 / 288.5:.5g}Z" fill="{color}"/>'
+              for tip, color in CHEVRONS]
+    parts.append('<circle cx="91" cy="312.5" r="65.3" fill="none" stroke="#66338B" stroke-width="15.5"/>')
+    return f'<g transform="matrix({" ".join(f"{value:.5g}" for value in matrix)})">{"".join(parts)}</g>'
+
+
+def nexus_banner(name, label, words, size, middle):
+    """The header of a Nexus Mods page shows a strip of 168 pixels. Its texts cover the left side and its buttons the bottom."""
+    left, right, gap = 610, 1280, 40 * size
+    widths = [center(text)[2] * LETTERS[0] * size + SHADOW_OFFSET[0] * size for text, _ in words]
+    x = (left + right - sum(widths) - gap * (len(words) - 1)) / 2
+    letters = []
+    for (text, color), width in zip(words, widths):
+        slope = LETTERS[1] / LETTERS[0] * (x + width / 2 - (left + right) / 2)
+        letters.append(word(text, size, x + width / 2 - SHADOW_OFFSET[0] * size / 2, middle + slope, [color] * len(text)))
+        x += width + gap
+    shade = gradient("shade", (0, 0, 760, 0), "#000", ((0, 205), (.6, 180), (.8, 90), (1, 0)))
+    clip = '<clipPath id="all"><path d="M0 0H1300V372H0Z"/></clipPath>'
+    save(f"logo/{name}.svg", label, 1300, 372, shade + clip,
+         [f'<g clip-path="url(#all)">{wide_flag(.74, 760, middle + 50)}</g><path d="M0 0H760V372H0Z" fill="url(#shade)"/>', *letters])
+
+
 def icon(name, flag_place, content, thickness, radius, small=False):
     inset = thickness / 2 + 4
     size = 512 - 2 * inset
@@ -184,6 +213,11 @@ def main():
         word("TEXT", .84, 319, 94, green), word("CHAT", .84, 319, 226, pink), word("OVERLAY", .7, 319, 366, green, 1.12)])
     logo("text-chat-overlay-square", "Text Chat Overlay", 640, 640, (1.72, -60, -20), [
         word("TEXT", 1, 319, 132, green, 1.12), word("CHAT", 1, 319, 312, pink, 1.12), word("OVERLAY", .7, 319, 496, green, 1.46)])
+
+    text_chat = [("TEXT", GREEN), ("CHAT", PINK)]
+    for crop, middle in ("", 160), ("-top", 62):
+        nexus_banner(f"nexus-text-chat{crop}", "Text Chat", text_chat, .54, middle)
+        nexus_banner(f"nexus-text-chat-overlay{crop}", "Text Chat Overlay", [*text_chat, ("OVERLAY", GREEN)], .385, middle)
 
     mixed, place = [GREEN, PINK, GREEN], (1.42, -60, -10)
     icon("text-chat-overlay", place, [word("TCO", 1.2, 254, 250, mixed, 1.66, 1.15)], 20, 74)

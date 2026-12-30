@@ -118,9 +118,7 @@ impl Manager {
             return false;
         }
         if let BindingTarget::Preset(slot) = action
-            && self.settings.presets[usize::from(slot - 1)]
-                .bounds
-                .is_none()
+            && self.settings.presets[usize::from(slot - 1)].is_empty()
         {
             return false;
         }

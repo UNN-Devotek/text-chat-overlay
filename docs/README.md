@@ -13,6 +13,7 @@
 | [Server bridge](bridge/server-bridge.md) | Bridge mode, bridge mod, file format and reads, Local, Party and Server sends |
 | [Installation](build/installation.md) | Guide for players: requirements, packages, installation, first start, update, removal, troubleshooting |
 | [Build and packaging](build/build-and-packaging.md) | Package types, signing, installers, channels, branches, release gates |
+| [Nexus Mods page](nexus/README.md) | Texts of the page: description, installation, usage, questions |
 | [Publishing](build/publishing.md) | Release to Nexus Mods, GitHub and Discord, environment variables |
 | [Architecture](architecture/architecture.md) | Modules, crates, IPC contract |
 

@@ -317,6 +317,14 @@
     "slot": 1
    },
    {
+    "kind": "saveLook",
+    "slot": 1
+   },
+   {
+    "kind": "clearPreset",
+    "slot": 1
+   },
+   {
     "kind": "recallPreset",
     "slot": 8
    }
@@ -1019,35 +1027,43 @@
         "y": 60,
         "width": 520,
         "height": 500
-       }
+       },
+       "look": null
       },
       {
        "keybind": "Shift+F2",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F3",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F4",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F5",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F6",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F7",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F8",
-       "bounds": null
+       "bounds": null,
+       "look": null
       }
      ],
      "keys": [
@@ -1360,35 +1376,43 @@
         "y": 60,
         "width": 520,
         "height": 500
-       }
+       },
+       "look": null
       },
       {
        "keybind": "Shift+F2",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F3",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F4",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F5",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F6",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F7",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F8",
-       "bounds": null
+       "bounds": null,
+       "look": null
       }
      ],
      "keys": [

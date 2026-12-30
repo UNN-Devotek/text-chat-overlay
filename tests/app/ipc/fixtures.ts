@@ -56,7 +56,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
   preferences: [
     ...changes.map(change => ({ kind: 'edit', change }) as const),
     { kind: 'resetDefaults' }, { kind: 'resetLayout' }, { kind: 'retrySave' },
-    { kind: 'savePreset', slot: 1 }, { kind: 'recallPreset', slot: 8 },
+    { kind: 'savePreset', slot: 1 }, { kind: 'saveLook', slot: 1 }, { kind: 'clearPreset', slot: 1 }, { kind: 'recallPreset', slot: 8 },
   ],
   binding: [
     { kind: 'begin', action: 'preset8' }, { kind: 'cancel' },
@@ -161,7 +161,7 @@ export const state: State = {
       order: [], hidden: [], defaultKey: null, colors: {}, ignoredSenders: [],
       alwaysShowServerStats: true, stayOpen: false, recentEmoji: [],
     },
-    presets: Array.from({ length: 8 }, (_, i) => ({ keybind: `Shift+F${i + 1}`, bounds: i ? null : bounds })),
+    presets: Array.from({ length: 8 }, (_, i) => ({ keybind: `Shift+F${i + 1}`, bounds: i ? null : bounds, look: null })),
     keys: [
       { action: 'focus', keybind: 'Insert', status: 'active' },
       { action: 'toggle', keybind: 'Delete', status: 'active' },

@@ -1,0 +1,64 @@
+# Installation
+
+This article has two parts. Part 1 installs the overlay. Part 2 installs the Text Chat mod, which you need once to link your account, and for Server, Party and Local.
+
+## Part 1: The overlay
+
+### Windows
+
+1. Download the **Windows setup** and run it. It needs no administrator rights.
+2. Start **Text Chat Overlay** on the last page. Its setup opens by itself.
+3. Set Fallout 76 to **Borderless Windowed**. No overlay can show over exclusive fullscreen.
+
+If you do not want to install anything, take the **portable** EXE. Put it into its own folder and run it. It keeps its settings beside itself.
+
+If Windows warns, open **Properties** of the file, then **Digital Signatures**. The signer must be Lance Strickland, who signs for Devotek. If it is somebody else, delete the file.
+
+### Linux and Steam Deck
+
+The Linux files are on [GitHub](https://github.com/UNN-Devotek/text-chat-overlay/releases).
+
+- **Debian, Ubuntu and their relatives:** download the .deb and run `sudo apt install ./TextChatOverlay-*.deb` in its folder.
+- **Every other Linux and Steam Deck:** download the AppImage, allow it to run in its properties and open it. On Steam Deck use Desktop Mode.
+- Install `kdotool` on KDE Wayland or `xdotool` on X11, so that the overlay hides together with the game.
+- Do not run the game inside gamescope.
+
+### The setup of the overlay
+
+1. **Account.** The overlay looks for your game and your account. If you have none yet, go through part 2 and come back. You can also finish the setup first and link later.
+2. **Bridge mode.** Turn it on if you want Server, Party and Local in the overlay.
+3. **Settings.** Pick a theme, colors, sounds and keys, then select **Finish**.
+
+A notification tells you that the overlay opens together with the game.
+
+## Part 2: The Text Chat mod
+
+The [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod is by another author, who has a full [installation article](https://www.nexusmods.com/fallout76/articles/230). These are the steps in short.
+
+1. Install [xScal](https://www.nexusmods.com/fallout76/mods/4183).
+2. Download Text Chat and extract it into the `Data` folder of Fallout 76. With Steam that is usually `C:\Program Files (x86)\Steam\steamapps\common\Fallout76\Data`.
+3. Check the files: `ChatMod.ba2` must be in `Data`. `TextChat.dll` and `TextChat.dll.sig` must be in `Data\XSCAL\Plugins`.
+4. Open `Documents\My Games\Fallout 76`. If there is no `Fallout76Custom.ini`, copy the one from the download there and go on with step 6.
+5. If the file exists, open it and find the line that starts with `sResourceArchive2List`. Add `ChatMod.ba2` at its end, after a comma. There may be only one such line. Save the file.
+6. Start the game and enter a world. The chat shows a verification code.
+7. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and link your Discord account. Stay in the game until it says that you are registered.
+8. Go back to the overlay. It finds your account by itself.
+
+Good to know:
+
+- Install the mod by hand. Many mod managers do not put its files where they belong.
+- **ReShade and xScal** use the same file name. Rename the file of ReShade to `ReShade64.dll` in the game folder. If that does not work, try `d3d11.dll`, but then the Steam overlay stops working.
+- **Linux:** the settings folder of the game is inside the Proton prefix, in your Steam library under `steamapps/compatdata/1151340/pfx/drive_c/users/steamuser/Documents/My Games/Fallout 76`.
+- **Without bridge mode** you can remove the Text Chat mod and xScal after you linked your account. If your sign-in ever expires, you need them once more.
+
+## Update
+
+Download the new file and run it. The setup replaces the old version, keeps your settings and opens the overlay again.
+
+## Remove
+
+Turn off bridge mode first if you want the chat window of the Text Chat mod back.
+
+- **Windows setup:** Settings, Apps, Installed apps, Text Chat Overlay, Uninstall.
+- **Portable:** quit it from the tray and delete its folder.
+- **Linux:** turn off **Start at login** in the tray menu and quit. Then run `sudo apt remove text-chat-overlay`, or delete the AppImage.
