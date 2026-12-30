@@ -6,9 +6,10 @@ import { FONT_OPTIONS, THEMES } from '../styles/themes'
 import { hasGradient, stopsOf } from '../styles/useAppearance'
 import { ChannelLayout } from './ChannelLayout'
 import { ColorInput } from './ColorInput'
-import { SelectPopover, Slider, Toggle } from './controls'
+import { SelectPopover, Slider, Toggle, percent } from './controls'
 import type { Edits } from './edits'
 import { formatFault, type OnError } from './faults'
+import { useRun } from './run'
 
 type Props = { edits: Edits }
 
@@ -251,7 +252,7 @@ export function OpacityAndScale({ edits: { send, slider } }: Props) {
         min={0}
         max={1}
         step={0.01}
-        format={v => `${Math.round(v * 100)}%`}
+        format={percent}
         {...slider('windowOpacity')}
       />
       <Slider
@@ -259,7 +260,7 @@ export function OpacityAndScale({ edits: { send, slider } }: Props) {
         min={0.3}
         max={1}
         step={0.01}
-        format={v => `${Math.round(v * 100)}%`}
+        format={percent}
         {...slider('textOpacity')}
       />
       <Slider
@@ -267,7 +268,7 @@ export function OpacityAndScale({ edits: { send, slider } }: Props) {
         min={0}
         max={1}
         step={0.01}
-        format={v => `${Math.round(v * 100)}%`}
+        format={percent}
         {...slider('scanlineIntensity')}
       />
       <Slider
@@ -338,17 +339,8 @@ export function IdleBehavior({ edits: { send, slider } }: Props) {
 }
 
 export function Channels({ edits: { send }, onError }: Props & { onError: OnError }) {
-  const store = useStore()
+  const run = useRun(onError)
   const layout = useProjection(({ state }) => state.preferences.layout)
-
-  async function resetLayout() {
-    onError(null)
-    try {
-      await store.call('preferences', { kind: 'resetLayout' })
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
 
   return (
     <>
@@ -359,7 +351,7 @@ export function Channels({ edits: { send }, onError }: Props & { onError: OnErro
         <>
           <ChannelLayout layout={layout} onEdit={value => send({ kind: 'layout', value })} />
           <div className="tco-row">
-            <button type="button" className="tco-btn" onClick={() => void resetLayout()}>
+            <button type="button" className="tco-btn" onClick={() => void run('preferences', { kind: 'resetLayout' })}>
               Reset layout
             </button>
           </div>

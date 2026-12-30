@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useProjection, useStore } from '../ipc/store'
+import { useProjection } from '../ipc/store'
 import { AppearanceTab } from './AppearanceTab'
 import { GeneralTab } from './GeneralTab'
 import { TabBar, type Tab } from './TabBar'
@@ -8,6 +8,7 @@ import { useEdits } from './edits'
 import { KeybindsTab } from './KeybindsTab'
 import { codeMessage } from '../shell/messages'
 import { formatFault } from './faults'
+import { useRun } from './run'
 
 type TabId = 'general' | 'keybinds' | 'appearance'
 
@@ -20,12 +21,12 @@ const TABS: readonly Tab<TabId>[] = [
 let lastTab: TabId = 'general'
 
 export function SettingsPanel() {
-  const store = useStore()
   const version = useProjection(({ state }) => state.build.version)
   const problem = useProjection(({ state }) => state.preferences.problem)
   const [tab, setTab] = useState(lastTab)
   const [confirmReset, setConfirmReset] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const run = useRun(setError)
   const edits = useEdits(setError)
 
   const selectTab = (id: TabId) => {
@@ -35,12 +36,7 @@ export function SettingsPanel() {
 
   async function close() {
     setError(null)
-    try {
-      if (!await edits.flush()) return
-      await store.call('panel', { kind: 'close' })
-    } catch (err) {
-      setError(formatFault(err))
-    }
+    if (await edits.flush()) await run('panel', { kind: 'close' })
   }
 
   async function resetDefaults() {
@@ -48,15 +44,6 @@ export function SettingsPanel() {
     setConfirmReset(false)
     try {
       await edits.resetDefaults()
-    } catch (err) {
-      setError(formatFault(err))
-    }
-  }
-
-  async function retrySave() {
-    setError(null)
-    try {
-      await store.call('preferences', { kind: 'retrySave' })
     } catch (err) {
       setError(formatFault(err))
     }
@@ -76,7 +63,7 @@ export function SettingsPanel() {
             </p>
             {(problem === 'storage' || problem === 'readOnly') && (
               <div className="tco-inline-actions">
-                <button type="button" className="tco-btn tco-btn-sm" onClick={() => void retrySave()}>
+                <button type="button" className="tco-btn tco-btn-sm" onClick={() => void run('preferences', { kind: 'retrySave' })}>
                   Retry save
                 </button>
               </div>

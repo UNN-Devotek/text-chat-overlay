@@ -43,6 +43,8 @@ export function Toggle({
   )
 }
 
+export const percent = (value: number) => `${Math.round(value * 100)}%`
+
 export function Slider({
   label,
   min,

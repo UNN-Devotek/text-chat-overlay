@@ -4,15 +4,13 @@ import { useProjection } from '../ipc/store'
 import { AccountSection } from './AccountSection'
 import { IdleBehavior, LiveStatus, Timestamps } from './AppearanceSections'
 import { BridgeModeSection } from './BridgeModeSection'
-import { ChipInput, SelectPopover, Slider } from './controls'
+import { ChipInput, SelectPopover, Slider, percent } from './controls'
 import type { Edits } from './edits'
 import type { OnError } from './faults'
 import { ModeratorSection } from './ModeratorSection'
 import { useRun } from './run'
 
 type Props = { edits: Edits, onError: OnError }
-
-const percent = (value: number) => `${Math.round(value * 100)}%`
 
 export function GeneralTab({ edits, onError }: Props) {
   return (
