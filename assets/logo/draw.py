@@ -153,24 +153,24 @@ def icon(name, flag_place, content, thickness, radius, small=False):
 
 def small_letters(color):
     """Each letter has its own outline and a gap, so that the letters stay apart at 16 pixels."""
-    gap, height = 17, 300
+    left, gap, height, edge = 53, 16, 316, 28
     sizes = {letter: center(letter) for letter in "TCO"}
-    a = (470 - 2 * gap) / sum(size[2] for size in sizes.values())
+    a = (512 - 2 * left - 2 * gap) / sum(size[2] for size in sizes.values())
     c = LETTERS[2] * 1.75 * .6 * .35
-    x, shapes = 21, []
+    x, shapes = left, []
     for letter, (middle_x, middle_y, wide, high) in sizes.items():
         d = height / high
-        shapes += outlines(letter, (a, 0, c, d, x + wide * a / 2 - a * middle_x - c * middle_y, 258 - d * middle_y))
+        shapes += outlines(letter, (a, 0, c, d, x + wide * a / 2 - a * middle_x - c * middle_y, 256 - d * middle_y))
         x += wide * a + gap
-    return ('<g stroke-linejoin="round">' + paths(shapes, fill="#000", stroke="#000", stroke_width=60)
+    return ('<g stroke-linejoin="round">' + paths(shapes, fill="#000", stroke="#000", stroke_width=2 * edge)
             + paths(shapes, fill=color, stroke=color, stroke_width=9) + "</g>")
 
 
 def dev_plate():
     middle_x, middle_y, _, _ = center("DEV")
     a, b, c, d = 91.2, -1.92, 9.6, 96
-    letters = outlines("DEV", (a, b, c, d, 256 - a * middle_x - c * middle_y, 427 - d * middle_y))
-    return '<rect x="136" y="380" width="240" height="92" rx="16" fill="#FFB02E" stroke="#000" stroke-width="11"/>' + paths(letters, fill="#1A0D03")
+    letters = outlines("DEV", (a, b, c, d, 256 - a * middle_x - c * middle_y, 421 - d * middle_y))
+    return '<rect x="136" y="374" width="240" height="92" rx="16" fill="#FFB02E" stroke="#000" stroke-width="11"/>' + paths(letters, fill="#1A0D03")
 
 
 def main():
@@ -178,17 +178,17 @@ def main():
     logo("text-chat-banner", "Text Chat", 640, 360, (), [
         lettering("CHAT", CHAT, CHAT_SHADOW, pink, OUTLINE, 2), lettering("TEXT", TEXT, TEXT_SHADOW, green, OUTLINE, 2)])
     logo("text-chat-square", "Text Chat", 640, 640, (1.72, -60, -20), [
-        word("TEXT", 1.27, 312, 196, green, 1.17), word("CHAT", 1.27, 312, 436, pink, 1.17)])
+        word("TEXT", 1.2, 318, 196, green, 1.2), word("CHAT", 1.2, 318, 432, pink, 1.2)])
     logo("text-chat-overlay-banner", "Text Chat Overlay", 640, 480, (1.3, -30, -10), [
-        word("TEXT", .86, 312, 92, green), word("CHAT", .86, 312, 228, pink), word("OVERLAY", .71, 310, 374, green, 1.2)])
+        word("TEXT", .84, 319, 94, green), word("CHAT", .84, 319, 226, pink), word("OVERLAY", .7, 319, 366, green, 1.12)])
     logo("text-chat-overlay-square", "Text Chat Overlay", 640, 640, (1.72, -60, -20), [
-        word("TEXT", 1, 312, 132, green, 1.12), word("CHAT", 1, 312, 312, pink, 1.12), word("OVERLAY", .71, 310, 498, green, 1.5)])
+        word("TEXT", 1, 319, 132, green, 1.12), word("CHAT", 1, 319, 312, pink, 1.12), word("OVERLAY", .7, 319, 496, green, 1.46)])
 
     mixed, place = [GREEN, PINK, GREEN], (1.42, -60, -10)
-    icon("text-chat-overlay", place, [word("TCO", 1.24, 248, 250, mixed, 1.62, 1.15)], 20, 74)
-    icon("text-chat-overlay-dev", place, [word("TCO", 1.24, 248, 200, mixed, 1.26, 1.15), dev_plate()], 20, 74)
-    icon("text-chat-overlay-small", (1.42, -230, -40), [small_letters("#FFF")], 24, 56, small=True)
-    icon("text-chat-overlay-dev-small", (1.42, -230, -40), [small_letters("#FFC73A")], 24, 56, small=True)
+    icon("text-chat-overlay", place, [word("TCO", 1.2, 254, 250, mixed, 1.66, 1.15)], 20, 74)
+    icon("text-chat-overlay-dev", place, [word("TCO", 1.2, 254, 198, mixed, 1.28, 1.15), dev_plate()], 20, 74)
+    icon("text-chat-overlay-small", (1.42, -230, -40), [small_letters("#FFF")], 16, 56, small=True)
+    icon("text-chat-overlay-dev-small", (1.42, -230, -40), [small_letters("#FFC73A")], 16, 56, small=True)
 
 
 if __name__ == "__main__":
