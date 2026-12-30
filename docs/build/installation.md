@@ -2,7 +2,7 @@
 
 This guide is for players. It covers the installation, first start, update and removal of every package. [Build and packaging](build-and-packaging.md) describes how the packages work.
 
-The first release, 1.0.0, is in preparation. Until then the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) has no downloads, and the [commands](#install-with-a-command) fail.
+The packages are on the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases/latest).
 
 ## Requirements
 

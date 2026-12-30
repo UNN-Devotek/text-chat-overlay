@@ -32,6 +32,8 @@ gh workflow run release.yml --ref main -f platform=all
 gh workflow run publish.yml --ref main -f version=X.Y.Z -f dry_run=false
 ```
 
+With `-f github_only=true` it publishes on GitHub alone and needs no variable or secret of Nexus Mods and Discord. A later run without it uploads the same packages to Nexus Mods. It posts no announcement, because the release is public already. [`discord.ts`](#local-runs) can post it.
+
 Start `publish.yml` from `main` with the release version. It publishes the platforms of the draft. One run is active at a time. A new request replaces an older pending request. Every job uses the GitHub environment `release` and needs the previous job to succeed. The scripts are in `packaging/publish/`.
 
 | Job | Work | Result |
@@ -68,8 +70,8 @@ Repository variables. The Prod build also reads the first two to compile the add
 
 | Name | Required | Value |
 | --- | --- | --- |
-| `NEXUS_GAME_DOMAIN` | Yes | `fallout76` |
-| `NEXUS_MOD_ID` | Yes | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
+| `NEXUS_GAME_DOMAIN` | Except with `GITHUB_ONLY` | `fallout76` |
+| `NEXUS_MOD_ID` | Except with `GITHUB_ONLY` | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
 | `NEXUS_MOD_FILE_ID_WINDOWS` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the setup |
 | `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the portable EXE |
 | `NEXUS_MOD_FILE_ID_LINUX` | No | File group of the AppImage |
@@ -82,6 +84,7 @@ Repository variables. The Prod build also reads the first two to compile the add
 | --- | --- | --- |
 | `RELEASE_VERSION` | None | `X.Y.Z` without a leading v or a suffix |
 | `PUBLISH_DRY_RUN` | `true` | `false` publishes |
+| `GITHUB_ONLY` | `false` | `true` leaves out Nexus Mods and Discord |
 | `NEXUS_SKIP_WINDOWS` | `false` | `true` uploads no Windows package to Nexus Mods. GitHub still publishes both |
 | `DISCORD_SILENT` | `false` | `true` posts without a sound or badge |
 

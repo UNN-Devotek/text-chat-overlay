@@ -180,7 +180,7 @@ Scans and publishes the Dev packages of a commit. See [Dev release](publishing.m
 
 "Prod release 1 - draft", started by hand on `main`. It stops at a draft GitHub release `vX.Y.Z`. The input `platform` (`all`, `windows` or `linux`, default `all`) selects the platforms. The jobs of the other platform are skipped, and the release has none of its files. The jobs, in order:
 
-1. `checked`: `NEXUS_GAME_DOMAIN` and `NEXUS_MOD_ID` are valid, and a successful `ci.yml` push run exists for the commit on `main`.
+1. `checked`: `NEXUS_GAME_DOMAIN` and `NEXUS_MOD_ID` are valid or not set, and a successful `ci.yml` push run exists for the commit on `main`.
 2. `sign` (Windows) and `linux` build the Prod packages.
 3. `sign`: log in to Azure with OIDC and run `npm run package -- --prod`. `bundle.windows.signCommand` runs `packaging/release/sign.ps1` with `%1`, which calls `signtool` from the Microsoft signing client with SHA-256 and a timestamp. The same script signs the portable EXE. The signing client is downloaded by NuGet version and SHA-256.
 4. `windows-smoke`, `linux-smoke`: the smoke test. The job fails if a file hash changes during it.

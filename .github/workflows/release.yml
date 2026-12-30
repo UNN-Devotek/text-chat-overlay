@@ -27,7 +27,8 @@ jobs:
     permissions:
       actions: read
     steps:
-      - name: Require the Nexus page
+      - name: Require a valid Nexus page
+        if: env.NEXUS_MOD_ID
         run: |
           test "$NEXUS_GAME_DOMAIN" = fallout76
           [[ "$NEXUS_MOD_ID" =~ ^[1-9][0-9]*$ ]]
