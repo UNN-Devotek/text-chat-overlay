@@ -41,7 +41,7 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 | --- | --- |
 | `icon/text-chat-overlay.svg` | Prod at 48 pixels and above |
 | `icon/text-chat-overlay-small.svg` | Prod below 48 pixels, including the tray |
-| `icon/text-chat-overlay-dev.svg`, `icon/text-chat-overlay-dev-small.svg` | The same sizes for Dev, with a DEV plate at large sizes and amber letters at small ones |
+| `icon/text-chat-overlay-dev.svg`, `icon/text-chat-overlay-dev-small.svg` | The same sizes for Dev, with amber letters, and a DEV plate at large sizes |
 | `logo/text-chat-overlay-banner.svg`, `logo/text-chat-overlay-square.svg` | The full name, for the README and web pages |
 | `logo/text-chat-banner.svg`, `logo/text-chat-square.svg` | The logo of the Text Chat mod |
 | `logo/draw.py` | Draws all of these files. It needs Python 3 and fontTools |

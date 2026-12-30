@@ -16,6 +16,7 @@ KERNING = FONT["kern"].kernTables[0].kernTable
 EM = FONT["head"].unitsPerEm
 
 GREEN, PINK = "#1DAE85", "#D635D8"
+DEV = "#FFB02E"
 OUTLINE = 5.915
 # Matrices a b c d e f of a text with a size of one pixel, as in the SVG function `matrix`.
 TEXT = (142.199, -4.625, 27.953, 175.864, 96.866, 155.982)
@@ -74,21 +75,21 @@ def paths(items, **attributes):
                    + f' d="{item}"/>' for item in items).replace("<path  d", "<path d")
 
 
-def lettering(text, matrix, shadow_matrix, colors, outline, shadow_edge):
+def lettering(text, matrix, shadow_matrix, colors, outline, shadow_edge, fill="#FFF"):
     letters = outlines(text, matrix)
     shadows = "".join(paths([item], fill=color, stroke=color) for item, color in zip(outlines(text, shadow_matrix), colors))
     return (f'<g stroke-linejoin="round"><g stroke-width="{shadow_edge:.3g}">{shadows}</g>'
-            f'<g stroke="#000" stroke-width="{2 * outline:.4g}">{paths(letters)}</g><g fill="#FFF">{paths(letters)}</g></g>')
+            f'<g stroke="#000" stroke-width="{2 * outline:.4g}">{paths(letters)}</g><g fill="{fill}">{paths(letters)}</g></g>')
 
 
-def word(text, size, x, y, colors, stretch=1, bold=1):
+def word(text, size, x, y, colors, stretch=1, bold=1, fill="#FFF"):
     """`size` is relative to the original logo and `stretch` makes the letters taller."""
     middle_x, middle_y, _, _ = center(text)
     a, b, c, d = (value * size * factor for value, factor in zip(LETTERS, (1, 1, 1, stretch)))
     e, f = x - a * middle_x - c * middle_y, y - b * middle_x - d * middle_y
     shadow = [value * size * factor for value, factor in zip(SHADOW, (1, 1, 1, stretch))]
     offset = e + SHADOW_OFFSET[0] * size, f + SHADOW_OFFSET[1] * size * stretch
-    return lettering(text, (a, b, c, d, e, f), (*shadow, *offset), colors, OUTLINE * size * bold, 2 * size)
+    return lettering(text, (a, b, c, d, e, f), (*shadow, *offset), colors, OUTLINE * size * bold, 2 * size, fill)
 
 
 def flag(scale=1, x=0, y=0):
@@ -170,7 +171,7 @@ def dev_plate():
     middle_x, middle_y, _, _ = center("DEV")
     a, b, c, d = 91.2, -1.92, 9.6, 96
     letters = outlines("DEV", (a, b, c, d, 256 - a * middle_x - c * middle_y, 421 - d * middle_y))
-    return '<rect x="136" y="374" width="240" height="92" rx="16" fill="#FFB02E" stroke="#000" stroke-width="11"/>' + paths(letters, fill="#1A0D03")
+    return f'<rect x="136" y="374" width="240" height="92" rx="16" fill="{DEV}" stroke="#000" stroke-width="11"/>' + paths(letters, fill="#1A0D03")
 
 
 def main():
@@ -186,9 +187,9 @@ def main():
 
     mixed, place = [GREEN, PINK, GREEN], (1.42, -60, -10)
     icon("text-chat-overlay", place, [word("TCO", 1.2, 254, 250, mixed, 1.66, 1.15)], 20, 74)
-    icon("text-chat-overlay-dev", place, [word("TCO", 1.2, 254, 198, mixed, 1.28, 1.15), dev_plate()], 20, 74)
+    icon("text-chat-overlay-dev", place, [word("TCO", 1.2, 254, 198, mixed, 1.28, 1.15, DEV), dev_plate()], 20, 74)
     icon("text-chat-overlay-small", (1.42, -230, -40), [small_letters("#FFF")], 16, 56, small=True)
-    icon("text-chat-overlay-dev-small", (1.42, -230, -40), [small_letters("#FFC73A")], 16, 56, small=True)
+    icon("text-chat-overlay-dev-small", (1.42, -230, -40), [small_letters(DEV)], 16, 56, small=True)
 
 
 if __name__ == "__main__":
