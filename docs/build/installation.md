@@ -109,7 +109,7 @@ The setup of the overlay opens at the first start. It works without the game, ex
    3. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and select **Link Discord**. Stay in the game until you are registered.
    4. Return to the overlay. It finds the account by itself and goes on to the next step. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
 2. **Bridge mode.** Local, Party and Server need it. Close the game and turn on **Use bridge mode**. The in-game chat window is then disabled, and you chat in the overlay.
-3. **Customize.** Choose looks and keys, then select **Finish**.
+3. **Settings.** Change what you like under **General**, **Keybinds** and **Appearance**, then select **Finish**.
 
 Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later under **Settings**, **General**.
 

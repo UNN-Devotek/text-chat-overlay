@@ -101,7 +101,7 @@ pub enum PanelOp {
     OpenSettings,
     OpenAccount,
     Close,
-    Finish { bindings: Vec<Binding> },
+    Finish,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

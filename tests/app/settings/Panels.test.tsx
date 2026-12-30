@@ -315,7 +315,7 @@ describe('Panels', () => {
     expect(rejected.host.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe('Wrong')
   })
 
-  test('setup wizard gates step 1 on usable account and submits bindings on finish', async () => {
+  test('setup wizard waits for a usable account and ends with all settings', async () => {
     const blocked = renderPanels(s => {
       s.window.panel = 'setup'
       s.account.status = 'none'
@@ -332,13 +332,10 @@ describe('Panels', () => {
     })
     clickButton(ready.host, 'Next')
     clickButton(ready.host, 'Next')
-    for (const [tab, section] of [['Look', 'Theme and font'], ['Chat', 'Channel layout and colors'],
-      ['Window', 'Idle behavior'], ['Keys', 'Click a key and press the new one']]) {
-      clickButton(ready.host, tab)
-      expect(ready.host.textContent).toContain(section)
-    }
+    expect([...ready.host.querySelectorAll('[role="tab"]')].map(tab => tab.textContent))
+      .toEqual(['General', 'Keybinds', 'Appearance'])
     await act(async () => {
-      clickButton(ready.host, 'Finish')
+      clickButton(ready.host, 'FINISH')
     })
     const finishCall = ready.calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
     expect(finishCall).toBeDefined()
@@ -656,21 +653,5 @@ describe('Panels', () => {
     const { host } = renderPanels(s => { s.window.panel = 'settings' })
     clickButton(host, 'Appearance')
     expect(swatch(host, 'Clan channel color').getAttribute('aria-label')).toBe('Clan channel color: #CEB1E2')
-  })
-
-  test('setup preserves accepted status for existing saved bindings on finish', async () => {
-    const { host, calls } = renderPanels(s => {
-      s.window.panel = 'setup'
-      s.account.status = 'ready'
-      s.account.selected = { source: 'service', id: '42' }
-      s.preferences.keys[0] = { action: 'focus', keybind: 'Tab', status: 'active' }
-    })
-    clickButton(host, 'Next')
-    clickButton(host, 'Next')
-    await act(async () => { clickButton(host, 'Finish') })
-    const finish = calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
-    expect((finish?.input as { bindings: { action: string, keybind: string, accepted: boolean }[] }).bindings[0]).toEqual({
-      action: 'focus', keybind: 'Tab', accepted: true,
-    })
   })
 })

@@ -115,8 +115,7 @@ type AccountOp =
   | {kind: "setName", name: string}
 type BridgeModeOp = {kind: "check" | "turnOn" | "turnOff"}
 type BridgeMode = "needsMod" | "off" | "on"
-type PanelOp = {kind: "openSettings" | "openAccount" | "close"}
-  | {kind: "finish", bindings: Binding[]}
+type PanelOp = {kind: "openSettings" | "openAccount" | "close" | "finish"}
 type Action = "focus" | "toggle" | "settings" | "nextChannel" | "prevChannel"
   | "clanChat" | "goGlobal" | "clickThrough"
 type BindingTarget = Action | "preset1" | "preset2" | "preset3" | "preset4"
@@ -159,7 +158,7 @@ type PreferenceOp = {kind: "edit", change: Change}
 
 
 - Rust rechecks offered accounts and zero-based root indices. Preset slots run from 1 through 8.
-- Setup bindings commit together. A binding on `Tab`, `Space`, `E`, `R`, `Q`, `F`, `C`, `V`, `T`, `W`, `A`, `S` or `D` needs `accepted: true`, or the commit fails with `warning`. Only conflicts set the fault owner.
+- A binding on `Tab`, `Space`, `E`, `R`, `Q`, `F`, `C`, `V`, `T`, `W`, `A`, `S` or `D` needs `accepted: true`, or the commit fails with `warning`. Only conflicts set the fault owner.
 - Capture suspends grabs until completion, cancellation, blur or a page reload.
 
 ```ts

@@ -51,7 +51,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
   bridge_mode: [{ kind: 'check' }, { kind: 'turnOn' }, { kind: 'turnOff' }],
   panel: [
     { kind: 'openSettings' }, { kind: 'openAccount' }, { kind: 'close' },
-    { kind: 'finish', bindings: [{ action: 'focus', keybind: 'Insert', accepted: true }] },
+    { kind: 'finish' },
   ],
   preferences: [
     ...changes.map(change => ({ kind: 'edit', change }) as const),

@@ -53,14 +53,7 @@
     "kind": "close"
    },
    {
-    "kind": "finish",
-    "bindings": [
-     {
-      "action": "focus",
-      "keybind": "Insert",
-      "accepted": true
-     }
-    ]
+    "kind": "finish"
    }
   ],
   "preferences": [

@@ -34,6 +34,7 @@
 }
 
 .tco-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -750,25 +751,35 @@
   width: 46px;
 }
 
-.tco-steps {
+.tco-pages {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  padding: 6px 14px;
-  background: var(--tco-panel-head);
-  border-bottom: 1px solid color-mix(in srgb, var(--tco-accent) 20%, transparent);
-  font-size: 10px;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.tco-step {
-  color: color-mix(in srgb, var(--tco-text) 50%, transparent);
-}
-
-.tco-step.active {
+  white-space: nowrap;
   color: var(--tco-accent);
+}
+
+.tco-page-arrow {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tco-page-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .tco-footer {

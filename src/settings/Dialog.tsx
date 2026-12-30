@@ -26,9 +26,11 @@ function useScale(panel: RefObject<HTMLDivElement | null>) {
  * Takes the focus when it opens and gives it back to the element that had it before, else to the composer.
  * The chat around it stays usable.
  */
-export function Dialog({ title, detail, closeLabel, onClose, children }: {
+export function Dialog({ title, detail, center, closeLabel, onClose, children }: {
   title: string
   detail?: string
+  /** Stands in the middle of the head. */
+  center?: ReactNode
   closeLabel: string
   onClose: () => void
   children: ReactNode
@@ -74,6 +76,7 @@ export function Dialog({ title, detail, closeLabel, onClose, children }: {
         <div className="tco-head" data-drag="">
           <h2 id={titleId} className="tco-title">{title}</h2>
           {detail && <span className="tco-ver">{detail}</span>}
+          {center}
           <button type="button" className="tco-head-close" aria-label={closeLabel} onClick={onClose}>×</button>
         </div>
         {children}

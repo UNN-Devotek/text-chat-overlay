@@ -343,9 +343,10 @@ test('the setup goes on by itself once the account of the mod appears', async ()
   })
   expect(screen.getByText('Waiting for your account…')).toBeTruthy()
   await act(async () => fake.set('account', { selected: { source: 'mod', id: '42' }, status: 'ready' }))
-  expect(document.querySelector('.tco-step.active')?.textContent).toBe('2. Bridge mode')
-  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
-  expect(document.querySelector('.tco-step.active')?.textContent).toBe('1. Account')
+  const page = () => screen.getByRole('group', { name: 'Setup pages' }).querySelector('span')?.textContent
+  expect(page()).toBe('Bridge mode')
+  await userEvent.click(screen.getByRole('button', { name: 'Previous page' }))
+  expect(page()).toBe('Account')
   await act(async () => fake.set('window', { panel: 'none' }))
 })
 
