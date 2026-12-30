@@ -1,10 +1,11 @@
 import { RangeProbe } from '../ipc/Probes'
 import { useMemo, useRef } from 'react'
 import { useProjection } from '../ipc/store'
-import type { Id, View } from '../ipc/types'
+import type { Id, Row, View } from '../ipc/types'
 import { ALERT, PM, channelColor, layoutOf, rowsOf } from './channels'
 import { readable, usePalette } from './contrast'
 import { FeedRow, type RowActions } from './FeedRow'
+import { isOwnWhisper } from './whispers'
 import { useFeedScroll } from './useFeedScroll'
 
 type Props = { view: View, actions: RowActions, center: Id | null, onCentered: () => void }
@@ -17,12 +18,14 @@ export function Feed({ view, actions, center, onCentered }: Props) {
   const revealed = useProjection(({ state }) => state.chat.revealed)
   const { showTimestamps, timestampFormat } = useProjection(({ state }) => state.preferences.appearance)
   // The relay names a moderator in `connected`, but sends the echo of their messages without a tag.
-  const moderator = useProjection(({ state }) => state.session.moderator ? state.account.name?.toLowerCase() : undefined)
+  const moderator = useProjection(({ state }) => state.session.moderator)
+  const ownName = useProjection(({ state }) => state.account.name?.toLowerCase())
   const palette = usePalette()
   const rows = useMemo(() => rowsOf(all, view, layout, revealed), [all, view, layout, revealed])
   const colors = useMemo(() => Array.from({ length: 9 }, (_, id) =>
     readable(channelColor(id, layout), palette)), [layout, palette])
   const { range: [start, end], heights } = useFeedScroll(ref, rows, center, onCentered)
+  const isOwn = ({ channel, sender }: Row) => channel !== ALERT && sender.toLowerCase() === ownName
   return (
     <div ref={ref} className="feed" role="log" aria-label="Messages" tabIndex={0}>
       {import.meta.env.MODE === 'perf-probes' && <RangeProbe rows={rows} start={start} end={end} />}
@@ -33,7 +36,8 @@ export function Feed({ view, actions, center, onCentered }: Props) {
         <div style={{ height: heights.sum(rows, 0, start) }} />
         {rows.slice(start, end).map(row => (
           <FeedRow key={row.key} row={row} chip={colors[row.channel]} palette={palette} actions={actions}
-            moderator={row.channel !== ALERT && row.channel !== PM && row.sender.toLowerCase() === moderator}
+            nameColor={(isOwn(row) && !isOwnWhisper(row) ? palette.ownName : palette.otherNames) || row.color}
+            moderator={moderator && row.channel !== PM && isOwn(row)}
             timestamps={showTimestamps ? timestampFormat : null} />
         ))}
         <div style={{ height: heights.sum(rows, end, rows.length) }} />

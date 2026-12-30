@@ -1,9 +1,11 @@
 import { useEffect, useId, useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
-import { usePalette } from '../chat/contrast'
+import { toHex, usePalette } from '../chat/contrast'
+import type { ColorPart } from '../ipc/types'
 import { FONT_OPTIONS, THEMES } from '../styles/themes'
 import { ChannelLayout } from './ChannelLayout'
-import { ColorInput, SelectPopover, Slider, Toggle } from './controls'
+import { ColorInput } from './ColorInput'
+import { SelectPopover, Slider, Toggle } from './controls'
 import type { Edits } from './edits'
 import { formatFault, type OnError } from './faults'
 
@@ -110,7 +112,6 @@ export function LiveStatus({ edits: { send } }: Props) {
 
 export function ThemeAndFont({ edits: { send } }: Props) {
   const appearance = useProjection(({ state }) => state.preferences.appearance)
-  const { accent } = usePalette()
 
   return (
     <>
@@ -129,17 +130,65 @@ export function ThemeAndFont({ edits: { send } }: Props) {
         options={FONT_OPTIONS}
         onChange={value => send({ kind: 'fontId', value })}
       />
+    </>
+  )
+}
+
+const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent' | 'text' | 'background' }[] = [
+  { part: 'ownName', label: 'Your name', fallback: 'accent' },
+  { part: 'otherNames', label: 'Other names', fallback: 'accent' },
+  { part: 'messageText', label: 'Message text', fallback: 'text' },
+  { part: 'timestamps', label: 'Timestamps', fallback: 'text' },
+  { part: 'inputText', label: 'Input text', fallback: 'text' },
+  { part: 'tabs', label: 'Tabs', fallback: 'accent' },
+  { part: 'selectedTab', label: 'Selected tab', fallback: 'accent' },
+  { part: 'frame', label: 'Frame', fallback: 'accent' },
+  { part: 'background', label: 'Background', fallback: 'background' },
+  { part: 'accent', label: 'Accent', fallback: 'accent' },
+]
+
+function ColorRow({ label, value, fallback, onChange }: {
+  label: string, value: string | null, fallback: string, onChange: (value: string | null) => void
+}) {
+  return (
+    <div className="tco-color-row">
+      <span>{label}</span>
+      <ColorInput label={`${label} color`} resetLabel={`Reset ${label.toLowerCase()} color`}
+        value={value} fallback={toHex(fallback)} onChange={onChange} />
+    </div>
+  )
+}
+
+export function Colors({ edits: { send } }: Props) {
+  const { colors, mentionColor } = useProjection(({ state }) => state.preferences.appearance)
+  const palette = usePalette()
+
+  function change(part: ColorPart, value: string | null) {
+    const next = { ...colors }
+    if (value) next[part] = value
+    else delete next[part]
+    send({ kind: 'colors', value: next })
+  }
+  function resetAll() {
+    if (Object.keys(colors).length) send({ kind: 'colors', value: {} })
+    if (mentionColor) send({ kind: 'mentionColor', value: null })
+  }
+
+  return (
+    <>
+      <h3 className="tco-sec">Colors</h3>
+      <div className="tco-colors">
+        {COLOR_PARTS.map(({ part, label, fallback }) => (
+          <ColorRow key={part} label={label} value={colors[part] ?? null} fallback={palette[fallback]}
+            onChange={value => change(part, value)} />
+        ))}
+        <ColorRow label="Mention" value={mentionColor} fallback={palette.accent}
+          onChange={value => send({ kind: 'mentionColor', value })} />
+      </div>
       <div className="tco-row">
-        <span className="tco-lbl">Mention color</span>
-        <div className="tco-inline-actions">
-          <ColorInput
-            label="Mention color"
-            resetLabel="Reset mention color"
-            value={appearance.mentionColor}
-            fallback={accent}
-            onChange={value => send({ kind: 'mentionColor', value })}
-          />
-        </div>
+        <button type="button" className="tco-btn" disabled={!mentionColor && !Object.keys(colors).length} onClick={resetAll}>
+          Reset all colors
+        </button>
       </div>
     </>
   )

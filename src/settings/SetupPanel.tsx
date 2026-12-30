@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Binding, BindingTarget } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { AccountSection, FolderControls } from './AccountSection'
-import { Channels, IdleBehavior, LiveStatus, OpacityAndScale, ThemeAndFont, Timestamps, WindowSize } from './AppearanceSections'
+import { Channels, Colors, IdleBehavior, LiveStatus, OpacityAndScale, ThemeAndFont, Timestamps, WindowSize } from './AppearanceSections'
 import { BridgeModeSection } from './BridgeModeSection'
 import { ShortcutButton } from './controls'
 import { Dialog } from './Dialog'
@@ -152,6 +152,7 @@ export function SetupPanel() {
         {step === 3 && tab === 'look' && (
           <div className="tco-section">
             <ThemeAndFont edits={edits} />
+            <Colors edits={edits} />
             <OpacityAndScale edits={edits} />
           </div>
         )}

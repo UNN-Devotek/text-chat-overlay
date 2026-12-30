@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createFake, type Fake } from '../fake/backend'
 import { state } from '../ipc/fixtures'
-import type { Row } from '../../../src/ipc/types'
+import type { Row, State } from '../../../src/ipc/types'
 import { mount } from '../../../src/shell/mount'
 
 let fake: Fake
@@ -362,6 +362,33 @@ test('muted pings do not initialize the audio player', async () => {
   await volume(0.25)
   expect(audio).toHaveBeenCalledOnce()
   expect(play).toHaveBeenCalledOnce()
+})
+
+test('a name color of the player wins over the relay and tells own from other names', async () => {
+  const names = () => [...document.querySelectorAll<HTMLElement>('.feed .sender')].slice(-4)
+    .map(name => [name.textContent, name.style.getPropertyValue('--tint')])
+  const colors = (value: State['preferences']['appearance']['colors']) => act(async () =>
+    fake.set('preferences', { appearance: { ...state.preferences.appearance, colors: value } }))
+  await act(async () => fake.set('chat', { view: { kind: 'whisper', peer: 'PlayerB' } }))
+  const row = { channel: 8, peer: 'PlayerB', color: '#50C878' }
+  await act(async () => {
+    fake.arrive(1, { ...row, sender: 'PlayerB' })
+    fake.arrive(1, { ...row, sender: 'PlayerA' })
+  })
+  await colors({ otherNames: '#4A9FE0', ownName: '#FF6644' })
+  expect(names()).toEqual([['PlayerB:', 'rgb(74 159 224)'], ['to PlayerB:', 'rgb(74 159 224)']])
+
+  await act(async () => fake.set('chat', { view: { kind: 'channel', id: 1 } }))
+  await act(async () => {
+    fake.arrive(1, { channel: 1, sender: 'PlayerB', color: '#50C878' })
+    fake.arrive(1, { channel: 1, sender: 'playera', color: '#50C878' })
+  })
+  expect(names().slice(-2)).toEqual([['PlayerB:', 'rgb(74 159 224)'], ['playera:', 'rgb(255 102 68)']])
+  await colors({ ownName: '#FF6644' })
+  expect(names().slice(-2)).toEqual([['PlayerB:', 'rgb(80 200 120)'], ['playera:', 'rgb(255 102 68)']])
+  await colors({ ownName: '#000000', background: '#FFFFFF' })
+  expect(names().slice(-2)).toEqual([['PlayerB:', 'rgb(52 130 78)'], ['playera:', 'rgb(0 0 0)']])
+  await colors({})
 })
 
 test('a message shows only the styles that Rust read from its markup', async () => {

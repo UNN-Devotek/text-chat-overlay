@@ -38,6 +38,21 @@
   --tco-control-bg: rgb(26 26 26 / 0.92);
 }
 
+/* A panel stands on the background of the player too, because every foreground is matched to it. */
+:root[data-background] {
+  --tco-panel-bg: rgb(var(--tco-bg));
+  --tco-panel-head: rgb(var(--tco-bg));
+  --tco-control-bg: rgb(var(--tco-bg));
+}
+
+:root[data-background="light"] {
+  --tco-halo: 255 255 255;
+}
+
+:root[data-background="light"] .tco-panel {
+  color-scheme: light;
+}
+
 /* Above the page, because its background would hide the lines. */
 body::after {
   content: "";

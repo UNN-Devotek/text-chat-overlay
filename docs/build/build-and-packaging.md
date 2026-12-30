@@ -45,7 +45,7 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 | `text-chat-overlay-wordmark.svg` | The full name, for the README and web pages |
 | `text-chat-overlay.png`, `text-chat-overlay-dev.png`, `text-chat-overlay-wordmark.png` | 1024-pixel renders for web pages |
 
-The SVG files are the source of every application, installer, tray and package icon. `npm run icons` renders them to `src-tauri/icons/<channel>/` as PNG files and one `icon.ico` with 16, 24, 32, 48, 64 and 256 pixels. That folder is not committed, so run the command before Cargo. The letters are drawn as paths, so no font is needed. The corners are transparent.
+The SVG files are the source of every application, installer, tray and package icon. `npm run icons` renders them to `src-tauri/icons/<channel>/` as PNG files, a `tray.png` with 128 pixels and one `icon.ico` with 16, 24, 32, 48, 64 and 256 pixels. That folder is not committed, so run the command before Cargo. The design follows the logo of the Text Chat mod. The letters are outlines of the font Fontdiner Swanky (Apache License 2.0), so the font is not needed. The corners are transparent.
 
 ## Packages
 

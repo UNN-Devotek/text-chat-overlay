@@ -15,7 +15,7 @@ export type RowActions = {
   menu: (row: Row, x: number, y: number) => void
 }
 type Props = {
-  row: Row, chip: string, palette: Palette, timestamps: '12h' | '24h' | null, actions: RowActions
+  row: Row, chip: string, nameColor: string | null, palette: Palette, timestamps: '12h' | '24h' | null, actions: RowActions
   /** Shows the moderator tag if the relay sent none. */
   moderator: boolean
 }
@@ -55,11 +55,12 @@ function Span({ span, palette, open }: { span: ChatSpan, palette: Palette, open:
   return <span className={className} style={style}>{text}</span>
 }
 
-export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions, moderator }: Props) {
-  const { key, channel, sender, color, msgColor, spans } = row
+export const FeedRow = memo(function FeedRow({ row, chip, nameColor, palette, timestamps, actions, moderator }: Props) {
+  const { key, channel, sender, msgColor, spans } = row
   const { tag, tagColor } = !row.tag && moderator ? MODERATOR : row
   const time = timestamps && timeText(row.timestamp, timestamps)
   const name = speaker(row)
+  const nameTint = tint(readable(nameColor, palette))
   const insert = () => actions.mention(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
   // The click that ends a selection does not count.
   const press = () => { if (!selectedText()) insert() }
@@ -76,8 +77,8 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
       {time && <time className="time">{time}</time>}
       {tag && <span className="tag tint" style={tint(readable(tagColor, palette))}><Flair tag={tag} /></span>}
       {sender && (channel === 2
-        ? <b className="sender tint" style={tint(readable(color, palette))}>{name}:</b>
-        : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}
+        ? <b className="sender tint" style={nameTint}>{name}:</b>
+        : <b role="button" tabIndex={0} className="sender name tint" style={nameTint}
           onClick={press} onKeyDown={onKeys(insert)}>{name}:</b>)}
       <span className={msgColor ? 'body tint' : 'body'} style={msgColor ? tint(readable(msgColor, palette)) : undefined}>
         {spans.map((span, i) => <Span key={i} span={span} palette={palette} open={() => actions.openLink(key, i)} />)}

@@ -24,5 +24,8 @@ for (const channel of ['dev', 'prod']) {
     offset += png.length
     return png
   })
+  // Linux panels scale the picture themselves, which only looks sharp from a larger one.
+  const tray = readFileSync(`assets/icon/text-chat-overlay${channel === 'dev' ? '-dev' : ''}-small.svg`)
+  writeFileSync(`${dir}/tray.png`, new Resvg(tray, { fitTo: { mode: 'width', value: 128 } }).render().asPng())
   writeFileSync(`${dir}/icon.ico`, Buffer.concat([header, ...images]))
 }

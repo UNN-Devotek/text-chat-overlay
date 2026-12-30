@@ -86,7 +86,8 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
             | Change::NotifySoundVolume(_)
             | Change::IdleCollapseSeconds(_)
             | Change::MentionColor(_)
-            // The picker of a channel color sends each step.
+            // A color picker sends each step.
+            | Change::Colors(_)
             | Change::Layout(_)
     );
     let a = &mut s.appearance;
@@ -104,6 +105,7 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
         Change::ShowTimestamps(v) => a.show_timestamps = v,
         Change::TimestampFormat(v) => a.timestamp_format = v,
         Change::MentionColor(v) => a.mention_color = v,
+        Change::Colors(v) => a.colors = v,
         Change::NotifyKeywords(v) => n.notify_keywords = keywords(v),
         Change::NotifySoundEnabled(v) => n.notify_sound_enabled = v,
         Change::NotifySoundVolume(v) if step(v, 0.) => n.notify_sound_volume = v,

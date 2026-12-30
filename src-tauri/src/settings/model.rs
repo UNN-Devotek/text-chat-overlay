@@ -151,6 +151,8 @@ pub struct Appearance {
     pub timestamp_format: ClockFormat,
     /// None follows the theme.
     pub mention_color: Option<Rgb>,
+    /// A part without an entry follows the theme.
+    pub colors: BTreeMap<ColorPart, Rgb>,
 }
 
 impl Default for Appearance {
@@ -167,8 +169,24 @@ impl Default for Appearance {
             show_timestamps: true,
             timestamp_format: ClockFormat::H12,
             mention_color: None,
+            colors: BTreeMap::new(),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ColorPart {
+    OwnName,
+    OtherNames,
+    Timestamps,
+    MessageText,
+    InputText,
+    Tabs,
+    SelectedTab,
+    Frame,
+    Background,
+    Accent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

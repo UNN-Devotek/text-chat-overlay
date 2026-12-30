@@ -5,7 +5,7 @@ use crate::{
     storage::files::testing::TestDir,
 };
 use serde_json::json;
-use std::fs;
+use std::{collections::BTreeMap, fs};
 
 const MAX_ID: PlayerId = PlayerId(42_949_672_954_294_967_295);
 
@@ -31,7 +31,8 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let dir = TestDir::new();
     let path=dir.write("settings.json",&json!({
         "setup":{"activeAccount":{"source":"mod","id":"42949672954294967295"},"names":{"42949672954294967295":" PlayerA ","7":"","x":"B"}},
-        "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"mentionColor":"#4a9fe0","future":17},
+        "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"mentionColor":"#4a9fe0","future":17,
+            "colors":{"ownName":"#123456","frame":"red","accent":7,"future":"#123456"}},
         "window":{"bounds":{"x":-45,"height":800}},
         "shortcuts":{"keybinds":{"focus":"","toggle":"Shift+F1"},"presets":[{"bounds":{"x":4,"width":400,"height":500}},{"keybind":""}]},
         "accounts":{"42949672954294967295":{"order":[3,1,3,55,5],"ignoredSenders":[" A ","A","a"],"colors":{"1":"#123456","2":"pink"}},"01":{}}
@@ -45,6 +46,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
             font_id: Font::Mono,
             show_hints: false,
             mention_color: Some(Rgb(0x4A_9F_E0)),
+            colors: [(ColorPart::OwnName, Rgb(0x12_34_56))].into(),
             ..Appearance::default()
         }
     );
@@ -69,6 +71,7 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let root: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     assert_eq!(root["schemaVersion"], 1);
     assert_eq!(root["appearance"]["future"], 17);
+    assert_eq!(root["appearance"]["colors"], json!({"ownName":"#123456"}));
     assert_eq!(
         root["setup"]["names"],
         json!({MAX_ID.to_string():"PlayerA"})
@@ -173,6 +176,27 @@ fn coalesce_latest_edit_serialize_and_retry_only_unsaved_changes() {
     assert!(!s.projection(vec![]).dirty);
     assert_eq!(s.settled(now(670).mono), Some(Ok(())));
     assert!(s.handle(now(680), Event::Flush).is_empty());
+}
+
+#[test]
+fn a_reset_color_leaves_the_file_and_defaults_clear_the_rest() {
+    let dir = TestDir::new();
+    dir.write(
+        "settings.json",
+        r##"{"schemaVersion":1,"appearance":{"colors":{"frame":"#112233","tabs":"#445566"}}}"##,
+    );
+    let mut s = load(&dir.0, 0);
+    let kept: BTreeMap<_, _> = [(ColorPart::Tabs, Rgb(0x44_55_66))].into();
+    assert!(
+        s.handle(now(0), edit(Change::Colors(kept.clone())))
+            .is_empty()
+    );
+    let (_, write) = save(s.handle(now(400), Event::Tick));
+    write.save(&dir.0).unwrap();
+    let mut s = load(&dir.0, 0);
+    assert_eq!(s.settings().appearance.colors, kept);
+    s.handle(now(0), Event::Preference(PreferenceOp::ResetDefaults));
+    assert!(s.settings().appearance.colors.is_empty());
 }
 
 #[test]
