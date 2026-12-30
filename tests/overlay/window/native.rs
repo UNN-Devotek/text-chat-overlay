@@ -99,14 +99,13 @@ fn collapsed_move_keeps_origin_and_native_minimum_does_not_loop() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(false));
     w.handle(at(0), Event::Collapse(1));
-    w.handle(at(1), Event::Settled(w.collapse));
-    let effects = w.handle(at(241), Event::Deadline);
+    let effects = w.handle(at(1), Event::Settled(w.collapse));
     let (width, strip) = (w.bounds.width, w.bounds.height);
     assert!(effects.contains(&Effect::Limits {
         min: (320, strip),
         max: Some((width, strip)),
     }));
-    assert_eq!(w.handle(at(741), Event::Deadline), [Effect::Observe]);
+    assert_eq!(w.handle(at(501), Event::Deadline), [Effect::Observe]);
     let moved = PhysicalRect {
         x: 120,
         ..w.placement()
@@ -442,14 +441,12 @@ fn a_strip_near_the_bottom_expands_inside_the_work_area() {
         w.handle(at(0), visible(true));
         w.handle(at(0), Event::Collapse(40));
         w.handle(at(1), Event::Settled(w.collapse));
-        w.handle(at(241), Event::Deadline);
         let moved = PhysicalRect {
             y: 1030,
             ..w.placement()
         };
         w.handle(at(800), observed(moved));
         w.handle(at(900), if forced { Event::Wake } else { Event::Expand });
-        w.handle(at(1140), Event::Deadline);
         assert_eq!((w.bounds.y, w.bounds.height), (Some(580), 500));
     }
 }
@@ -534,8 +531,7 @@ fn expansion_saves_the_position_after_the_strips_move_was_already_saved() {
     w.handle(at(0), visible(true));
     w.handle(at(0), Event::Collapse(40));
     w.handle(at(1), Event::Settled(w.collapse));
-    w.handle(at(241), Event::Deadline);
-    w.handle(at(741), Event::Deadline);
+    w.handle(at(501), Event::Deadline);
     w.handle(
         at(800),
         observed(PhysicalRect {

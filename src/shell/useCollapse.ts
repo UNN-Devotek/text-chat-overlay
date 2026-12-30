@@ -1,10 +1,11 @@
 import { useCallback, useEffect } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import type { State } from '../ipc/types'
-import { chatElement, visualRect } from './geometry'
+import { chatElement, chatZoom, visualRect } from './geometry'
 import type { Surface } from './surface'
 
-const REVEAL_MS = 260
+/** A window that did not grow by then shows the chat anyway. */
+const GROW_MS = 260
 const RESIZE_MS = 60
 const SETTLE_MS = 550
 const FALLBACK_HEIGHT = 62
@@ -12,7 +13,7 @@ const FULL_HEIGHT = 1
 
 function stripHeight(measured: number): number {
   const plausible = measured >= 12 && measured <= 160
-  return Math.ceil(plausible ? measured : FALLBACK_HEIGHT) + 1
+  return Math.ceil(plausible ? measured : FALLBACK_HEIGHT)
 }
 
 function measure(): number {
@@ -43,6 +44,23 @@ function afterTransition(element: HTMLElement, property: string, finish: () => v
   }
 }
 
+/** Waits for the native window, or the reveal would run inside the strip. */
+function afterGrowth(strip: number, finish: () => void) {
+  if (innerHeight > strip * 2) return finish()
+  const listeners = new AbortController()
+  const done = () => {
+    listeners.abort()
+    clearTimeout(timer)
+    finish()
+  }
+  const timer = setTimeout(done, GROW_MS)
+  addEventListener('resize', () => { if (innerHeight > strip * 2) done() }, { signal: listeners.signal })
+  return () => {
+    listeners.abort()
+    clearTimeout(timer)
+  }
+}
+
 function resetScroll() {
   const elements = [document.scrollingElement, document.body, chatElement()]
   elements.forEach(element => { if (element) element.scrollTop = 0 })
@@ -68,15 +86,16 @@ export function useCollapse(surface: Surface) {
       delete root.dataset.collapse
       surface.limit(Infinity)
     }
-    if (mode === 'expanded') return reveal()
-    if (mode === 'expanding') {
-      const timer = setTimeout(reveal, REVEAL_MS)
-      return () => clearTimeout(timer)
+    if (mode === 'expanded') {
+      if (!root.dataset.collapse) return reveal()
+      return afterGrowth(parseFloat(root.style.getPropertyValue('--collapse-height')), reveal)
     }
     const height = autoHideMode === 'full' ? FULL_HEIGHT : measure()
     root.style.setProperty('--collapse-height', `${height}px`)
     root.dataset.collapse = autoHideMode
     if (mode === 'collapsing') {
+      // The chat keeps its layout below the strip, so that nothing moves when the window grows again.
+      root.style.setProperty('--expanded-height', `${innerHeight / chatZoom()}px`)
       return afterTransition(document.body, autoHideMode === 'full' ? 'opacity' : 'clip-path', () => {
         store.call('surface', { kind: 'settled', generation }).catch(() => null)
       })
@@ -100,7 +119,7 @@ export function useCollapse(surface: Surface) {
     }
   }, [store, surface, mode, generation, autoHideMode, collapse])
 
-  // A focus request shows the composer without waiting for the native animation.
+  // A focus request shows the composer without waiting for the native window.
   useEffect(() => store.onAction(({ kind }) => {
     if (kind !== 'focus' && kind !== 'wake') return
     delete document.documentElement.dataset.collapse

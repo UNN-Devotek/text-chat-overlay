@@ -557,12 +557,10 @@ describe('Panels', () => {
     ])
   })
 
-  test('a channel without its own color shows the color of the theme', () => {
-    document.documentElement.style.setProperty('--tco-accent', '#18ff62')
-    cleanups.push(() => document.documentElement.style.removeProperty('--tco-accent'))
+  test('a channel without its own color shows the default of the Text Chat mod', () => {
     const { host } = renderPanels(s => { s.window.panel = 'settings' })
     clickButton(host, 'Appearance')
-    expect(host.querySelector<HTMLInputElement>('[aria-label="Clan channel color"]')!.value).toBe('#18ff62')
+    expect(host.querySelector<HTMLInputElement>('[aria-label="Clan channel color"]')!.value).toBe('#ceb1e2')
   })
 
   test('setup preserves accepted status for existing saved bindings on finish', async () => {

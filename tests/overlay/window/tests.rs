@@ -230,12 +230,9 @@ fn interrupted_collapse_and_native_minimum_preserve_expanded_height() {
     w.handle(at(2), Event::Collapse(1));
     assert!(w.handle(at(3), Event::Settled(stale)).is_empty());
     w.handle(at(4), Event::Settled(w.collapse));
-    w.handle(at(124), Event::Deadline);
-    assert_eq!(w.bounds.height, 63);
-    w.handle(at(244), Event::Deadline);
     assert_eq!(w.bounds.height, 1);
     assert_eq!(w.expanded_bounds().height, 500);
-    assert_eq!(w.handle(at(744), Event::Deadline), [Effect::Observe]);
+    assert_eq!(w.handle(at(504), Event::Deadline), [Effect::Observe]);
     w.handle(
         at(800),
         Event::Observed {
@@ -251,9 +248,30 @@ fn interrupted_collapse_and_native_minimum_preserve_expanded_height() {
         w.handle(at(860), Event::Deadline)
             .contains(&Effect::Place(w.placement()))
     );
-    w.handle(at(861), Event::Expand);
-    w.handle(at(1101), Event::Deadline);
+    let effects = w.handle(at(861), Event::Expand);
     assert_eq!(w.bounds.height, 500);
+    let places = effects.iter().filter(|e| matches!(e, Effect::Place(_)));
+    assert_eq!(places.count(), 1);
+}
+#[test]
+fn the_strip_has_the_height_of_the_row_on_a_desktop_with_a_text_scale() {
+    for (text_scale, page, expected) in [(1., 28, 28), (1.25, 28, 35), (1.25, 1, 1)] {
+        let mut w = window(Host::Linux);
+        w.handle(at(0), visible(false));
+        let client = w.client();
+        let viewport = |physical: u32| f64::from(physical) / w.monitor.scale / text_scale;
+        let measured = Measurement {
+            width: viewport(client.width),
+            height: viewport(client.height),
+            generation: w.generation,
+            regions: vec![],
+            context: types::InputContext::Normal,
+        };
+        w.handle(at(0), Event::Layout(measured));
+        w.handle(at(0), Event::Collapse(page));
+        w.handle(at(1), Event::Settled(w.collapse));
+        assert_eq!(w.bounds.height, expected);
+    }
 }
 #[test]
 fn modal_drag_keeps_the_saved_size_and_preset_supersedes_restore() {

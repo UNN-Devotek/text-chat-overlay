@@ -538,7 +538,6 @@ pub enum WindowMode {
     Expanded,
     Collapsing,
     Collapsed,
-    Expanding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

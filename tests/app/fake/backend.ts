@@ -4,7 +4,6 @@ import type { BridgeMode, Command, Commands, Fault, Id, Row, State, UiAction, Up
 import { draftOf } from './routes'
 import { samples } from './rows'
 
-const EXPAND_MS = 240
 
 type Body = Update extends infer U ? U extends Update ? Omit<U, 'accountGeneration'> : never : never
 
@@ -135,10 +134,7 @@ export function createFake(rowCount = 120) {
       if (input.kind === 'settled' && mode === 'collapsing' && input.generation === collapseGeneration) {
         set('window', { mode: 'collapsed' })
       }
-      if (input.kind === 'expand') {
-        set('window', { mode: 'expanding' })
-        setTimeout(() => { if (state.window.mode === 'expanding') set('window', { mode: 'expanded' }) }, EXPAND_MS)
-      }
+      if (input.kind === 'expand') set('window', { mode: 'expanded' })
       if (input.kind === 'returnFocus') act({ kind: 'blur' })
       return input.kind === 'size' ? { ...bounds, width: input.width, height: input.height } : null
     },

@@ -434,6 +434,15 @@
   border-bottom: 1px solid color-mix(in srgb, var(--tco-accent) 12%, transparent);
 }
 
+.tco-preset .tco-kbblock, .tco-preset .tco-inline-actions {
+  margin: 0;
+}
+
+.tco-preset .tco-kbbtn, .tco-preset .tco-btn {
+  height: 26px;
+  padding-block: 0;
+}
+
 .tco-preset-status {
   font-size: 10px;
   color: color-mix(in srgb, var(--tco-text) 72%, transparent);

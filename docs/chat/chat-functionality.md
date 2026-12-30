@@ -42,7 +42,7 @@ Until the player selects a view or types, the selected view follows the default 
 - A drag of a tab starts after 5 px. The dragged tab takes the place of the drop target. It does not select a view and suppresses the click that ends it. Escape, pointer loss or a change of the tab set cancels it.
 - Hiding a channel removes it from the row, All, cycling and badges. Hiding the selected channel selects the startup view. [Settings](../settings/settings-reference.md#channel-layout) hold the default channel, visibility, order and colors.
 - Next and previous channel keys cycle All, the visible channels and PM in the order of the row. A thread counts as PM. The Global key selects Global, or All when Global is hidden. The Clan key selects Clan.
-- Colors persist per account and channel through [settings](../settings/settings-reference.md). Seed Global with `#C8A840`, Trade with `#4A9FE0`, Event with `#50C878`, the rest with the theme accent. Row chips use the channel color, tabs the theme accent, message text the theme foreground. Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
+- Colors persist per account and channel through [settings](../settings/settings-reference.md). The defaults are those of the Text Chat mod: Local `#DB5E5E`, Global `#77E57C`, Alert `#B384E0`, Trade `#C7CEB1`, Party `#85A1C4`, Clan `#CEB1E2`, Event `#FFC0CB`, Server `#F27F5C`, PM `#FFC7A5`. Row chips use the channel color, tabs the theme accent, message text the theme foreground. Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
 
 ## Command routing
 

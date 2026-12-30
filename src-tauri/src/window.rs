@@ -24,12 +24,6 @@ const SETTLE: Duration = Duration::from_millis(500);
 /// A page that keeps crashing loads again only after this time.
 const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
-struct Motion {
-    start: Duration,
-    from: u32,
-    to: u32,
-    next: Duration,
-}
 struct PendingSize {
     id: Id,
     at: Option<Duration>,
@@ -91,7 +85,8 @@ pub struct Window {
     size: Option<PendingSize>,
     save: Option<Duration>,
     strip: u32,
-    motion: Option<Motion>,
+    /// Of the page, in its own pixels. A text scale of the desktop makes them larger.
+    page_width: Option<f64>,
     repair: Option<Duration>,
     transition_at: Duration,
     reload: Option<Duration>,
@@ -146,7 +141,7 @@ impl Window {
             size: None,
             save: None,
             strip: 1,
-            motion: None,
+            page_width: None,
             repair: None,
             transition_at: Duration::ZERO,
             reload: None,
@@ -204,7 +199,6 @@ impl Window {
             self.guard,
             self.blur,
             self.activation.as_ref().map(|a| a.until),
-            self.motion.as_ref().map(|m| m.next),
             self.repair,
             self.settling.map(|(_, until)| until),
             self.save,
@@ -394,7 +388,7 @@ impl Window {
             e.push(Effect::Persist(self.saved))
         }
         self.reload(now, e);
-        self.animate(now, e)
+        self.repair(now, e)
     }
     fn reload(&mut self, now: Duration, e: &mut Vec<Effect>) {
         if self.reload.is_some_and(|t| t <= now) {
