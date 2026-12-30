@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { useProjection } from '../ipc/store'
 import { dimmed, isLight, readable, rgbParts } from '../chat/contrast'
-import type { Appearance, ColorPart } from '../ipc/types'
+import type { Appearance, ColorPart, Paint } from '../ipc/types'
 import './tokens.css'
 import './themes.css'
 import './base.css'
@@ -11,29 +11,40 @@ const PART_COLORS: Partial<Record<ColorPart, string>> = {
   ownName: '--tco-own-name', otherNames: '--tco-other-names', timestamps: '--tco-time', messageText: '--tco-message',
   inputText: '--tco-input', tabs: '--tco-tab', selectedTab: '--tco-tab-selected',
 }
+/** These parts show a gradient. The others take its first color. */
+const GRADIENT_PARTS: Partial<Record<ColorPart, string>> = {
+  ownName: '--tco-own-name-stops', otherNames: '--tco-other-names-stops', tabs: '--tco-tab-stops',
+  selectedTab: '--tco-tab-selected-stops', frame: '--tco-frame-stops', lines: '--tco-line-stops',
+}
+export const hasGradient = (part: ColorPart) => part in GRADIENT_PARTS
+export const stopsOf = (paint: Paint): string[] => typeof paint === 'string' ? [paint] : paint
+
 /** Foregrounds of the theme. They stay readable on a background that the player chose. */
 const THEME_COLORS = ['--tco-text', '--tco-danger', '--tco-warn', '--tco-caution', '--tco-alarm', '--tco-live']
 
 function applyColors(root: HTMLElement, colors: Appearance['colors']): void {
   const { style } = root
-  for (const name of [...Object.values(PART_COLORS), ...THEME_COLORS, '--tco-accent', '--tco-accent-dim', '--tco-bg', '--tco-frame'])
+  const names = [...Object.values(PART_COLORS), ...Object.values(GRADIENT_PARTS), ...THEME_COLORS]
+  for (const name of [...names, '--tco-accent', '--tco-accent-dim', '--tco-bg'])
     style.removeProperty(name)
   delete root.dataset.background
   if (!Object.keys(colors).length) return
 
   const theme = getComputedStyle(root)
-  if (colors.background) {
-    style.setProperty('--tco-bg', rgbParts(colors.background))
-    root.dataset.background = isLight(colors.background) ? 'light' : 'dark'
+  const [background] = stopsOf(colors.background ?? [])
+  const [ownAccent] = stopsOf(colors.accent ?? [])
+  if (background) {
+    style.setProperty('--tco-bg', rgbParts(background))
+    root.dataset.background = isLight(background) ? 'light' : 'dark'
   }
   const accent = theme.getPropertyValue('--tco-accent')
   const base = { accent, background: theme.getPropertyValue('--tco-bg') }
   const set = (name: string, color: string) => style.setProperty(name, readable(color, base))
-  if (colors.background || colors.accent) {
-    set('--tco-accent', colors.accent ?? accent)
+  if (background || ownAccent) {
+    set('--tco-accent', ownAccent ?? accent)
     style.setProperty('--tco-accent-dim', 'var(--tco-accent)')
   }
-  if (colors.background) {
+  if (background) {
     for (const name of THEME_COLORS) set(name, theme.getPropertyValue(name))
     // The strengths in chat.css are too weak on some backgrounds.
     set('--tco-time', dimmed(theme.getPropertyValue('--tco-text'), base.background, 0.45))
@@ -41,9 +52,15 @@ function applyColors(root: HTMLElement, colors: Appearance['colors']): void {
   }
   for (const [part, name] of Object.entries(PART_COLORS)) {
     const color = colors[part as ColorPart]
-    if (color) set(name, color)
+    if (color) set(name, stopsOf(color)[0])
   }
-  if (colors.frame) style.setProperty('--tco-frame', colors.frame)
+  for (const [part, name] of Object.entries(GRADIENT_PARTS)) {
+    const color = colors[part as ColorPart]
+    if (!color) continue
+    // `linear-gradient` needs two colors.
+    const stops = stopsOf(color)
+    style.setProperty(name, (stops.length === 1 && !(part in PART_COLORS) ? [...stops, ...stops] : stops).join(','))
+  }
 }
 
 export function applyAppearance(appearance: Appearance): void {

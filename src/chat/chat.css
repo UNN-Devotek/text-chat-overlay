@@ -2,7 +2,27 @@
   color: color-mix(in srgb, var(--tint) calc(var(--tco-text-alpha) * 100%), transparent);
 }
 
-/* Tabs. Every item draws its part of the divider, so that the active tab stays open below. */
+/*
+ * Tabs. Every item draws its part of the divider, so that the active tab stays open below.
+ * A fixed background joins the parts to one gradient over the width of the window.
+ */
+.drag-handle::after, .tabs::after, .header-controls::after, .tab-slot::before, .tab-slot::after {
+  height: 1px;
+  background: var(--lines) fixed;
+  content: "";
+}
+.drag-handle::after, .header-controls::after, .tab-slot::before, .tab-slot::after {
+  position: absolute;
+  bottom: 0;
+}
+.drag-handle::after, .header-controls::after, .tab-slot::before {
+  right: 0;
+  left: 0;
+}
+.tab-slot::after {
+  right: 0;
+  width: var(--space);
+}
 .channel-row {
   container-type: inline-size;
   display: flex;
@@ -10,6 +30,7 @@
   height: 24px;
 }
 .drag-handle {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -31,25 +52,22 @@
 }
 .tabs::after {
   flex: 1;
-  content: "";
-}
-.drag-handle, .tabs::after, .channel-row .header-controls {
-  border-bottom: 1px solid var(--line);
+  align-self: flex-end;
 }
 .channel-row .header-controls {
+  position: relative;
   padding: 0 6px 0 4px;
 }
 /* The space around a tab moves the window. */
 .tab-slot {
   --space: 2px;
+  position: relative;
   flex: none;
   padding: 0 var(--space);
-  background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat;
 }
-.tab-slot.active {
-  background:
-    linear-gradient(var(--line), var(--line)) bottom left / var(--space) 1px no-repeat,
-    linear-gradient(var(--line), var(--line)) bottom right / var(--space) 1px no-repeat;
+.tab-slot.active::before {
+  right: auto;
+  width: var(--space);
 }
 .tab {
   position: relative;
@@ -74,9 +92,16 @@
 .tab.active::before {
   position: absolute;
   inset: 3px 0 0;
-  border: solid var(--tco-frame, color-mix(in srgb, var(--tco-accent) 50%, transparent));
+  border: solid;
   border-width: 1px 1px 0;
+  border-image: var(--lines) 1;
   content: "";
+}
+.tab:not(:hover, .active) .letters {
+  opacity: 0.85;
+}
+.letters {
+  white-space: pre;
 }
 /* A collapsed tab keeps its width, so that the row can measure whether it fits again. */
 .tab-slot.collapsed {
@@ -319,7 +344,8 @@ button.chip:hover {
   gap: 8px;
   justify-content: space-between;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid;
+  border-image: var(--lines) 1;
   color: var(--accent);
   font-size: 12px;
 }

@@ -36,7 +36,7 @@ export function Feed({ view, actions, center, onCentered }: Props) {
         <div style={{ height: heights.sum(rows, 0, start) }} />
         {rows.slice(start, end).map(row => (
           <FeedRow key={row.key} row={row} chip={colors[row.channel]} palette={palette} actions={actions}
-            nameColor={row.color ?? ((isOwn(row) && !isOwnWhisper(row) ? palette.ownName : palette.otherNames) || null)}
+            nameColor={row.color ?? (isOwn(row) && !isOwnWhisper(row) ? palette.ownName : palette.otherNames)}
             moderator={moderator && row.channel !== PM && isOwn(row)}
             timestamps={showTimestamps ? timestampFormat : null} />
         ))}

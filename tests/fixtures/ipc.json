@@ -154,6 +154,10 @@
      "kind": "colors",
      "value": {
       "ownName": "#4A9FE0",
+      "lines": [
+       "#1DAE85",
+       "#D635D8"
+      ],
       "background": "#101820"
      }
     }

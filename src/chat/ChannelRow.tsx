@@ -5,6 +5,8 @@ import { visualRect } from '../shell/geometry'
 import { Menu } from '../shell/Popup'
 import { mentionCounts } from './attention'
 import { Badge } from './Badge'
+import { usePalette } from './contrast'
+import { Letters } from './Letters'
 import { ALL, INBOX, NAMES, PM, channelView, layoutOf, moveTab, visibleTabs } from './channels'
 import type { Navigate } from './useNavigation'
 import { useOverflow } from './useOverflow'
@@ -19,6 +21,7 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
   const hasAccount = useProjection(({ state }) => state.preferences.layout !== null)
   const showDots = useProjection(({ state }) => state.preferences.appearance.showUnreadDots)
   const counts = useMemo(() => mentionCounts(rows, mentions), [rows, mentions])
+  const palette = usePalette()
   const [menu, setMenu] = useState<HTMLElement | null>(null)
 
   const channels = visibleTabs(layout, revealed)
@@ -46,6 +49,13 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
     <Badge count={count} label={open ? 'Jump to mention' : `${count} unread`} onClick={open} />
     {dot && !count && <i className="dot" />}
   </>
+  /** All tabs share one gradient over their whole row. */
+  const name = (label: string, index: number) => {
+    const own = index === active ? palette.selectedTab : []
+    if (own.length > 1) return <Letters text={label} stops={own} palette={palette} />
+    if (own.length || palette.tabs.length < 2) return label
+    return <Letters text={label} stops={palette.tabs} palette={palette} from={index / tabs.length} to={(index + 1) / tabs.length} />
+  }
   return (
     <nav className="channel-row" data-drag="" data-tab-row="" aria-label="Channels">
       <span className="drag-handle" title="Drag to move the window">
@@ -63,7 +73,7 @@ export function ChannelRow({ view, navigate, controls }: { view: View, navigate:
               <button type="button" aria-current={index === active} className={`tab${index === active ? ' active' : ''}`}
                 onClick={() => navigate.select(tab.view)}>
                 {mark({ ...tab, dot: tab.dot && index !== active })}
-                {label}
+                {name(label, index)}
               </button>
             </div>
           )

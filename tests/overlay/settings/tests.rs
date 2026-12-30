@@ -32,13 +32,14 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let path=dir.write("settings.json",&json!({
         "setup":{"activeAccount":{"source":"mod","id":"42949672954294967295"},"names":{"42949672954294967295":" PlayerA ","7":"","x":"B"}},
         "appearance":{"fontId":"mono","fontSize":29,"textOpacity":0.315,"showHints":false,"mentionColor":"#4a9fe0","future":17,
-            "colors":{"ownName":"#123456","frame":"red","accent":7,"future":"#123456"}},
+            "colors":{"ownName":"#123456","lines":["#112233","#445566"],"tabs":["#112233"],"frame":"red","accent":7,"future":"#123456"}},
         "window":{"bounds":{"x":-45,"height":800}},
         "shortcuts":{"keybinds":{"focus":"","toggle":"Shift+F1"},"presets":[{"bounds":{"x":4,"width":400,"height":500}},{"keybind":""}]},
         "accounts":{"42949672954294967295":{"order":[3,1,3,55,5],"ignoredSenders":[" A ","A","a"],"colors":{"1":"#123456","2":"pink"}},"01":{}}
     }).to_string());
     let mut store = load(&dir.0, 0);
     let s = store.settings();
+    let lines = Stops::try_from(vec![Rgb(0x11_22_33), Rgb(0x44_55_66)]).unwrap();
     assert_eq!(store.projection(vec![]).problem, Some(Code::Warning));
     assert_eq!(
         s.appearance,
@@ -46,7 +47,11 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
             font_id: Font::Mono,
             show_hints: false,
             mention_color: Some(Rgb(0x4A_9F_E0)),
-            colors: [(ColorPart::OwnName, Rgb(0x12_34_56))].into(),
+            colors: [
+                (ColorPart::OwnName, Paint::Solid(Rgb(0x12_34_56))),
+                (ColorPart::Lines, Paint::Gradient(lines)),
+            ]
+            .into(),
             ..Appearance::default()
         }
     );
@@ -71,7 +76,10 @@ fn migrate_fields_independently_without_restoring_cleared_bindings() {
     let root: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     assert_eq!(root["schemaVersion"], 1);
     assert_eq!(root["appearance"]["future"], 17);
-    assert_eq!(root["appearance"]["colors"], json!({"ownName":"#123456"}));
+    assert_eq!(
+        root["appearance"]["colors"],
+        json!({"ownName":"#123456","lines":["#112233","#445566"]})
+    );
     assert_eq!(
         root["setup"]["names"],
         json!({MAX_ID.to_string():"PlayerA"})
@@ -186,7 +194,7 @@ fn a_reset_color_leaves_the_file_and_defaults_clear_the_rest() {
         r##"{"schemaVersion":1,"appearance":{"colors":{"frame":"#112233","tabs":"#445566"}}}"##,
     );
     let mut s = load(&dir.0, 0);
-    let kept: BTreeMap<_, _> = [(ColorPart::Tabs, Rgb(0x44_55_66))].into();
+    let kept: BTreeMap<_, _> = [(ColorPart::Tabs, Paint::Solid(Rgb(0x44_55_66)))].into();
     assert!(
         s.handle(now(0), edit(Change::Colors(kept.clone())))
             .is_empty()

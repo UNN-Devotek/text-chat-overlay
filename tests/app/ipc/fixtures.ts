@@ -22,7 +22,7 @@ const changes: Change[] = [
   { kind: 'timestampFormat', value: '24h' },
   { kind: 'mentionColor', value: '#4A9FE0' },
   { kind: 'mentionColor', value: null },
-  { kind: 'colors', value: { ownName: '#4A9FE0', background: '#101820' } },
+  { kind: 'colors', value: { ownName: '#4A9FE0', lines: ['#1DAE85', '#D635D8'], background: '#101820' } },
   { kind: 'colors', value: {} },
   { kind: 'notifyKeywords', value: ['trade'] },
   { kind: 'notifySoundEnabled', value: true },

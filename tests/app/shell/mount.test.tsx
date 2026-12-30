@@ -392,6 +392,19 @@ test('the relay colors a name before the player does, who tells own from other n
   await colors({})
 })
 
+test('a gradient colors each letter and leaves the text whole', async () => {
+  const colors = { otherNames: ['#FF0000', '#FFFFFF'], tabs: ['#FF0000', '#FFFFFF'], selectedTab: '#FFFFFF' }
+  await act(async () => {
+    fake.set('preferences', { appearance: { ...state.preferences.appearance, colors } })
+    fake.arrive(1, { channel: 1, sender: 'Peer', peer: null, color: null })
+  })
+  const name = [...document.querySelectorAll('.feed .sender')].at(-1)!
+  expect([name.textContent, name.querySelectorAll('.letters > span').length]).toEqual(['Peer:', 4])
+  expect(screen.getByRole('button', { name: 'Global' }).querySelector('.letters')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Event' }).querySelectorAll('.letters > span').length).toBe(5)
+  await act(async () => fake.set('preferences', { appearance: { ...state.preferences.appearance, colors: {} } }))
+})
+
 test('a message shows only the styles that Rust read from its markup', async () => {
   const none = { bold: false, italic: false, underline: false, color: null }
   document.documentElement.style.setProperty('--tco-mention', '#18ff62')

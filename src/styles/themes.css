@@ -1,4 +1,4 @@
-:root[data-theme="fo76-wasteland"] {
+:root:is([data-theme="fo76-wasteland"], [data-theme="text-chat"]) {
   --tco-accent: #f5cb5b;
   --tco-accent-dim: #c9a84e;
   --tco-text: #faf4da;
@@ -6,6 +6,13 @@
   --tco-panel-bg: rgb(12 10 8);
   --tco-panel-head: rgb(18 15 11 / 0.95);
   --tco-control-bg: rgb(26 22 16 / 0.92);
+}
+
+/* The gold frame of the logo, with the flag inside. */
+:root[data-theme="text-chat"] {
+  --tco-frame-stops: #ffd264, #efad3c, #a56431;
+  --tco-line-stops: #e22016, #f28917, #efe524, #78b82a, #3f78d8, #a04cc8;
+  --tco-tab-stops: #e22016, #f28917, #efe524, #78b82a, #3f78d8, #a04cc8;
 }
 
 :root[data-theme="vault-tec-green"] {

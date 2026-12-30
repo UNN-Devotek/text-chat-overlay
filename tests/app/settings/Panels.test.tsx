@@ -565,6 +565,24 @@ describe('Panels', () => {
     expect(host.querySelector('.tco-panel')).not.toBeNull()
   })
 
+  test('a gradient is built from a ready one, and only parts that can show it offer it', () => {
+    const { host, calls } = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(host, 'Appearance')
+    const press = (label: string) => fireEvent.click(host.querySelector(`[aria-label="${label}"]`)!)
+    fireEvent.click(swatch(host, 'Timestamps color'))
+    expect(host.querySelector('.tco-stops')).toBeNull()
+    fireEvent.click(swatch(host, 'Timestamps color'))
+    fireEvent.click(swatch(host, 'Lines color'))
+    press('Shadows gradient')
+    press('Add a color')
+    enterColor(host, 'Lines color', '#FFFFFF')
+    press('Remove this color')
+    press('Remove this color')
+    expect(calls.map(c => (c.input as { change: { value: { lines: unknown } } }).change.value.lines)).toEqual([
+      ['#1DAE85', '#D635D8'], ['#1DAE85', '#1DAE85', '#D635D8'], ['#1DAE85', '#FFFFFF', '#D635D8'], ['#1DAE85', '#D635D8'], '#D635D8',
+    ])
+  })
+
   test('the mention color applies at once and returns to the theme', async () => {
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'

@@ -98,7 +98,7 @@ describe('useAppearance', () => {
     expect(el.dataset.background).toBe('light')
     expect(shown('--tco-tab')).toBe('rgb(115 115 115)')
     expect(shown('--tco-time')).toBe('rgb(16 32 48)')
-    expect(shown('--tco-frame')).toBe('#FFFFFF')
+    expect(shown('--tco-frame-stops')).toBe('#FFFFFF,#FFFFFF')
     applyAppearance({ ...appearance, colors: { background: '#FFFFFF' } })
     for (const name of ['--tco-text', '--tco-time', '--tco-tab']) expect(shown(name)).toMatch(/^rgb\((11[56]) \1 \1\)$/)
 
@@ -106,7 +106,7 @@ describe('useAppearance', () => {
     expect(shown('--tco-tab')).toBe('rgb(74 159 224)')
     applyAppearance({ ...appearance, colors: {} })
     expect(el.dataset.background).toBeUndefined()
-    for (const name of ['--tco-bg', '--tco-tab', '--tco-time', '--tco-frame', '--tco-text', '--tco-accent']) expect(shown(name)).toBe('')
+    for (const name of ['--tco-bg', '--tco-tab', '--tco-time', '--tco-frame-stops', '--tco-text', '--tco-accent']) expect(shown(name)).toBe('')
     theme.remove()
   })
 

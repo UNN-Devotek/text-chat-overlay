@@ -67,9 +67,9 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Height (px) | `window.bounds.height` | Whole number, at least 1 | 500 |
 | Position | `window.bounds.x`, `window.bounds.y` | Signed logical integers or null | null |
 | Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
-| Theme | `appearance.themeId` | `fo76-wasteland` (Fallout 76 (amber)), `vault-tec-green` (Vault-Tec Green), `amber`, `white` | `fo76-wasteland` |
+| Theme | `appearance.themeId` | `text-chat` (Text Chat), `fo76-wasteland` (Fallout 76 (amber)), `vault-tec-green` (Vault-Tec Green), `amber`, `white` | `fo76-wasteland` |
 | Font | `appearance.fontId` | `theme` (Theme default), `system`, `arial`, `verdana`, `mono` | `theme` |
-| Colors | `appearance.colors` | Map from [part](#colors) to `#RRGGBB` | empty |
+| Colors | `appearance.colors` | Map from [part](#colors) to `#RRGGBB`, or to a list of two to six of them for a gradient | empty |
 | Mention color | `appearance.mentionColor` | `#RRGGBB` or null for the theme accent | null |
 | Background Opacity | `appearance.windowOpacity` | 0 to 1, step 0.01 | 0.9 |
 | Text Opacity | `appearance.textOpacity` | 0.3 to 1, step 0.01 | 1 |
@@ -107,12 +107,16 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 | Input text | `inputText` | Typed text and placeholder of the composer and the inbox search | Theme text, placeholder in the accent |
 | Tabs | `tabs` | Tabs that are not selected | Accent at 72% |
 | Selected tab | `selectedTab` | Selected or hovered tab | Accent |
-| Frame | `frame` | Window border, outline of the selected tab and dividers, such as the line below the tabs | Accent at 25% to 50% |
+| Frame | `frame` | Window border | Accent at 25% |
+| Lines | `lines` | Dividers, such as the line below the tabs, and the outline of the selected tab | Accent at 45% |
 | Background | `background` | Chat, popups, settings and setup. Background Opacity still sets the alpha of the chat | Theme background |
 | Accent | `accent` | Buttons, badges, dots, scrollbars, links, hints and every part above that follows the accent | Theme accent |
 
 - The colors stay when the theme changes. They apply on top of every theme and at once while the picker is open.
-- [Chat functionality](../chat/chat-functionality.md#safe-text-and-media) defines the order of these colors and those of the relay, and the contrast rule. The picker shows the chosen color, the chat the readable one. Frame is no text and keeps the chosen color.
+- [Chat functionality](../chat/chat-functionality.md#safe-text-and-media) defines the order of these colors and those of the relay, and the contrast rule. The picker shows the chosen color, the chat the readable one. Frame and lines are no text and keep the chosen colors.
+- Your name, other names, tabs, selected tab, frame and lines can show a gradient. The other parts take its first color. A gradient runs over the window for frame and lines, over the row for tabs, and over the name or the selected tab. Text gets one color per letter, because transparent text turns black on Linux.
+- The picker of these parts adds and removes colors and offers four gradients of the logo: Rainbow, Chevrons, Shadows and Gold.
+- The theme Text Chat is Fallout 76 (amber) with the gold frame of the logo and with lines and tabs in the colors of the flag.
 - On an own background the parts that show at a reduced strength get stronger where the contrast rule needs it.
 - An own background also replaces the background of the panels. On a light one the outline of the text is white.
 - Reset all colors clears `appearance.colors` and `appearance.mentionColor`. Channel colors stay.

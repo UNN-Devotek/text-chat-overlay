@@ -25,8 +25,9 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 type Base = { accent: string, background: string }
-/** `mention` is already readable. An empty name color leaves the choice to the relay. */
-export type Palette = Base & { text: string, mention: string, ownName: string, otherNames: string }
+/** `mention` is already readable. The lists hold the colors of a gradient, one color, or nothing for the default. */
+export type Palette = Base & { text: string, mention: string } & Record<
+  'ownName' | 'otherNames' | 'tabs' | 'selectedTab' | 'frame' | 'lines', string[]>
 
 const WHITE: Rgb = [255, 255, 255]
 const BLACK: Rgb = [0, 0, 0]
@@ -43,6 +44,14 @@ export const isLight = (background: string) => outline(parse(background) ?? BLAC
 const blend = (from: Rgb, to: Rgb, share: number) =>
   from.map((value, i) => Math.round(value + (to[i] - value) * share)) as Rgb
 const toCss = (color: Rgb) => `rgb(${color.join(' ')})`
+
+/** The color at a place of a gradient, from 0 to 1. */
+export function mixed(stops: readonly string[], place: number): string {
+  const position = Math.max(0, Math.min(1, place)) * (stops.length - 1)
+  const index = Math.min(Math.floor(position), Math.max(0, stops.length - 2))
+  const from = parse(stops[index]) ?? WHITE
+  return toCss(blend(from, parse(stops[index + 1] ?? stops[index]) ?? from, position - index))
+}
 
 /** The color at the given strength on the background. */
 export const dimmed = (color: string, background: string, strength: number) =>
@@ -67,15 +76,17 @@ function watchTheme(notify: () => void) {
 
 function themeKey() {
   const style = getComputedStyle(document.documentElement)
-  return ['accent', 'bg', 'text', 'mention', 'own-name', 'other-names']
+  return ['accent', 'bg', 'text', 'mention', 'own-name-stops', 'other-names-stops', 'tab-stops', 'tab-selected-stops', 'frame-stops', 'line-stops']
     .map(name => style.getPropertyValue(`--tco-${name}`)).join('|')
 }
 
 export function usePalette(): Palette {
   const theme = useSyncExternalStore(watchTheme, themeKey)
   return useMemo(() => {
-    const [accent, background, text, mention, ownName, otherNames] = theme.split('|')
+    const [accent, background, text, mention, ...lists] = theme.split('|')
+    const [ownName, otherNames, tabs, selectedTab, frame, lines] =
+      lists.map(list => list.split(',').map(color => color.trim()).filter(Boolean))
     const base = { accent, background }
-    return { ...base, text, mention: readable(mention, base), ownName, otherNames }
+    return { ...base, text, mention: readable(mention, base), ownName, otherNames, tabs, selectedTab, frame, lines }
   }, [theme])
 }
