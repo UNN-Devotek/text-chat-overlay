@@ -1,5 +1,9 @@
 # Text Chat Overlay
 
+> **For the moderators and staff of Nexus Mods:** I have sent an email to your support and moderation team that explains this project and shares its full source code. I am awaiting your response. The source is also public at [github.com/UNN-Devotek/text-chat-overlay](https://github.com/UNN-Devotek/text-chat-overlay). I will gladly answer any question and make any change you need.
+
+**From the creator of FCM (Fallout Chat Mod).** FCM and Text Chat have combined their services in an effort to give the whole community one chat to enjoy together.
+
 **Text chat for Fallout 76 in its own window.** Drag it anywhere, even to your second monitor, make it look the way you want, and keep talking while you play.
 
 Text Chat Overlay is a small app for Windows and Linux that shows the chat of the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod on top of your game. You talk to the same people, whether they use the mod or the overlay.
@@ -8,7 +12,7 @@ Text Chat Overlay is a small app for Windows and Linux that shows the chat of th
 
 - **Chat with everyone.** Global, Trade, Event, Clan and private messages. Server, Party and Local too, with the bridge mode of the Text Chat mod.
 - **Put it where you want.** Drag it by its header, resize it at the edges, or move it to another monitor.
-- **Move it with one key.** Save up to eight positions and sizes, and jump between them with a key each.
+- **Move and recolor it with one key.** Save up to eight presets. Each one keeps a position and size, a look with theme, colors, font, scale and transparency, or both, and gets its own key.
 - **Make it yours.** Seven themes, your own colors and gradients for almost every part, fonts, scale, transparency and scanlines.
 - **Hear what matters.** Pick a sound for new messages and another one for mentions, keywords and private messages. Terminal beeps, typewriter, bottle caps, Geiger counter and more, each with its own volume, or no sound at all.
 - **Never miss your name.** Mentions, your own keywords, unread marks and a button that jumps to the mention.
@@ -24,7 +28,7 @@ The Text Chat mod draws its chat inside the game. The overlay is a separate wind
 | --- | --- | --- |
 | Where the chat is | Inside the game | Its own window, on any monitor |
 | Script extender | Needs xScal | None for Global, Trade, Event, Clan and private messages, once your account is linked |
-| Position and size | Settings, commands or the configuration file | Drag with the mouse, or eight saved places with a key each |
+| Position and size | Settings, commands or the configuration file | Drag with the mouse, or eight saved presets that move and recolor the chat with one key each |
 | Look | Settings and the configuration file | Themes, color pickers and gradients, with every change shown at once |
 | Sounds | Chat sound on or off | A choice of sounds, each with a preview and its own volume |
 | Server, Party and Local | Built in | Through the mod in its bridge mode |

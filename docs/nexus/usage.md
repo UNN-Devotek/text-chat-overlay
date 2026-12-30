@@ -25,11 +25,13 @@ You can change every key under **Settings**, **Keybinds**. They also work while 
 
 You can hide tabs, sort them by dragging and give each one its own color.
 
-### Positions with one key
+### Move and recolor with one key
 
-1. Move and size the overlay as you like.
-2. Open **Settings**, **Keybinds** and select **SET POS** at a preset.
-3. Press its key to bring the overlay back there. The keys are Shift+F1 to Shift+F8 until you change them.
+Each of the eight presets holds a position and size, a look, or both.
+
+1. Move, size and color the overlay as you like.
+2. Open **Settings**, **Keybinds**. At a preset select **SET POS** for the position and size, and **SET LOOK** for the theme, colors, font, scale and transparency.
+3. Press its key to bring it all back. The keys are Shift+F1 to Shift+F8 until you change them.
 
 ### Look
 
