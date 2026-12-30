@@ -32,7 +32,8 @@ export type Bounds = {x: number | null, y: number | null, width: number, height:
 export type Preset = {keybind: Accelerator, bounds: Bounds | null}
 /** One color, or the colors of a gradient. */
 export type Paint = string | string[]
-export type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "tabs" | "selectedTab"
+export type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "inputLine" | "helpText"
+  | "tabs" | "selectedTab"
   | "frame" | "lines" | "background" | "accent"
   | "popupBackground" | "popupText" | "popupAccent" | "popupFrame"
 export type Appearance = {

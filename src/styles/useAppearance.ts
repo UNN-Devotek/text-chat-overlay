@@ -9,12 +9,13 @@ import { MONOSPACE_FONT, clampRange, resolveFontFamily, scaleZoomValue } from '.
 
 const PART_COLORS: Partial<Record<ColorPart, string>> = {
   ownName: '--tco-own-name', otherNames: '--tco-other-names', timestamps: '--tco-time', messageText: '--tco-message',
-  inputText: '--tco-input', tabs: '--tco-tab', selectedTab: '--tco-tab-selected',
+  inputText: '--tco-input', helpText: '--tco-help', tabs: '--tco-tab', selectedTab: '--tco-tab-selected',
 }
 /** These parts show a gradient. The others take its first color. */
 const GRADIENT_PARTS: Partial<Record<ColorPart, string>> = {
   ownName: '--tco-own-name-stops', otherNames: '--tco-other-names-stops', tabs: '--tco-tab-stops',
   selectedTab: '--tco-tab-selected-stops', frame: '--tco-frame-stops', lines: '--tco-line-stops',
+  inputLine: '--tco-input-line-stops', helpText: '--tco-help-stops',
   popupFrame: '--tco-popup-frame-stops',
 }
 export const hasGradient = (part: ColorPart) => part in GRADIENT_PARTS

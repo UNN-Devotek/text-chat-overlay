@@ -17,7 +17,7 @@
   position: relative;
   padding: 5px 0 6px;
   border-top: 1px solid;
-  border-image: var(--lines) 1;
+  border-image: var(--input-line) 1;
 }
 .composer-line {
   display: flex;

@@ -1,3 +1,5 @@
+import { usePalette } from '../chat/contrast'
+import { Letters } from '../chat/Letters'
 import { useProjection } from '../ipc/store'
 import type { Action, Key } from '../ipc/types'
 
@@ -20,11 +22,16 @@ export function Hints() {
   const visible = useProjection(({ state }) => state.preferences.appearance.showHints)
   const keys = useProjection(({ state }) => state.preferences.keys)
   const { version, channel } = useProjection(({ state }) => state.build)
+  const palette = usePalette()
   if (!visible) return null
+  const text = hintText(keys)
+  const build = `v${version}${channel === 'dev' ? ' [DEV]' : ''}`
+  const paint = (part: string, from: number, to: number) => palette.helpText.length > 1
+    ? <Letters text={part} stops={palette.helpText} palette={palette} from={from} to={to} /> : part
   return (
     <footer className="hints">
-      <span className="hints-keys">{hintText(keys)}</span>
-      <span>v{version}{channel === 'dev' && ' [DEV]'}</span>
+      <span className="hints-keys">{paint(text, 0, 0.85)}</span>
+      <span>{paint(build, 0.85, 1)}</span>
     </footer>
   )
 }

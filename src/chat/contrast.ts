@@ -27,7 +27,7 @@ function contrast(a: Rgb, b: Rgb): number {
 type Base = { accent: string, background: string }
 /** `mention` is already readable. The lists hold the colors of a gradient, one color, or nothing for the default. */
 export type Palette = Base & { text: string, mention: string } & Record<
-  'ownName' | 'otherNames' | 'tabs' | 'selectedTab' | 'frame' | 'lines', string[]>
+  'ownName' | 'otherNames' | 'tabs' | 'selectedTab' | 'frame' | 'lines' | 'inputLine' | 'helpText', string[]>
 
 const WHITE: Rgb = [255, 255, 255]
 const BLACK: Rgb = [0, 0, 0]
@@ -76,7 +76,8 @@ function watchTheme(notify: () => void) {
 
 function themeKey() {
   const style = getComputedStyle(document.documentElement)
-  return ['accent', 'bg', 'text', 'mention', 'own-name-stops', 'other-names-stops', 'tab-stops', 'tab-selected-stops', 'frame-stops', 'line-stops']
+  return ['accent', 'bg', 'text', 'mention', 'own-name-stops', 'other-names-stops', 'tab-stops', 'tab-selected-stops', 'frame-stops', 'line-stops',
+    'input-line-stops', 'help-stops']
     .map(name => style.getPropertyValue(`--tco-${name}`)).join('|')
 }
 
@@ -84,9 +85,9 @@ export function usePalette(): Palette {
   const theme = useSyncExternalStore(watchTheme, themeKey)
   return useMemo(() => {
     const [accent, background, text, mention, ...lists] = theme.split('|')
-    const [ownName, otherNames, tabs, selectedTab, frame, lines] =
+    const [ownName, otherNames, tabs, selectedTab, frame, lines, inputLine, helpText] =
       lists.map(list => list.split(',').map(color => color.trim()).filter(Boolean))
     const base = { accent, background }
-    return { ...base, text, mention: readable(mention, base), ownName, otherNames, tabs, selectedTab, frame, lines }
+    return { ...base, text, mention: readable(mention, base), ownName, otherNames, tabs, selectedTab, frame, lines, inputLine, helpText }
   }, [theme])
 }

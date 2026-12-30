@@ -136,12 +136,14 @@ export function ThemeAndFont({ edits: { send } }: Props) {
   )
 }
 
-const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent' | 'text' | 'background' | 'tabs' | 'frame' | 'lines' }[] = [
+const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent' | 'text' | 'background' | 'tabs' | 'frame' | 'lines' | 'helpText' }[] = [
   { part: 'ownName', label: 'Your name', fallback: 'accent' },
   { part: 'otherNames', label: 'Other names', fallback: 'accent' },
   { part: 'messageText', label: 'Message text', fallback: 'text' },
   { part: 'timestamps', label: 'Timestamps', fallback: 'text' },
   { part: 'inputText', label: 'Input text', fallback: 'text' },
+  { part: 'inputLine', label: 'Line above input', fallback: 'lines' },
+  { part: 'helpText', label: 'Help text', fallback: 'helpText' },
   { part: 'tabs', label: 'Tabs', fallback: 'tabs' },
   { part: 'selectedTab', label: 'Selected tab', fallback: 'tabs' },
   { part: 'frame', label: 'Frame', fallback: 'frame' },

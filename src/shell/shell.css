@@ -5,6 +5,7 @@
   --accent: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 100%), transparent);
   --line: color-mix(in srgb, var(--tco-accent) 45%, transparent);
   --lines: linear-gradient(90deg, var(--tco-line-stops, var(--line), var(--line)));
+  --input-line: linear-gradient(90deg, var(--tco-input-line-stops, var(--tco-line-stops, var(--line), var(--line))));
   --hover: color-mix(in srgb, var(--tco-accent) 12%, transparent);
   --halo:
     0 0 1px rgb(var(--tco-halo) / calc(0.98 * var(--tco-text-alpha))), 0 0 2px rgb(var(--tco-halo) / calc(0.95 * var(--tco-text-alpha))),
@@ -210,7 +211,7 @@ body {
   gap: 6px;
   justify-content: space-between;
   padding: 2px 8px;
-  color: var(--accent);
+  color: var(--tco-help, var(--accent));
   font-size: 10px;
   line-height: 14px;
   letter-spacing: 0.04em;

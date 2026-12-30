@@ -161,6 +161,11 @@
      "kind": "colors",
      "value": {
       "ownName": "#4A9FE0",
+      "inputLine": "#E22016",
+      "helpText": [
+       "#7BCCE5",
+       "#F4AEC8"
+      ],
       "lines": [
        "#1DAE85",
        "#D635D8"

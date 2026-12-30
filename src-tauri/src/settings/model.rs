@@ -182,6 +182,8 @@ pub enum ColorPart {
     Timestamps,
     MessageText,
     InputText,
+    InputLine,
+    HelpText,
     Tabs,
     SelectedTab,
     Frame,
