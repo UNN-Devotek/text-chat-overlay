@@ -319,7 +319,8 @@ impl Window {
             }
             if (previous.width, previous.height) != (rect.width, rect.height) {
                 self.invalidate(e);
-                self.repair = (now >= self.transition_at + Duration::from_millis(550)
+                self.repair = (!self.is_hidden()
+                    && now >= self.transition_at + Duration::from_millis(550)
                     && (b.width, b.height) != (self.bounds.width, self.strip))
                     .then_some(now + Duration::from_millis(60));
             }

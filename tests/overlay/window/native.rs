@@ -98,7 +98,7 @@ fn a_resize_with_an_open_panel_stays_after_it_closes() {
 fn collapsed_move_keeps_origin_and_native_minimum_does_not_loop() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(false));
-    w.handle(at(0), Event::Collapse(1));
+    w.handle(at(0), Event::Collapse(30));
     let effects = w.handle(at(1), Event::Settled(w.collapse));
     let (width, strip) = (w.bounds.width, w.bounds.height);
     assert!(effects.contains(&Effect::Limits {
