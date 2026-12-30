@@ -275,7 +275,7 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             recent.truncate(16);
         }
         Event::Binding(binding) => s.shortcuts = bindings::plan(&s.shortcuts, vec![binding])?,
-        Event::Finish if s.setup.active_account.is_some() && !s.setup.signed_out => {
+        Event::Finish if !s.setup.signed_out => {
             s.setup.onboarded = true;
         }
         _ => return Err(Code::Invalid.into()),

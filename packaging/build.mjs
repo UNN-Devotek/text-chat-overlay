@@ -40,12 +40,13 @@ if (windows) {
 }
 
 /**
- * linuxdeploy copies the copyright file of most libraries, but not of those that Ubuntu registers under
- * `/lib`. The files name the GNU licenses by their path on Ubuntu.
+ * linuxdeploy copies the copyright file of the linked libraries, but not of plugins and of those that Ubuntu
+ * registers under `/lib`. The files name the GNU licenses by their path on Ubuntu.
  */
 function libraryLicenses() {
-  const packages = ['libayatana-appindicator3-1', 'libbz2-1.0', 'libcap2', 'libkeyutils1', 'libncurses6',
-    'libncursesw6', 'libselinux1', 'libtinfo6']
+  const packages = ['dconf-gsettings-backend', 'glib-networking', 'gstreamer1.0-gl', 'gstreamer1.0-plugins-base',
+    'gstreamer1.0-plugins-good', 'gstreamer1.0-x', 'libayatana-appindicator3-1', 'libbz2-1.0', 'libcap2', 'libdbus-1-3',
+    'libkeyutils1', 'liblzma5', 'libncurses6', 'libncursesw6', 'libpcre3', 'librsvg2-common', 'libselinux1', 'libtinfo6']
   const texts = ['Apache-2.0', 'GFDL-1.2', 'GFDL-1.3', 'GPL-2', 'GPL-3', 'LGPL-2', 'LGPL-2.1', 'LGPL-3', 'MPL-1.1', 'MPL-2.0']
   const paths = [...packages.map(name => `/usr/share/doc/${name}/copyright`),
     ...texts.map(name => `/usr/share/common-licenses/${name}`)]

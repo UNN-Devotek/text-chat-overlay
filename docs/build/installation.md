@@ -91,7 +91,7 @@ The Windows files of releases and of the `dev` branch are signed. Dev builds up 
 
 ## First start
 
-The setup of the overlay opens at the first start. It works without the game, except for linking an account.
+The setup of the overlay opens at the first start. You can go through it while the game is closed, also before you link an account. At the end a notification says that the overlay opens with the game.
 
 1. **Account.** The overlay uses the account of the in-game Text Chat mod.
    1. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later and xScal 0.7.45 or later from Nexus Mods. Follow the instructions on their pages.

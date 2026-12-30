@@ -42,8 +42,9 @@ def check_licenses(root):
     for line in listed.splitlines():
         packages, _, path = line.partition(': ')
         owners.setdefault(Path(path).name, set()).update(name.partition(':')[0] for name in packages.split(', '))
+    # A development package owns only links to libraries that count under their full name.
     missing = {name: owners.get(name) for name in names
-               if not any((root / 'usr/share/doc' / owner / 'copyright').is_file() for owner in owners.get(name, ()))}
+               if not all(owner.endswith('-dev') for owner in owners.get(name, ['none'])) and not any((root / 'usr/share/doc' / owner / 'copyright').is_file() for owner in owners.get(name, ()))}
     if missing or not (root / 'usr/share/common-licenses/LGPL-2.1').is_file():
         raise RuntimeError(f'Libraries without a copyright file: {missing}')
 

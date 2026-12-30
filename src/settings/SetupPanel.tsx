@@ -35,7 +35,6 @@ export function SetupPanel() {
 
   const hasUsableAccount = account.selected !== null && account.status === 'ready'
   const needsRootChoice = account.roots.length > 1 && account.selectedRoot === null
-  const canGoOn = page < LAST && hasUsableAccount
   const wasUsable = useRef(hasUsableAccount)
   useEffect(() => {
     // The player waits in the game or on the web page for the account, so the setup goes on by itself.
@@ -60,7 +59,7 @@ export function SetupPanel() {
       <button type="button" className="tco-page-arrow" aria-label="Previous page" disabled={page === 0}
         onClick={() => turn(-1)}>◀</button>
       <span aria-live="polite">{PAGES[page]}</span>
-      <button type="button" className="tco-page-arrow" aria-label="Next page" disabled={!canGoOn}
+      <button type="button" className="tco-page-arrow" aria-label="Next page" disabled={page === LAST}
         onClick={() => turn(1)}>▶</button>
     </div>
   )
@@ -76,6 +75,11 @@ export function SetupPanel() {
               <>
                 <AccountSection showFolder={!hasUsableAccount} onError={setError} />
                 {needsRegistration(account) && <BridgeModeSection onError={setError} />}
+                {needsRegistration(account) && (
+                  <p className="tco-note">
+                    You can also finish the setup now, while the game is closed, and link your account later.
+                  </p>
+                )}
                 {!hasUsableAccount && account.canSignIn && (
                   <p className="tco-note">
                     Sign in, or choose the game folder if you already signed in with the Text Chat mod.
@@ -87,7 +91,12 @@ export function SetupPanel() {
               <>
                 {account.selectedRoot === null && <FolderControls onError={setError} />}
                 <BridgeModeSection onError={setError} />
-                <InGameSteps />
+                {needsRegistration(account)
+                  ? <p className="tco-note">
+                    Link your account first. The Text Chat mod cannot do it while bridge mode is on. You find bridge
+                    mode later under Settings, General.
+                  </p>
+                  : <InGameSteps />}
                 {needsRootChoice && (
                   <div className="tco-inline-warn" role="alert">
                     Multiple Fallout 76 installations were found. Select the one you play.
@@ -99,8 +108,8 @@ export function SetupPanel() {
           {error && <div className="tco-inline-err" role="alert">{error}</div>}
           <div className="tco-footer">
             <span className="tco-spacer" />
-            {!hasUsableAccount && <span className="tco-note" role="status">Waiting for your account…</span>}
-            <button type="button" className="tco-btn tco-btn-primary" disabled={!canGoOn} onClick={() => turn(1)}>
+            {page === 0 && needsRegistration(account) && <span className="tco-note" role="status">Waiting for your account…</span>}
+            <button type="button" className="tco-btn tco-btn-primary" onClick={() => turn(1)}>
               Next
             </button>
           </div>

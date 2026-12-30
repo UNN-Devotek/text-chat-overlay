@@ -338,7 +338,7 @@ test('an own message offers no action against the player', async () => {
 
 test('the setup goes on by itself once the account of the mod appears', async () => {
   await act(async () => {
-    fake.set('account', { selected: null, status: 'none' })
+    fake.set('account', { selected: null, status: 'none', canSignIn: false })
     fake.set('window', { panel: 'setup' })
   })
   expect(screen.getByText('Waiting for your account…')).toBeTruthy()

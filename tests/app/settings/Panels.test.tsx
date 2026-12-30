@@ -315,15 +315,16 @@ describe('Panels', () => {
     expect(rejected.host.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe('Wrong')
   })
 
-  test('setup wizard waits for a usable account and ends with all settings', async () => {
+  test('setup wizard can be finished without an account and ends with all settings', async () => {
     const blocked = renderPanels(s => {
       s.window.panel = 'setup'
-      s.account.status = 'none'
-      s.account.selected = null
+      Object.assign(s.account, { status: 'none', selected: null, canSignIn: false })
     })
-    const nextDisabled = [...blocked.host.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Next')
-    expect(nextDisabled?.disabled).toBe(true)
     expect(blocked.host.textContent).toContain('Waiting for your account…')
+    clickButton(blocked.host, 'Next')
+    expect(blocked.host.textContent).toContain('Link your account first.')
+    clickButton(blocked.host, 'Next')
+    expect(blocked.host.textContent).toContain('FINISH')
 
     const ready = renderPanels(s => {
       s.window.panel = 'setup'

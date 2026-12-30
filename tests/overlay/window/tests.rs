@@ -25,13 +25,24 @@ fn window(host: Host) -> Window {
         host,
         vec![monitor(0, 1.), monitor(-1920, 1.5)],
         Bounds {
-            x: None,
-            y: None,
+            x: Some(60),
+            y: Some(60),
             width: 520,
             height: 500,
         },
     )
     .unwrap()
+}
+#[test]
+fn the_first_window_leaves_the_chat_of_the_game_free() {
+    let unset = Bounds {
+        x: None,
+        y: None,
+        width: 520,
+        height: 500,
+    };
+    let w = Window::new(Host::Windows, vec![monitor(0, 1.)], unset).unwrap();
+    assert_eq!((w.bounds.x, w.bounds.y), (Some(60), Some(290)));
 }
 /// Moves the pointer by logical pixels from the start of the gesture.
 fn drag(w: &mut Window, now: Now, dx: f64, dy: f64) -> Vec<Effect> {
