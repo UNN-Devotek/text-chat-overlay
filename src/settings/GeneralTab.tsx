@@ -42,7 +42,6 @@ function Notifications({ edits: { send, slider } }: Pick<Props, 'edits'>) {
         placeholder="Add a word to watch for…"
         values={notifications.notifyKeywords}
         minLength={2}
-        caseInsensitive
         onChange={value => send({ kind: 'notifyKeywords', value })}
       />
       <p className="tco-note">
