@@ -11,8 +11,12 @@ Texts of the Nexus Mods page of the overlay. A person copies them to the page. [
 | [Main image](images/text-chat-overlay-main.png) | Main image of the mod page, 1920 x 1080 |
 | [Header](images/text-chat-overlay-header.png) | Header of the mod page |
 | [Header of the mod](images/text-chat-header.png) | Header of the page of the Text Chat mod |
+| [Screenshots](images/screenshots/) | Images of the mod page, 1920 x 1080, in the order of their numbers |
+| [Video](video/text-chat-overlay-demo.mp4) | Demo of 79 seconds, 1920 x 1080. Nexus Mods links to videos, so upload it to a video site first |
 
 Nexus Mods shows only a strip of the header, with its own texts on the left and its buttons at the bottom. These headers keep the logo in the free part of a strip from the middle of the picture. If the page shows the upper part, use the files with `-top`. `assets/logo/draw.py` draws them as SVG files, and `images/` holds the same pictures as PNG files.
+
+The screenshots and the video show the interface of version 1.0.0 over a recording of the game. The players and their messages are invented. Replace them when the interface changes visibly.
 
 - These texts may advertise. Every claim must be true for the released version.
 - The [installation guide](../build/installation.md) and the [settings reference](../settings/settings-reference.md) own the facts. A change there that a text states must change the text too.
