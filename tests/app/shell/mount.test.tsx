@@ -289,6 +289,11 @@ test('a moderator sees the tag on own messages that came without one', async () 
   expect(tags()).toEqual([undefined, 'Overseer', undefined])
   await act(async () => fake.set('session', { moderator: true }))
   expect(tags()).toEqual(['[MOD]', 'Overseer', undefined])
+  await act(async () => {
+    fake.set('chat', { view: { kind: 'whisper', peer: 'Peer' } })
+    fake.arrive(1, { channel: 8, sender: 'PlayerA', tag: null, peer: 'Peer' })
+  })
+  expect(tags()).toEqual([undefined])
 })
 
 test('an Alert with a named sender only offers Copy Message', async () => {

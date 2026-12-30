@@ -2,7 +2,7 @@ import { RangeProbe } from '../ipc/Probes'
 import { useMemo, useRef } from 'react'
 import { useProjection } from '../ipc/store'
 import type { Id, View } from '../ipc/types'
-import { ALERT, channelColor, layoutOf, rowsOf } from './channels'
+import { ALERT, PM, channelColor, layoutOf, rowsOf } from './channels'
 import { readable, usePalette } from './contrast'
 import { FeedRow, type RowActions } from './FeedRow'
 import { useFeedScroll } from './useFeedScroll'
@@ -33,7 +33,7 @@ export function Feed({ view, actions, center, onCentered }: Props) {
         <div style={{ height: heights.sum(rows, 0, start) }} />
         {rows.slice(start, end).map(row => (
           <FeedRow key={row.key} row={row} chip={colors[row.channel]} palette={palette} actions={actions}
-            moderator={row.channel !== ALERT && row.sender.toLowerCase() === moderator}
+            moderator={row.channel !== ALERT && row.channel !== PM && row.sender.toLowerCase() === moderator}
             timestamps={showTimestamps ? timestampFormat : null} />
         ))}
         <div style={{ height: heights.sum(rows, end, rows.length) }} />

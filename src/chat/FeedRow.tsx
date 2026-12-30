@@ -57,7 +57,7 @@ function Span({ span, palette, open }: { span: ChatSpan, palette: Palette, open:
 
 export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions, moderator }: Props) {
   const { key, channel, sender, color, msgColor, spans } = row
-  const { tag, tagColor } = !row.tag && moderator && !isOwnWhisper(row) ? MODERATOR : row
+  const { tag, tagColor } = !row.tag && moderator ? MODERATOR : row
   const time = timestamps && timeText(row.timestamp, timestamps)
   const name = speaker(row)
   const insert = () => actions.mention(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
