@@ -189,6 +189,7 @@ describe('Panels', () => {
     clickButton(host, 'General')
     const specs = () => [...host.querySelectorAll<HTMLInputElement>('input[type="range"]')].map(r => [r.min, r.max, r.step])
     expect(specs()).toEqual([
+      ['0', '1', '0.01'],     // New message volume
       ['0', '1', '0.01'],     // Notification volume
       ['5', '120', '1'],      // Auto-hide delay
     ])
@@ -477,11 +478,28 @@ describe('Panels', () => {
     expect(calls.map(c => c.command)).toEqual(['preferences'])
   })
 
+  test('a sound can be heard in its list before the player selects it', async () => {
+    const play = vi.fn().mockResolvedValue(undefined)
+    const audio = vi.fn(function () { return { play, pause: vi.fn(), volume: 1, currentTime: 0 } })
+    vi.stubGlobal('Audio', audio)
+    const { host, calls } = renderPanels(s => { s.window.panel = 'settings' })
+    clickButton(host, 'General')
+    calls.length = 0
+    fireEvent.click(within(host).getByRole('button', { name: 'New message sound' }))
+    expect(within(host).queryByRole('button', { name: 'Play None' })).toBeNull()
+    fireEvent.click(within(host).getByRole('button', { name: 'Play Typewriter' }))
+    expect(audio).toHaveBeenCalledWith(expect.stringContaining('typewriter-key'))
+    expect(calls).toEqual([])
+    await act(async () => { fireEvent.click(within(host).getByRole('option', { name: 'Typewriter' })) })
+    expect(calls.map(c => c.input)).toEqual([{ kind: 'edit', change: { kind: 'messageSound', value: 'typewriter-key' } }])
+    vi.unstubAllGlobals()
+  })
+
   test('a slider keeps its value until the state holds it', async () => {
     let volume = 0
     const { host, calls, publish } = renderPanels(s => {
       s.window.panel = 'settings'
-      volume = s.preferences.notifications.notifySoundVolume
+      volume = s.preferences.notifications.messageVolume
     })
     clickButton(host, 'General')
     calls.length = 0
@@ -490,11 +508,11 @@ describe('Panels', () => {
       fireEvent.change(slider, { target: { value: '0.8' } })
       fireEvent.pointerUp(slider)
     })
-    expect(calls.map(c => c.input)).toEqual([{ kind: 'edit', change: { kind: 'notifySoundVolume', value: 0.8 } }])
+    expect(calls.map(c => c.input)).toEqual([{ kind: 'edit', change: { kind: 'messageVolume', value: 0.8 } }])
     expect(volume).not.toBe(0.8)
     expect(slider.value).toBe('0.8')
 
-    const set = (value: number) => publish(preferences => { preferences.notifications.notifySoundVolume = value })
+    const set = (value: number) => publish(preferences => { preferences.notifications.messageVolume = value })
     await set(0.8)
     await set(0.3)
     expect(slider.value).toBe('0.3')
@@ -507,7 +525,7 @@ describe('Panels', () => {
     fireEvent.change(host.querySelector('input[type="range"]')!, { target: { value: '0.8' } })
     await act(async () => { clickButton(host, 'CLOSE') })
     expect(calls.map(c => c.input)).toEqual([
-      { kind: 'edit', change: { kind: 'notifySoundVolume', value: 0.8 } }, { kind: 'close' },
+      { kind: 'edit', change: { kind: 'messageVolume', value: 0.8 } }, { kind: 'close' },
     ])
   })
 
@@ -516,14 +534,14 @@ describe('Panels', () => {
     try {
       const { host, calls, publish } = renderPanels(s => {
         s.window.panel = 'settings'
-        s.preferences.notifications.notifySoundVolume = 0.3
+        s.preferences.notifications.messageVolume = 0.3
       })
       clickButton(host, 'General')
       const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!
       fireEvent.change(slider, { target: { value: '0.8' } })
       clickButton(host, 'RESET DEFAULTS')
       await act(async () => { clickButton(host, 'Confirm reset') })
-      await publish(preferences => { preferences.notifications.notifySoundVolume = 0.5 })
+      await publish(preferences => { preferences.notifications.messageVolume = 0.5 })
       await act(async () => { await vi.advanceTimersByTimeAsync(401) })
       expect(calls.filter(c => c.command === 'preferences').map(c => c.input)).toEqual([{ kind: 'resetDefaults' }])
       expect(slider.value).toBe('0.5')

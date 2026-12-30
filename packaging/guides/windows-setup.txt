@@ -6,7 +6,8 @@ have to download Microsoft Edge WebView2. Then start <product> from
 the Start menu.
 
 UPDATE
-Run a newer setup.
+Run a newer setup. It closes the overlay, replaces it and opens it again.
+Your settings, the position and the size stay.
 
 REMOVE
 Open Settings > Apps > Installed apps, find <product> and select

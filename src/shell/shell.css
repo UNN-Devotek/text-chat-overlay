@@ -113,10 +113,6 @@ body {
 .status-dot.live {
   color: var(--tco-live);
 }
-.server-count {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .queued {
   margin-right: 4px;
   color: var(--tco-caution);
@@ -223,8 +219,12 @@ body {
 }
 .hints-keys {
   min-width: 0;
+  /* Room for the outline of the text, which the box would clip. */
+  margin: -16px;
+  padding: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 /* Startup */

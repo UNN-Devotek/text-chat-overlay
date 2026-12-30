@@ -34,9 +34,10 @@
   display: block;
   flex: 1;
   min-width: 0;
-  max-height: 93px;
-  /* Many fonts draw below the line height, and the box clips them. */
-  padding: 1px 0 2px;
+  max-height: 101px;
+  /* Room for the outline of the text, which the box would clip. */
+  margin: -4px -4px -4px -16px;
+  padding: 5px 4px 6px 16px;
   border: 0;
   outline: none;
   background: none;
@@ -45,9 +46,6 @@
   overflow-wrap: anywhere;
   overflow-x: hidden;
   resize: none;
-}
-.composer textarea.tint {
-  color: color-mix(in srgb, var(--tint) calc(var(--tco-text-alpha) * 100%), transparent);
 }
 .counter {
   flex: none;

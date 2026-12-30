@@ -4,7 +4,10 @@ use gtk::gdk;
 use tauri::WebviewWindow;
 use tokio::signal::unix::{SignalKind, signal};
 
-pub(in crate::app) use crate::platform::linux::session::Session;
+pub(in crate::app) use crate::platform::linux::{
+    session::Session,
+    update::{replace_other_build, watch_program},
+};
 use crate::{
     app::Poster,
     platform::{

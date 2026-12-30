@@ -6,6 +6,7 @@ use windows::{
     core::{HSTRING, w},
 };
 
+pub(in crate::app) use crate::platform::windows::replace_other_build;
 use crate::{
     app::Poster,
     config,

@@ -48,6 +48,8 @@ pub enum Event {
         y: f64,
     },
     Preset(Bounds),
+    /// The default size in the center of the present monitor.
+    Reset,
     Size {
         width: u32,
         height: u32,

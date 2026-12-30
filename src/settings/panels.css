@@ -11,6 +11,7 @@
 }
 
 .tco-panel {
+  --control-height: 30px;
   pointer-events: auto;
   /* The width on the screen stays, so that the slider of the scale does not move away from the pointer. */
   zoom: var(--tco-panel-zoom, 1);
@@ -200,7 +201,7 @@
 
 .tco-btn {
   padding: 5px 10px;
-  min-height: 30px;
+  min-height: var(--control-height);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -248,6 +249,7 @@
 
 .tco-input {
   width: 100%;
+  height: var(--control-height);
   background: var(--tco-control-bg);
   border: 1px solid color-mix(in srgb, var(--tco-accent) 32%, transparent);
   color: var(--tco-text);
@@ -257,12 +259,17 @@
 
 .tco-input-num {
   width: 82px;
-  height: 30px;
   margin-left: 6px;
 }
 
 .tco-line > .tco-lbl {
   margin-bottom: 0;
+}
+
+.tco-line > .tco-input {
+  flex: 1;
+  width: auto;
+  min-width: 140px;
 }
 
 .tco-range {
@@ -319,6 +326,7 @@
 
 .tco-select-btn {
   width: 100%;
+  height: var(--control-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -349,8 +357,23 @@
   background: var(--tco-panel-bg);
   border: 1px solid color-mix(in srgb, var(--tco-accent) 55%, transparent);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.8);
-  max-height: 200px;
-  overflow-y: auto;
+}
+
+.tco-select-row {
+  display: flex;
+}
+
+.tco-select-play {
+  flex: none;
+  width: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--tco-accent);
+  cursor: pointer;
+}
+
+.tco-select-play:hover {
+  background: color-mix(in srgb, var(--tco-accent) 18%, transparent);
 }
 
 .tco-select-item {
@@ -454,8 +477,8 @@
   gap: 5px;
   background: var(--tco-control-bg);
   border: 1px solid color-mix(in srgb, var(--tco-accent) 32%, transparent);
-  padding: 4px 6px;
-  min-height: 34px;
+  padding: 3px 8px;
+  min-height: var(--control-height);
 }
 
 .tco-chip {
@@ -466,7 +489,8 @@
   border: 1px solid color-mix(in srgb, var(--tco-accent) 45%, transparent);
   color: var(--tco-text);
   font-size: 11px;
-  padding: 2px 6px;
+  line-height: 16px;
+  padding: 1px 6px;
 }
 
 .tco-chip-x {
@@ -490,7 +514,8 @@
   border: 0;
   color: var(--tco-text);
   font-size: 12px;
-  padding: 2px;
+  line-height: 18px;
+  padding: 0;
 }
 
 .tco-chipinput:focus-visible {

@@ -8,7 +8,8 @@ use crate::{
     ids::{Channel, Id, Millis},
     settings::model::{
         Accelerator, AccountRef, Appearance, BindingTarget, Bounds, ClockFormat, ColorPart, Font,
-        HideMode, Idle, Layout, Notifications, Paint, Preset, Rgb, Theme,
+        HideMode, Idle, Layout, MessageSound, NotificationSound, Notifications, Paint, Preset, Rgb,
+        Theme,
     },
 };
 
@@ -153,8 +154,10 @@ pub enum Change {
     MentionColor(Option<Rgb>),
     Colors(BTreeMap<ColorPart, Paint>),
     NotifyKeywords(Vec<String>),
-    NotifySoundEnabled(bool),
-    NotifySoundVolume(f32),
+    MessageSound(MessageSound),
+    MessageVolume(f32),
+    NotificationSound(NotificationSound),
+    NotificationVolume(f32),
     FadeWhenIdle(bool),
     AutoHideMode(HideMode),
     IdleCollapseSeconds(u8),
@@ -677,6 +680,14 @@ pub struct Row {
     pub playback: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub enum Cue {
+    Message,
+    Notification,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -685,8 +696,8 @@ pub enum UiAction {
     Blur,
     Wake,
     Remeasure,
-    Ping,
     Activity,
+    Sound { cue: Cue },
     Center { key: Id },
     Notice { code: Code, verb: Option<String> },
 }

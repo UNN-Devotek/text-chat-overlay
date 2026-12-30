@@ -210,14 +210,28 @@
    {
     "kind": "edit",
     "change": {
-     "kind": "notifySoundEnabled",
-     "value": true
+     "kind": "messageSound",
+     "value": "typewriter-key"
     }
    },
    {
     "kind": "edit",
     "change": {
-     "kind": "notifySoundVolume",
+     "kind": "messageVolume",
+     "value": 0.25
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "notificationSound",
+     "value": "none"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "notificationVolume",
      "value": 0.25
     }
    },
@@ -992,8 +1006,10 @@
      },
      "notifications": {
       "notifyKeywords": [],
-      "notifySoundEnabled": false,
-      "notifySoundVolume": 0.5
+      "messageSound": "none",
+      "messageVolume": 0.5,
+      "notificationSound": "terminal-confirm",
+      "notificationVolume": 0.2
      },
      "layout": {
       "order": [],
@@ -1331,8 +1347,10 @@
      },
      "notifications": {
       "notifyKeywords": [],
-      "notifySoundEnabled": false,
-      "notifySoundVolume": 0.5
+      "messageSound": "none",
+      "messageVolume": 0.5,
+      "notificationSound": "terminal-confirm",
+      "notificationVolume": 0.2
      },
      "layout": {
       "order": [],
@@ -1593,14 +1611,23 @@
   {
    "kind": "action",
    "value": {
-    "kind": "ping"
+    "kind": "activity"
    },
    "accountGeneration": "5"
   },
   {
    "kind": "action",
    "value": {
-    "kind": "activity"
+    "kind": "sound",
+    "cue": "message"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "sound",
+    "cue": "notification"
    },
    "accountGeneration": "5"
   },

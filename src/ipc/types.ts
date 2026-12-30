@@ -43,7 +43,12 @@ export type Appearance = {
   showHints: boolean, showUnreadDots: boolean, showTimestamps: boolean, timestampFormat: "12h" | "24h"
   mentionColor: string | null, colors: Partial<Record<ColorPart, Paint>>
 }
-export type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
+export type MessageSound = "none" | "terminal-key" | "terminal-scroll" | "typewriter-key" | "menu-tick" | "relay-switch" | "bottle-cap" | "geiger-ticks"
+export type NotificationSound = "none" | "terminal-confirm" | "terminal-alert" | "teletype" | "bottle-caps" | "geiger-burst" | "radio-tune" | "brass-bell"
+export type Notifications = {
+  notifyKeywords: string[], messageSound: MessageSound, messageVolume: number
+  notificationSound: NotificationSound, notificationVolume: number
+}
 export type LayoutEdit = {order: number[], hidden: number[],
   defaultKey: number | null, colors: Record<string, string>}
 export type Layout = LayoutEdit & {ignoredSenders: string[], alwaysShowServerStats: boolean, stayOpen: boolean, recentEmoji: string[]}
@@ -103,7 +108,8 @@ export type TextStyle = {bold: boolean, italic: boolean, underline: boolean,
 export type Row = {key: Id, timestamp: Id, channel: number, sender: string, tag: string | null,
   tagColor: string | null, color: string | null, msgColor: string | null, peer: string | null, spans: ChatSpan[],
   mention: boolean, keyword: boolean, playback: boolean}
-export type UiAction = {kind: "focus" | "blur" | "wake" | "remeasure" | "ping" | "activity"}
+export type UiAction = {kind: "focus" | "blur" | "wake" | "remeasure" | "activity"}
+  | {kind: "sound", cue: "message" | "notification"}
   | {kind: "center", key: Id} | {kind: "notice", code: Code, verb: string | null}
 export type Update = {accountGeneration: Id} & (
   | {kind: "snapshot", state: State, rows: Row[], drafts: Draft[]}

@@ -75,6 +75,16 @@ impl Monitor {
             height: len(b.height),
         }
     }
+    /// In the middle of the work area.
+    pub(super) fn center(self, b: Bounds) -> Bounds {
+        let area = self.logical(self.work);
+        let middle = |start: i32, free: u32, size: u32| start + (free as i32 - size as i32) / 2;
+        Bounds {
+            x: Some(middle(area.x, area.width, b.width)),
+            y: Some(middle(area.y, area.height, b.height)),
+            ..b
+        }
+    }
     /// Cuts off what lies outside the work area.
     pub(super) fn clip(self, b: Bounds) -> Bounds {
         let area = self.logical(self.work);

@@ -134,17 +134,18 @@ Menu order, with separators where shown:
 2. separator
 3. Show
 4. Hide
-5. separator
-6. `Focus to chat (<key>)`, with the current binding and `CommandOrControl` shown as `Ctrl`, or `Focus to chat` without a binding
-7. Click-through (always) (check)
-8. Auto click-through (interactive on hover) (check)
-9. Start at login (check), then for moderators `Stay open without the game (moderators)` (check)
-10. Linux only: separator, `Linux fixes` (disabled), `Fix FO76 cursor lock (Wayland)`, `Hide taskbar while in-game (KDE)` (check)
-11. separator
-12. Debug logging (verbose) (check)
-13. Open log folder
-14. separator
-15. Quit
+5. Reset position and size
+6. separator
+7. `Focus to chat (<key>)`, with the current binding and `CommandOrControl` shown as `Ctrl`, or `Focus to chat` without a binding
+8. Click-through (always) (check)
+9. Auto click-through (interactive on hover) (check)
+10. Start at login (check), then for moderators `Stay open without the game (moderators)` (check)
+11. Linux only: separator, `Linux fixes` (disabled), `Fix FO76 cursor lock (Wayland)`, `Hide taskbar while in-game (KDE)` (check)
+12. separator
+13. Debug logging (verbose) (check)
+14. Open log folder
+15. separator
+16. Quit
 
 - The two click-through items are exclusive pointer modes. Selecting the active one returns to normal.
 - Hide taskbar saves `kdePanelHideInGame` (default off). It hides Plasma panels only while the game runs and the window is visible and not minimized ([Plasma panels](window-and-rendering.md#plasma-panels)).
@@ -184,7 +185,7 @@ One `log::Log` implementation in `diagnostics` writes the log. The `log` feature
 
 ### Crashes and recovery
 
-- A panic logs `panic`. A renderer or browser process exit logs `webview_failure`. A browser process exit quits the overlay. The overlay does not restart its process, keeps no console output and never uploads crash data.
+- A panic logs `panic`. A renderer or browser process exit logs `webview_failure`. A browser process exit quits the overlay. The overlay does not restart its process after a failure, keeps no console output and never uploads crash data.
 - Crashes can bypass cleanup. On a Plasma session, before game detection starts, the overlay restores the panel modes in `panel-recovery.json` beside `settings.json`. It deletes the file only after the restoration succeeded. It also removes its own KWin rule ([Linux desktops](window-and-rendering.md#linux-desktops)).
 
 ### Shutdown
@@ -203,4 +204,7 @@ After 12000 ms the process exits anyway and logs "closing before every step fini
 
 - The [protocol](../api/backend-api-spec.md) has no release metadata. The overlay shows no automatic update notice and no version dot.
 - Rust can open the download page `https://www.nexusmods.com/fallout76/mods/<id>`, but no control offers it yet. The address is compiled from the [publishing settings](../build/publishing.md#settings). It exists only in Prod builds with game domain `fallout76` and a mod ID that is not 0 or 4082 (the old listing).
-- Never poll services, download packages or install an updater.
+- Never poll services, download packages or install an updater. The player gets the new package.
+- A build that starts while another build with the same identity runs asks that one to quit, waits up to 15 s and takes its place. Two builds differ if the bytes of their programs differ. A second start of the same build shows the running overlay.
+- On Linux the overlay looks at its own file every 2.5 s, the AppImage or the program of the Debian package. When a new executable file is complete there, it starts it, and the new build takes its place.
+- Position, size, theme and all other settings stay, because every quit saves them.

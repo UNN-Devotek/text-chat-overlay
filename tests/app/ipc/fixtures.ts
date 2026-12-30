@@ -28,8 +28,10 @@ const changes: Change[] = [
   { kind: 'colors', value: { popupBackground: '#FFFFFF', popupText: '#101820', popupAccent: '#4A9FE0', popupFrame: ['#1DAE85', '#D635D8'] } },
   { kind: 'colors', value: {} },
   { kind: 'notifyKeywords', value: ['trade'] },
-  { kind: 'notifySoundEnabled', value: true },
-  { kind: 'notifySoundVolume', value: 0.25 },
+  { kind: 'messageSound', value: 'typewriter-key' },
+  { kind: 'messageVolume', value: 0.25 },
+  { kind: 'notificationSound', value: 'none' },
+  { kind: 'notificationVolume', value: 0.25 },
   { kind: 'fadeWhenIdle', value: true },
   { kind: 'autoHideMode', value: 'full' },
   { kind: 'idleCollapseSeconds', value: 30 },
@@ -151,7 +153,9 @@ export const state: State = {
       timestampFormat: '12h',
       mentionColor: null, colors: {},
     },
-    notifications: { notifyKeywords: [], notifySoundEnabled: false, notifySoundVolume: 0.5 },
+    notifications: {
+      notifyKeywords: [], messageSound: 'none', messageVolume: 0.5, notificationSound: 'terminal-confirm', notificationVolume: 0.2,
+    },
     layout: {
       order: [], hidden: [], defaultKey: null, colors: {}, ignoredSenders: [],
       alwaysShowServerStats: true, stayOpen: false, recentEmoji: [],
@@ -203,8 +207,10 @@ export const updates: Update[] = ([
   ...sections,
   { kind: 'feed', remove: ['1'], append: rows.slice(1) },
   { kind: 'draft', value: draft },
-  ...(['focus', 'blur', 'wake', 'remeasure', 'ping', 'activity'] as const)
+  ...(['focus', 'blur', 'wake', 'remeasure', 'activity'] as const)
     .map(kind => ({ kind: 'action', value: { kind } })),
+  { kind: 'action', value: { kind: 'sound', cue: 'message' } },
+  { kind: 'action', value: { kind: 'sound', cue: 'notification' } },
   { kind: 'action', value: { kind: 'center', key: '2' } },
   { kind: 'action', value: { kind: 'notice', code: 'sentCommand', verb: '/kick' } },
   { kind: 'action', value: { kind: 'notice', code: 'renewed', verb: null } },

@@ -7,12 +7,14 @@ mod hover;
 mod overlay;
 mod process;
 mod subclass;
+mod update;
 mod webview;
 
 pub use foreground::WindowsForeground;
 pub use geometry::{Display, Placement, ShowState};
 pub use overlay::{OverlayEvent, WindowsOverlay};
 pub use process::WindowsGameDetector;
+pub use update::replace_other_build;
 
 use windows::core::Error;
 

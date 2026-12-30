@@ -255,8 +255,11 @@ impl Reader {
         let v = self.section(root, "notifications");
         let n = &mut s.notifications;
         n.notify_keywords = edit::keywords(self.strings(v, "notifyKeywords"));
-        n.notify_sound_enabled = self.field(v, "notifySoundEnabled", false);
-        n.notify_sound_volume = self.checked(v, "notifySoundVolume", n.notify_sound_volume, |n| {
+        n.message_sound = self.field(v, "messageSound", n.message_sound);
+        n.message_volume =
+            self.checked(v, "messageVolume", n.message_volume, |n| edit::step(*n, 0.));
+        n.notification_sound = self.field(v, "notificationSound", n.notification_sound);
+        n.notification_volume = self.checked(v, "notificationVolume", n.notification_volume, |n| {
             edit::step(*n, 0.)
         });
         let shortcuts = self.section(root, "shortcuts");

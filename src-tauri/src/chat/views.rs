@@ -120,7 +120,8 @@ impl Chat {
         }
         self.layout = layout;
         self.dots = dots;
-        self.sound = notifications.notify_sound_enabled;
+        self.message_sound = notifications.message_sound != MessageSound::None;
+        self.notification_sound = notifications.notification_sound != NotificationSound::None;
         self.keywords = keywords;
         if self.startup || !self.valid(&self.public) {
             self.public = self.initial();
@@ -173,24 +174,18 @@ impl Chat {
         self.mark_read();
     }
     fn mark_read(&mut self) {
-        for entry in &mut self.rows {
-            let row = &entry.row;
-            if self.view == (View::Channel { id: row.channel }) {
+        let mut rows = std::mem::take(&mut self.rows);
+        for entry in &mut rows {
+            if self.covers(entry.row.channel, entry.row.peer.as_ref()) {
                 entry.dot = false;
                 entry.mention = false;
-            }
-            if self.view == View::Combined
-                && row.channel != Dm
-                && !self.layout.hidden.contains(&row.channel)
-            {
-                entry.mention = false;
-            }
-            if let View::Whisper { peer } = &self.view
-                && row.peer.as_ref() == Some(peer)
-            {
-                entry.unread = false;
+                entry.unread &= self.view == View::Inbox;
             }
         }
+        self.rows = rows;
+        let mut cued = std::mem::take(&mut self.cued);
+        cued.retain(|(channel, peer, _)| !self.covers(*channel, peer.as_ref()));
+        self.cued = cued;
     }
     pub(super) fn cycle(&mut self, backward: bool) {
         let mut views = vec![View::Combined];

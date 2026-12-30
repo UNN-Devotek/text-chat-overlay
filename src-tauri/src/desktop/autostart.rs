@@ -5,6 +5,8 @@ mod windows;
 
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 use linux::login;
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+pub use linux::program;
 #[cfg(all(feature = "desktop", windows))]
 use windows::login;
 

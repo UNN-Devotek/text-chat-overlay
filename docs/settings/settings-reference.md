@@ -19,8 +19,10 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 | Stay open without the game | `accounts.<id>.stayOpen` | true or false | false |
 | Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
 | Notify keywords | `notifications.notifyKeywords` | List of trimmed texts | empty |
-| Play a sound on mentions and keywords | `notifications.notifySoundEnabled` | true or false | false |
-| Notification volume | `notifications.notifySoundVolume` | 0 to 1, step 0.01 | 0.5 |
+| New message sound | `notifications.messageSound` | `none`, `terminal-key` (Terminal keys), `terminal-scroll`, `typewriter-key` (Typewriter), `menu-tick`, `relay-switch`, `bottle-cap`, `geiger-ticks` | `none` |
+| New message volume | `notifications.messageVolume` | 0 to 1, step 0.01 | 0.5 |
+| Notification sound | `notifications.notificationSound` | `none`, `terminal-confirm`, `terminal-alert`, `teletype`, `bottle-caps`, `geiger-burst`, `radio-tune`, `brass-bell` | `terminal-confirm` |
+| Notification volume | `notifications.notificationVolume` | 0 to 1, step 0.01 | 0.2 |
 | Ignored players | `accounts.<id>.ignoredSenders` | Set of trimmed sender names | empty |
 | Auto-hide chat when idle | `window.fadeWhenIdle` | true or false | false |
 | Auto-hide mode | `window.autoHideMode` | `tabs` (COLLAPSE TO TABS) or `full` (FULL AUTO-HIDE) | `tabs` |
@@ -36,7 +38,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 - The tab also switches the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod.
 - Always show observed server players pins the observed count of the [bridge file](../bridge/server-bridge.md#bridge-file) while available.
 - Keywords follow the [attention rules](../chat/chat-functionality.md#attention-and-ignore-rules). The field adds a chip on Enter or Tab and removes the last chip on Backspace in an empty field. It refuses a keyword under two characters with "Use at least 2 characters." Rust trims keywords and drops empty and case-insensitive duplicate entries.
-- The sound is a rate-limited ping. The volume slider sends its value like the other sliders.
+- [Chat functionality](../chat/chat-functionality.md#attention-and-ignore-rules) defines which sound plays. Each sound in a list has a play button that uses the volume of its slider and selects nothing. The right arrow key plays the focused one.
 - Ignores match the exact trimmed sender name. See the [ignore rules](../chat/chat-functionality.md#attention-and-ignore-rules).
 - Turning off auto-hide expands at once. `tabs` keeps the channel row, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.
 - The time format shows only while timestamps are on, and its value is kept while they are off.
@@ -140,7 +142,7 @@ The panel lists All, every channel in order with visibility, move buttons, defau
 
 - Channels that `order` does not name follow in the [default order](../chat/chat-functionality.md#channel-model). Channels without a tab keep their slots.
 - A hidden channel leaves navigation and All but keeps receiving.
-- A color overrides channel labels and shortcut drafts. Reset removes it and restores the theme color. Sender and tag colors stay.
+- A color overrides channel labels. Typed text keeps the [input color](#colors). Reset removes it and restores the theme color. Sender and tag colors stay.
 - Recent emoji hold native selections and the emoji of sent messages. The [picker rules](../chat/chat-functionality.md#emoji-and-media) apply on load and change.
 - Reset layout clears `order`, `hidden` and `defaultKey` and keeps `colors`.
 
@@ -157,7 +159,7 @@ The panel lists All, every channel in order with visibility, move buttons, defau
 - Hide taskbar is Linux only. See [Plasma panels](../overlay/window-and-rendering.md#plasma-panels).
 - Redaction applies at every log level.
 - Rust sets the cursor lock flag once per profile, when the notice appears. See [Proton cursor lock](../overlay/window-and-rendering.md#proton-cursor-lock). The repair itself is an explicit tray action and not a setting.
-- The tray menu also holds Show, Hide, Focus to chat, Click-through (always), Auto click-through (interactive on hover), Fix FO76 cursor lock (Wayland, Linux), Open log folder and Quit.
+- The tray menu also holds Show, Hide, Reset position and size, Focus to chat, Click-through (always), Auto click-through (interactive on hover), Fix FO76 cursor lock (Wayland, Linux), Open log folder and Quit.
 
 ### Session-only state
 

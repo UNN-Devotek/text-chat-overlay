@@ -67,6 +67,10 @@ impl App {
         match action {
             Action::Show => self.lifecycle(lifecycle::Event::TrayShow),
             Action::Hide => self.lifecycle(lifecycle::Event::Hide),
+            Action::Reset => {
+                self.window(window::Event::Reset);
+                self.lifecycle(lifecycle::Event::TrayShow);
+            }
             Action::Focus => self.lifecycle(lifecycle::Event::Focus),
             Action::Toggle => self.lifecycle(lifecycle::Event::Toggle),
             Action::SecondLaunch => self.lifecycle(lifecycle::Event::SecondLaunch),

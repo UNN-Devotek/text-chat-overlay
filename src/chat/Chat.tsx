@@ -15,7 +15,7 @@ import type { RowActions } from './FeedRow'
 import { Inbox } from './Inbox'
 import { LocalHelp } from './LocalHelp'
 import { MessageMenu, type MenuTarget } from './MessageMenu'
-import { playPings } from './sound'
+import { playCues } from './sound'
 import { useNavigation, useView, type Navigate } from './useNavigation'
 import { visibleName } from './whispers'
 
@@ -37,7 +37,7 @@ export function Chat({ notice, hints }: { notice: ReactNode, hints: ReactNode })
   const [center, setCenter] = useState<Id | null>(null)
 
   useEffect(() => drafts.observe(), [drafts])
-  useEffect(() => playPings(store), [store])
+  useEffect(() => playCues(store), [store])
   useEffect(() => store.onAction(action => { if (action.kind === 'center') setCenter(action.key) }), [store])
 
   const actions = useMemo<RowActions>(() => ({

@@ -99,7 +99,7 @@ Rust processes `connected.oldMsgs` in the supplied order before live arrivals. I
 
 Live rows append in socket order. Rows from a stale socket are rejected. One increasing sequence per account numbers the rows, and one stored row serves every view. Playback never pings, restores the window, raises badges or sets the quick-reply peer.
 
-Alert rows show as system rows even when `sender` is empty. They have no ignore and no reply.
+Alert rows show as system rows even when `sender` is empty. The sender `SYSTEM` shows as “System”. They have no ignore and no reply.
 
 After a sleep of the computer or more than 30 seconds offline, a reconnect shows “Reconnected. Some messages may be missing.”
 
@@ -122,18 +122,19 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 ## Attention and ignore rules
 
 - The ignore list applies before feed projection, search, badges, sound and auto-appear. It matches the trimmed sender as the feed shows it, without directional controls. A rename bypasses it and namesakes can be hidden. Alert rows are exempt. A name proves neither ownership nor authority. The row menu adds a name. [Settings](../settings/settings-reference.md) lists and removes names.
-- For eligible live chat, skip known self, ignored, hidden and stale rows. Sender identity differs from matching a pending body. With unknown identity, trust the viewer-specific mention flag and allow keyword matches with possible self matches. Whisper rows use their own unread counts and trigger neither sound nor auto-appear. Alert triggers no keyword notification.
+- For eligible live chat, skip known self, ignored, hidden and stale rows. Sender identity differs from matching a pending body. With unknown identity, trust the viewer-specific mention flag and allow keyword matches with possible self matches. Whisper rows use their own unread counts and trigger no auto-appear. Alert triggers no keyword notification.
 - `hasMention` marks a personal mention. So does `@` with an [own name](#whispers) in a message of another player, also in playback. It ignores case. A letter, digit, underscore or hyphen after the name, also after periods, or a letter or digit before the `@` prevents the match. Any other `@name` token matching `@[A-Za-z0-9_.-]{2,32}` is only bold and in the mention color.
-- A row gets a 2 px left border and a 7% fill in the [mention color](../settings/settings-reference.md#appearance) when `hasMention` is true or a keyword matches. Keywords are trimmed, lowercased and at least two characters. A keyword matches the lowercased decoded text at its start or after a character outside ASCII letters and digits. No trailing boundary is needed: `fix` matches `fixer` and fails on `prefix`. [Settings](../settings/settings-reference.md) owns keywords, sound switch and volume.
-- Every eligible match asks the [lifecycle](../overlay/game-lifecycle.md) to show the overlay without focus or channel change, and plays the bundled `notify.wav` if sound is on. The sound has a 3-second cooldown across views. One player is reused and restarts on each ping. A volume is clamped to 0 to 1. An audio error does not stop chat. A match in a view that does not show it also raises its channel's mention count.
-- The unread dot is 6 px and static. It marks a channel tab that is not selected, when a live row arrives there and the setting is on. Selecting a channel clears its dot. Switching the setting off clears all dots. All leaves the dots intact.
+- A row gets a 2 px left border and a 7% fill in the [mention color](../settings/settings-reference.md#appearance) when `hasMention` is true or a keyword matches. Keywords are trimmed, lowercased and at least two characters. A keyword matches the lowercased decoded text at its start or after a character outside ASCII letters and digits. No trailing boundary is needed: `fix` matches `fixer` and fails on `prefix`. [Settings](../settings/settings-reference.md) owns keywords, sounds and volumes.
+- Every eligible match asks the [lifecycle](../overlay/game-lifecycle.md) to show the overlay without focus or channel change. A match in a view that does not show it also raises its channel's mention count.
+- A mention, a keyword match and a whisper that counts as unread play the notification sound. Every other eligible message plays the new message sound. `none` is silent. A channel or conversation that is not on screen plays each of the two sounds once, until the player opens it. For 3 s after a sound no message sound plays, and for 3 s after a notification sound no other notification sound. Volumes are clamped to 0 to 1. An audio error does not stop chat.
+- The unread dot is 6 px and static. It marks a channel tab when a live row arrives there, the current view does not show it and the setting is on. All shows every channel, so no tab gets a dot meanwhile. Selecting a channel clears its dot, and selecting All clears all. Switching the setting off clears all dots.
 - A badge opens its channel. The Jump to mention button chooses the channel with the most unseen mentions, ties by display order. Rust takes the target before it clears counts. The jump centers the oldest match and stops bottom following. Further jumps cycle through that channel's matches in time order. Opening a channel clears its mention counts.
 
 ## Composition and feed
 
 ### Composer
 
-- Enter sends. Shift+Enter adds a line. Enter during IME composition is ignored. The box grows to 93 px, then scrolls. Pasted text is plain.
+- Enter sends. Shift+Enter adds a line. Enter during IME composition is ignored. The box grows to five lines, then scrolls. Pasted text is plain.
 - The placeholder is “Type a message...”. Without an account the box is disabled and says “Sign in to chat.” or “No account linked yet.”.
 - When the route leads elsewhere than the selected view, a line “To {channel or peer}” or “Command to {channel or peer}” shows the destination, and the input takes its color.
 - The page keeps one draft per channel and per whisper peer, in memory. Edits reach Rust one at a time, newest only, and Rust returns route and count. A change from Rust never replaces text that Rust has not seen. A send clears only the submitted text. There is no input log and no arrow recall.

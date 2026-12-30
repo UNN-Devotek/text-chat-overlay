@@ -8,7 +8,8 @@ open a terminal in the folder that holds the AppImage and run
 On Steam Deck use Desktop Mode.
 
 UPDATE
-Quit the overlay from the tray and replace the file.
+Replace the file, allow execution and open it. The new version closes the old
+one. Your settings, the position and the size stay.
 
 REMOVE
 Turn off Start at login in the tray and quit. If you moved the AppImage into

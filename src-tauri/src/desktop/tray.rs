@@ -2,6 +2,7 @@
 pub enum Action {
     Show,
     Hide,
+    Reset,
     Focus,
     Toggle,
     ClickThrough,
@@ -117,6 +118,7 @@ mod native {
             separator()?;
             item("show", "Show", true)?;
             item("hide", "Hide", true)?;
+            item("reset", "Reset position and size", true)?;
             separator()?;
             let focus = item("focus", &state.focus_label(), true)?;
             let always = check(
@@ -195,6 +197,7 @@ mod native {
                     dispatch(match event.id().as_ref() {
                         "show" => Action::Show,
                         "hide" => Action::Hide,
+                        "reset" => Action::Reset,
                         "focus" => Action::Focus,
                         "always" => Action::ClickThrough,
                         "auto" => Action::AutoClickThrough,

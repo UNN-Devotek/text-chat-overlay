@@ -1,15 +1,18 @@
 import { useId, useState } from 'react'
+import { MESSAGE_SOUNDS, NOTIFICATION_SOUNDS, playSound } from '../chat/sound'
 import { useProjection } from '../ipc/store'
 import { AccountSection } from './AccountSection'
 import { IdleBehavior, LiveStatus, Timestamps } from './AppearanceSections'
 import { BridgeModeSection } from './BridgeModeSection'
-import { ChipInput, Slider, Toggle } from './controls'
+import { ChipInput, SelectPopover, Slider } from './controls'
 import type { Edits } from './edits'
 import type { OnError } from './faults'
 import { ModeratorSection } from './ModeratorSection'
 import { useRun } from './run'
 
 type Props = { edits: Edits, onError: OnError }
+
+const percent = (value: number) => `${Math.round(value * 100)}%`
 
 export function GeneralTab({ edits, onError }: Props) {
   return (
@@ -28,6 +31,8 @@ export function GeneralTab({ edits, onError }: Props) {
 
 function Notifications({ edits: { send, slider } }: Pick<Props, 'edits'>) {
   const notifications = useProjection(({ state }) => state.preferences.notifications)
+  const messageVolume = slider('messageVolume')
+  const notificationVolume = slider('notificationVolume')
 
   return (
     <>
@@ -43,19 +48,27 @@ function Notifications({ edits: { send, slider } }: Pick<Props, 'edits'>) {
       <p className="tco-note">
         Press Enter or Tab to add a keyword. Matches word-start prefixes case-insensitively in decoded message text.
       </p>
-      <Toggle
-        label="Play a sound on mentions and keywords"
-        checked={notifications.notifySoundEnabled}
-        onChange={value => send({ kind: 'notifySoundEnabled', value })}
+      <SelectPopover
+        label="New message sound"
+        ariaLabel="New message sound"
+        value={notifications.messageSound}
+        options={MESSAGE_SOUNDS}
+        onPreview={sound => playSound(sound, messageVolume.value)}
+        onChange={value => send({ kind: 'messageSound', value })}
       />
-      <Slider
-        label="Notification volume"
-        min={0}
-        max={1}
-        step={0.01}
-        format={v => `${Math.round(v * 100)}%`}
-        {...slider('notifySoundVolume')}
+      <Slider label="New message volume" min={0} max={1} step={0.01} format={percent} {...messageVolume} />
+      <SelectPopover
+        label="Notification sound"
+        ariaLabel="Notification sound"
+        value={notifications.notificationSound}
+        options={NOTIFICATION_SOUNDS}
+        onPreview={sound => playSound(sound, notificationVolume.value)}
+        onChange={value => send({ kind: 'notificationSound', value })}
       />
+      <Slider label="Notification volume" min={0} max={1} step={0.01} format={percent} {...notificationVolume} />
+      <p className="tco-note">
+        A notification is a mention, a keyword or a private message. Other new messages play the first sound.
+      </p>
     </>
   )
 }
