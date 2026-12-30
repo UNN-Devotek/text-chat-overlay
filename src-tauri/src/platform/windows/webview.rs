@@ -3,16 +3,17 @@ use std::{
     sync::mpsc,
 };
 
-use tauri::webview::PlatformWebview;
+use tauri::{WebviewWindow, webview::PlatformWebview};
 use webview2_com::{
     ContextMenuRequestedEventHandler,
     Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR, COREWEBVIEW2_PROCESS_FAILED_KIND,
+        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PROCESS_FAILED_KIND,
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2, ICoreWebView2_11,
-        ICoreWebView2ContextMenuRequestedEventArgs, ICoreWebView2Environment9,
+        ICoreWebView2_19, ICoreWebView2ContextMenuRequestedEventArgs, ICoreWebView2Environment9,
     },
     NavigationCompletedEventHandler, ProcessFailedEventHandler, take_pwstr,
 };
@@ -64,6 +65,27 @@ fn configure(platform: &PlatformWebview, state: &Weak<State>) -> Result<()> {
     let webview = unsafe { platform.controller().CoreWebView2() }?;
     recover(&webview, state)?;
     limit_menus(&webview, environment.cast()?)
+}
+
+/// Does nothing with a runtime that is too old for it.
+pub fn spare_memory(window: &WebviewWindow, spare: bool) -> tauri::Result<()> {
+    let level = match spare {
+        true => COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        false => COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    window.with_webview(move |platform| {
+        // SAFETY: The controller is valid on its own thread.
+        let changed = unsafe {
+            platform
+                .controller()
+                .CoreWebView2()
+                .and_then(|webview| webview.cast::<ICoreWebView2_19>())
+                .and_then(|webview| webview.SetMemoryUsageTargetLevel(level))
+        };
+        if let Err(error) = changed {
+            log::info!(code = error.code().0; "webview memory level unchanged");
+        }
+    })
 }
 
 fn recover(webview: &ICoreWebView2, state: &Weak<State>) -> Result<()> {

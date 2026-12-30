@@ -24,6 +24,9 @@ const SETTLE: Duration = Duration::from_millis(500);
 /// A page that keeps crashing loads again only after this time.
 const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
+/// How long the page stays loaded in a hidden window without a game.
+const UNLOAD_PAUSE: Duration = Duration::from_secs(60);
+
 struct PendingSize {
     id: Id,
     at: Option<Duration>,
@@ -89,6 +92,8 @@ pub struct Window {
     transition_at: Duration,
     reload: Option<Duration>,
     reloaded: Option<Duration>,
+    unload: Option<Duration>,
+    unloaded: bool,
     shutdown: bool,
 }
 impl Window {
@@ -143,6 +148,8 @@ impl Window {
             transition_at: Duration::ZERO,
             reload: None,
             reloaded: None,
+            unload: None,
+            unloaded: false,
             shutdown: false,
         })
     }
@@ -200,6 +207,7 @@ impl Window {
             self.settling.map(|(_, until)| until),
             self.save,
             self.reload,
+            self.unload,
             self.size.as_ref().and_then(|s| s.at),
         ]
         .into_iter()
@@ -210,7 +218,8 @@ impl Window {
         if self.shutdown {
             return vec![];
         }
-        let effects = self.reduce(now.mono, event);
+        let mut effects = self.reduce(now.mono, event);
+        self.plan_page(now.mono, &mut effects);
         let placed = effects.iter().rev().find_map(|effect| match effect {
             Effect::Place(rect) => Some(*rect),
             _ => None,
@@ -328,16 +337,7 @@ impl Window {
                 }
             }
             RendererExited => {
-                self.cancel();
-                self.ready = false;
-                self.context(types::InputContext::Normal, e);
-                self.end_gesture(now, e);
-                self.cancel_size(e);
-                self.expand(now, true, e);
-                self.limits(e);
-                self.applied = None;
-                self.pending = None;
-                self.invalidate(e);
+                self.page_gone(now, e);
                 let last = self.reloaded.map_or(now, |last| last + RELOAD_PAUSE);
                 self.reload = Some(last.max(now));
                 self.reload(now, e);
@@ -354,7 +354,35 @@ impl Window {
         self.input(self.status.visible && !self.status.minimized, e);
         out
     }
+    fn page_gone(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        self.cancel();
+        self.ready = false;
+        self.context(types::InputContext::Normal, e);
+        self.end_gesture(now, e);
+        self.cancel_size(e);
+        self.expand(now, true, e);
+        self.limits(e);
+        self.applied = None;
+        self.pending = None;
+        self.invalidate(e);
+    }
+    pub fn is_unloaded(&self) -> bool {
+        self.unloaded
+    }
+    fn plan_page(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        let used = self.running || self.status.visible;
+        if used && std::mem::take(&mut self.unloaded) {
+            e.push(Effect::Reload)
+        }
+        let unused = self.ready && !used;
+        self.unload = unused.then(|| self.unload.unwrap_or(now + UNLOAD_PAUSE));
+    }
     fn deadline(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        if self.unload.is_some_and(|t| t <= now) {
+            self.page_gone(now, e);
+            self.unloaded = true;
+            e.push(Effect::Unload)
+        }
         if self.guard.is_some_and(|t| t <= now) {
             self.guard = None
         }

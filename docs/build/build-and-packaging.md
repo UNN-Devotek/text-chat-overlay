@@ -44,6 +44,7 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 | `icon/text-chat-overlay-dev.svg`, `icon/text-chat-overlay-dev-small.svg` | The same sizes for Dev, with amber letters, and a DEV plate at large sizes |
 | `logo/text-chat-overlay-banner.svg`, `logo/text-chat-overlay-square.svg` | The full name, for the README and web pages |
 | `logo/text-chat-banner.svg`, `logo/text-chat-square.svg` | The logo of the Text Chat mod |
+| `logo/text-chat-overlay-wide.svg` | The logo of the overlay in 16:9, for the main image on Nexus Mods |
 | `logo/nexus-*.svg` | The headers of the [Nexus Mods pages](../nexus/README.md) |
 | `logo/draw.py` | Draws all of these files. It needs Python 3 and fontTools |
 | `sounds/` | The sounds of the overlay as mono WAV files with 44.1 kHz and 16 bit. `synth.py` draws all of them. It needs Python 3 and NumPy |

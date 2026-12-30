@@ -3,6 +3,7 @@ use std::{io, path::PathBuf, sync::Once, time::Duration};
 use gtk::gdk;
 use tauri::WebviewWindow;
 use tokio::signal::unix::{SignalKind, signal};
+use webkit2gtk::WebViewExt;
 
 pub(in crate::app) use crate::platform::linux::{
     session::Session,
@@ -100,6 +101,15 @@ impl Surface {
         change: impl FnOnce(&WebviewWindow) -> tauri::Result<()>,
     ) -> Result<(), WindowError> {
         change(&self.window).map_err(|_| WindowError::NotFound)
+    }
+
+    pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
+        self.window.reload()
+    }
+
+    pub(in crate::app) fn unload_page(&self) -> tauri::Result<()> {
+        self.window
+            .with_webview(|webview| WebViewExt::terminate_web_process(&webview.inner()))
     }
 
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {

@@ -59,6 +59,7 @@ describe('useAppearance', () => {
     expect(el.dataset.theme).toBe('vault-tec-green')
     expect(el.dataset.scanlines).toBe('on')
     expect(el.style.getPropertyValue('--tco-chrome-alpha')).toBe('0.75')
+    expect(el.hasAttribute('data-see-through')).toBe(true)
     expect(el.style.getPropertyValue('--tco-text-alpha')).toBe('0.3')
     expect(el.style.getPropertyValue('--tco-scanline')).toBe('0.25')
     expect(el.style.getPropertyValue('--tco-font')).toContain('Courier New')
@@ -77,6 +78,7 @@ describe('useAppearance', () => {
     })
 
     const el = document.documentElement
+    expect(el.hasAttribute('data-see-through')).toBe(false)
     expect(el.dataset.theme).toBe('fo76-wasteland')
     expect(el.dataset.scanlines).toBe('off')
     expect(el.dataset.chatScaled).toBeUndefined()

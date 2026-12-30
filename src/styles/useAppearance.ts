@@ -86,6 +86,9 @@ function applyPopupColors(
   for (const [name, color] of Object.entries(shown)) style.setProperty(inPopup(name), readable(color, base))
 }
 
+/** From this opacity on, text stays readable over a white picture without an outline. */
+const SEE_THROUGH = 0.85
+
 export function applyAppearance(appearance: Appearance): void {
   const root = document.documentElement
   const chromeAlpha = clampRange(appearance.windowOpacity, 0, 1, 0.9)
@@ -97,6 +100,7 @@ export function applyAppearance(appearance: Appearance): void {
   root.dataset.theme = appearance.themeId
   root.dataset.scanlines = scanline > 0 ? 'on' : 'off'
   root.style.setProperty('--tco-chrome-alpha', String(chromeAlpha))
+  root.toggleAttribute('data-see-through', chromeAlpha < SEE_THROUGH)
   root.style.setProperty('--tco-text-alpha', String(textAlpha))
   root.style.setProperty('--tco-scanline', String(scanline))
   root.style.setProperty('--tco-font', font)

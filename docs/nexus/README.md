@@ -8,6 +8,7 @@ Texts of the Nexus Mods page of the overlay. A person copies them to the page. [
 | [Installation](installation.md) | Article "Installation" |
 | [Usage and settings](usage.md) | Article "Usage and settings" |
 | [Questions and answers](faq.md) | Article "Questions and answers" |
+| [Main image](images/text-chat-overlay-main.png) | Main image of the mod page, 1920 x 1080 |
 | [Header](images/text-chat-overlay-header.png) | Header of the mod page |
 | [Header of the mod](images/text-chat-header.png) | Header of the page of the Text Chat mod |
 
