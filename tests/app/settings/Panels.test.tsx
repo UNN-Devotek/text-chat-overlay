@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { fireEvent } from '@testing-library/react'
+import { fireEvent, within } from '@testing-library/react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
@@ -364,11 +364,15 @@ describe('Panels', () => {
     mode = 'off'
     await press('Check again')
     expect(host.textContent).toContain('the in-game chat window is disabled')
-    await press('Turn on bridge mode')
+    const toggle = () => within(host).getByRole<HTMLInputElement>('checkbox', { name: 'Use bridge mode' })
+    expect(toggle().checked).toBe(false)
+    await act(async () => { toggle().click() })
+    expect(toggle().checked).toBe(true)
     expect(host.textContent).toContain('Bridge mode is on.')
     expect(host.textContent).toContain('Players on the server, including you: 2.')
-    await press('Turn off bridge mode')
+    await act(async () => { toggle().click() })
     expect(host.textContent).toContain('Close Fallout 76 first.')
+    expect(toggle().checked).toBe(true)
     const kinds = calls.filter(c => c.command === 'bridge_mode').map(c => (c.input as { kind: string }).kind)
     expect(kinds).toEqual(['check', 'check', 'turnOn', 'turnOff'])
   })

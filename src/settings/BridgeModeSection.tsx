@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
 import type { BridgeMode, BridgeModeOp, State } from '../ipc/types'
 import { needsRegistration } from '../shell/messages'
+import { Toggle } from './controls'
 import { formatFault, type OnError } from './faults'
 
 const TEXT: Record<BridgeMode, string> = {
@@ -52,47 +53,37 @@ export function BridgeModeSection({ onError }: { onError: OnError }) {
   const mode = found && found.root === root ? found.mode : null
   if (!mode || (mustRegister && mode !== 'on')) return null
 
-  const change = (kind: BridgeModeOp['kind'], label: string, isPrimary = false) => (
-    <button
-      type="button"
-      className={isPrimary ? 'tco-btn tco-btn-primary' : 'tco-btn'}
-      disabled={busy || isGameRunning}
-      onClick={() => void run(kind)}
-    >
-      {label}
-    </button>
-  )
   return (
     <div className="tco-section">
       <h3 className="tco-sec">Bridge mode</h3>
+      {mode !== 'needsMod' && (
+        <Toggle label="Use bridge mode" checked={mode === 'on'} disabled={busy || isGameRunning}
+          onChange={value => void run(value ? 'turnOn' : 'turnOff')} />
+      )}
+      {mode !== 'needsMod' && isGameRunning && <p className="tco-note">Close Fallout 76 to change this.</p>}
       <p className="tco-note" role="status">
         {mustRegister
           ? 'Bridge mode is on. The Text Chat mod can link your account only while it is off.'
           : TEXT[mode]}
       </p>
       {mode === 'on' && !mustRegister && <p className="tco-note" role="status">{statusText(bridge)}</p>}
-      <div className="tco-inline-actions">
-        {mode === 'needsMod' && (
-          <>
-            <button
-              type="button"
-              className="tco-btn"
-              onClick={() => {
-                store.call('open_link', { kind: 'app', target: { kind: 'textchat' } })
-                  .catch(err => onError(formatFault(err)))
-              }}
-            >
-              Get the Text Chat mod
-            </button>
-            <button type="button" className="tco-btn" disabled={busy} onClick={() => void run('check')}>
-              Check again
-            </button>
-          </>
-        )}
-        {mode === 'off' && change('turnOn', 'Turn on bridge mode', true)}
-        {mode === 'on' && change('turnOff', 'Turn off bridge mode', mustRegister)}
-        {mode !== 'needsMod' && isGameRunning && <span className="tco-note">Close Fallout 76 to change this.</span>}
-      </div>
+      {mode === 'needsMod' && (
+        <div className="tco-inline-actions">
+          <button
+            type="button"
+            className="tco-btn"
+            onClick={() => {
+              store.call('open_link', { kind: 'app', target: { kind: 'textchat' } })
+                .catch(err => onError(formatFault(err)))
+            }}
+          >
+            Get the Text Chat mod
+          </button>
+          <button type="button" className="tco-btn" disabled={busy} onClick={() => void run('check')}>
+            Check again
+          </button>
+        </div>
+      )}
     </div>
   )
 }
