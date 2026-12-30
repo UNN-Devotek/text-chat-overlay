@@ -207,6 +207,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Check the licenses in the AppImage
+        if: runner.os == 'Linux'
+        run: python3 packaging/release/licenses.py
       - name: Install, start, update and remove the Linux packages
         if: runner.os == 'Linux'
         run: xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py "$CHANNEL" previous

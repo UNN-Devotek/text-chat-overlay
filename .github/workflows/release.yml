@@ -91,6 +91,7 @@ jobs:
       - run: npm run package -- --prod
         env:
           NO_STRIP: 'true'
+      - run: python3 packaging/release/licenses.py
       - *upload
 
   windows-smoke:

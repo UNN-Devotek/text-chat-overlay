@@ -170,6 +170,7 @@ Anyone signed in to GitHub can download CI artifacts, so they hold no credential
 
 - Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. A login entry that is turned off in Task Manager stays off. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
 - Update: each downloaded release is installed and started with a saved position, size and theme, then updated to the new package as a player does it: the setup, the portable EXE, the AppImage and the Debian package. The old program must end, exactly one new program must run, and the settings must be unchanged. This build is also updated to a changed copy of itself. A failure blocks the release, because both release workflows need this test.
+- Licenses: `packaging/release/licenses.py` checks that the AppImage has a copyright file for each library of Ubuntu. It runs where the AppImage is built, because it asks `dpkg` for the packages.
 - Linux: the AppImage starts, also with `--appimage-extract-and-run`. The deb installs and is removed with apt, and the app exits with 0 on `SIGTERM`.
 
 ### dev-release.yml
