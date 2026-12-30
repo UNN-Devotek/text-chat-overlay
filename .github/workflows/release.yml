@@ -105,7 +105,7 @@ jobs:
   windows-smoke:
     needs: sign
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 45
     outputs:
       hashes: ${{ steps.verify.outputs.hashes }}
     steps:
@@ -120,16 +120,18 @@ jobs:
       - id: verify
         env:
           SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           $before = node packaging/release/files.mjs
-          ./packaging/release/windows.ps1
+          node packaging/release/previous.mjs prod windows previous
+          ./packaging/release/windows.ps1 -Previous previous
           if (!$before -or $before -ne (node packaging/release/files.mjs)) { throw 'Windows files changed' }
           "hashes=$before" >> $env:GITHUB_OUTPUT
 
   linux-smoke:
     needs: linux
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     outputs:
       hashes: ${{ steps.verify.outputs.hashes }}
     steps:
@@ -137,7 +139,7 @@ jobs:
       - *node
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libfuse2 xvfb xauth dbus binutils
+          sudo apt-get install -y --no-install-recommends libfuse2 xvfb xauth dbus binutils squashfs-tools
       - &linux
         if: inputs.platform != 'windows'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -145,13 +147,16 @@ jobs:
           name: prod-Linux
           path: artifacts
       - id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           depends=$(dpkg-deb -f artifacts/*.deb Depends)
           for package in libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1; do
             echo "$depends" | tr ',|' '\n' | awk '{print $1}' | grep -Fx "$package"
           done
           before=$(node packaging/release/files.mjs)
-          xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py
+          node packaging/release/previous.mjs prod linux previous
+          xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py prod previous
           test "$before" = "$(node packaging/release/files.mjs)"
           echo "hashes=$before" >> "$GITHUB_OUTPUT"
 

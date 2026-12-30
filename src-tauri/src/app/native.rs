@@ -6,11 +6,11 @@ mod host;
 
 pub(super) use host::{
     Desktop, FOREGROUND_INTERVAL, HOST, MISSING_WEBVIEW, Session, Surface, detector,
-    foreground_sampler, select_session, show_failure,
+    foreground_sampler, replace_other_build, select_session, show_failure,
 };
 
 #[cfg(target_os = "linux")]
-pub(super) use host::terminated;
+pub(super) use host::{terminated, watch_program};
 
 pub(super) enum Event {
     /// Visibility, focus or minimization changed.

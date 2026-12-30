@@ -26,6 +26,8 @@ pub mod session;
 #[cfg(feature = "desktop")]
 pub mod stacking;
 #[cfg(feature = "desktop")]
+pub mod update;
+#[cfg(feature = "desktop")]
 pub mod webview;
 #[cfg(feature = "desktop")]
 pub mod window;

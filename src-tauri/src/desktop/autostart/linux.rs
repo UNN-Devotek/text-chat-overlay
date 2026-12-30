@@ -12,15 +12,20 @@ pub(super) struct Login {
     entry: String,
 }
 
-pub(super) fn login(app: &AppHandle) -> Option<Login> {
+/// The file that the player starts.
+pub fn program(app: &AppHandle) -> Option<PathBuf> {
     // Programs that an AppImage starts inherit the variable behind `appimage`.
     let image = match bundle_type() {
         Some(BundleType::AppImage) => app.env().appimage,
         _ => None,
     };
-    let program = image
+    image
         .map(PathBuf::from)
-        .or_else(|| std::env::current_exe().ok())?;
+        .or_else(|| std::env::current_exe().ok())
+}
+
+pub(super) fn login(app: &AppHandle) -> Option<Login> {
+    let program = program(app)?;
     let program = program.to_str()?;
     // Linux marks the path of a program that an update replaced.
     let program = program.strip_suffix(" (deleted)").unwrap_or(program);

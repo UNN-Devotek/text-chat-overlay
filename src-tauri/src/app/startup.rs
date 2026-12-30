@@ -53,6 +53,7 @@ fn start() -> Result<(), Box<dyn Error>> {
         *identifier = format!("{identifier}.{suffix}");
         portable = Some(profile);
     }
+    native::replace_other_build(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tray::single_instance(integration::dispatch()))
         .plugin(tauri_plugin_notification::init())
@@ -128,6 +129,9 @@ fn install(
     async_runtime::spawn(run_timer(clock, deadline, poster.clone()));
     #[cfg(target_os = "linux")]
     {
+        if let Some(program) = crate::desktop::autostart::program(app) {
+            native::watch_program(program);
+        }
         let poster = poster.clone();
         async_runtime::spawn(async move {
             match native::terminated().await {

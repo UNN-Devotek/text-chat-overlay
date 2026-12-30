@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::io::Read;
+use std::io::{self, Read};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 const MAX_OUTPUT: u64 = 8 * 1024 * 1024;
 const SIGKILL: i32 = 9;
+const SIGTERM: i32 = 15;
 /// A launcher that fails does so at once. One that keeps running has become the browser.
 const LAUNCH_LIMIT: Duration = Duration::from_secs(2);
 
@@ -49,18 +50,34 @@ pub fn open(target: &str) -> Result<(), CommandError> {
     for (launcher, verb) in [("xdg-open", None), ("gio", Some("open"))] {
         let mut command = Command::new(launcher);
         command.args(verb).arg(target);
-        restore_environment(&mut command);
-        let started = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .spawn();
-        if started.is_ok_and(|child| launches(child, LAUNCH_LIMIT)) {
+        if spawn_detached(command).is_ok_and(|child| launches(child, LAUNCH_LIMIT)) {
             return Ok(());
         }
     }
     Err(CommandError::NotStarted)
+}
+
+/// Starts a program that outlives this process.
+pub fn start(command: Command) -> Result<(), CommandError> {
+    let mut child = spawn_detached(command).map_err(|_| CommandError::NotStarted)?;
+    thread::spawn(move || child.wait());
+    Ok(())
+}
+
+/// Asks a process to end. False if it is gone or belongs to another user.
+pub fn terminate(pid: u32) -> bool {
+    // SAFETY: the call takes no pointers. A positive ID names one process.
+    i32::try_from(pid).is_ok_and(|pid| pid > 0 && unsafe { kill(pid, SIGTERM) } == 0)
+}
+
+fn spawn_detached(mut command: Command) -> io::Result<Child> {
+    restore_environment(&mut command);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
 }
 
 fn launches(mut child: Child, limit: Duration) -> bool {

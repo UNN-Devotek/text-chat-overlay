@@ -1,4 +1,8 @@
-param([ValidateSet('prod', 'dev')][string]$Channel = 'prod', [switch]$Unsigned)
+param(
+    [ValidateSet('prod', 'dev')][string]$Channel = 'prod',
+    [Parameter(Mandatory)][string]$Previous,
+    [switch]$Unsigned
+)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $source = if ($Channel -eq 'prod') { 'tauri.prod.conf.json' } else { 'tauri.conf.json' }
@@ -54,6 +58,56 @@ function Test-Launch($Path, $Root) {
     }
 }
 
+$wanted = [ordered]@{ x = 120; y = 90; width = 640; height = 480 }
+
+function Set-Profile($Root) {
+    New-Item -Type Directory -Path $Root -Force | Out-Null
+    @{ schemaVersion = 1; appearance = @{ themeId = 'amber' }; window = @{ bounds = $wanted } } |
+        ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$Root\settings.json"
+}
+
+function Assert-Profile($Root, $Label) {
+    $saved = Get-Content -Raw -LiteralPath "$Root\settings.json" | ConvertFrom-Json
+    foreach ($side in $wanted.Keys) {
+        if ($saved.window.bounds.$side -ne $wanted[$side]) { throw "${Label}: the update changed $side to $($saved.window.bounds.$side)" }
+    }
+    if ($saved.appearance.themeId -ne 'amber') { throw "${Label}: the update changed the theme" }
+}
+
+function Get-Ready($Log) {
+    if (Test-Path $Log) { ([regex]::Matches((Get-Content -Raw -LiteralPath $Log), ' page ready ')).Count } else { 0 }
+}
+
+function Wait-Until($Condition, $Seconds, $Problem) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while (!(& $Condition)) {
+        if ((Get-Date) -gt $deadline) { throw $Problem }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+# Starts the old program, opens what the player opens for an update, and expects the new program with the same settings.
+function Test-Update($Label, $Old, $Update, $New, $Hash, $Settings, $Log) {
+    Set-Profile $Settings
+    if (Test-Path $Log) { Remove-Item -LiteralPath $Log }
+    $running = Start-Process $Old -PassThru
+    Wait-Until { (Get-Ready $Log) -eq 1 } 60 "${Label}: the old build did not start"
+    Start-Process $Update
+    $find = { Get-Process | Where-Object { $_.Path -eq $New -and $_.Id -ne $running.Id } }
+    try {
+        Wait-Until { $running.HasExited } 90 "${Label}: the old build kept running"
+        Wait-Until { (& $find) -and (Get-Ready $Log) -eq 2 } 90 "${Label}: the new build did not open"
+        Start-Sleep 3
+        if (@(& $find).Count -ne 1) { throw "${Label}: expected one running overlay" }
+        if ((Get-FileHash -LiteralPath $New).Hash -ne $Hash) { throw "${Label}: the program is not the new one" }
+        Assert-Profile $Settings $Label
+        if ((Get-Content -Raw -LiteralPath $Log) -match ' ERROR |panic|fatal') { throw "${Label}: errors in $Log" }
+    } finally {
+        & $find | Stop-Process -Force -PassThru | Wait-Process
+    }
+    Write-Output "Verified update in place: $Label"
+}
+
 Assert-Package $setup
 Assert-Package $portable
 foreach ($path in $installed, $profileRoot, $roaming, $legacy) {
@@ -84,30 +138,9 @@ foreach ($pass in 1, 2) {
     if (!(Get-ItemProperty $startup).$product) { throw 'Missing start at login' }
 }
 
-# The player runs a newer setup over the running overlay.
-$settings = "$roaming\settings.json"
-$wanted = @{ x = 120; y = 90; width = 640; height = 480 }
-@{ schemaVersion = 1; appearance = @{ themeId = 'amber' }; window = @{ bounds = $wanted } } |
-    ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $settings
-$running = Start-Process $app -PassThru
-Start-Sleep 10
-Start-Process $setup
-$deadline = (Get-Date).AddSeconds(90)
-do {
-    Start-Sleep 1
-    $reopened = Get-Process | Where-Object { $_.Path -eq $app -and $_.Id -ne $running.Id }
-} until ($reopened -or (Get-Date) -gt $deadline)
-Assert-Closed $running
-if (!$reopened) { throw 'The setup did not reopen the overlay' }
-Start-Sleep 10
-$saved = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json
-foreach ($side in $wanted.Keys) {
-    if ($saved.window.bounds.$side -ne $wanted[$side]) { throw "The update changed ${side}: $($saved.window.bounds)" }
-}
-if ($saved.appearance.themeId -ne 'amber') { throw 'The update changed the theme' }
+$hash = (Get-FileHash -LiteralPath $app).Hash
+Test-Update 'this build, setup' $app $setup $app $hash $roaming "$profileRoot\logs\main.log"
 if (!(Get-ItemProperty $startup).$product) { throw 'The update removed start at login' }
-$reopened | Stop-Process -Force
-$reopened | Wait-Process
 
 $lock = [IO.File]::Open($app, 'Open', 'Read', 'Read')
 try {
@@ -125,3 +158,22 @@ $folder = (New-Item -Type Directory "$env:RUNNER_TEMP\portable").FullName
 Copy-Item $portable "$folder\overlay.exe"
 Test-Launch "$folder\overlay.exe" "$folder\TCOData\$Channel"
 if (!(Test-Path "$folder\TCOData\$Channel\Session")) { throw 'Missing portable session' }
+
+$portableHash = (Get-FileHash -LiteralPath $portable).Hash
+foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
+    $folder = "$env:RUNNER_TEMP\$($release.Name)"
+    Get-ChildItem $release.FullName -Filter *.zip | ForEach-Object { Expand-Archive -LiteralPath $_.FullName -DestinationPath $folder }
+    $oldSetup = (Get-ChildItem $folder -Recurse -Filter '*Setup*.exe').FullName
+    $oldPortable = (Get-ChildItem $folder -Recurse -Filter '*Portable*.exe').FullName
+
+    Invoke-Installer $oldSetup
+    Test-Update "$($release.Name), setup" $app $setup $app $hash $roaming "$profileRoot\logs\main.log"
+    if (!(Get-ItemProperty $startup).$product) { throw 'The update removed start at login' }
+    Invoke-Installer $uninstaller
+
+    # The new EXE lies beside the old one and beside TCOData.
+    $newPortable = "$(Split-Path $oldPortable)\new.exe"
+    Copy-Item $portable $newPortable
+    $data = "$(Split-Path $oldPortable)\TCOData\$Channel"
+    Test-Update "$($release.Name), portable" $oldPortable $newPortable $newPortable $portableHash $data "$data\logs\main.log"
+}

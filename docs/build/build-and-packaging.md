@@ -64,9 +64,9 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 | Package | File name | Contents | Install, update, remove |
 | --- | --- | --- | --- |
 | Windows setup | `P Setup V.exe` | NSIS installer with app, icon, guide, notices and the WebView2 bootstrapper | Run it. Run a newer setup to [update](#windows-installation-and-portability). Remove in Settings > Apps > Installed apps. Settings stay. |
-| Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own | Run it from a writable folder. Quit from the tray and replace the EXE to update. Delete the folder to remove the app and its data. |
-| Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins | Save, allow execution, run. Quit from the tray and replace the file to update. Turn off Start at login, quit and delete the file to remove it. Settings stay. |
-| Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices | `sudo apt install ./<file>`, repeat to update, `sudo apt remove text-chat-overlay` (`text-chat-overlay-dev` for Dev). Settings stay. |
+| Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own | Run it from a writable folder. Put the new EXE beside the old one and run it to update. It closes the old one, which can then be deleted. Delete the folder to remove the app and its data. |
+| Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins | Save, allow execution, run. Replace the file to update. The running overlay opens the new one. Turn off Start at login, quit and delete the file to remove it. Settings stay. |
+| Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices | `sudo apt install ./<file>`, repeat to update, and the running overlay opens the new one, `sudo apt remove text-chat-overlay` (`text-chat-overlay-dev` for Dev). Settings stay. |
 
 ### Release archives
 
@@ -163,9 +163,10 @@ Runs on every pull request, on pushes to `dev` and `main`, and on request. A man
 
 Anyone signed in to GitHub can download CI artifacts, so they hold no credentials.
 
-The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.py`. It runs in a disposable profile on a clean runner. It rejects a package that contains the `loopback-relay` test certificate or the `probe` command. The overlay must log ` started <version> <system>` and ` page ready <version> <system>` in `logs/main.log` within 60 seconds, stay alive, and log no ` ERROR `, `panic` or `fatal`.
+`packaging/release/previous.mjs` downloads the archives of the five newest published releases of the channel first. The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.py`. It runs in a disposable profile on a clean runner. It rejects a package that contains the `loopback-relay` test certificate or the `probe` command. The overlay must log ` started <version> <system>` and ` page ready <version> <system>` in `logs/main.log` within 60 seconds, stay alive, and log no ` ERROR `, `panic` or `fatal`.
 
-- Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. An interactive setup over a running overlay also opens the new version with the saved position, size and theme. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
+- Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
+- Update: each downloaded release is installed and started with a saved position, size and theme, then updated to the new package as a player does it: the setup, the portable EXE, the AppImage and the Debian package. The old program must end, exactly one new program must run, and the settings must be unchanged. This build is also updated to a changed copy of itself. A failure blocks the release, because both release workflows need this test.
 - Linux: the AppImage starts, also with `--appimage-extract-and-run`. The deb installs and is removed with apt, and the app exits with 0 on `SIGTERM`.
 
 ### dev-release.yml
