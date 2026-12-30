@@ -57,7 +57,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. A component without a license fails the build.
 2. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
-3. Copy each output to the name below.
+3. Copy each output to the name below. The version inside a Dev Debian package is `V+<UTC time of the commit>`, because apt skips a package with the installed version.
 
 `P` is the product name and `V` the version.
 
