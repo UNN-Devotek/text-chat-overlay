@@ -16,7 +16,7 @@ if (Test-Path -LiteralPath $key) {
         if ([Console]::IsInputRedirected -or (Read-Host $question) -notmatch '^y(es)?$') { return }
     }
     # NSIS requires /D last and unquoted, including for paths with spaces.
-    $arguments += ' /D=' + $installed.InstallLocation.Trim('"')
+    $arguments += ' /R /D=' + $installed.InstallLocation.Trim('"')
 }
 $setup = Join-Path ([IO.Path]::GetTempPath()) ("tco-" + [guid]::NewGuid() + ".exe")
 try {

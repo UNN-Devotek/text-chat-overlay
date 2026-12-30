@@ -63,7 +63,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 | Package | File name | Contents | Install, update, remove |
 | --- | --- | --- | --- |
-| Windows setup | `P Setup V.exe` | NSIS installer with app, icon, guide, notices and the WebView2 bootstrapper | Run it. Run a newer setup to update. Remove in Settings > Apps > Installed apps. Settings stay. |
+| Windows setup | `P Setup V.exe` | NSIS installer with app, icon, guide, notices and the WebView2 bootstrapper | Run it. Run a newer setup to [update](#windows-installation-and-portability). Remove in Settings > Apps > Installed apps. Settings stay. |
 | Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own | Run it from a writable folder. Quit from the tray and replace the EXE to update. Delete the folder to remove the app and its data. |
 | Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins | Save, allow execution, run. Quit from the tray and replace the file to update. Turn off Start at login, quit and delete the file to remove it. Settings stay. |
 | Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices | `sudo apt install ./<file>`, repeat to update, `sudo apt remove text-chat-overlay` (`text-chat-overlay-dev` for Dev). Settings stay. |
@@ -100,7 +100,9 @@ The setup uses the built-in Tauri NSIS template with `bundle.windows.nsis.instal
 - The script closes a running overlay with the session-end request that Restart Manager uses, because the tray intercepts `WM_CLOSE`. It acts only on a process with the exact executable path and the SID of the current user. It waits up to 10 seconds for the exit, then up to 5 seconds for the file to open exclusively. Otherwise it exits with 1.
 - On exit 1 the setup shows "Choose an empty folder or the registered `<product>` folder. Close the installed overlay from the tray and retry." with Retry and Cancel. Silent mode aborts with error level 1.
 
-Replacement and removal keep the settings. Uninstall removes the shortcuts and the start-at-login entry. An installation of the Electron overlay stays as it is.
+A setup that finds its installation updates it without a question: it starts itself again with `/P /UPDATE /R`, closes the overlay, replaces the files, keeps shortcuts and start at login, and opens the new version. It never runs the old uninstaller.
+
+Replacement and removal keep the settings, with the position, size and theme. Uninstall removes the shortcuts and the start-at-login entry. An installation of the Electron overlay stays as it is.
 
 The portable EXE registers no startup entry, shortcut or uninstaller and writes nothing outside its folder. At startup it:
 
@@ -129,10 +131,10 @@ On Steam Deck use the native AppImage in Desktop Mode. [Game mode and nested Gam
 `install.ps1`, `install.sh` and `uninstall.sh` in `packaging/cli/` are release assets. They manage Prod only. A user starts them. They read `releases/latest/download/index.json` over HTTPS, take URL, size and SHA-256 from it, and refuse a URL outside `releases/download/`. They never register a login entry. The [app](../overlay/game-lifecycle.md) does that for both Linux formats.
 
 - If the installed version is equal or newer, they ask "Install it again? [y/N]". No terminal or no `y` ends the script.
-- `install.ps1` needs one `windows-setup` entry. It checks size, SHA-256 and an Authenticode status of `Valid`, then runs the setup with `/S` and, for an installed copy, `/D=<registered folder>`. The exit code must be 0.
+- `install.ps1` needs one `windows-setup` entry. It checks size, SHA-256 and an Authenticode status of `Valid`, then runs the setup with `/S` and, for an installed copy, `/R /D=<registered folder>`, which opens the new version. The exit code must be 0.
 - `install.sh [--print-plan] [--format auto|appimage|deb]` detects distribution, package manager, compositor, session and FUSE (`/dev/fuse` and `fusermount3` or `fusermount`). `--print-plan` prints the result and exits before any download. `auto` chooses AppImage. On a Debian-family host with `apt-get` and a terminal it asks "Install system-wide with apt-get? [Y/n]" and chooses deb unless the answer is no. `--format deb` needs such a host, a terminal and `sudo`.
 - The AppImage goes to `$XDG_DATA_HOME/TextChatOverlay/` (default `~/.local/share`) as `Text Chat Overlay.AppImage` with the marker `.tco-version`, the guide, the KWin rule, `text-chat-overlay.png` and `text-chat-overlay.desktop`. The desktop entry adds `--appimage-extract-and-run` without FUSE. The script links the desktop file and icon into the user's `applications/` and `icons/` folders, and refuses a file that is not its own link or a link inside the installation folder. It does not import the KWin rule.
-- Before replacing a file, `install.sh` sends `TERM` to the overlay process of the current user that runs this installation. If it is still running after 15 seconds, the script stops with "Quit Text Chat Overlay and retry." It restores the previous AppImage if the marker cannot be written.
+- Before replacing a file, `install.sh` sends `TERM` to the overlay process of the current user that runs this installation. If it is still running after 15 seconds, the script stops with "Quit Text Chat Overlay and retry." It restores the previous AppImage if the marker cannot be written. After the replacement it opens the overlay again if it closed it.
 - `uninstall.sh [--purge]` stops with "Quit Text Chat Overlay from the tray and retry." while the overlay runs. For a managed AppImage it removes the file, its siblings, the links and the autostart entry that launches it. It removes only the `text-chat-overlay-keepabove` group of `kwinrulesrc` with `kreadconfig` and `kwriteconfig` 6 or 5. `--purge` also deletes the `text-chat-overlay` folders in the config, data and cache homes. For the deb it prints the apt command.
 
 ## Branches
@@ -163,7 +165,7 @@ Anyone signed in to GitHub can download CI artifacts, so they hold no credential
 
 The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.py`. It runs in a disposable profile on a clean runner. It rejects a package that contains the `loopback-relay` test certificate or the `probe` command. The overlay must log ` started <version> <system>` and ` page ready <version> <system>` in `logs/main.log` within 60 seconds, stay alive, and log no ` ERROR `, `panic` or `fatal`.
 
-- Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
+- Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. An interactive setup over a running overlay also opens the new version with the saved position, size and theme. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
 - Linux: the AppImage starts, also with `--appimage-extract-and-run`. The deb installs and is removed with apt, and the app exits with 0 on `SIGTERM`.
 
 ### dev-release.yml

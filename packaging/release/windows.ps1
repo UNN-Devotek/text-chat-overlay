@@ -84,6 +84,31 @@ foreach ($pass in 1, 2) {
     if (!(Get-ItemProperty $startup).$product) { throw 'Missing start at login' }
 }
 
+# The player runs a newer setup over the running overlay.
+$settings = "$roaming\settings.json"
+$wanted = @{ x = 120; y = 90; width = 640; height = 480 }
+@{ schemaVersion = 1; appearance = @{ themeId = 'amber' }; window = @{ bounds = $wanted } } |
+    ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $settings
+$running = Start-Process $app -PassThru
+Start-Sleep 10
+Start-Process $setup
+$deadline = (Get-Date).AddSeconds(90)
+do {
+    Start-Sleep 1
+    $reopened = Get-Process | Where-Object { $_.Path -eq $app -and $_.Id -ne $running.Id }
+} until ($reopened -or (Get-Date) -gt $deadline)
+Assert-Closed $running
+if (!$reopened) { throw 'The setup did not reopen the overlay' }
+Start-Sleep 10
+$saved = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json
+foreach ($side in $wanted.Keys) {
+    if ($saved.window.bounds.$side -ne $wanted[$side]) { throw "The update changed ${side}: $($saved.window.bounds)" }
+}
+if ($saved.appearance.themeId -ne 'amber') { throw 'The update changed the theme' }
+if (!(Get-ItemProperty $startup).$product) { throw 'The update removed start at login' }
+$reopened | Stop-Process -Force
+$reopened | Wait-Process
+
 $lock = [IO.File]::Open($app, 'Open', 'Read', 'Read')
 try {
     if ((Start-Process $setup -ArgumentList '/S' -Wait -PassThru).ExitCode -eq 0) { throw 'Installed over a locked file' }

@@ -1,4 +1,16 @@
 !define TCO_HOOK_DIR "${__FILEDIR__}"
+!define MUI_CUSTOMFUNCTION_GUIINIT TcoUpdate
+
+; The template would ask whether to uninstall first, which can delete the settings.
+; It has no hook before its pages, so the setup starts itself again in the update mode.
+Function TcoUpdate
+  ${GetOptions} $CMDLINE "/UPDATE" $0
+  ${If} ${Errors}
+  ${AndIf} ${FileExists} "$INSTDIR\uninstall.exe"
+    Exec '"$EXEPATH" /P /UPDATE /R'
+    Quit
+  ${EndIf}
+FunctionEnd
 
 !macro TcoRelease
   InitPluginsDir

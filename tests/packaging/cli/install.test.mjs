@@ -7,6 +7,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
 import { test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
 const scripts = import.meta.dirname + '/../../../packaging/cli/'
@@ -21,6 +22,7 @@ test('managed AppImage plan, verification, upgrade and removal', async t => {
     downloads++
     const payload = `#!/bin/sh
 set -eu
+case "\${1-}" in ''|--appimage-extract-and-run) echo ${version} > "$HOME/reopened"; exit ;; esac
 [ "$1" = --appimage-extract ]
 dir=squashfs-root/usr/share
 mkdir -p "$dir/doc/text-chat-overlay" "$dir/text-chat-overlay" "$dir/icons/hicolor/256x256/apps"
@@ -72,9 +74,12 @@ touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/icons/
   await once(overlay, 'spawn')
   await assert.rejects(uninstall('--purge'), /Quit Text Chat Overlay/)
   assert.ok(existsSync(settings) && overlay.exitCode === null)
+  assert.ok(!existsSync(home + '/reopened'))
   const stopped = once(overlay, 'exit')
   await install()
   assert.equal((await stopped)[1], 'SIGTERM')
+  for (let i = 0; i < 50 && !existsSync(home + '/reopened'); i++) await setTimeout(100)
+  assert.equal(readFileSync(home + '/reopened', 'utf8').trim(), version)
   assert.ok(readFileSync(image, 'utf8').includes(version))
   assert.equal(readFileSync(marker, 'utf8').trim(), version)
   version = '1.0.0'
