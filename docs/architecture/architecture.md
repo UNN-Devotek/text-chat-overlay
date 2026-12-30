@@ -21,7 +21,7 @@ The coordinator `app::App` runs on the main thread and owns all state and native
 | `settings` | Validated preferences, layouts, ignores, recent emoji, dirty state. A completed write clears only its own edits. |
 | `desktop` | Registered shortcuts, registration status, capture suspension, tray availability. |
 | `lifecycle` | Phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand, grace deadline. |
-| `window` | Presentation, geometry, input, gestures, modal recovery, layout and collapse generations. |
+| `window` | Presentation, geometry, input, gestures, layout and collapse generations. |
 | `bridge` | Files, held values and snapshot. It passes the [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat, for sending only. |
 | React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus, audio. It plays every `ping`. |
 
@@ -91,7 +91,7 @@ Rust structs serialize camelCase keys. The TypeScript shapes are the contract.
 
 - Literal unions are string enums. Objects distinguished by `kind` use `#[serde(tag = "kind")]`, except `Section` and `Change`, which use `tag = "kind", content = "value"`. `Update` flattens `accountGeneration` beside its tagged body.
 - Every input struct and enum has `deny_unknown_fields`. Fieldless variants still ignore extra keys. Nullable input keys are required (`deserialize_with = "Option::deserialize"`).
-- Rect, Measurement, collapse and probe numbers are `f64`. `size` and `modalSize` are whole logical pixels (`u32`). Counts are `u32`.
+- Rect, Measurement, collapse and probe numbers are `f64`. `size` is whole logical pixels (`u32`). Counts are `u32`.
 - Settings keep their [storage types and ranges](../settings/settings-reference.md#persistence-contract), with sets as arrays and map keys as strings. Bounds positions are `i32` or null, sizes `u32`. Opacity, intensity and volume are `f32`. Font size and idle seconds are `u8`. Presets are eight slots in order.
 - IDs, generations and wire timestamps are decimal strings.
 - `tests/fixtures/ipc.json` has one fixture per input, result, fault code and update variant. `tests/app/ipc/fixtures.ts` generates it (`vitest -u`). Rust tests round-trip it.
@@ -175,7 +175,7 @@ type Measurement = {generation: Id, width: number, height: number, regions: Rect
   context: "normal" | "editor" | "menu" | "picker" | "capture"}
 type SurfaceOp = {kind: "hide" | "minimize" | "toggleMaximize" | "returnFocus" | "expand" | "quit"}
   | {kind: "collapse", height: number} | {kind: "settled", generation: Id}
-  | {kind: "size" | "modalSize", width: number, height: number}
+  | {kind: "size", width: number, height: number}
 type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"}
   | {kind: "move" | "end" | "cancel"}
 type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",

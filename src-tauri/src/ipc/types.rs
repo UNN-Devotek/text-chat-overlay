@@ -329,7 +329,6 @@ pub enum SurfaceOp {
     Collapse { height: f64 },
     Settled { generation: Id },
     Size { width: u32, height: u32 },
-    ModalSize { width: u32, height: u32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

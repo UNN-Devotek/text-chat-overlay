@@ -100,14 +100,9 @@ impl App {
     fn surface_command(&mut self, op: SurfaceOp, reply: Reply<Option<Bounds>>) {
         use SurfaceOp::*;
         match op {
-            Size { width, height } | ModalSize { width, height } => {
-                let modal = matches!(op, ModalSize { .. });
+            Size { width, height } => {
                 self.waiting.sizes.push_back(reply);
-                self.window(window::Event::Size {
-                    width,
-                    height,
-                    modal,
-                });
+                self.window(window::Event::Size { width, height });
                 return;
             }
             Hide => self.lifecycle(lifecycle::Event::Hide),

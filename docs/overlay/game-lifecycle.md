@@ -73,7 +73,7 @@ Shortcuts: none while Starting, Quitting or capturing a key. With overlay focus,
 
 A moderator can let the overlay stay open and connected after the game closes. The relay names moderators in [`connected`](../api/backend-api-spec.md#connected).
 
-- The option is `accounts.<id>.stayOpen`, off by default, in the tray and in the Identity tab of Settings. Both show it only while the relay names the account a moderator.
+- The option is `accounts.<id>.stayOpen`, off by default, in the tray and in the General tab of Settings. Both show it only while the relay names the account a moderator.
 - It applies while it is on and the relay has not answered without the flag. Before the first answer of a start the saved choice counts, so the overlay also opens and connects when it starts without the game. A lost connection changes nothing.
 - While it applies, the overlay is eligible without the game and [socket demand](#socket-demand) stays on, also while the overlay is hidden. The rules for a running game stay the same.
 - Turning it off without the game hides the overlay and starts the grace period.

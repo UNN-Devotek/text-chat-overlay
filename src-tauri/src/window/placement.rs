@@ -55,29 +55,6 @@ impl Window {
             self.invalidate(e)
         }
     }
-    pub(super) fn grow(&mut self, e: &mut Vec<Effect>) {
-        if self.temporary && self.bounds.width >= 560 && self.bounds.height >= 720 {
-            return;
-        }
-        let base = if self.temporary {
-            self.saved
-        } else {
-            self.bounds
-        };
-        let b = self.monitor.fit(
-            Bounds {
-                width: base.width.max(560),
-                height: base.height.max(720),
-                ..base
-            },
-            280,
-        );
-        if b != base {
-            self.modal_restore.get_or_insert(self.saved);
-            self.place(b, e);
-            self.position();
-        }
-    }
     pub(super) fn position(&mut self) {
         if self.temporary {
             return;
@@ -93,24 +70,6 @@ impl Window {
         self.end_gesture(now, e);
         self.panel = panel;
         self.expand(now, true, e);
-        if panel == Panel::None {
-            if let Some(b) = self.modal_restore.take() {
-                self.place(
-                    self.monitor.fit(
-                        Bounds {
-                            x: self.saved.x,
-                            y: self.saved.y,
-                            ..b
-                        },
-                        280,
-                    ),
-                    e,
-                );
-                self.position()
-            }
-        } else {
-            self.grow(e)
-        }
         self.invalidate(e);
         self.refresh_output(e)
     }
@@ -164,16 +123,12 @@ impl Window {
         };
         self.restore_on(now, wanted, destination, e);
         self.home = (self.saved != wanted).then_some((ordinary, monitor));
-        e.push(Effect::Persist(self.expanded_bounds()));
-        if self.panel != Panel::None {
-            self.grow(e)
-        }
+        e.push(Effect::Persist(self.expanded_bounds()))
     }
     fn restore_on(&mut self, now: Duration, b: Bounds, monitor: Monitor, e: &mut Vec<Effect>) {
         self.cancel_size(e);
         self.end_gesture(now, e);
         self.expand(now, true, e);
-        self.modal_restore = None;
         self.home = None;
         self.monitor = monitor;
         self.saved = self.monitor.fit(b, 280);
@@ -188,22 +143,10 @@ impl Window {
             e.push(Effect::SizeResult(None))
         }
     }
-    pub(super) fn size(
-        &mut self,
-        now: Duration,
-        width: u32,
-        height: u32,
-        modal: bool,
-        e: &mut Vec<Effect>,
-    ) {
+    pub(super) fn size(&mut self, now: Duration, width: u32, height: u32, e: &mut Vec<Effect>) {
         // The answers follow the order of the requests.
         self.cancel_size(e);
-        if width == 0
-            || height == 0
-            || self.status.minimized
-            || self.temporary
-            || modal && self.panel == Panel::None
-        {
+        if width == 0 || height == 0 || self.status.minimized || self.temporary {
             e.push(Effect::SizeResult(None));
             return;
         }
@@ -220,7 +163,6 @@ impl Window {
             id: self.id(),
             at: Some(now + Duration::from_millis(250)),
             target,
-            modal,
         });
         e.push(Effect::Place(self.monitor.physical_bounds(target)))
     }
@@ -245,20 +187,12 @@ impl Window {
         self.complete_size(b, e)
     }
     fn complete_size(&mut self, b: Bounds, e: &mut Vec<Effect>) {
-        let Some(s) = self.size.take() else { return };
+        self.size = None;
         self.bounds = b;
-        if s.modal {
-            if (self.saved.width, self.saved.height) != (b.width, b.height) {
-                self.modal_restore.get_or_insert(self.saved);
-            }
-            self.position()
-        } else {
-            self.saved = b;
-            self.home = None;
-            self.modal_restore = None;
-            self.save = None;
-            e.push(Effect::Persist(b));
-        }
+        self.saved = b;
+        self.home = None;
+        self.save = None;
+        e.push(Effect::Persist(b));
         self.invalidate(e);
         self.refresh_output(e);
         e.push(Effect::SizeResult(Some(b)))
@@ -347,10 +281,7 @@ impl Window {
             self.bounds = fit
         }
         self.position();
-        if self.modal_restore.is_none()
-            && (self.saved.width.abs_diff(fit.width) > 2
-                || self.saved.height.abs_diff(fit.height) > 2)
-        {
+        if self.saved.width.abs_diff(fit.width) > 2 || self.saved.height.abs_diff(fit.height) > 2 {
             self.saved = fit
         }
         self.save_soon(now);
@@ -459,10 +390,7 @@ impl Window {
                     self.commit_geometry(now, b, true, e)
                 }
                 GestureMode::Captured if drag.edge == Edge::Drag => self.save_soon(now),
-                GestureMode::Captured => {
-                    self.modal_restore = None;
-                    self.commit_geometry(now, self.bounds, false, e)
-                }
+                GestureMode::Captured => self.commit_geometry(now, self.bounds, false, e),
             }
         }
         if self.shutdown {

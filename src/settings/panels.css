@@ -10,11 +10,16 @@
   padding: 6px 16px;
 }
 
-/* The header and the first messages stay visible, because the settings change them at once. */
-@media (min-height: 480px) {
+/* The header and, with enough room, the first messages stay visible, because the settings change them at once. */
+@media (min-height: 400px) {
+  .tco-layer {
+    padding: 32px 16px 8px;
+    align-items: flex-start;
+  }
+}
+@media (min-height: 640px) {
   .tco-layer {
     padding: 104px 16px 16px;
-    align-items: flex-start;
   }
 }
 
@@ -265,7 +270,12 @@
 
 .tco-input-num {
   width: 82px;
+  height: 30px;
   margin-left: 6px;
+}
+
+.tco-line > .tco-lbl {
+  margin-bottom: 0;
 }
 
 .tco-range {

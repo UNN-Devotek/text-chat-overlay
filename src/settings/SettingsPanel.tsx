@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { useProjection, useStore } from '../ipc/store'
-import { AccountSection } from './AccountSection'
 import { AppearanceTab } from './AppearanceTab'
-import { BridgeModeSection } from './BridgeModeSection'
-import { ModeratorSection } from './ModeratorSection'
+import { GeneralTab } from './GeneralTab'
 import { TabBar, type Tab } from './TabBar'
 import { Dialog } from './Dialog'
 import { useEdits } from './edits'
@@ -11,15 +9,15 @@ import { KeybindsTab } from './KeybindsTab'
 import { codeMessage } from '../shell/messages'
 import { formatFault } from './faults'
 
-type TabId = 'identity' | 'keybinds' | 'appearance'
+type TabId = 'general' | 'keybinds' | 'appearance'
 
 const TABS: readonly Tab<TabId>[] = [
-  { id: 'identity', label: 'Identity' },
+  { id: 'general', label: 'General' },
   { id: 'keybinds', label: 'Keybinds' },
   { id: 'appearance', label: 'Appearance' },
 ]
 
-let lastTab: TabId = 'identity'
+let lastTab: TabId = 'general'
 
 export function SettingsPanel() {
   const store = useStore()
@@ -86,14 +84,8 @@ export function SettingsPanel() {
           </div>
         )}
 
-        {tab === 'identity' && (
-          <>
-            <AccountSection showFolder onError={setError} />
-            <ModeratorSection edits={edits} />
-            <BridgeModeSection onError={setError} />
-          </>
-        )}
-        {tab === 'keybinds' && <KeybindsTab edits={edits} onError={setError} />}
+        {tab === 'general' && <GeneralTab edits={edits} onError={setError} />}
+        {tab === 'keybinds' && <KeybindsTab onError={setError} />}
         {tab === 'appearance' && <AppearanceTab edits={edits} onError={setError} />}
         <p className="tco-disclaimer">
           Unofficial fan project — not affiliated with, endorsed, or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.

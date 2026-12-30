@@ -51,7 +51,6 @@ pub enum Event {
     Size {
         width: u32,
         height: u32,
-        modal: bool,
     },
     Observed {
         rect: PhysicalRect,

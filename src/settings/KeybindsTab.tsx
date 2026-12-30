@@ -1,9 +1,8 @@
-import { useId, useState } from 'react'
-import type { Binding, Bounds, Command, Commands } from '../ipc/types'
+import type { Binding, Bounds } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
-import type { Edits } from './edits'
-import { ACTION_META, PRESET_TARGETS, formatFault, type OnError } from './faults'
-import { ChipInput, ShortcutButton, Slider, Toggle } from './controls'
+import { ACTION_META, PRESET_TARGETS, type OnError } from './faults'
+import { ShortcutButton } from './controls'
+import { useRun } from './run'
 
 function formatBounds(bounds: Bounds | null): string {
   if (!bounds) return '— unsaved —'
@@ -11,34 +10,14 @@ function formatBounds(bounds: Bounds | null): string {
   return `${bounds.width}×${bounds.height} @ ${pos}`
 }
 
-export function KeybindsTab({ edits: { send, slider }, onError }: { edits: Edits, onError: OnError }) {
+export function KeybindsTab({ onError }: { onError: OnError }) {
   const store = useStore()
   const keys = useProjection(({ state }) => state.preferences.keys)
   const presets = useProjection(({ state }) => state.preferences.presets)
-  const notifications = useProjection(({ state }) => state.preferences.notifications)
-  const layout = useProjection(({ state }) => state.preferences.layout)
-
-  const [ignoreDraft, setIgnoreDraft] = useState('')
-  const ignoreInputId = useId()
+  const run = useRun(onError)
 
   async function commitBinding(binding: Binding) {
     await store.call('binding', { kind: 'commit', binding })
-  }
-
-  async function run<K extends Command>(command: K, input: Commands[K][0]): Promise<boolean> {
-    onError(null)
-    try {
-      await store.call(command, input)
-      return true
-    } catch (err) {
-      onError(formatFault(err))
-      return false
-    }
-  }
-
-  async function addIgnore() {
-    const sender = ignoreDraft.trim()
-    if (sender && await run('navigate', { kind: 'ignore', sender })) setIgnoreDraft('')
   }
 
   return (
@@ -102,88 +81,6 @@ export function KeybindsTab({ edits: { send, slider }, onError }: { edits: Edits
           </div>
         )
       })}
-
-      <h3 className="tco-sec">Notifications</h3>
-      <ChipInput
-        label="Notify keywords"
-        placeholder="Add a word to watch for…"
-        values={notifications.notifyKeywords}
-        minLength={2}
-        caseInsensitive
-        onChange={value => send({ kind: 'notifyKeywords', value })}
-      />
-      <p className="tco-note">
-        Press Enter or Tab to add a keyword. Matches word-start prefixes case-insensitively in decoded message text.
-      </p>
-      <Toggle
-        label="Play a sound on mentions and keywords"
-        checked={notifications.notifySoundEnabled}
-        onChange={value => send({ kind: 'notifySoundEnabled', value })}
-      />
-      <Slider
-        label="Notification volume"
-        min={0}
-        max={1}
-        step={0.01}
-        format={v => `${Math.round(v * 100)}%`}
-        {...slider('notifySoundVolume')}
-      />
-
-      <h3 className="tco-sec">Ignored players</h3>
-      {layout === null ? (
-        <p className="tco-note">Sign in to manage ignored players.</p>
-      ) : (
-        <>
-          <div className="tco-row">
-            <label className="tco-lbl" htmlFor={ignoreInputId}>Ignore sender by exact name</label>
-            <div className="tco-line">
-              <input
-                id={ignoreInputId}
-                type="text"
-                className="tco-input"
-                value={ignoreDraft}
-                placeholder="Exact player name…"
-                onChange={e => setIgnoreDraft(e.target.value)}
-                onKeyDown={e => {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void addIgnore()
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="tco-btn"
-                disabled={!ignoreDraft.trim()}
-                onClick={() => void addIgnore()}
-              >
-                Ignore
-              </button>
-            </div>
-          </div>
-          {layout.ignoredSenders.length > 0 && (
-            <div className="tco-chips" aria-label="Ignored players list">
-              {layout.ignoredSenders.map(sender => (
-                <span key={sender} className="tco-chip">
-                  <span>{sender}</span>
-                  <button
-                    type="button"
-                    className="tco-chip-x"
-                    aria-label={`Unignore ${sender}`}
-                    onClick={() => void run('navigate', { kind: 'unignore', sender })}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          <p className="tco-note">
-            Matches exact trimmed sender names locally. A player who renames bypasses this filter, and namesakes can be hidden.
-          </p>
-        </>
-      )}
     </div>
   )
 }

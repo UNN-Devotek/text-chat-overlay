@@ -186,21 +186,19 @@ describe('Panels', () => {
       s.window.panel = 'settings'
     })
 
-    clickButton(host, 'Keybinds')
-    const volRange = host.querySelector('input[type="range"]') as HTMLInputElement
-    expect(volRange.min).toBe('0')
-    expect(volRange.max).toBe('1')
-    expect(volRange.step).toBe('0.01')
+    clickButton(host, 'General')
+    const specs = () => [...host.querySelectorAll<HTMLInputElement>('input[type="range"]')].map(r => [r.min, r.max, r.step])
+    expect(specs()).toEqual([
+      ['0', '1', '0.01'],     // Notification volume
+      ['5', '120', '1'],      // Auto-hide delay
+    ])
 
     clickButton(host, 'Appearance')
-    const ranges = [...host.querySelectorAll('input[type="range"]')] as HTMLInputElement[]
-    const specs = ranges.map(r => [r.min, r.max, r.step])
-    expect(specs).toEqual([
+    expect(specs()).toEqual([
       ['0', '1', '0.01'],     // Background Opacity
       ['0.3', '1', '0.01'],   // Text Opacity
       ['0', '1', '0.01'],     // Scanline Intensity
       ['9', '22', '1'],       // Scale (font size)
-      ['5', '120', '1'],      // Auto-hide delay
     ])
   })
 
@@ -277,7 +275,7 @@ describe('Panels', () => {
     const find = (host: HTMLElement) => [...host.querySelectorAll('label')]
       .find(label => label.textContent === 'Stay open without the game')
     const player = renderPanels(s => { s.window.panel = 'settings' })
-    clickButton(player.host, 'Identity')
+    clickButton(player.host, 'General')
     expect(player.host.textContent).not.toMatch(/moderator/i)
     expect(find(player.host)).toBeUndefined()
 
@@ -360,7 +358,7 @@ describe('Panels', () => {
     const press = (label: string) => act(async () => {
       clickButton(host, label)
     })
-    await press('Identity')
+    await press('General')
     expect(host.textContent).toContain('It needs Text Chat 7.0 or later.')
 
     mode = 'off'
@@ -417,7 +415,7 @@ describe('Panels', () => {
     expect(kinds()).toEqual(['begin', 'cancel', 'begin'])
 
     await act(async () => {
-      clickButton(host, 'Identity')
+      clickButton(host, 'General')
     })
     expect(kinds()).toEqual(['cancel'])
   })
@@ -481,7 +479,8 @@ describe('Panels', () => {
       s.window.panel = 'settings'
       volume = s.preferences.notifications.notifySoundVolume
     })
-    clickButton(host, 'Keybinds')
+    clickButton(host, 'General')
+    calls.length = 0
     const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!
     await act(async () => {
       fireEvent.change(slider, { target: { value: '0.8' } })
@@ -499,7 +498,8 @@ describe('Panels', () => {
 
   test('the panel sends a slider value that waits when it closes', async () => {
     const { host, calls } = renderPanels(s => { s.window.panel = 'settings' })
-    clickButton(host, 'Keybinds')
+    clickButton(host, 'General')
+    calls.length = 0
     fireEvent.change(host.querySelector('input[type="range"]')!, { target: { value: '0.8' } })
     await act(async () => { clickButton(host, 'CLOSE') })
     expect(calls.map(c => c.input)).toEqual([
@@ -514,7 +514,7 @@ describe('Panels', () => {
         s.window.panel = 'settings'
         s.preferences.notifications.notifySoundVolume = 0.3
       })
-      clickButton(host, 'Keybinds')
+      clickButton(host, 'General')
       const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!
       fireEvent.change(slider, { target: { value: '0.8' } })
       clickButton(host, 'RESET DEFAULTS')

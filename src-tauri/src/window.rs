@@ -28,7 +28,6 @@ struct PendingSize {
     id: Id,
     at: Option<Duration>,
     target: Bounds,
-    modal: bool,
 }
 struct Activation {
     id: Id,
@@ -58,7 +57,6 @@ pub struct Window {
     /// The ordinary bounds while the present displays cannot hold them. The monitor of bounds
     /// from the settings is unknown.
     home: Option<(Bounds, Option<Monitor>)>,
-    modal_restore: Option<Bounds>,
     temporary: bool,
     status: Status,
     running: bool,
@@ -114,7 +112,6 @@ impl Window {
             settling: None,
             saved: bounds,
             home: (wanted.x.is_some() && wanted != bounds).then_some((wanted, None)),
-            modal_restore: None,
             temporary: false,
             status: Status::default(),
             running: false,
@@ -298,11 +295,7 @@ impl Window {
             Gesture(g) => self.gesture(now, g, e),
             Dragged { x, y } => self.drag_to(x, y, e),
             Preset(b) => self.preset(now, b, e),
-            Size {
-                width,
-                height,
-                modal,
-            } => self.size(now, width, height, modal, e),
+            Size { width, height } => self.size(now, width, height, e),
             Observed {
                 rect,
                 maximized_or_snapped,
