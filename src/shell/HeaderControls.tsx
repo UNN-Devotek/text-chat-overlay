@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
+import { SERVER } from '../chat/channels'
 import { useProjection, useStore } from '../ipc/store'
 import type { SurfaceOp } from '../ipc/types'
 import { visualRect } from './geometry'
 import { sessionText } from './messages'
-import { ModeratorTag } from './ModeratorTag'
 import { Menu, Popup, type Anchor } from './Popup'
 import { useShell } from './surface'
+
+/** Time to cross the space between the button and its popup. */
+const LEAVE_MS = 250
 
 function below(element: Element): Anchor {
   const { right, bottom } = visualRect(element)
@@ -15,31 +18,45 @@ function below(element: Element): Anchor {
 function Status() {
   const session = useProjection(({ state }) => state.session)
   const account = useProjection(({ state }) => state.account)
-  const { status, names, count } = useProjection(({ state }) => state.bridge)
+  const { names, count } = useProjection(({ state }) => state.bridge)
+  const inWorld = useProjection(({ state }) => state.bridge.status === 'live' && state.chat.revealed.includes(SERVER))
   const pinned = useProjection(({ state }) => state.preferences.layout?.alwaysShowServerStats)
   const button = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
+  const inside = useRef(false)
+  const leaving = useRef(0)
   const open = () => setAt(below(button.current!))
   const close = () => setAt(null)
-  const live = status === 'live'
+  const enter = () => {
+    inside.current = true
+    clearTimeout(leaving.current)
+    open()
+  }
+  const leave = () => {
+    inside.current = false
+    leaving.current = window.setTimeout(close, LEAVE_MS)
+  }
+  // A press in the popup takes the focus from the button.
+  const blur = () => { if (!inside.current) close() }
   const connected = session.phase === 'connected'
-  const observed = live ? `${count} observed on Server` : 'Server players: unavailable'
-  return <>
-    <button ref={button} type="button" className={`header-button${connected ? '' : ' offline'}`}
-      aria-label="Connection status" aria-expanded={at !== null}
-      onPointerEnter={open} onPointerLeave={close} onFocus={open} onBlur={close} onClick={open}>
-      ●<span className="status-text"> {connected ? 'Live' : 'Offline'}</span>
+  const observed = `${count} observed on Server`
+  // The popup is a child here too, so its pointer events count as inside.
+  return <span className="status" onPointerEnter={enter} onPointerLeave={leave}>
+    <button ref={button} type="button" className={`header-button status-dot${connected ? ' live' : ''}`}
+      aria-label={`Connection status: ${connected ? 'live' : 'offline'}`} aria-expanded={at !== null}
+      onFocus={open} onBlur={blur} onClick={open}>
+      <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><circle cx="4" cy="4" r="4" /></svg>
     </button>
-    {pinned && live && <span className="server-count" title={observed}>{count} Server</span>}
+    {pinned && inWorld && <span className="server-count" title={observed}>{count} Server</span>}
     {at && (
       <Popup at={at} layer="popup" role="tooltip" label="Connection status" className="status-popup"
         opener={button.current} onClose={close}>
-        <div>{sessionText({ session, account })}<ModeratorTag /></div>
-        <div>{observed}</div>
-        {live && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
+        <div>{sessionText({ session, account })}</div>
+        {inWorld && <div>{observed}</div>}
+        {inWorld && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
       </Popup>
     )}
-  </>
+  </span>
 }
 
 export function HeaderControls() {

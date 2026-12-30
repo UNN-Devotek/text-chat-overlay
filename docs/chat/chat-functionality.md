@@ -38,7 +38,8 @@ Until the player selects a view or types, the selected view follows the default 
 - Tabs that do not fit leave the row from the end. The selected tab always stays. A `⋯` button then follows the tabs. It opens a menu with the collapsed tabs and shows the sum of their badges, or a dot if one of them has a dot. Without collapsed tabs the button is absent.
 - A badge shows unseen mentions, `9+` above nine. PM shows unread whispers. All has no badge. A click opens the channel at its oldest match, or the inbox for PM, also in the ⋯ menu.
 - Channels follow the saved account order. A channel without a tab keeps its slot. Enter or Space selects a focused tab.
-- A drag starts after 5 px. The dragged tab takes the place of the drop target. It does not select a view and suppresses the click that ends it. Escape, pointer loss or a change of the tab set cancels it.
+- A grip icon left of All and the space between the tabs move the window. A tab itself never does.
+- A drag of a tab starts after 5 px. The dragged tab takes the place of the drop target. It does not select a view and suppresses the click that ends it. Escape, pointer loss or a change of the tab set cancels it.
 - Hiding a channel removes it from the row, All, cycling and badges. Hiding the selected channel selects the startup view. [Settings](../settings/settings-reference.md#channel-layout) hold the default channel, visibility, order and colors.
 - Next and previous channel keys cycle All, the visible channels and PM in the order of the row. A thread counts as PM. The Global key selects Global, or All when Global is hidden. The Clan key selects Clan.
 - Colors persist per account and channel through [settings](../settings/settings-reference.md). Seed Global with `#C8A840`, Trade with `#4A9FE0`, Event with `#50C878`, the rest with the theme accent. Row chips use the channel color, tabs the theme accent, message text the theme foreground. Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
@@ -214,7 +215,7 @@ Every foreground, channel colors included, needs a contrast of at least 4.5 to 1
 
 ## Status and notices
 
-- The header shows “Live” after `connected`, else “Offline”. Hover, focus or click opens the connection text, then “{n} observed on Server” with the names, or “Server players: unavailable”. The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) supplies them. With pinned server statistics on and live data, the header also shows `{n} Server`.
+- The header shows a dot, green after `connected` and red otherwise. Hover, focus or click opens the connection text and, in a world, “{n} observed on Server” with the names. The popup stays while the pointer is on it and scrolls when the names do not fit. It closes 250 ms after the pointer leaves. The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) supplies them. With pinned server statistics on, the header also shows in a world `{n} Server`.
 - The actions menu offers Refresh, Settings, Minimize and, without a tray, Quit. Refresh reads the account again and replaces the connection, so the relay sends the present role of the account and the chat since the last row. The feed and the drafts stay. The close button hides the overlay.
 - A local notice is one replaceable toast of 3.5 seconds, drawn above open popups and hidden while the overlay is collapsed. It never enters the feed. Below the toast these states stay as a line with their action until they end: no usable account, an unsaved renewal, a connection problem and an expiry within 5 minutes.
 - The footer shows the bound keys, `/help` and `v{version}`, plus ` [DEV]` in a Dev build. [Settings](../settings/settings-reference.md) can turn it off.

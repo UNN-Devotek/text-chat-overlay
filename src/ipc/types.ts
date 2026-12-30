@@ -76,7 +76,7 @@ export type State = {
   build: {version: string, channel: "dev" | "prod", platform: "windows" | "linux",
     portable: boolean, profiling: boolean}
   account: {roots: string[], selectedRoot: string | null,
-    selected: AccountRef | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
+    selected: AccountRef | null, name: string | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
       | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"

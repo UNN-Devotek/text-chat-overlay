@@ -110,7 +110,7 @@ In the states none, expired, invalid and unregistered a build without a sign-in 
 
 In [bridge mode](../bridge/server-bridge.md#bridge-mode) the mod opens no relay connection, so it cannot link an account. In these states the overlay does not offer to turn bridge mode on. If it is on, the panel says so and offers to turn it off.
 
-`session` owns connection states. It shows “Signing in as {id}…” while authenticating and “Connected as {id}.” after `connected`. Chat is enabled only then.
+`session` owns connection states. It shows “Signing in as {name}…” while authenticating and “Connected as {name}.” after `connected`, with the account ID until the name is known. Chat is enabled only then.
 
 These notices accompany a state and never block chat.
 

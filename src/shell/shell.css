@@ -92,6 +92,16 @@ body {
   background: none;
   color: #ff6644;
 }
+.status {
+  display: contents;
+}
+.status-dot {
+  display: inline-flex;
+  color: var(--tco-danger);
+}
+.status-dot.live {
+  color: #50c878;
+}
 .server-count {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -107,6 +117,7 @@ body {
   position: fixed;
   z-index: 100;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--tco-accent);
   background: var(--opaque);
   color: var(--tco-text);
@@ -116,7 +127,6 @@ body {
   padding: 8px;
   color: var(--tco-accent);
   font-size: 12px;
-  pointer-events: none;
 }
 .server-names {
   margin: 4px 0 0;

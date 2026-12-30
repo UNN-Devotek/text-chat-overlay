@@ -7,7 +7,7 @@ export const PM = 8
 export const GLOBAL = 1
 export const ALERT = 2
 const CLAN = 5
-const SERVER = 7
+export const SERVER = 7
 /** The relay needs the players from the bridge file for these channels. */
 const BRIDGED = [0, 4, SERVER]
 const DEFAULT_ORDER = [GLOBAL, SERVER, 6, 3, 0, 4, CLAN]

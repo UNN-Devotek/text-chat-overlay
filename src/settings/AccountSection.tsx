@@ -2,20 +2,18 @@ import { useId, useState } from 'react'
 import type { AccountOp, State } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { useExpiryWarning } from '../shell/expiry'
-import { accountText, codeMessage, needsRegistration } from '../shell/messages'
-import { ModeratorTag } from '../shell/ModeratorTag'
+import { accountText, codeMessage, needsRegistration, playerOf } from '../shell/messages'
 import { formatFault, isFault, type OnError } from './faults'
 import { RegisterSteps } from './RegisterSteps'
 
 function statusMessage(account: State['account'], session: State['session']): string {
   const text = accountText(account)
   if (text) return text
-  const id = account.selected?.id ?? ''
   switch (session.phase) {
     case 'authenticating':
-      return `Signing in as ${id}…`
+      return `Signing in as ${playerOf(account)}…`
     case 'connected':
-      return `Connected as ${id}.`
+      return `Connected as ${playerOf(account)}.`
     case 'connecting':
       return 'Connecting…'
     case 'backoff':
@@ -156,7 +154,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
     <div className="tco-section">
       <h3 className="tco-sec">Account</h3>
       <div className="tco-notice" role="status">
-        <p>{statusMessage(account, session)}<ModeratorTag /></p>
+        <p>{statusMessage(account, session)}</p>
         {account.selected && (
           <div className="tco-card-sub">
             Account ID: {account.selected.id} · Source: {account.selected.source === 'service' ? 'Service' : 'Mod'}

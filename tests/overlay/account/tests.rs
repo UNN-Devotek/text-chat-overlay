@@ -368,6 +368,7 @@ fn a_rejected_name_can_be_corrected_unless_the_token_file_has_it() {
     let rejected = reject(&mut harness, "Wrong");
     assert_eq!(rejected.status, AccountStatus::Invalid);
     assert_eq!(rejected.name_entry.as_deref(), Some("Wrong"));
+    assert_eq!(rejected.name.as_deref(), Some("Wrong"));
     let corrected = harness.op(AccountOp::SetName {
         name: "PlayerA".into(),
     });

@@ -465,6 +465,8 @@ pub struct Account {
     pub roots: Vec<String>,
     pub selected_root: Option<String>,
     pub selected: Option<AccountRef>,
+    /// The in-game name of the selected account.
+    pub name: Option<String>,
     pub status: AccountStatus,
     /// The sign-in of the selected account.
     pub expiry_ms: Option<Millis>,

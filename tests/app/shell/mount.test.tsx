@@ -100,28 +100,30 @@ test('channels that do not fit open from one button, which shows what waits in t
   const user = userEvent.setup()
   const row = document.querySelector('.tabs')!
   const more = document.querySelector('.more')!
-  expect(more.className).toContain('collapsed')
+  const slot = more.parentElement!
+  expect(slot.className).toContain('collapsed')
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return new DOMRect(0, 0, this === row ? 180 : this === more ? 20 : 50, 20)
+    return new DOMRect(0, 0, this === row ? 180 : this === slot ? 20 : 50, 20)
   })
   await act(async () => fake.arrive(1, { channel: 3 }))
   await act(async () => fake.set('chat', { view: { kind: 'combined' }, dots: [3], mentions: [], unread: [] }))
-  expect([...document.querySelectorAll('.tab:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', 'Server', '⋯'])
+  expect([...document.querySelectorAll('.tab-slot:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', 'Server', '⋯'])
   expect(more.querySelector('.dot')).toBeTruthy()
   await act(async () => fake.set('chat', { mentions: [fake.rows().at(-1)!.key] }))
   expect(more.querySelector('.badge')?.textContent).toBe('1')
   await user.click(more)
   await user.click(screen.getByRole('menuitem', { name: /Trade/ }))
   expect(calls('navigate')).toContainEqual({ kind: 'select', view: { kind: 'channel', id: 3 } })
-  expect([...document.querySelectorAll('.tab:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', '1Trade', '⋯'])
+  expect([...document.querySelectorAll('.tab-slot:not(.collapsed)')].map(tab => tab.textContent)).toEqual(['All', 'Global', '1Trade', '⋯'])
 })
 
 test('a mention badge jumps even when its channel is in the overflow menu', async () => {
   const user = userEvent.setup()
   const row = document.querySelector('.tabs')!
   const more = document.querySelector('.more')!
+  const slot = more.parentElement!
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return new DOMRect(0, 0, this === row ? 180 : this === more ? 20 : 50, 20)
+    return new DOMRect(0, 0, this === row ? 180 : this === slot ? 20 : 50, 20)
   })
   await act(async () => fake.arrive(1, { channel: 3 }))
   const key = fake.rows().at(-1)!.key
@@ -136,9 +138,10 @@ test('the menu of hidden channels stays closed after all channels fitted again',
   const user = userEvent.setup()
   const row = document.querySelector('.tabs')!
   const more = document.querySelector('.more')!
+  const slot = more.parentElement!
   let width = 180
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return new DOMRect(0, 0, this === row ? width : this === more ? 20 : 50, 20)
+    return new DOMRect(0, 0, this === row ? width : this === slot ? 20 : 50, 20)
   })
   const measure = (next: number) => act(async () => {
     width = next
@@ -150,13 +153,13 @@ test('the menu of hidden channels stays closed after all channels fitted again',
   await measure(2000)
   expect(screen.queryByRole('menu')).toBeNull()
   await measure(180)
-  expect(more.className).not.toContain('collapsed')
+  expect(slot.className).not.toContain('collapsed')
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('the first key press on a tab after a drag selects it', async () => {
   const user = userEvent.setup()
-  const [list, global, trade] = ['.tabs', '[data-tab="1"]', '[data-tab="3"]'].map(name => document.querySelector<HTMLElement>(name)!)
+  const [list, global, trade] = ['.tabs', '[data-tab="1"] button', '[data-tab="3"] button'].map(name => document.querySelector<HTMLElement>(name)!)
   list.setPointerCapture = () => {}
   const at = (clientX: number) => ({ clientX, button: 0, buttons: 1, bubbles: true })
   await act(async () => {
@@ -172,7 +175,7 @@ test('the first key press on a tab after a drag selects it', async () => {
 test('the overlay stays usable around an open panel', async () => {
   const user = userEvent.setup()
   await act(async () => fake.set('window', { panel: 'settings' }))
-  await user.click(document.querySelector('[data-tab="3"]')!)
+  await user.click(document.querySelector('[data-tab="3"] button')!)
   expect(calls('navigate')).toContainEqual({ kind: 'select', view: { kind: 'channel', id: 3 } })
 
   await user.click(composer('Trade'))
@@ -186,6 +189,13 @@ test('the overlay stays usable around an open panel', async () => {
   header.setPointerCapture = () => {}
   await act(async () => { fireEvent(header, new MouseEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })) })
   expect(calls('gesture')).toContainEqual({ kind: 'begin', edge: 'drag' })
+})
+
+test.each(['.drag-handle', '[data-tab="1"]'])('%s moves the window', async name => {
+  const area = document.querySelector<HTMLElement>(name)!
+  area.setPointerCapture = () => {}
+  await act(async () => { fireEvent(area, new MouseEvent('pointerdown', { button: 0, bubbles: true, cancelable: true })) })
+  expect(calls('gesture')).toEqual([{ kind: 'begin', edge: 'drag' }])
 })
 
 test('a drag ends when the panel under the pointer closes', async () => {
@@ -567,6 +577,47 @@ test('a connection problem stays visible and can be retried', async () => {
   expect(calls('account')).toEqual([{ kind: 'retry' }])
   await act(async () => fake.set('session', { phase: 'connected', problem: null, moderator: false }))
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+})
+
+test('the dot tells the connection, and the players show only in a world', async () => {
+  const user = userEvent.setup()
+  await act(async () => {
+    fake.set('session', { phase: 'connected' })
+    fake.set('bridge', { status: 'live', count: 2, names: ['Self', 'Peer'], sendable: [] })
+    fake.set('chat', { revealed: [7] })
+  })
+  await user.hover(screen.getByRole('button', { name: 'Connection status: live' }))
+  expect(document.querySelector('.server-count')?.textContent).toBe('2 Server')
+  expect(screen.getByRole('tooltip').textContent).toContain('2 observed on Server')
+  await act(async () => {
+    fake.set('session', { phase: 'backoff' })
+    fake.set('chat', { revealed: [] })
+  })
+  expect(screen.getByRole('button', { name: 'Connection status: offline' }).textContent).toBe('')
+  expect(document.querySelector('.server-count')).toBeNull()
+  expect(screen.getByRole('tooltip').textContent).not.toContain('Server')
+})
+
+test('the player list stays while the pointer is on it', async () => {
+  vi.useFakeTimers()
+  try {
+    const button = screen.getByRole('button', { name: /^Connection status/ })
+    const wait = (ms: number) => act(async () => { vi.advanceTimersByTime(ms) })
+    fireEvent.pointerEnter(button)
+    act(() => button.focus())
+    const popup = screen.getByRole('tooltip')
+    fireEvent.pointerOut(button, { relatedTarget: document.body })
+    await wait(200)
+    fireEvent.pointerOver(popup, { relatedTarget: document.body })
+    await wait(1000)
+    act(() => button.blur())
+    expect(screen.queryByRole('tooltip')).toBe(popup)
+    fireEvent.pointerOut(popup, { relatedTarget: document.body })
+    await wait(250)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('the menu refreshes an open connection', async () => {
