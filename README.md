@@ -2,6 +2,8 @@
 
 # Text Chat Overlay
 
+**Website: [www.fo76.chat](https://www.fo76.chat)** | [Download](https://github.com/UNN-Devotek/text-chat-overlay/releases) | [Installation guide](docs/build/installation.md)
+
 A chat window over Fallout 76 for Windows and Linux. It connects to the Text Chat service, so you chat with players in the game and in other overlays. It is built with Tauri 2, Rust, React and TypeScript.
 
 Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.
