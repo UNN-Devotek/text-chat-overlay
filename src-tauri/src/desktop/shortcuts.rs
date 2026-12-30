@@ -1,6 +1,7 @@
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 mod linux;
 #[cfg(test)]
+#[path = "../../../tests/overlay/desktop/shortcuts/tests.rs"]
 mod tests;
 #[cfg(all(feature = "desktop", windows))]
 mod windows;
@@ -11,7 +12,6 @@ pub use linux::Adapter;
 pub use windows::Adapter;
 
 use crate::settings::bindings;
-pub use crate::settings::bindings::{normalize, validate};
 use crate::{
     ids::Now,
     ipc::types::{Binding, BindingOp, Code, Fault, Key, KeyStatus},
@@ -88,6 +88,12 @@ pub struct Manager {
     closing: bool,
 }
 
+/// A chat message needs these keys. Shift only selects another character.
+fn types_text(key: &str) -> bool {
+    let key = key.strip_prefix("Shift+").unwrap_or(key);
+    key.len() == 1 || key == "Space" || key.starts_with("Numpad")
+}
+
 impl Manager {
     pub fn new(settings: Shortcuts, availability: Availability) -> Self {
         Self {
@@ -112,16 +118,14 @@ impl Manager {
             return false;
         }
         if let BindingTarget::Preset(slot) = action
-            && self.settings.presets[usize::from(slot - 1)]
-                .bounds
-                .is_none()
+            && self.settings.presets[usize::from(slot - 1)].is_empty()
         {
             return false;
         }
         match self.availability.foreground {
             Foreground::Game => true,
             Foreground::Overlay => {
-                key.len() != 1 && key != "Space" && !self.availability.reserved.contains(&action)
+                !types_text(key) && !self.availability.reserved.contains(&action)
             }
             Foreground::Other => {
                 !self.availability.tray

@@ -1,16 +1,19 @@
-name: Prepare draft
-on: workflow_dispatch
+name: Prod release 1 - draft
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platforms in this release
+        type: choice
+        options: [all, windows, linux]
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: prepare-release
+  group: prepare-release-${{ github.ref }}
   cancel-in-progress: false
-
-env:
-  NEXUS_GAME_DOMAIN: ${{ vars.NEXUS_GAME_DOMAIN }}
-  NEXUS_MOD_ID: ${{ vars.NEXUS_MOD_ID }}
 
 jobs:
   checked:
@@ -24,10 +27,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
           test "$runs" -gt 0
 
   sign:
+    if: inputs.platform != 'linux'
     needs: checked
     runs-on: windows-2025
     timeout-minutes: 75
@@ -72,6 +76,7 @@ jobs:
           retention-days: 1
 
   linux:
+    if: inputs.platform != 'windows'
     needs: checked
     runs-on: ubuntu-22.04
     timeout-minutes: 75
@@ -82,7 +87,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run package -- --prod
         env:
           NO_STRIP: 'true'
@@ -91,13 +96,14 @@ jobs:
   windows-smoke:
     needs: sign
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 45
     outputs:
       hashes: ${{ steps.verify.outputs.hashes }}
     steps:
       - *checkout
       - *node
       - &windows
+        if: inputs.platform != 'linux'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: prod-Windows
@@ -105,16 +111,18 @@ jobs:
       - id: verify
         env:
           SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           $before = node packaging/release/files.mjs
-          ./packaging/release/windows.ps1
+          node packaging/release/previous.mjs prod windows previous
+          ./packaging/release/windows.ps1 -Previous previous
           if (!$before -or $before -ne (node packaging/release/files.mjs)) { throw 'Windows files changed' }
           "hashes=$before" >> $env:GITHUB_OUTPUT
 
   linux-smoke:
     needs: linux
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     outputs:
       hashes: ${{ steps.verify.outputs.hashes }}
     steps:
@@ -122,42 +130,54 @@ jobs:
       - *node
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libfuse2 xvfb xauth dbus binutils
+          sudo apt-get install -y --no-install-recommends libfuse2 xvfb xauth dbus binutils squashfs-tools
       - &linux
+        if: inputs.platform != 'windows'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: prod-Linux
           path: artifacts
       - id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           depends=$(dpkg-deb -f artifacts/*.deb Depends)
           for package in libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1; do
             echo "$depends" | tr ',|' '\n' | awk '{print $1}' | grep -Fx "$package"
           done
           before=$(node packaging/release/files.mjs)
-          xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py
+          node packaging/release/previous.mjs prod linux previous
+          xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py prod previous
           test "$before" = "$(node packaging/release/files.mjs)"
           echo "hashes=$before" >> "$GITHUB_OUTPUT"
 
   scan:
     needs: [windows-smoke, linux-smoke]
+    # The jobs of a platform that is not part of the release are skipped.
+    if: >-
+      !failure() && !cancelled() &&
+      (inputs.platform == 'linux' || needs.windows-smoke.result == 'success') &&
+      (inputs.platform == 'windows' || needs.linux-smoke.result == 'success')
     runs-on: ubuntu-22.04
-    timeout-minutes: 35
+    timeout-minutes: 75
     outputs:
-      hashes: ${{ steps.scan.outputs.hashes }}
+      results: ${{ steps.scan.outputs.results }}
     steps:
       - *checkout
       - *node
       - *windows
+      - *linux
       - id: scan
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
-          hashes=$(node packaging/release/scan.mjs)
-          echo "hashes=$hashes" >> "$GITHUB_OUTPUT"
+          results=$(node packaging/release/scan.mjs "$PLATFORM")
+          echo "results=$results" >> "$GITHUB_OUTPUT"
 
   package:
     needs: [windows-smoke, linux-smoke, scan]
+    if: ${{ !failure() && !cancelled() && needs.scan.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:
@@ -167,26 +187,12 @@ jobs:
       - *node
       - *windows
       - *linux
-      - name: Install Haxe
-        run: |
-          curl -fsSLo haxe.tar.gz https://github.com/HaxeFoundation/haxe/releases/download/4.3.7/haxe-4.3.7-linux64.tar.gz
-          echo 'a156b3d039daa572f1f9329870ee753e3c39b7514fe8c818069323579659acca  haxe.tar.gz' | sha256sum -c
-          mkdir "$RUNNER_TEMP/haxe"
-          tar -xzf haxe.tar.gz -C "$RUNNER_TEMP/haxe" --strip-components=1
-          echo "$RUNNER_TEMP/haxe" >> "$GITHUB_PATH"
-          echo "HAXE_STD_PATH=$RUNNER_TEMP/haxe/std" >> "$GITHUB_ENV"
-      - run: |
-          (cd bridge-mod && python3 package.py)
-          cp bridge-mod/*-prod.zip artifacts/
-          npm ci --ignore-scripts
-          node packaging/notices.mjs
-          node packaging/archives/build.mjs artifacts archives
-          python3 packaging/release/archives.py
       - name: Create and verify draft
         env:
           GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ inputs.platform }}
           SIGNING: ${{ needs.windows-smoke.outputs.hashes }}
           WINDOWS_LAUNCH: ${{ needs.windows-smoke.outputs.hashes }}
           LINUX_LAUNCH: ${{ needs.linux-smoke.outputs.hashes }}
-          SCAN: ${{ needs.scan.outputs.hashes }}
+          SCAN: ${{ needs.scan.outputs.results }}
         run: node packaging/release/draft.mjs

@@ -18,6 +18,22 @@ pub(crate) const NAMED: &[&str] = &[
     "Up",
     "Down",
     "PrintScreen",
+    "Numpad0",
+    "Numpad1",
+    "Numpad2",
+    "Numpad3",
+    "Numpad4",
+    "Numpad5",
+    "Numpad6",
+    "Numpad7",
+    "Numpad8",
+    "Numpad9",
+    "NumpadAdd",
+    "NumpadSubtract",
+    "NumpadMultiply",
+    "NumpadDivide",
+    "NumpadDecimal",
+    "NumpadEnter",
 ];
 
 pub fn normalize(input: &str) -> Result<String, Fault> {
@@ -82,13 +98,6 @@ pub fn normalize(input: &str) -> Result<String, Fault> {
 
 pub fn canonical(text: &str) -> Option<String> {
     normalize(text).ok()
-}
-
-pub fn validate(current: &Shortcuts, binding: &Binding) -> Result<String, Fault> {
-    let mut next = plan(current, vec![binding.clone()])?;
-    key_mut(&mut next, binding.action)
-        .cloned()
-        .ok_or(Code::Invalid.into())
 }
 
 pub fn all(settings: &Shortcuts) -> impl Iterator<Item = (BindingTarget, &str)> {

@@ -1,30 +1,38 @@
 TextChatServerBridge 1.0.0
 
-Sending on Local, Party and Server awaits support in the chat service. Keep
-the in-game Text Chat mod until then. Nothing else needs this mod.
+The mod lets you send on Local, Party and Server. It also tells the overlay
+your in-game name, which the sign-in needs. Without the mod you enter the
+name once in the overlay and cannot send on these three channels.
 
-It writes your name, player names from the HUD and session timing to a file.
-The file stays on your computer. Once the chat service supports it, the
-overlay sends names and world context there to choose who receives messages.
+It writes the time, your name and account ID, the world ID, whether you are
+wanted and player names from the HUD to a file on your computer.
+The overlay sends the game server ID, the wanted state and the player names
+to the chat service, which uses them to choose who receives a message.
+
+You need HUDModLoader and a script extender.
 
 Install
 Close Fallout 76. Install HUDModLoader 72 or later from
 https://www.nexusmods.com/fallout76/mods/3144
-Older versions crash when a world loads. Install exactly one script extender,
-xScal 0.2.17 or later or the latest ZFE. With both, the mod writes nothing.
-Do not use this mod together with the in-game Text Chat mod. It is not known
-whether they can run side by side. If you sign in through the Text Chat mod,
-do that once and remove it before you install this mod.
+Older versions crash when a world loads. Install one script extender, xScal
+0.2.17 or later or ZFE with zfe-storage-v1. With both, the mod uses xScal.
+The mod works with and without the in-game Text Chat mod. You need that mod
+once to register your account.
 
-1. Extract the ZIP for your overlay channel. Copy Data/TextChatServerBridge.ba2
-   into the game's Data folder.
+1. Extract the ZIP. Drag
+   the folder Data beside this text into the game folder, where Fallout76.exe
+   or Project76_GamePass.exe is. If asked, merge the folders.
 2. Add this line once to Data/hudmodloader.ini
 TextChatServerBridge
-3. Open Fallout76Custom.ini in Documents/My Games/Fallout 76. On Linux it is
-   in the same folder of the game's Proton prefix. Find sResourceArchive2List
-   under [Archive]. Append TextChatServerBridge.ba2 with a comma. Keep
-   HUDModLoader.ba2 and all other entries. In the Xbox app edition the file is
-   Project76Custom.ini.
+3. Open Fallout76Custom.ini in Documents/My Games/Fallout 76. In the Xbox app
+   edition open Project76Custom.ini instead. On Linux start in the Steam
+   library where Fallout 76 is installed. Open
+   steamapps/compatdata/1151340/pfx/drive_c/users/steamuser, then look in
+   Documents/My Games/Fallout 76 or My Documents/My Games/Fallout 76.
+   Under [Archive], find each line that lists HUDModLoader.ba2, for example
+   sResourceArchive2List.
+   Insert TextChatServerBridge.ba2 directly after HUDModLoader.ba2, with a
+   comma. Keep all other entries.
 4. Start the overlay and enter a world.
 
 Update
@@ -33,7 +41,8 @@ Check again after an update of HUDModLoader, which can replace hudmodloader.ini.
 
 Remove
 Close the game. Delete TextChatServerBridge.ba2 and remove only its entries
-from both files. You may also delete the export for your channel (dev or prod).
-xScal uses Data/modsdata/textchatserverbridge-CHANNEL.json.
-ZFE uses TextChatServerBridge/CHANNEL-state.json under ZFE/Storage in Data,
+from both files. Do this before you remove the overlay. You may also delete
+the file that the mod wrote.
+xScal uses Data/modsdata/textchatbridge.json.
+ZFE uses TextChatServerBridge/state.json under ZFE/Storage in Data,
 My Games/Fallout 76 or Local AppData.

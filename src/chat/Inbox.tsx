@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useProjection } from '../ipc/store'
-import { Badge } from './MainTabs'
+import { Badge } from './Badge'
 import { recentSenders } from './text'
 import { timeText } from './time'
 import { searchThreads, threads, visibleName } from './whispers'

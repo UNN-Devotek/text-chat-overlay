@@ -2,6 +2,13 @@ import { appendFileSync } from 'node:fs'
 
 type Job = 'check' | 'nexus' | 'github' | 'discord'
 
+export const groupVariables = {
+  'windows-setup': 'NEXUS_MOD_FILE_ID_WINDOWS',
+  'windows-portable': 'NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE',
+  'linux-appimage': 'NEXUS_MOD_FILE_ID_LINUX',
+  'linux-deb': 'NEXUS_MOD_FILE_ID_LINUX_DEB',
+} as const
+
 export class PublishError extends Error {}
 
 export function config(job: Job, env = process.env) {
@@ -12,21 +19,18 @@ export function config(job: Job, env = process.env) {
     return value
   }
   const github = job !== 'nexus'
-  const nexus = job !== 'github' && job !== 'discord'
-  const discord = job !== 'github' && job !== 'nexus'
   const flag = (name: string, fallback = 'false') =>
     read(name, /^(true|false)$/, true, fallback) === 'true'
+  const githubOnly = flag('GITHUB_ONLY')
+  const nexus = !githubOnly && job !== 'github' && job !== 'discord'
+  const discord = !githubOnly && job !== 'github' && job !== 'nexus'
   const skip = flag('NEXUS_SKIP_WINDOWS')
   const id = /^[1-9]\d*$/
-  const groups = {
-    'windows-setup': read('NEXUS_MOD_FILE_ID_WINDOWS', id, nexus && !skip),
-    'windows-portable': read('NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE', id, nexus && !skip),
-    'linux-appimage': read('NEXUS_MOD_FILE_ID_LINUX', id, nexus),
-    'linux-deb': read('NEXUS_MOD_FILE_ID_LINUX_DEB', id, nexus),
-  }
+  const groups = Object.fromEntries(Object.entries(groupVariables).map(([kind, name]) =>
+    [kind, read(name, id, false)])) as Record<keyof typeof groupVariables, string>
   const key = /^[!-~]+$/
   const settings = {
-    groups, skip,
+    groups, skip, githubOnly,
     version: read('RELEASE_VERSION', /^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/),
     dry: flag('PUBLISH_DRY_RUN', 'true'),
     silent: flag('DISCORD_SILENT'),

@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::{MAX_BYTES, Pause, Stage, StoreError};
 use crate::{
     account::{Credential, ModAccount, SaveOutcome, Ticket},
-    ids::PlayerId,
+    ids::{PlayerId, player_name},
     storage::{
         files::{FileError, read_bounded},
         installations::token_file,
@@ -27,7 +27,10 @@ struct Loaded {
 }
 
 impl Loaded {
-    fn check_unchanged(&self) -> Result<(), FileError> {
+    fn check_unchanged(&self, root: &Path) -> Result<(), FileError> {
+        if token_file(root).as_ref() != Ok(&self.path) {
+            return Err(FileError::Changed);
+        }
         match read_bounded(&self.path, MAX_BYTES) {
             Ok(bytes) if bytes == self.bytes => Ok(()),
             // The game can lock the file while it writes.
@@ -99,13 +102,15 @@ fn merge(
     let entry = &mut document["tokens"][renewed.id.to_string()];
     entry["token"] = renewed.token.expose_secret().into();
     entry["expiresAt"] = renewed.expires_ms.into();
-    let bytes = serde_json::to_vec(&document).map_err(|_| StoreError::Malformed)?;
+    let (notice, _) = split_notice(&loaded.bytes);
+    let mut bytes = notice.to_vec();
+    serde_json::to_writer(&mut bytes, &document).map_err(|_| StoreError::Malformed)?;
     if bytes.len() > MAX_BYTES {
         return Err(FileError::TooLarge.into());
     }
     stage(&loaded.path, &bytes)?.commit(|| {
         ticket.check()?;
-        loaded.check_unchanged()
+        loaded.check_unchanged(renewal.root)
     })?;
     Ok(SaveOutcome::Saved)
 }
@@ -117,7 +122,8 @@ fn load(root: &Path, pause: Pause) -> Result<Loaded, StoreError> {
         let result = read_bounded(&path, MAX_BYTES)
             .map_err(StoreError::File)
             .and_then(|bytes| {
-                let document = serde_json::from_slice(&bytes).map_err(|_| StoreError::Malformed)?;
+                let (_, json) = split_notice(&bytes);
+                let document = serde_json::from_slice(json).map_err(|_| StoreError::Malformed)?;
                 Ok((bytes, document))
             });
         let error = match result {
@@ -139,6 +145,15 @@ fn load(root: &Path, pause: Pause) -> Result<Loaded, StoreError> {
             _ => return Err(error),
         }
     }
+}
+
+/// The mod writes a `//` warning line above the JSON.
+fn split_notice(bytes: &[u8]) -> (&[u8], &[u8]) {
+    let end = match bytes.iter().position(|byte| *byte == b'\n') {
+        Some(newline) if bytes.starts_with(b"//") => newline + 1,
+        _ => 0,
+    };
+    bytes.split_at(end)
 }
 
 /// `None` if the shape is wrong. Keys that are not canonical IDs are not selectable.
@@ -181,6 +196,10 @@ fn credential(id: PlayerId, entry: &Value) -> Option<Credential> {
     }
     Some(Credential {
         id,
+        name: entry
+            .get("name")
+            .and_then(Value::as_str)
+            .and_then(player_name),
         token: token.into(),
         expires_ms,
     })

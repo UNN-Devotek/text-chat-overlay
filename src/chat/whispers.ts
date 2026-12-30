@@ -8,10 +8,13 @@ export const visibleName = (peer: string) => peer.replace(DIRECTIONAL, '')
 
 export const isOwnWhisper = ({ sender, peer }: Row) => peer !== null && sender !== visibleName(peer)
 
-/** An own whisper names its recipient. */
-export const speaker = (row: Row) => isOwnWhisper(row) ? `to ${visibleName(row.peer!)}` : row.sender
+/** An own whisper names its recipient. The relay writes the sender of its alerts in capitals. */
+export function speaker(row: Row): string {
+  if (isOwnWhisper(row)) return `to ${visibleName(row.peer!)}`
+  return row.channel === 2 && row.sender === 'SYSTEM' ? 'System' : row.sender
+}
 
-export type Thread = { peer: string, last: Row, unread: number, preview: string }
+type Thread = { peer: string, last: Row, unread: number, preview: string }
 
 /** One thread per exact name, newest first. */
 export function threads(rows: Row[], unread: Id[]): Thread[] {

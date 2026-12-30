@@ -24,7 +24,7 @@ use crate::{
     ipc::{self, types::Build},
     lifecycle::{self, Lifecycle, Shortcuts},
     platform::GameSample,
-    settings,
+    release, settings,
     window::Window,
 };
 
@@ -53,6 +53,7 @@ fn start() -> Result<(), Box<dyn Error>> {
         *identifier = format!("{identifier}.{suffix}");
         portable = Some(profile);
     }
+    native::replace_other_build(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tray::single_instance(integration::dispatch()))
         .plugin(tauri_plugin_notification::init())
@@ -113,6 +114,7 @@ fn install(
     diagnostics::install(profile.logs(), version, saved.desktop.debug_logging)
         .map_err(|_| "The log is not available.")?;
     log::info!("started");
+    log::info!(commit = config::COMMIT; "build");
 
     let poster = Poster(app.clone());
     let unusable = |_| "The overlay window is not available.";
@@ -125,8 +127,14 @@ fn install(
     let shortcuts = saved.shortcuts.clone();
     let (timer, deadline) = watch::channel(None);
     async_runtime::spawn(run_timer(clock, deadline, poster.clone()));
+    if cfg!(feature = "prod") {
+        async_runtime::spawn(watch_releases(poster.clone()));
+    }
     #[cfg(target_os = "linux")]
     {
+        if let Some(program) = crate::desktop::autostart::program(app) {
+            native::watch_program(program);
+        }
         let poster = poster.clone();
         async_runtime::spawn(async move {
             match native::terminated().await {
@@ -145,8 +153,9 @@ fn install(
         serial: Id(0),
         host_session: session,
         account,
+        credential_save: Default::default(),
         session: Default::default(),
-        chat: crate::chat::Chat::new(config::RELAY_KNOWS_GAME_CONTEXT),
+        chat: crate::chat::Chat::default(),
         settings,
         lifecycle: Lifecycle::new(HOST),
         window,
@@ -165,7 +174,8 @@ fn install(
         taken_keys: Vec::new(),
         sign_in: Default::default(),
         chat_settings: None,
-        bridge_view: Default::default(),
+        bridge_shared: Default::default(),
+        bridge_logged: None,
         game: GameSample::default(),
         samplers: Samplers::default(),
         waiting: Waiting::default(),
@@ -177,6 +187,15 @@ fn install(
     Ok(())
 }
 
+async fn watch_releases(poster: Poster) {
+    loop {
+        if let Some(version) = release::update().await {
+            poster.post(Event::Update(version));
+        }
+        tokio::time::sleep(release::INTERVAL).await;
+    }
+}
+
 fn build(app: &AppHandle) -> Build {
     Build {
         version: app.package_info().version.to_string(),
@@ -184,7 +203,7 @@ fn build(app: &AppHandle) -> Build {
         platform: std::env::consts::OS.into(),
         portable: config::PORTABLE,
         profiling: cfg!(feature = "perf-probes"),
-        game_channels: config::RELAY_KNOWS_GAME_CONTEXT,
+        update: None,
     }
 }
 
@@ -227,7 +246,7 @@ impl App {
         self.present(effects);
         self.identify_chat();
         self.start_account();
-        self.apply_login();
+        self.apply_login(self.settings.settings().desktop.auto_launch);
         self.samplers = Samplers::start(self.host_session, &self.poster);
     }
 }

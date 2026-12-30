@@ -4,6 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::ipc::types::Code;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileError {
     Missing,
@@ -22,6 +24,24 @@ impl From<io::Error> for FileError {
             io::ErrorKind::NotFound => Self::Missing,
             kind => Self::Io(kind),
         }
+    }
+}
+
+impl From<FileError> for Code {
+    fn from(error: FileError) -> Self {
+        match error {
+            FileError::ReadOnly => Self::ReadOnly,
+            _ => Self::Storage,
+        }
+    }
+}
+
+pub(super) fn check_direct_file(path: &Path) -> Result<(), FileError> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if !metadata.is_file() => Err(FileError::NotRegular),
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
     }
 }
 

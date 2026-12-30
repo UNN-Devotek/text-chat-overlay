@@ -111,6 +111,7 @@ impl Window {
             }
             if old.visible && !old.minimized {
                 self.generation = self.id();
+                self.cancel_size(e);
                 e.push(Effect::Topmost(false))
             }
         } else if !old.visible || old.minimized {

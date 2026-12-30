@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+SCRIPTS = Path(__file__).resolve().parents[2] / 'experiments/performance'
+sys.path.insert(0, str(SCRIPTS))
 from report import compare, delivery, frames, report
 from sample import Tree, rollup, stat
 
@@ -104,7 +106,7 @@ class Performance(unittest.TestCase):
         self.assertEqual(compare('visible_ms', [(10, 9), (10, 7), (10, 5)]), 'PASS')
 
     def test_export(self):
-        result = subprocess.run(['node', Path(__file__).with_name('load.mjs'), 'busy', 'export'],
+        result = subprocess.run(['node', SCRIPTS / 'load.mjs', 'busy', 'export'],
                                 capture_output=True, text=True, timeout=5, check=True)
         rows = [json.loads(line) for line in result.stdout.splitlines()]
         self.assertEqual(len(rows), 160)

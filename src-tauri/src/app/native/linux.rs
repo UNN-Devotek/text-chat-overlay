@@ -3,8 +3,12 @@ use std::{io, path::PathBuf, sync::Once, time::Duration};
 use gtk::gdk;
 use tauri::WebviewWindow;
 use tokio::signal::unix::{SignalKind, signal};
+use webkit2gtk::WebViewExt;
 
-pub(in crate::app) use crate::platform::linux::session::Session;
+pub(in crate::app) use crate::platform::linux::{
+    session::Session,
+    update::{replace_other_build, watch_program},
+};
 use crate::{
     app::Poster,
     platform::{
@@ -99,6 +103,15 @@ impl Surface {
         change(&self.window).map_err(|_| WindowError::NotFound)
     }
 
+    pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
+        self.window.reload()
+    }
+
+    pub(in crate::app) fn unload_page(&self) -> tauri::Result<()> {
+        self.window
+            .with_webview(|webview| WebViewExt::terminate_web_process(&webview.inner()))
+    }
+
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {
         &self.overlay
     }
@@ -138,7 +151,6 @@ impl Surface {
         Some((rect.x, rect.y))
     }
 
-    /// True once the pointer gesture is over. Nothing reports its end.
     pub(in crate::app) fn has_released_gesture(&self) -> bool {
         !self.overlay.has_pressed_button()
     }
@@ -241,14 +253,14 @@ impl Desktop {
         }
     }
 
-    /// Blocks until the desktop is restored or the time limits pass.
+    /// Waits within the desktop cleanup budgets and logs a failed restoration.
     pub(in crate::app) fn restore(self) {
         let panels = self.panels.is_none_or(|panels| panels.stop(PANELS_LIMIT));
         let stacking = self
             .stacking
             .is_none_or(|stacking| stacking.stop(STACKING_LIMIT));
         if !panels || !stacking {
-            log::warn!("desktop not restored in time");
+            log::warn!("desktop restoration incomplete");
         }
     }
 }

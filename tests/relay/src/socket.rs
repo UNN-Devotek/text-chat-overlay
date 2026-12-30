@@ -40,7 +40,7 @@ async fn authenticate(
             Message::Text(text) => {
                 break serde_json::from_str(&text).map_err(|_| AuthFailure::Rejected("invalid"))?;
             }
-            Message::Ping(_) | Message::Pong(_) => continue,
+            Message::Pong(_) => continue,
             Message::Close(_) => {
                 let _flush = timeout(Duration::from_secs(2), ws.flush()).await;
                 return Err(AuthFailure::Closed);
@@ -55,21 +55,16 @@ async fn authenticate(
         .try_acquire_owned()
         .map_err(|_| AuthFailure::Full)?;
     let login = hub
-        .login(id, &server.config, &frame)
+        .login(&server.config, &frame)
         .map_err(AuthFailure::Rejected)?;
-    let account = hub
-        .auth
-        .accounts
-        .get(&login.id)
-        .ok_or(AuthFailure::Rejected("invalid"))?;
     let mut client = Client {
         account: login.id,
-        name: account.name.clone(),
-        game: account.game,
+        name: login.name,
         tx: Some(tx),
         silent: Instant::now(),
         expiry: login.expires_at,
-        refused: String::new(),
+        server: None,
+        players: Vec::new(),
     };
     if let Some(token) = login.issued {
         client.send(
@@ -78,17 +73,15 @@ async fn authenticate(
     }
     let early = std::mem::take(&mut hub.early_frames);
     if early {
-        client.send(json!({"type":"config"}));
+        client.send(json!({"type":"config","playerListPeriodMs":null,"playerListJitterMs":null}));
         client.renew(&server.config);
     }
-    let rows = hub.playback(&client.name, frame["lastMsgGot"].as_i64());
-    client.send(json!({"type":"connected","oldMsgs":rows}));
+    let playback = hub.playback(&client.name, frame["lastMsgGot"].as_i64());
+    client.queue(Output::Frame(Message::Text(playback.into())));
     if !early {
-        client.send(json!({"type":"config"}));
+        client.send(json!({"type":"config","playerListPeriodMs":null,"playerListJitterMs":null}));
     }
     hub.clients.insert(id, client);
-    hub.matches.clear(id);
-    hub.refresh(server.config.simulate_peers);
     Ok(active)
 }
 pub async fn run(mut ws: WebSocket, server: Shared, id: u64, pending: OwnedSemaphorePermit) {
@@ -154,16 +147,13 @@ pub async fn run(mut ws: WebSocket, server: Shared, id: u64, pending: OwnedSemap
                             server.hub.lock().await.handle(id, frame, cfg);
                         }
                     }
+                    Message::Ping(_) => break,
                     _ => {}
                 }
             }
         }
     }
-    let mut hub = server.hub.lock().await;
-    hub.clients.remove(&id);
-    hub.matches.clear(id);
-    hub.refresh(cfg.simulate_peers);
-    drop(hub);
+    server.hub.lock().await.clients.remove(&id);
     if *stop.borrow() || Instant::now() >= deadline {
         write(&mut ws, Message::Close(None)).await;
     }

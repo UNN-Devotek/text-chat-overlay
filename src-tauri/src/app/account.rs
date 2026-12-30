@@ -66,7 +66,9 @@ impl App {
             }
             Effect::Save { tag, job } => {
                 let credential = self.profile.credential();
+                let lock = self.credential_save.clone();
                 self.poster.work(move || {
+                    let _held = lock.lock();
                     let outcome = credentials::save(&credential, &job);
                     Event::Account(account::Event::Saved { tag, outcome })
                 });
@@ -83,12 +85,14 @@ impl App {
                 last_game_directory,
                 active_account,
                 signed_out,
+                names,
             } => {
                 let setup = Setup {
                     game_directory,
                     last_game_directory,
                     active_account,
                     signed_out,
+                    names,
                     ..self.settings.settings().setup.clone()
                 };
                 self.event(Event::Settings(settings::Event::Setup(setup)));
@@ -118,7 +122,7 @@ impl App {
                 let task = browse(attempt, page, self.poster.clone());
                 self.sign_in.browser = Some(async_runtime::spawn(task));
             }
-            Effect::StopSignIn { .. } => {
+            Effect::StopSignIn => {
                 if let Some(browser) = self.sign_in.browser.take() {
                     browser.abort();
                 }
@@ -153,9 +157,12 @@ impl App {
     }
 
     pub(super) fn start_account(&self) {
-        let credential = self.profile.credential();
+        let written = [
+            self.profile.credential(),
+            settings::file(self.profile.root()),
+        ];
         self.poster.work(move || {
-            credentials::clean_up(&credential);
+            written.iter().for_each(|path| credentials::clean_up(path));
             Event::Account(account::Event::Started)
         });
     }

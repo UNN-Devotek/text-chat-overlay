@@ -1,8 +1,9 @@
 use super::*;
-use Channel::{Alert, Dm, Global, Server};
+use Channel::{Alert, Dm, Server};
 
 const MAX_ROWS: usize = 2000;
 const MAX_BYTES: usize = 16 * 1024 * 1024;
+const CUE_PAUSE: Duration = Duration::from_secs(3);
 
 pub(super) fn keyword(words: &[String], text: &str) -> bool {
     if words.is_empty() {
@@ -53,27 +54,12 @@ impl Chat {
         format::web_url(url)?;
         Some(url)
     }
-    fn covers(&self, row: &Row) -> bool {
+    pub(super) fn covers(&self, channel: Channel, peer: Option<&String>) -> bool {
         match &self.view {
-            View::Combined | View::Channel { id: Global } => {
-                row.channel != Dm
-                    && (!row.playback
-                        || row.channel != Server
-                        || self
-                            .rows
-                            .iter()
-                            .filter(|e| {
-                                !matches!(e.row.channel, Server | Dm)
-                                    && self.visible(e.row.channel)
-                                    && !self.ignored(&e.row)
-                            })
-                            .map(|e| e.row.timestamp)
-                            .min()
-                            .is_none_or(|oldest| row.timestamp >= oldest))
-            }
-            View::Channel { id } => *id == row.channel,
-            View::Whisper { peer } => row.peer.as_ref() == Some(peer),
-            View::Inbox => row.channel == Dm,
+            View::Combined => channel != Dm,
+            View::Channel { id } => channel == Alert || *id == channel,
+            View::Whisper { peer: shown } => peer == Some(shown),
+            View::Inbox => channel == Dm,
         }
     }
     pub(super) fn purge_server(&mut self, effects: &mut Vec<Effect>) {
@@ -113,16 +99,26 @@ impl Chat {
             {
                 continue;
             }
-            self.sequence += 1;
             let spans = format::spans(&msg.message);
             let text = format::plain(&spans);
-            let target = msg.whisper_target;
+            let mut target = msg.whisper_target;
+            if msg.channel == Dm && target.is_none() {
+                target = self.sent_to(&text).filter(|peer| {
+                    !playback && self.own_names.may_have_written_to(peer, &msg.sender)
+                });
+                if target.is_none() && self.own_names.sent(&msg.sender, None) {
+                    continue;
+                }
+            }
+            self.sequence += 1;
             let echo = !playback && self.is_echo(msg.channel, &text, target.as_deref());
             if echo && (msg.channel == Dm || self.own_names.is_repeated(&msg.sender)) {
                 corrected |= self.learn_name(&msg.sender, true, effects);
             }
             let peer = (msg.channel == Dm).then(|| self.peer(&msg.sender, target.as_deref()));
             let tag = format::tag(msg.tag);
+            let mention =
+                msg.has_mention || !self.is_own(&msg.sender) && self.own_names.mentioned_in(&text);
             let row = Row {
                 key: Id(self.sequence),
                 timestamp: Millis(msg.timestamp),
@@ -133,9 +129,10 @@ impl Chat {
                     .and_then(|_| format::color(msg.tag_color.as_deref())),
                 tag,
                 color: format::color(msg.color.as_deref()),
+                msg_color: format::color(msg.msg_color.as_deref()),
                 peer,
                 spans,
-                mention: msg.has_mention,
+                mention,
                 keyword: keyword(&self.keywords, &text),
                 playback,
             };
@@ -195,43 +192,59 @@ impl Chat {
         if self.ignored(row) || !self.visible(row.channel) {
             return;
         }
-        let covered = self.covers(row);
+        let covered = self.covers(row.channel, row.peer.as_ref());
         if covered {
             effects.push(action(UiAction::Activity));
         }
         if row.channel == Alert {
-            if !covered {
-                effects.push(Effect::Alert(row.key));
-            }
             return;
         }
         if let Some(peer) = &row.peer {
-            if !peer.trim().is_empty() {
-                self.set_peer(Some(peer.clone()), effects);
+            if !whispers::is_peer(peer) {
+                return;
             }
+            self.set_peer(Some(peer.clone()), effects);
             entry.unread = peer == &row.sender
                 && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
                 && !own;
+            if entry.unread {
+                self.play(Cue::Notification, row, time, effects);
+            }
             return;
         }
         if own {
             return;
         }
-        entry.dot = self.dots && self.view != (View::Channel { id: row.channel });
+        entry.dot = self.dots && !covered;
         if row.mention || row.keyword {
             entry.mention = !covered;
             if !covered {
                 effects.push(action(UiAction::Activity));
             }
             effects.push(Effect::AutoAppear);
-            if self.sound
-                && self
-                    .last_ping
-                    .is_none_or(|last| time.saturating_sub(last) >= Duration::from_secs(3))
-            {
-                self.last_ping = Some(time);
-                effects.push(action(UiAction::Ping));
+            self.play(Cue::Notification, row, time, effects);
+        } else {
+            self.play(Cue::Message, row, time, effects);
+        }
+    }
+
+    /// A channel or conversation that is not on screen plays each cue once, until the player opens
+    /// it. A notification interrupts the pause after the sound of a message, never the reverse.
+    fn play(&mut self, cue: Cue, row: &Row, time: Duration, effects: &mut Vec<Effect>) {
+        let is_on = match cue {
+            Cue::Message => self.message_sound,
+            Cue::Notification => self.notification_sound,
+        };
+        let is_paused = self.last_cue.is_some_and(|(last, at)| {
+            time.saturating_sub(at) < CUE_PAUSE && (last == Cue::Notification || last == cue)
+        });
+        let source = (row.channel, row.peer.clone(), cue);
+        if is_on && !is_paused && !self.cued.contains(&source) {
+            if !self.covers(row.channel, row.peer.as_ref()) {
+                self.cued.insert(source);
             }
+            self.last_cue = Some((cue, time));
+            effects.push(action(UiAction::Sound { cue }));
         }
     }
 }

@@ -56,6 +56,7 @@ fn parse(
             Request::Subscribe(sink(id.channel_on(message.webview())), reply(resolver))
         }
         "account" => request!(Account),
+        "bridge_mode" => request!(BridgeMode),
         "panel" => request!(Panel),
         "preferences" => request!(Preferences),
         "binding" => request!(Binding),

@@ -10,10 +10,10 @@ use crate::{
         opener,
         tray::{Action, State, Tray},
     },
-    ipc::types::{Code, PointerMode},
+    ipc::types::{Change, Code, PointerMode, PreferenceOp},
     lifecycle,
     settings::{
-        bindings,
+        self, bindings,
         model::{Action as Shortcut, BindingTarget},
     },
     window,
@@ -27,6 +27,7 @@ pub(super) struct Integration {
     shown: Option<State>,
     /// None where the package cannot start at login.
     login: Option<bool>,
+    login_pending: bool,
     #[cfg(target_os = "linux")]
     repairs_cursor: bool,
 }
@@ -66,6 +67,10 @@ impl App {
         match action {
             Action::Show => self.lifecycle(lifecycle::Event::TrayShow),
             Action::Hide => self.lifecycle(lifecycle::Event::Hide),
+            Action::Reset => {
+                self.window(window::Event::Reset);
+                self.lifecycle(lifecycle::Event::TrayShow);
+            }
             Action::Focus => self.lifecycle(lifecycle::Event::Focus),
             Action::Toggle => self.lifecycle(lifecycle::Event::Toggle),
             Action::SecondLaunch => self.lifecycle(lifecycle::Event::SecondLaunch),
@@ -77,9 +82,18 @@ impl App {
                 self.window(window::Event::Pointer(toggled(PointerMode::Automatic)));
             }
             Action::Login => {
-                let login = !self.integration.login.unwrap_or_default();
-                self.change_desktop(|desktop| desktop.auto_launch = Some(login));
-                self.apply_login();
+                if let Some(enabled) = self.integration.login
+                    && !self.integration.login_pending
+                {
+                    self.integration.login_pending = true;
+                    self.apply_login(Some(!enabled));
+                }
+            }
+            Action::StayOpen => {
+                let change = Change::StayOpen(!self.stay_open());
+                self.event(Event::Settings(settings::Event::Preference(
+                    PreferenceOp::Edit { change },
+                )));
             }
             Action::PanelHide => {
                 self.change_desktop(|desktop| desktop.kde_panel_hide_in_game ^= true);
@@ -99,6 +113,19 @@ impl App {
         self.integration.shown = None;
     }
 
+    fn stay_open(&self) -> bool {
+        self.settings
+            .settings()
+            .layout()
+            .is_some_and(|layout| layout.stay_open)
+    }
+
+    /// Before the first answer of the relay the saved choice counts. Only a moderator can make it.
+    pub(super) fn update_residency(&mut self) {
+        let resident = self.stay_open() && self.session.moderator() != Some(false);
+        self.lifecycle(lifecycle::Event::Resident(resident));
+    }
+
     pub(super) fn refresh_tray(&mut self) {
         let settings = self.settings.settings();
         let desktop = settings.desktop;
@@ -108,6 +135,11 @@ impl App {
             click_through: pointer == PointerMode::Manual,
             automatic: pointer == PointerMode::Automatic,
             login: self.integration.login,
+            stay_open: self
+                .session
+                .projection()
+                .moderator
+                .then(|| self.stay_open()),
             panel_hide: desktop.kde_panel_hide_in_game,
             debug: desktop.debug_logging,
             focus: bindings::all(&settings.shortcuts)
@@ -126,16 +158,22 @@ impl App {
         self.integration.shown = Some(state);
     }
 
-    pub(super) fn apply_login(&self) {
+    pub(super) fn apply_login(&self, saved: Option<bool>) {
         let app = self.handle.clone();
-        let saved = self.settings.settings().desktop.auto_launch;
+        let request = self.integration.login_pending;
         self.poster
-            .work(move || Event::LoginApplied(autostart::reconcile(&app, saved)));
+            .work(move || Event::LoginApplied(autostart::reconcile(&app, saved, request)));
     }
 
     pub(super) fn login_applied(&mut self, result: Result<Option<bool>, Code>) {
+        let changed = std::mem::take(&mut self.integration.login_pending);
         match result {
-            Ok(login) => self.integration.login = login,
+            Ok(login) => {
+                self.integration.login = login;
+                if changed && login.is_some() {
+                    self.change_desktop(|desktop| desktop.auto_launch = login);
+                }
+            }
             Err(code) => {
                 log::warn!("start at login not changed");
                 self.notice(code);

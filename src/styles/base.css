@@ -34,18 +34,6 @@ body,
   color: var(--tco-text);
 }
 
-button,
-input,
-select,
-textarea {
-  font-family: inherit;
-}
-
-:focus-visible {
-  outline: 2px solid var(--tco-accent);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

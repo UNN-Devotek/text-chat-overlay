@@ -45,6 +45,16 @@ impl Default for Settings {
     }
 }
 
+impl Settings {
+    /// None without an active account, and for one that still has the defaults.
+    pub fn layout(&self) -> Option<&Layout> {
+        self.setup
+            .active_account
+            .filter(|_| !self.setup.signed_out)
+            .and_then(|account| self.accounts.get(&account.id))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
@@ -53,6 +63,8 @@ pub struct Setup {
     pub active_account: Option<AccountRef>,
     pub onboarded: bool,
     pub signed_out: bool,
+    /// In-game names for the sign-in of mod accounts.
+    pub names: BTreeMap<PlayerId, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,7 +100,7 @@ impl Default for WindowPrefs {
             },
             idle: Idle {
                 fade_when_idle: false,
-                auto_hide_mode: HideMode::Subtabs,
+                auto_hide_mode: HideMode::Tabs,
                 idle_collapse_seconds: 25,
             },
         }
@@ -119,7 +131,7 @@ pub struct Bounds {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HideMode {
-    Subtabs,
+    Tabs,
     Full,
 }
 
@@ -137,6 +149,10 @@ pub struct Appearance {
     pub show_unread_dots: bool,
     pub show_timestamps: bool,
     pub timestamp_format: ClockFormat,
+    /// None follows the theme.
+    pub mention_color: Option<Rgb>,
+    /// A part without an entry follows the theme.
+    pub colors: BTreeMap<ColorPart, Paint>,
 }
 
 impl Default for Appearance {
@@ -150,16 +166,46 @@ impl Default for Appearance {
             scanline_intensity: 0.08,
             show_hints: true,
             show_unread_dots: true,
-            show_timestamps: false,
+            show_timestamps: true,
             timestamp_format: ClockFormat::H12,
+            mention_color: None,
+            colors: BTreeMap::new(),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ColorPart {
+    OwnName,
+    OtherNames,
+    Timestamps,
+    MessageText,
+    InputText,
+    InputLine,
+    HelpText,
+    InputIcons,
+    UnreadDots,
+    Badges,
+    Tabs,
+    SelectedTab,
+    Frame,
+    Lines,
+    Background,
+    Accent,
+    PopupBackground,
+    PopupText,
+    PopupAccent,
+    PopupFrame,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Theme {
     Fo76Wasteland,
+    TextChat,
+    Chevrons,
+    Shadows,
     VaultTecGreen,
     Amber,
     White,
@@ -183,26 +229,56 @@ pub enum ClockFormat {
     H24,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MessageSound {
+    None,
+    TerminalKey,
+    TerminalScroll,
+    TypewriterKey,
+    MenuTick,
+    RelaySwitch,
+    BottleCap,
+    GeigerTicks,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NotificationSound {
+    None,
+    TerminalConfirm,
+    TerminalAlert,
+    Teletype,
+    BottleCaps,
+    GeigerBurst,
+    RadioTune,
+    BrassBell,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct Notifications {
     pub notify_keywords: Vec<String>,
-    pub notify_sound_enabled: bool,
-    pub notify_sound_volume: f32,
+    pub message_sound: MessageSound,
+    pub message_volume: f32,
+    pub notification_sound: NotificationSound,
+    pub notification_volume: f32,
 }
 
 impl Default for Notifications {
     fn default() -> Self {
         Self {
             notify_keywords: Vec::new(),
-            notify_sound_enabled: false,
-            notify_sound_volume: 0.5,
+            message_sound: MessageSound::None,
+            message_volume: 0.5,
+            notification_sound: NotificationSound::TerminalConfirm,
+            notification_volume: 0.2,
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Shortcuts {
     pub keybinds: BTreeMap<Action, Accelerator>,
@@ -219,17 +295,25 @@ impl Default for Shortcuts {
             presets: std::array::from_fn(|index| Preset {
                 keybind: format!("Shift+F{}", index + 1),
                 bounds: None,
+                look: None,
             }),
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct Preset {
     pub keybind: Accelerator,
     pub bounds: Option<Bounds>,
+    pub look: Option<Appearance>,
+}
+
+impl Preset {
+    pub fn is_empty(&self) -> bool {
+        self.bounds.is_none() && self.look.is_none()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -311,8 +395,10 @@ pub struct Desktop {
 pub struct Layout {
     pub ignored_senders: BTreeSet<String>,
     pub always_show_server_stats: bool,
-    pub orders: BTreeMap<Group, Vec<Channel>>,
+    pub stay_open: bool,
+    pub order: Vec<Channel>,
     pub hidden: BTreeSet<Channel>,
+    /// None opens the feed of all channels.
     pub default_key: Option<Channel>,
     pub colors: BTreeMap<Channel, Rgb>,
     pub recent_emoji: Vec<String>,
@@ -323,20 +409,14 @@ impl Default for Layout {
         Self {
             ignored_senders: BTreeSet::new(),
             always_show_server_stats: true,
-            orders: BTreeMap::new(),
+            stay_open: false,
+            order: Vec::new(),
             hidden: BTreeSet::new(),
             default_key: None,
             colors: BTreeMap::new(),
             recent_emoji: Vec::new(),
         }
     }
-}
-
-/// Main tab whose channels can be ordered. Clan and PM hold a single destination.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Group {
-    Game,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -373,6 +453,29 @@ impl<'de> Deserialize<'de> for Rgb {
         String::deserialize(deserializer)?
             .parse()
             .map_err(de::Error::custom)
+    }
+}
+
+/// One color, or two to six for a gradient.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Paint {
+    Solid(Rgb),
+    Gradient(Stops),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<Rgb>")]
+pub struct Stops(Vec<Rgb>);
+
+impl TryFrom<Vec<Rgb>> for Stops {
+    type Error = &'static str;
+
+    fn try_from(colors: Vec<Rgb>) -> Result<Self, Self::Error> {
+        match colors.len() {
+            2..=6 => Ok(Self(colors)),
+            _ => Err("expected two to six colors"),
+        }
     }
 }
 

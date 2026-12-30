@@ -43,6 +43,8 @@ export function Toggle({
   )
 }
 
+export const percent = (value: number) => `${Math.round(value * 100)}%`
+
 export function Slider({
   label,
   min,
@@ -60,7 +62,7 @@ export function Slider({
   value: number
   format: (v: number) => string
   onInput: (v: number) => void
-  onCommit?: (v: number) => void
+  onCommit: () => void
 }) {
   const id = useId()
   return (
@@ -76,8 +78,8 @@ export function Slider({
           step={step}
           value={value}
           onChange={e => onInput(Number(e.target.value))}
-          onPointerUp={e => onCommit?.(Number((e.target as HTMLInputElement).value))}
-          onKeyUp={e => onCommit?.(Number((e.target as HTMLInputElement).value))}
+          onPointerUp={onCommit}
+          onKeyUp={onCommit}
         />
         <span className="tco-val" aria-live="polite">{format(value)}</span>
       </div>
@@ -91,12 +93,15 @@ export function SelectPopover<T extends string>({
   value,
   options,
   onChange,
+  onPreview,
 }: {
   label: string
   ariaLabel: string
   value: T
   options: readonly { id: T, label: string }[]
   onChange: (id: T) => void
+  /** Adds a play button to every option except `none`. The right arrow key plays too. */
+  onPreview?: (id: T) => void
 }) {
   const { surface } = useShell()
   const [open, setOpen] = useState(false)
@@ -113,6 +118,7 @@ export function SelectPopover<T extends string>({
 
   useEffect(() => {
     if (!open) return
+    listRef.current!.scrollIntoView?.({ block: 'nearest' })
     const index = Math.max(0, options.findIndex(opt => opt.id === value))
     optionRefs.current[index]?.focus()
   }, [open, options, value])
@@ -155,6 +161,10 @@ export function SelectPopover<T extends string>({
                 ? options.length - 1
                 : (current + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
             optionRefs.current[next]?.focus()
+          } else if (e.key === 'ArrowRight' && onPreview) {
+            e.preventDefault()
+            const option = options[optionRefs.current.findIndex(el => el === document.activeElement)]
+            if (option) onPreview(option.id)
           }
         }}
         onBlur={e => {
@@ -185,20 +195,31 @@ export function SelectPopover<T extends string>({
         {open && (
           <div ref={listRef} id={listId} role="listbox" aria-label={ariaLabel} className="tco-select-pop">
             {options.map((opt, index) => (
-              <button
-                key={opt.id}
-                ref={el => { optionRefs.current[index] = el }}
-                type="button"
-                role="option"
-                aria-selected={opt.id === value}
-                className={opt.id === value ? 'tco-select-item active' : 'tco-select-item'}
-                onClick={() => {
-                  onChange(opt.id)
-                  close(true)
-                }}
-              >
-                {opt.label}
-              </button>
+              <div key={opt.id} role="presentation" className="tco-select-row">
+                <button
+                  ref={el => { optionRefs.current[index] = el }}
+                  type="button"
+                  role="option"
+                  aria-selected={opt.id === value}
+                  className={opt.id === value ? 'tco-select-item active' : 'tco-select-item'}
+                  onClick={() => {
+                    onChange(opt.id)
+                    close(true)
+                  }}
+                >
+                  {opt.label}
+                </button>
+                {onPreview && opt.id !== 'none' && (
+                  <button type="button" tabIndex={-1} className="tco-select-play" title="Play"
+                    aria-label={`Play ${opt.label}`} onClick={() => onPreview(opt.id)}
+                    // The focus stays on the option, for the arrow keys.
+                    onMouseDown={e => e.preventDefault()}>
+                    <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor">
+                      <path d="M2 1v8l7-4z" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         )}
@@ -302,7 +323,7 @@ export function ShortcutButton({
         void submitBinding('', false)
         return
       }
-      const accel = accelFromEvent(e)
+      const accel = accelFromEvent(e, store.get()!.state.build.platform === 'windows')
       if (!accel) return
       const warning = gameReservedWarning(accel)
       if (warning) {
@@ -331,8 +352,8 @@ export function ShortcutButton({
       <div className="tco-kbrow">
         <span className="tco-kb-lbl">
           {label}
-          {keybind && status && status !== 'active' && (
-            <span className={`tco-badge tco-badge-${status}`}>{status}</span>
+          {keybind && (status === 'conflicting' || status === 'unavailable') && (
+            <span className="tco-badge">{status}</span>
           )}
         </span>
         <button
@@ -380,14 +401,12 @@ export function ChipInput({
   placeholder,
   values,
   minLength,
-  caseInsensitive,
   onChange,
 }: {
   label: string
   placeholder: string
   values: string[]
   minLength: number
-  caseInsensitive?: boolean
   onChange: (next: string[]) => void
 }) {
   const [draft, setDraft] = useState('')
@@ -405,9 +424,7 @@ export function ChipInput({
       setTooShort(true)
       return false
     }
-    const exists = values.some(item =>
-      caseInsensitive ? item.toLowerCase() === trimmed.toLowerCase() : item === trimmed,
-    )
+    const exists = values.some(item => item.toLowerCase() === trimmed.toLowerCase())
     setDraft('')
     if (exists) return false
     onChange([...values, trimmed])
@@ -442,6 +459,7 @@ export function ChipInput({
             setTooShort(false)
           }}
           onKeyDown={e => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
             if (e.key === 'Enter' || e.key === 'Tab') {
               if (draft.trim()) {
                 e.preventDefault()

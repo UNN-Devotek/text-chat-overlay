@@ -8,6 +8,7 @@ use crate::{
 use std::time::Duration;
 mod commands;
 #[cfg(test)]
+#[path = "../../tests/overlay/lifecycle/tests.rs"]
 mod tests;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,33 +31,20 @@ pub enum Shortcuts {
     Game,
     Overlay(InputContext),
 }
-impl Shortcuts {
-    pub fn permits(
-        self,
-        key: BindingTarget,
-        bare_printable: bool,
-        conflicting_navigation: bool,
-    ) -> bool {
-        match self {
-            Self::Off | Self::Overlay(InputContext::Capture) => false,
-            Self::Summon => matches!(key, BindingTarget::Action(Action::Focus | Action::Toggle)),
-            Self::Game => true,
-            Self::Overlay(context) => {
-                !bare_printable && (!conflicting_navigation || context == InputContext::Normal)
-            }
-        }
-    }
-}
 #[derive(Debug)]
 pub enum Event {
-    Start { setup: bool, tray: bool },
+    Start {
+        setup: bool,
+        tray: bool,
+    },
     Setup(bool),
-    TrayAvailable(bool),
     SecondLaunch,
     Game(Result<GameSample, DetectionError>),
     Foreground(Result<Owner, WindowError>),
     Detection(bool),
     SharedOutput(Option<bool>),
+    /// The overlay may stay open and connected without the game.
+    Resident(bool),
     Window(Status),
     Context(InputContext),
     Hide,
@@ -95,6 +83,7 @@ pub struct Lifecycle {
     intent: Intent,
     pending_second_launch: bool,
     user_hidden: bool,
+    resident: bool,
     running: bool,
     presence_streak: u8,
     game_focused: bool,
@@ -118,6 +107,7 @@ impl Lifecycle {
             intent: Intent::Hidden,
             pending_second_launch: false,
             user_hidden: false,
+            resident: false,
             running: false,
             presence_streak: 0,
             game_focused: false,
@@ -140,21 +130,15 @@ impl Lifecycle {
     pub fn intent(&self) -> Intent {
         self.intent
     }
-    pub fn user_hidden(&self) -> bool {
-        self.user_hidden
-    }
     pub fn running(&self) -> bool {
         self.running
-    }
-    pub fn tray(&self) -> bool {
-        self.tray
     }
     pub fn next_deadline(&self) -> Option<Duration> {
         [self.grace, self.stale].into_iter().flatten().min()
     }
     pub fn demand(&self) -> bool {
         self.phase != Phase::Quitting
-            && (self.running || self.status.visible || self.grace.is_some())
+            && (self.running || self.resident || self.status.visible || self.grace.is_some())
     }
     fn gated(&self) -> bool {
         self.host == Host::Linux && self.running && self.detection && self.shared == Some(true)
@@ -163,7 +147,7 @@ impl Lifecycle {
         if self.gated() {
             self.game_focused
         } else {
-            self.running || self.phase == Phase::Setup
+            self.running || self.resident || self.phase == Phase::Setup
         }
     }
     fn game_owns_pointer(&self) -> bool {
@@ -171,8 +155,8 @@ impl Lifecycle {
             Host::Windows => self.game_shortcuts_available(),
             Host::Linux => {
                 self.running
-                    && (!self.detection
-                        || matches!(self.owner, Some(Owner::Game | Owner::Unidentified)))
+                    && self.shared != Some(false)
+                    && (!self.detection || self.owner == Some(Owner::Game))
             }
         }
     }
@@ -235,7 +219,6 @@ impl Lifecycle {
                     })
                 }
             }
-            Event::TrayAvailable(ok) => self.tray = ok,
             Event::Context(context) => self.context = context,
             Event::Game(sample) => self.presence(sample, &mut out),
             Event::Foreground(owner) => self.foreground(now.mono, owner.ok()),
@@ -243,6 +226,7 @@ impl Lifecycle {
                 self.detection = active;
                 self.seed_focus();
             }
+            Event::Resident(value) => self.resident = value,
             Event::SharedOutput(value) => self.shared = value,
             Event::Window(status) => {
                 if status.visible {
@@ -290,8 +274,8 @@ impl Lifecycle {
         self.grace = None;
         self.stale = None;
         out.extend([
-            SaveExpandedAndFlush,
             Window(crate::window::Event::Shutdown),
+            SaveExpandedAndFlush,
             StopWorkers,
             Shortcuts(self::Shortcuts::Off),
             ReleaseHooks,

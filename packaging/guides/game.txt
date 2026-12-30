@@ -1,0 +1,32 @@
+FALLOUT 76
+Set the display mode to Borderless Windowed. No overlay can show over
+exclusive fullscreen.
+
+LINK YOUR ACCOUNT
+The overlay uses the account of the in-game Text Chat mod.
+
+1. Install Text Chat 7.0 or later and xScal 0.7.45 or later from Nexus Mods.
+2. Start the game and enter a world. The in-game chat shows a verification
+   code. Open https://www.fo76.chat/#reg, agree to the rules, enter the code
+   and select Link Discord. Stay in the game until you are registered.
+3. Start the overlay. It finds the account by itself. If this is a Dev build,
+   follow the sign-in steps in DEV-BUILD.txt, which is in the overlay under
+   Guide and licenses at the end of the settings.
+
+BRIDGE MODE
+In bridge mode the Text Chat mod tells the overlay your name and the players
+around you. Local, Party and Server need it.
+
+Link your account first, because the mod cannot do it in bridge mode. Turn on
+bridge mode in the overlay setup or under Settings, General with the switch
+Use bridge mode. If the game runs, restart it. The overlay changes one line in
+chatmod.ini for you and removes an old bridge mod of this project from
+hudmodloader.ini.
+
+While bridge mode is on, the in-game chat window of the Text Chat mod is
+disabled. You chat in the overlay instead. Turn it off in the same place to
+get the window back.
+
+MORE HELP
+The full guide with troubleshooting is at
+https://github.com/UNN-Devotek/text-chat-overlay/blob/dev/docs/build/installation.md

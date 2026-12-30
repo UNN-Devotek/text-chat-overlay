@@ -6,8 +6,8 @@ Text Chat Overlay runs over Fallout 76 on Windows and Linux. It uses Tauri 2,
 a Rust backend and a React and TypeScript frontend.
 
 It replaces the reference Electron overlay and keeps its features. It uses the Text Chat
-backend (`relay.fo76.chat`) instead of the Fallout Chat Mod backend. The optional Haxe
-server bridge mod enables sending on Local, Party and Server.
+backend (`relay.fo76.chat`) instead of the Fallout Chat Mod backend. The bridge
+mode of the Text Chat mod enables sending on Local, Party and Server.
 
 ## Reference repository
 
@@ -32,6 +32,10 @@ bridge mod starts as a copy of its [reference source](docs/bridge/server-bridge.
 
 Use [docs/README.md](docs/README.md) to find the owning document. Read it before editing a feature.
 Update it in the same change if behavior changes.
+
+[docs/build/installation.md](docs/build/installation.md) is the canonical installation document. A change to packages,
+installers, requirements, update, removal or first start must update it in the same change. The guides in
+`packaging/guides/` ship offline. They must agree with it and stay usable on their own.
 
 The backend contract is [docs/api/backend-api-spec.md](docs/api/backend-api-spec.md). Do not add
 message types, fields or endpoints it does not define. The Text Chat protocol takes
@@ -106,7 +110,9 @@ the released state and receives only pull requests from `dev`. Both are [protect
 
 - Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, and tests for changed behavior.
 - TypeScript: `npm run typecheck`, `npm run lint`, no `any`, and tests for changed behavior.
-- Haxe: a build of the bridge mod for both channels, and tests for changed behavior.
+- Haxe: a build of the bridge mod, and tests for changed behavior.
+- Test files go to `tests/` in the layout of the source: `app`, `overlay`, `bridge` or `packaging`. Small Rust `mod tests` blocks stay inline.
+- Previews, trials and measurement scripts go to `experiments/`. The overlay and its packages must not depend on them.
 
 ## Security rules
 
@@ -116,18 +122,22 @@ the released state and receives only pull requests from `dev`. Both are [protect
 - Treat all backend text as untrusted. Never render it as raw HTML.
 - Grant each window only the Tauri capabilities it uses.
 - Do not read game memory, inject code, modify game code or assets, or scan networks.
-- The overlay may write one file of the game or its mods: the token file of its channel, and only to
-  store a token received in `newAuthToken`. The file is `data/modsdata/textchat.json` in Prod and
-  `data/modsdata/textchat-dev.json` in Dev. All other game files are read-only. A Dev build must never
-  open `textchat.json`.
-- The bridge mod reads only data that the game gives its HUD and writes only its export file. It uses no
-  network, credentials or input. The overlay never installs it.
+- The overlay may write only these files of the game or its mods. All other game files are read-only.
+  - The token file of its channel, and only to store a token received in `newAuthToken`. The file is
+    `data/modsdata/textchat.json` in Prod and `data/modsdata/textchat-dev.json` in Dev. A Dev build must
+    never open `textchat.json`.
+  - The line `bridgeMode` in `Data/configuration/chatmod.ini`, and only when the player
+    [switches bridge mode](docs/bridge/server-bridge.md#bridge-mode). Turning it on also removes the line of the
+    project's own bridge mod from `Data/hudmodloader.ini`.
+- The project's own bridge mod in `bridge-mod/` is not part of any package. It reads only data that the game gives its HUD and the world ID with its details that xScal reports. It
+  writes only the [bridge file](docs/bridge/server-bridge.md#bridge-file). It uses no network, credentials or input.
 
 ## Documentation rules
 
 - Write technical specifications: requirements, contracts, values, and states.
 - Use short, direct sentences and present tense. Use `must`, `should`, and `may` for requirements.
-- Omit marketing language, filler, history and repetition. Link to the owning document.
+- Omit marketing language, filler, history and repetition. Link to the owning document. Only the texts for players in
+  `docs/nexus/` may advertise, and every claim in them must be true for the released version.
 - Do not restate a heading, table row or field name in the next sentence.
 - Mark unknowns as open questions. Do not present an assumption as a fact.
 - Do not include local paths, machine names, user names, or credentials.

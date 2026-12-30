@@ -1,78 +1,73 @@
-use super::{Duration, Effect, GameContext, Id, Live};
+use super::{ClientFrame, Duration, Effect, Id, PlayerListSchedule, Snapshot, World};
 
+const PERIOD: Duration = Duration::from_secs(60);
+const JITTER: Duration = Duration::from_secs(5);
+
+/// Tells the relay where the player is. The relay keeps the last server when the player leaves it.
 #[derive(Default)]
 pub(super) struct Sender {
     pub socket: Option<Id>,
-    sent: Option<Live>,
-    at: Option<Duration>,
-    clearing: bool,
+    /// Spreads the lists of all players. One value per connection.
+    random: u32,
+    schedule: PlayerListSchedule,
+    joined: Option<World>,
+    /// The world of the last list. `None` if nothing counted since.
+    world_number: Option<u64>,
+    list_due: Duration,
 }
 
 impl Sender {
-    pub fn new(socket: Id, adopted: bool) -> Self {
-        Self {
-            socket: adopted.then_some(socket),
+    /// The relay can send its schedule before it accepts the connection.
+    pub fn connect(&mut self, socket: Id, random: u32) {
+        *self = Self {
+            socket: Some(socket),
+            random,
+            schedule: self.schedule,
             ..Self::default()
         }
     }
 
-    pub fn lost(&mut self) {
-        self.clearing = self.sent.is_some();
+    pub fn schedule(&mut self, schedule: PlayerListSchedule) {
+        self.list_due = self.list_due.saturating_sub(self.interval());
+        self.schedule = schedule;
+        self.list_due += self.interval();
     }
 
-    pub fn pending_change(&self, live: Option<&Live>) -> Option<Duration> {
-        if !self.clearing
-            && let (Some(old), Some(new)) = (&self.sent, live)
-            && old.snapshot.same_content(&new.snapshot)
-        {
-            return None;
-        }
-        self.deadline(live)
+    fn interval(&self) -> Duration {
+        let period = self.schedule.period.unwrap_or(PERIOD);
+        let jitter = self.schedule.jitter.unwrap_or(JITTER);
+        let share = f64::from(self.random) / f64::from(u32::MAX);
+        (period.saturating_sub(jitter) + jitter.mul_f64(2. * share))
+            .clamp(Duration::from_secs(5), Duration::from_secs(3600))
     }
 
-    pub fn deadline(&self, live: Option<&Live>) -> Option<Duration> {
-        self.socket?;
-        let seconds = match (&self.sent, live) {
-            _ if self.clearing => 1,
-            (None, None) => return None,
-            (Some(old), Some(new)) if old.snapshot.same_content(&new.snapshot) => {
-                if old.session == new.session && old.observation == new.observation {
-                    return None;
-                }
-                10
-            }
-            _ => 1,
-        };
-        Some(
-            self.at
-                .map_or(Duration::ZERO, |at| at + Duration::from_secs(seconds)),
-        )
-    }
-
-    pub fn send(&mut self, now: Duration, live: Option<&Live>, effects: &mut Vec<Effect>) {
-        let Some(socket) = self.socket else { return };
-        if self.deadline(live).is_none_or(|t| now < t) {
+    pub fn send(&mut self, now: Duration, snapshot: Option<&Snapshot>, effects: &mut Vec<Effect>) {
+        let Some(snapshot) = snapshot else {
+            self.world_number = None;
             return;
-        }
-        let live = live.filter(|_| !self.clearing);
-        let context = live.map(|s| {
-            let data = &s.snapshot;
-            GameContext {
-                world: data.world.clone(),
-                name: data.own_name.clone(),
-                server: data.server.clone(),
-                party: data.party.clone(),
-                nearby: data.nearby.clone(),
-                age_ms: s.age(now),
+        };
+        let Some(socket) = self.socket else {
+            return;
+        };
+        if let Some(world) = snapshot.world
+            && self.joined != Some(world)
+        {
+            if self.joined.is_none_or(|joined| joined.id != world.id) {
+                self.list_due = now;
             }
-        });
-        effects.push(Effect::Context {
-            socket,
-            context,
-            at: now,
-        });
-        self.sent = live.cloned();
-        self.clearing = false;
-        self.at = Some(now);
+            self.joined = Some(world);
+            effects.push(Effect::Send(socket, ClientFrame::JoinServer(world)));
+        }
+        if self.world_number.replace(snapshot.world_number) != Some(snapshot.world_number) {
+            self.list_due = now;
+        }
+        if now >= self.list_due {
+            self.list_due = now + self.interval();
+            let list = ClientFrame::ServerList {
+                wanted: snapshot.wanted,
+                players: snapshot.server.clone(),
+            };
+            effects.push(Effect::Send(socket, list));
+        }
     }
 }

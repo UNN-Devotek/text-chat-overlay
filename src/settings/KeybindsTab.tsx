@@ -1,84 +1,31 @@
-import { useId, useState } from 'react'
-import type { Binding, Bounds } from '../ipc/types'
+import type { Binding, Bounds, Preset } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
-import { ACTION_META, PRESET_TARGETS, formatFault, type OnError } from './faults'
-import { ChipInput, ShortcutButton, Slider, Toggle } from './controls'
+import { ACTION_META, PRESET_TARGETS, type OnError } from './faults'
+import { ShortcutButton } from './controls'
+import { useRun } from './run'
+import { THEMES } from '../styles/themes'
 
-function formatBounds(bounds: Bounds | null): string {
-  if (!bounds) return '— unsaved —'
-  const pos = bounds.x !== null && bounds.y !== null ? `${bounds.x},${bounds.y}` : 'default'
-  return `${bounds.width}×${bounds.height} @ ${pos}`
+function formatBounds({ x, y, width, height }: Bounds): string {
+  return `${width}×${height} @ ${x !== null && y !== null ? `${x},${y}` : 'default'}`
+}
+
+function describe(preset: Preset | undefined): string {
+  const theme = THEMES.find(({ id }) => id === preset?.look?.themeId)
+  return [preset?.bounds && formatBounds(preset.bounds), theme && `Look: ${theme.label}`].filter(Boolean).join(' · ')
+    || '— unsaved —'
 }
 
 export function KeybindsTab({ onError }: { onError: OnError }) {
   const store = useStore()
   const keys = useProjection(({ state }) => state.preferences.keys)
   const presets = useProjection(({ state }) => state.preferences.presets)
-  const notifications = useProjection(({ state }) => state.preferences.notifications)
-  const layout = useProjection(({ state }) => state.preferences.layout)
-
-  const [volumeDraft, setVolumeDraft] = useState<number | null>(null)
-  const [ignoreDraft, setIgnoreDraft] = useState('')
-  const ignoreInputId = useId()
+  const tray = useProjection(({ state }) => state.window.tray)
+  const run = useRun(onError)
+  const isBound = (action: string) => Boolean(keys.find(key => key.action === action)?.keybind)
 
   async function commitBinding(binding: Binding) {
     await store.call('binding', { kind: 'commit', binding })
   }
-
-  async function savePreset(slot: number) {
-    onError(null)
-    try {
-      await store.call('preferences', { kind: 'savePreset', slot })
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
-
-  async function recallPreset(slot: number) {
-    onError(null)
-    try {
-      await store.call('preferences', { kind: 'recallPreset', slot })
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
-
-  async function editNotifications(
-    change:
-      | { kind: 'notifyKeywords', value: string[] }
-      | { kind: 'notifySoundEnabled', value: boolean }
-      | { kind: 'notifySoundVolume', value: number },
-  ) {
-    onError(null)
-    try {
-      await store.call('preferences', { kind: 'edit', change })
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
-
-  async function addIgnore() {
-    const trimmed = ignoreDraft.trim()
-    if (!trimmed) return
-    onError(null)
-    try {
-      await store.call('navigate', { kind: 'ignore', sender: trimmed })
-      setIgnoreDraft('')
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
-
-  async function removeIgnore(sender: string) {
-    onError(null)
-    try {
-      await store.call('navigate', { kind: 'unignore', sender })
-    } catch (err) {
-      onError(formatFault(err))
-    }
-  }
-
-  const volume = volumeDraft ?? notifications.notifySoundVolume
 
   return (
     <div className="tco-section">
@@ -100,9 +47,17 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
         Click a binding and press your desired key combination. Press Esc to clear it. Unbound keys are hidden from the footer hint bar.
       </p>
 
-      <h3 className="tco-sec">Position presets</h3>
+      {!tray && !isBound('focus') && !isBound('toggle') && (
+        <div className="tco-inline-warn" role="alert">
+          Open chat input and Show / hide overlay have no key and there is no tray icon. Bind at least one, or a hidden
+          overlay stays hidden.
+        </div>
+      )}
+
+      <h3 className="tco-sec">Presets</h3>
       <p className="tco-note">
-        Move and size the overlay, then click SET POS to save that geometry to a preset.
+        A preset can move the overlay, change its look, or both with one key. Click SET POS to save the present position
+        and size, and SET LOOK to save the present theme, colors, font, scale and transparency.
       </p>
       {PRESET_TARGETS.map((target, index) => {
         const slot = index + 1
@@ -122,111 +77,43 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
                 type="button"
                 className="tco-btn tco-btn-sm"
                 aria-label={`Save position to Preset ${slot}`}
-                onClick={() => void savePreset(slot)}
+                onClick={() => void run('preferences', { kind: 'savePreset', slot })}
               >
                 SET POS
               </button>
-              {preset?.bounds && (
-                <button
-                  type="button"
-                  className="tco-btn tco-btn-sm"
-                  aria-label={`Recall Preset ${slot}`}
-                  onClick={() => void recallPreset(slot)}
-                >
-                  Recall
-                </button>
+              <button
+                type="button"
+                className="tco-btn tco-btn-sm"
+                aria-label={`Save look to Preset ${slot}`}
+                onClick={() => void run('preferences', { kind: 'saveLook', slot })}
+              >
+                SET LOOK
+              </button>
+              {(preset?.bounds || preset?.look) && (
+                <>
+                  <button
+                    type="button"
+                    className="tco-btn tco-btn-sm"
+                    aria-label={`Recall Preset ${slot}`}
+                    onClick={() => void run('preferences', { kind: 'recallPreset', slot })}
+                  >
+                    Recall
+                  </button>
+                  <button
+                    type="button"
+                    className="tco-btn tco-btn-sm"
+                    aria-label={`Clear Preset ${slot}`}
+                    onClick={() => void run('preferences', { kind: 'clearPreset', slot })}
+                  >
+                    Clear
+                  </button>
+                </>
               )}
-              <span className="tco-preset-status">{formatBounds(preset?.bounds ?? null)}</span>
+              <span className="tco-preset-status">{describe(preset)}</span>
             </div>
           </div>
         )
       })}
-
-      <h3 className="tco-sec">Notifications</h3>
-      <ChipInput
-        label="Notify keywords"
-        placeholder="Add a word to watch for…"
-        values={notifications.notifyKeywords}
-        minLength={2}
-        caseInsensitive
-        onChange={value => void editNotifications({ kind: 'notifyKeywords', value })}
-      />
-      <p className="tco-note">
-        Press Enter or Tab to add a keyword. Matches word-start prefixes case-insensitively in decoded message text.
-      </p>
-      <Toggle
-        label="Play a sound on mentions and keywords"
-        checked={notifications.notifySoundEnabled}
-        onChange={value => void editNotifications({ kind: 'notifySoundEnabled', value })}
-      />
-      <Slider
-        label="Notification volume"
-        min={0}
-        max={1}
-        step={0.01}
-        value={volume}
-        format={v => `${Math.round(v * 100)}%`}
-        onInput={v => setVolumeDraft(v)}
-        onCommit={v => {
-          setVolumeDraft(null)
-          void editNotifications({ kind: 'notifySoundVolume', value: v })
-        }}
-      />
-
-      <h3 className="tco-sec">Ignored players</h3>
-      {layout === null ? (
-        <p className="tco-note">Sign in to manage ignored players.</p>
-      ) : (
-        <>
-          <div className="tco-row">
-            <label className="tco-lbl" htmlFor={ignoreInputId}>Ignore sender by exact name</label>
-            <div className="tco-line">
-              <input
-                id={ignoreInputId}
-                type="text"
-                className="tco-input"
-                value={ignoreDraft}
-                placeholder="Exact player name…"
-                onChange={e => setIgnoreDraft(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void addIgnore()
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="tco-btn"
-                disabled={!ignoreDraft.trim()}
-                onClick={() => void addIgnore()}
-              >
-                Ignore
-              </button>
-            </div>
-          </div>
-          {layout.ignoredSenders.length > 0 && (
-            <div className="tco-chips" aria-label="Ignored players list">
-              {layout.ignoredSenders.map(sender => (
-                <span key={sender} className="tco-chip">
-                  <span>{sender}</span>
-                  <button
-                    type="button"
-                    className="tco-chip-x"
-                    aria-label={`Unignore ${sender}`}
-                    onClick={() => void removeIgnore(sender)}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          <p className="tco-note">
-            Matches exact trimmed sender names locally. A player who renames bypasses this filter, and namesakes can be hidden.
-          </p>
-        </>
-      )}
     </div>
   )
 }

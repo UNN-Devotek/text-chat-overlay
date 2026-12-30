@@ -1,7 +1,6 @@
 use crate::{
     CloseFrame, Config, Message, Rate,
-    auth::{Auth, normalize_name, now, valid_name},
-    context::{CHANNELS, Matches},
+    auth::{Grant, normalize_name, now, valid_name},
 };
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -17,12 +16,12 @@ pub enum Output {
 }
 pub struct Client {
     pub account: u64,
-    pub game: bool,
     pub name: String,
     pub tx: Option<mpsc::Sender<Output>>,
     pub silent: Instant,
     pub expiry: u64,
-    pub refused: String,
+    pub server: Option<u64>,
+    pub players: Vec<String>,
 }
 impl Client {
     pub fn queue(&mut self, out: Output) -> bool {
@@ -52,7 +51,6 @@ impl Client {
         let token = config.issue(
             self.account,
             &self.name,
-            self.game,
             (now() + config.token_ttl_s * 1000).max(self.expiry + 1),
         );
         self.expiry = token.expires_at;
@@ -62,25 +60,24 @@ impl Client {
 #[derive(Default)]
 pub struct Hub {
     pub early_frames: bool,
-    pub auth: Auth,
+    pub grants: HashMap<String, Grant>,
     pub attempts: HashMap<std::net::IpAddr, Rate>,
     pub next: u64,
     pub failure: Option<(usize, StatusCode, u64)>,
     pub clients: HashMap<u64, Client>,
-    pub matches: Matches,
     history: HashMap<u8, VecDeque<Value>>,
     bot: usize,
     last_bot: Option<Instant>,
 }
 fn row(channel: u8, sender: &str, text: &str) -> Value {
     json!({
-        "type": "message", "timestamp": now(), "tag": null, "tag_color": null,
-        "color": null, "sender": sender, "channel": channel, "message": text,
-        "whisper_target": null, "has_mention": false
+        "type": "message", "timestamp": now(), "tag": null, "tagColor": null,
+        "color": null, "msgColor": null, "sender": sender, "channel": channel, "message": text,
+        "whisperTarget": null, "hasMention": false
     })
 }
 fn personalize(mut frame: Value, name: &str) -> Value {
-    frame["has_mention"] = Value::Bool(frame["message"].as_str().is_some_and(|text| {
+    frame["hasMention"] = Value::Bool(frame["message"].as_str().is_some_and(|text| {
         let mention = format!("@{}", normalize_name(name));
         let lower = text.to_lowercase();
         lower.match_indices(&mention).any(|(offset, _)| {
@@ -92,9 +89,20 @@ fn personalize(mut frame: Value, name: &str) -> Value {
     }));
     frame
 }
+fn names(list: &Value) -> Vec<String> {
+    let names = list.as_array().into_iter().flatten();
+    names
+        .filter_map(|name| name.as_str().map(str::to_owned))
+        .collect()
+}
+fn listed(names: &[String], name: &str) -> bool {
+    names
+        .iter()
+        .any(|entry| normalize_name(entry) == normalize_name(name))
+}
 fn whisper(sender: &str, target: &str, text: &str) -> Value {
     let mut frame = row(8, sender, text);
-    frame["whisper_target"] = json!(target);
+    frame["whisperTarget"] = json!(target);
     frame
 }
 impl Hub {
@@ -113,16 +121,39 @@ impl Hub {
             client.alert(text)
         }
     }
-    pub fn playback(&self, name: &str, cursor: Option<i64>) -> Vec<Value> {
+    pub fn playback(&self, name: &str, cursor: Option<i64>) -> String {
+        // Keep the newest rows that fit in the overlay's WebSocket receive limit.
+        const LIMIT: usize = 4 * 1024 * 1024;
+        const HEAD: &str = r#"{"type":"connected","oldMsgs":["#;
+        const TAIL: &str = "]}";
         let mut rows: Vec<_> = self
             .history
             .values()
             .flatten()
             .filter(|frame| frame["timestamp"].as_i64() > cursor)
-            .map(|frame| personalize(frame.clone(), name))
             .collect();
         rows.sort_by_key(|frame| frame["timestamp"].as_u64());
-        rows
+        let mut parts = Vec::new();
+        let mut size = HEAD.len() + TAIL.len();
+        for row in rows.into_iter().rev() {
+            let row = personalize(row.clone(), name).to_string();
+            let bytes = row.len() + usize::from(!parts.is_empty());
+            if size + bytes > LIMIT {
+                break;
+            }
+            size += bytes;
+            parts.push(row);
+        }
+        let mut playback = String::with_capacity(size);
+        playback.push_str(HEAD);
+        for (index, row) in parts.into_iter().rev().enumerate() {
+            if index != 0 {
+                playback.push(',');
+            }
+            playback.push_str(&row);
+        }
+        playback.push_str(TAIL);
+        playback
     }
     fn broadcast(&mut self, channel: u8, frame: Value, limit: usize) {
         for client in self.clients.values_mut() {
@@ -135,7 +166,6 @@ impl Hub {
         }
     }
     pub fn tick(&mut self, config: &Config) {
-        self.refresh(config.simulate_peers);
         if config.bot_interval_s == 0
             || self.last_bot.get_or_insert_with(Instant::now).elapsed()
                 < Duration::from_secs(config.bot_interval_s)
@@ -147,34 +177,32 @@ impl Hub {
             return;
         };
         let text = match self.bot % 4 {
-            0 => format!("@{} ready for the event?", player.name),
+            0 => format!(
+                "<font color='#[[MENTION_COLOR]]'>@{}</font> ready for the event?",
+                player.name
+            ),
             1 => "Trading maps https://example.invalid/maps".into(),
-            2 => "<b>Meet here</b> &amp; &lt;test&gt;".into(),
+            2 => {
+                "<b>Meet</b> <i>here</i> <u>now</u> &amp; <font color='#50C878'>&lt;test&gt;</font>"
+                    .into()
+            }
             _ => "Long text ".repeat(30),
         };
         let channel = [1, 3, 6][self.bot % 3];
         self.bot += 1;
         let mut frame = row(channel, "RelayBot", &text);
-        frame["tag"] = json!("Test");
-        frame["tag_color"] = json!("#ffcc00");
+        frame["tag"] = json!("[Test]");
+        frame["tagColor"] = json!("#ffcc00");
         frame["color"] = json!("66ccff");
         self.broadcast(channel, frame, config.history)
     }
     pub fn handle(&mut self, id: u64, frame: Value, config: &Config) {
-        if !self
-            .clients
-            .get(&id)
-            .is_some_and(|client| self.auth.accounts.contains_key(&client.account))
-        {
+        let Some(client) = self.clients.get_mut(&id) else {
             return;
-        }
-        self.refresh(config.simulate_peers);
+        };
         match frame["type"].as_str() {
-            Some("gameContext") => {
-                if let Some(context) = frame.get("context") {
-                    self.update_context(id, context, config.simulate_peers)
-                }
-            }
+            Some("joinServer") => client.server = frame["serverId"].as_u64().or(client.server),
+            Some("serverList") => client.players = names(&frame["players"]),
             Some("message") => self.chat(id, frame, config),
             Some(_) => self.send(id, json!({"type":"error","code":"unsupportedMessage"})),
             None => {}
@@ -184,7 +212,7 @@ impl Hub {
         let (Some(channel), Some(text), Some(target)) = (
             frame["channel"].as_u64().and_then(|n| u8::try_from(n).ok()),
             frame["message"].as_str(),
-            frame.get("whisper_target"),
+            frame.get("whisperTarget"),
         ) else {
             return;
         };
@@ -211,13 +239,6 @@ impl Hub {
         else {
             return;
         };
-        if CHANNELS.contains(&channel) && !self.matches.lists(id, channel) {
-            self.alert(
-                id,
-                "Message not sent: the relay has no game context for this channel.",
-            );
-            return;
-        }
         if text.starts_with('/') {
             self.command(id, text, config);
             return;
@@ -232,17 +253,54 @@ impl Hub {
             if config.bot_interval_s > 0 && normalize_name(peer) == "relaybot" {
                 self.send(id, personalize(whisper("RelayBot", &sender, text), &sender))
             }
-        } else if CHANNELS.contains(&channel) {
-            for (&connection, client) in &mut self.clients {
-                if client.account == account || self.matches.reaches(id, channel, connection) {
-                    client.send(personalize(row(channel, &sender, text), &client.name))
-                }
-            }
-            if let Some(peer) = self.matches.peers.get(&(id, channel)) {
-                self.send(id, personalize(row(channel, peer, text), &sender))
-            }
+        } else if matches!(channel, 0 | 4 | 7) {
+            self.game_chat(id, channel, &frame, config.simulate_peers)
         } else {
             self.broadcast(channel, row(channel, &sender, text), config.history)
+        }
+    }
+    fn game_chat(&mut self, id: u64, channel: u8, frame: &Value, simulate: bool) {
+        let Some(client) = self.clients.get(&id) else {
+            return;
+        };
+        let (account, sender) = (client.account, client.name.clone());
+        let server = client.server.filter(|_| channel == 7);
+        let mut players = match channel {
+            0 => names(&frame["nearbyPlayers"]),
+            4 => names(&frame["partyMembers"]),
+            _ => client.players.clone(),
+        };
+        // The Dev relay ignores a party without the sender.
+        if channel == 4 && !listed(&players, &sender) {
+            players.clear()
+        }
+        let hears = |other: &Client| {
+            (server.is_some() && other.server == server) || listed(&players, &other.name)
+        };
+        let online = |name: &str| {
+            let mut clients = self.clients.values();
+            clients.any(|other| normalize_name(&other.name) == normalize_name(name))
+        };
+        let peer = players
+            .iter()
+            .find(|name| simulate && !online(name))
+            .cloned();
+        let heard = self
+            .clients
+            .values()
+            .any(|other| other.account != account && hears(other));
+        if !heard && server.is_none() && peer.is_none() {
+            self.alert(id, "No one is around to hear you.");
+            return;
+        }
+        let text = frame["message"].as_str().unwrap_or_default();
+        for client in self.clients.values_mut() {
+            if client.account == account || hears(client) {
+                client.send(personalize(row(channel, &sender, text), &client.name))
+            }
+        }
+        if let Some(peer) = peer {
+            self.send(id, personalize(row(channel, &peer, text), &sender))
         }
     }
     fn command(&mut self, id: u64, text: &str, config: &Config) {
@@ -281,7 +339,7 @@ impl Hub {
                 );
                 client.close(1008)
             }
-            "error" => client.send(json!({"type":"error","code":"unsupportedMessage"})),
+            "error" => client.send(json!({"type":"error","code":"mock"})),
             "malformed" => {
                 client.queue(Output::Frame(Message::Text("{".into())));
             }
@@ -301,5 +359,32 @@ impl Hub {
             }
             _ => client.alert("Unknown mock command"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connected_playback_fits_the_overlays_inbound_limit() {
+        let mut hub = Hub::default();
+        let body = "\u{0}".repeat(1000);
+        for timestamp in 1..=1000 {
+            let mut message = row(5, "Sender", &body);
+            message["timestamp"] = json!(timestamp);
+            hub.broadcast(5, message, 1000);
+        }
+        let playback = hub.playback("Viewer", None);
+        assert!(playback.len() <= 4 * 1024 * 1024);
+        let frame: Value = serde_json::from_str(&playback).unwrap();
+        let rows = frame["oldMsgs"].as_array().unwrap();
+        assert!(rows[0]["timestamp"].as_u64().unwrap() > 1);
+        assert_eq!(rows.last().unwrap()["timestamp"], json!(1000));
+        assert!(
+            rows.windows(2)
+                .all(|pair| pair[0]["timestamp"].as_u64().unwrap() + 1
+                    == pair[1]["timestamp"].as_u64().unwrap())
+        );
     }
 }

@@ -9,7 +9,7 @@ use crate::{
     ipc::types::{Binding, Code, Fault, Key, PreferenceOp, Preferences},
 };
 use model::*;
-pub use persistence::{Write, load};
+pub use persistence::{Write, file, load};
 use serde_json::Value;
 use std::{sync::Arc, time::Duration};
 
@@ -21,7 +21,7 @@ pub enum Event {
     Ignore { sender: String, ignored: bool },
     Recent(String),
     Binding(Binding),
-    Finish(Vec<Binding>),
+    Finish,
     Tick,
     Flush,
     Written(Id, Result<(), Code>),
@@ -136,6 +136,7 @@ impl Store {
     }
 
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
+        let mut recalled = None;
         match event {
             Event::Written(id, result) => {
                 if self.generation != id {
@@ -151,19 +152,24 @@ impl Store {
                     }
                     Err(code) => {
                         self.write_error = Some(code);
-                        self.due = None;
-                        return vec![];
                     }
                 }
             }
             Event::Tick => {}
             Event::Preference(PreferenceOp::RecallPreset { slot }) => {
-                return vec![match preset(&self.current, slot)
-                    .and_then(|p| p.bounds.ok_or(Code::Unavailable))
+                let preset = match preset(&self.current, slot) {
+                    Ok(preset) if !preset.is_empty() => preset.clone(),
+                    Ok(_) => return vec![Effect::Rejected(Code::Unavailable.into())],
+                    Err(code) => return vec![Effect::Rejected(code.into())],
+                };
+                recalled = preset.bounds.map(Effect::Recall);
+                if let Some(look) = preset.look
+                    && !self.blocked
+                    && look != self.current.appearance
                 {
-                    Ok(bounds) => Effect::Recall(bounds),
-                    Err(code) => Effect::Rejected(code.into()),
-                }];
+                    Arc::make_mut(&mut self.current).appearance = look;
+                    self.due = Some(now.mono);
+                }
             }
             _ if self.blocked => {
                 return vec![Effect::Rejected(
@@ -190,17 +196,21 @@ impl Store {
                 }
             }
         }
+        recalled.into_iter().chain(self.save_due(now)).collect()
+    }
+
+    fn save_due(&mut self, now: Now) -> Option<Effect> {
         if self.writing.is_some() || self.due.is_none_or(|t| t > now.mono) {
-            return vec![];
+            return None;
         }
         self.due = None;
         let Some(write) = self.unsaved() else {
             self.write_error = None;
-            return vec![];
+            return None;
         };
         self.generation.0 += 1;
         self.writing = Some(self.current.clone());
-        vec![Effect::Save(self.generation, write)]
+        Some(Effect::Save(self.generation, write))
     }
 }
 
@@ -223,7 +233,7 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             }
             PreferenceOp::ResetLayout => {
                 let layout = edit::layout(s)?;
-                layout.orders.clear();
+                layout.order.clear();
                 layout.hidden.clear();
                 layout.default_key = None;
             }
@@ -234,6 +244,15 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
                     return Err(Code::Unavailable.into());
                 }
                 s.shortcuts.presets[slot as usize - 1].bounds = Some(b);
+            }
+            PreferenceOp::SaveLook { slot } => {
+                preset(s, slot)?;
+                s.shortcuts.presets[slot as usize - 1].look = Some(s.appearance.clone());
+            }
+            PreferenceOp::ClearPreset { slot } => {
+                preset(s, slot)?;
+                let preset = &mut s.shortcuts.presets[slot as usize - 1];
+                (preset.bounds, preset.look) = (None, None);
             }
             _ => return Err(Code::Invalid.into()),
         },
@@ -257,12 +276,17 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             s.window.bounds = b;
             return Ok(true);
         }
-        Event::Ignore { sender, ignored } if !sender.trim().is_empty() => {
+        Event::Ignore { sender, ignored } => {
+            let name = crate::format::display_text(sender);
+            let name = name.trim();
+            if name.is_empty() {
+                return Err(Code::Invalid.into());
+            }
             let names = &mut edit::layout(s)?.ignored_senders;
             if ignored {
-                names.insert(sender.trim().to_string());
+                names.insert(name.to_owned());
             } else {
-                names.remove(sender.trim());
+                names.remove(name);
             }
         }
         Event::Recent(token) if edit::emoji(&token) => {
@@ -272,8 +296,7 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
             recent.truncate(16);
         }
         Event::Binding(binding) => s.shortcuts = bindings::plan(&s.shortcuts, vec![binding])?,
-        Event::Finish(bindings) if s.setup.active_account.is_some() && !s.setup.signed_out => {
-            s.shortcuts = bindings::plan(&s.shortcuts, bindings)?;
+        Event::Finish if !s.setup.signed_out => {
             s.setup.onboarded = true;
         }
         _ => return Err(Code::Invalid.into()),
@@ -282,4 +305,5 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/overlay/settings/tests.rs"]
 mod tests;

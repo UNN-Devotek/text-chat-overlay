@@ -4,18 +4,22 @@ use std::{
 };
 
 use tauri::{UserAttentionType, Webview, WebviewWindow};
-use windows::Win32::{
-    Foundation::HWND,
-    Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute},
-    System::Threading::GetCurrentThreadId,
-    UI::{
-        Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
-        WindowsAndMessaging::{
-            GWL_EXSTYLE, GetWindowLongW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic,
-            IsWindowVisible, KillTimer, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-            SetForegroundWindow, SetTimer, SetWindowPos, WS_EX_TRANSPARENT,
+use windows::{
+    Win32::{
+        Foundation::HWND,
+        Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute},
+        System::Threading::GetCurrentThreadId,
+        UI::{
+            Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON},
+            WindowsAndMessaging::{
+                DestroyWindow, FindWindowExW, GWL_EXSTYLE, GetWindowLongW,
+                GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindowVisible, KillTimer,
+                SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetTimer,
+                SetWindowPos, WS_EX_TRANSPARENT,
+            },
         },
     },
+    core::w,
 };
 
 use super::{
@@ -96,6 +100,7 @@ impl WindowsOverlay {
             on_event: Box::new(on_event),
         });
         remove_border(hwnd);
+        leave_edges_to_the_page(hwnd);
         webview::attach(&state)?;
         subclass::install(&state)?;
         Ok(Self(state))
@@ -398,6 +403,19 @@ impl State {
 /// On the main thread Tauri fails only after the window or the event loop has ended.
 pub(super) fn gone(_: tauri::Error) -> WindowError {
     WindowError::NotFound
+}
+
+/// Tauri covers the outer 4 px of the window with a child that starts a native resize. That is too
+/// narrow to hit, and it hides those pixels from the resize handles of the page.
+fn leave_edges_to_the_page(hwnd: HWND) {
+    let class = w!("TAURI_DRAG_RESIZE_BORDERS");
+    // SAFETY: The class name is static, and the child belongs to this thread.
+    let removed = unsafe {
+        FindWindowExW(Some(hwnd), None, class, None).and_then(|border| DestroyWindow(border))
+    };
+    if let Err(error) = removed {
+        log::warn!(error:?; "native resize border kept");
+    }
 }
 
 fn remove_border(hwnd: HWND) {

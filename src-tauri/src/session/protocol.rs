@@ -17,6 +17,15 @@ impl Session {
         true
     }
 
+    pub(super) fn time_out(&mut self, at: Duration, random: u32, out: &mut Vec<Effect>) {
+        self.close(out);
+        if self.chat_before_connected {
+            self.refuse(AuthErrorCode::Unregistered, out);
+        } else {
+            self.failure(at, Failure::Io, random, out);
+        }
+    }
+
     pub(super) fn failure(
         &mut self,
         at: Duration,
@@ -88,7 +97,7 @@ impl Session {
                 };
                 self.phase = Phase::Authenticating;
                 self.deadline = Some(at + TIMEOUT);
-                out.push(Effect::Authenticate(self.generation, frame));
+                out.push(Effect::Authenticate(frame));
             }
             transport::Event::Write(WriteResult::Written)
                 if self.phase == Phase::Authenticating =>
@@ -123,6 +132,13 @@ impl Session {
         }
     }
 
+    fn refuse(&mut self, code: AuthErrorCode, out: &mut Vec<Effect>) {
+        if !self.fail_sign_in(out) {
+            self.reject(code, out);
+            self.stop(out);
+        }
+    }
+
     fn reject(&mut self, code: AuthErrorCode, out: &mut Vec<Effect>) {
         if let Some((owner, sent)) = self.sent.take() {
             if owner == self.account {
@@ -145,12 +161,7 @@ impl Session {
 
     fn frame(&mut self, at: Duration, frame: ServerFrame, out: &mut Vec<Effect>) {
         match frame {
-            ServerFrame::AuthError(code) => {
-                if !self.fail_sign_in(out) {
-                    self.reject(code, out);
-                    self.stop(out);
-                }
-            }
+            ServerFrame::AuthError(code) => self.refuse(code, out),
             ServerFrame::NewAuthToken { token, expires_ms } => self.renew(token, expires_ms, out),
             ServerFrame::SignedIn(credential) => {
                 if let Some(SignIn::Sent(attempt)) = self.sign_in {
@@ -162,16 +173,19 @@ impl Session {
                     });
                 }
             }
-            ServerFrame::Error(code) => out.push(Effect::Notice(match code {
-                ErrorCode::Unsupported => Code::UnsupportedMessage,
-                ErrorCode::Other => Code::Unavailable,
-            })),
-            ServerFrame::Connected { playback }
-                if self.phase == Phase::Authenticating
-                    && !matches!(self.sign_in, Some(SignIn::Sent(_))) =>
+            // The Dev relay also answers accepted `joinServer` and `serverList` frames with `Unsupported`.
+            ServerFrame::Error(ErrorCode::Unsupported) => {}
+            ServerFrame::Error(ErrorCode::Other) => out.push(Effect::Notice(Code::Unavailable)),
+            ServerFrame::Config(schedule) => out.push(Effect::Schedule(schedule)),
+            ServerFrame::Connected {
+                playback,
+                moderator,
+            } if self.phase == Phase::Authenticating
+                && !matches!(self.sign_in, Some(SignIn::Sent(_))) =>
             {
                 self.phase = Phase::Connected;
                 self.connected_once = true;
+                self.moderator = Some(moderator);
                 self.deadline = None;
                 self.slow_at = None;
                 self.problem = None;
@@ -179,9 +193,16 @@ impl Session {
                 self.cursor = self.cursor.max(playback.iter().map(|m| m.timestamp).max());
                 out.push(Effect::Playback(playback));
             }
+            ServerFrame::Connected { moderator, .. } if self.phase == Phase::Connected => {
+                self.moderator = Some(moderator);
+            }
             ServerFrame::Message(row) if self.phase == Phase::Connected => {
                 self.cursor = self.cursor.max(Some(row.timestamp));
                 out.push(Effect::Live(row));
+            }
+            ServerFrame::Message(_) if !self.chat_before_connected => {
+                self.chat_before_connected = true;
+                self.deadline = self.deadline.map(|end| end.min(at + CHAT_GRACE));
             }
             _ => {}
         }

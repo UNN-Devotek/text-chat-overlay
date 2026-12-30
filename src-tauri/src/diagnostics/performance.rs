@@ -77,7 +77,7 @@ pub fn receive(body: &mut UpdateBody) {
         return;
     };
     for row in rows {
-        let [ChatSpan::Text { value }] = row.spans.as_slice() else {
+        let [ChatSpan::Text { value, .. }] = row.spans.as_slice() else {
             continue;
         };
         let Some(sequence) = sequence(value) else {

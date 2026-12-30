@@ -5,8 +5,8 @@
   "version": "1.0.0",
   "bundle": {
     "icon": [
-      "icons/prod/32x32.png", "icons/prod/48x48.png", "icons/prod/64x64.png",
-      "icons/prod/256x256.png", "icons/prod/icon.ico"
+      "icons/prod/256x256.png", "icons/prod/32x32.png", "icons/prod/48x48.png",
+      "icons/prod/64x64.png", "icons/prod/icon.ico"
     ]
   }
 }

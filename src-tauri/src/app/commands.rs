@@ -3,7 +3,7 @@ use tauri::async_runtime;
 use super::{App, Event, settings::Saved};
 use crate::{
     account, chat,
-    desktop::opener::Destination,
+    desktop::{documents, opener::Destination},
     ids::Id,
     ipc::{
         request::{Outcome, Reply, Request},
@@ -41,6 +41,7 @@ impl App {
                 reply.send(Ok(()));
             }
             Request::Account(op, reply) => self.account_command(op, reply),
+            Request::BridgeMode(op, reply) => self.bridge_mode(op, reply),
             Request::Panel(op, reply) => self.panel(op, reply),
             Request::Preferences(op, reply) => self.preferences(op, reply),
             Request::Binding(op, reply) => self.binding(op, reply),
@@ -78,9 +79,9 @@ impl App {
                 self.lifecycle(lifecycle::Event::Panel(Panel::None));
                 self.change(settings::Event::Flush, Saved::new(reply));
             }
-            PanelOp::Finish { bindings } => {
+            PanelOp::Finish => {
                 let saved = Saved::finishing_setup(reply);
-                self.change(settings::Event::Finish(bindings), saved);
+                self.change(settings::Event::Finish, saved);
             }
         }
     }
@@ -99,14 +100,9 @@ impl App {
     fn surface_command(&mut self, op: SurfaceOp, reply: Reply<Option<Bounds>>) {
         use SurfaceOp::*;
         match op {
-            Size { width, height } | ModalSize { width, height } => {
-                let modal = matches!(op, ModalSize { .. });
+            Size { width, height } => {
                 self.waiting.sizes.push_back(reply);
-                self.window(window::Event::Size {
-                    width,
-                    height,
-                    modal,
-                });
+                self.window(window::Event::Size { width, height });
                 return;
             }
             Hide => self.lifecycle(lifecycle::Event::Hide),
@@ -144,6 +140,7 @@ impl App {
         let address = match op {
             LinkOp::Chat { key, span } => self.chat.link(key, span).map(str::to_owned),
             LinkOp::App { target } => chat::page(&target),
+            LinkOp::Documents => return self.open_documents(reply),
         };
         let Some(address) = address else {
             reply.send(Err(Code::Invalid.into()));
@@ -152,6 +149,14 @@ impl App {
         let link = Opened::Command(self.next_id());
         self.waiting.links.insert(link, reply);
         self.open(address, link);
+    }
+
+    fn open_documents(&mut self, reply: Reply<()>) {
+        let link = Opened::Command(self.next_id());
+        self.waiting.links.insert(link, reply);
+        let profile = self.profile.root().to_owned();
+        self.poster
+            .work(move || Event::LinkOpened(link, documents::open(&profile)));
     }
 
     pub(super) fn open(&self, address: String, link: Opened) {
@@ -194,6 +199,7 @@ impl Request {
             | Self::Navigate(_, reply)
             | Self::Layout(_, reply)
             | Self::OpenLink(_, reply) => answer(reply, code),
+            Self::BridgeMode(_, reply) => answer(reply, code),
             Self::Draft(_, reply) => answer(reply, code),
             Self::Submit(_, reply) => answer(reply, code),
             Self::Surface(_, reply) => answer(reply, code),

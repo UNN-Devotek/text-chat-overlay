@@ -5,7 +5,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::{App, Event, Poster};
 use crate::{
-    account, bridge, chat, config,
+    account, bridge, chat,
     ids::Id,
     ipc::types::Code,
     relay::{
@@ -22,8 +22,6 @@ pub(super) struct Link {
     open: bool,
     /// The chat operation of each accepted write, in write order.
     writes: VecDeque<Option<Id>>,
-    /// Chat for game channels that waits until the relay knows a changed context.
-    held: Vec<(Id, Id, OutgoingMessage)>,
     /// After a sign-in the output waits, because the account switch clears the chat.
     paused: bool,
     waiting: Option<(Output, Handled)>,
@@ -81,17 +79,18 @@ impl App {
                 async_runtime::spawn(forward(outputs, self.poster.clone()));
                 self.account(account::Event::CredentialNeeded);
             }
-            Effect::Close(_) => {
+            Effect::Close => {
                 if let Some(connection) = self.link.connection.take() {
                     connection.close();
                 }
             }
-            Effect::Authenticate(_, frame) => {
+            Effect::Authenticate(frame) => {
                 if self.link.write(frame, None).is_err() {
                     log::warn!("authentication not written");
                 }
             }
             Effect::Rejected(generation, credential, code) => {
+                log::info!(kind:? = code; "sign-in rejected");
                 self.account(account::Event::Rejected {
                     generation,
                     credential,
@@ -122,11 +121,12 @@ impl App {
                 self.chat(chat::Event::Connected {
                     account: self.account_generation,
                     socket,
+                    own_name: self.session.own_name().map(str::to_owned),
                     playback,
                 });
                 self.bridge(bridge::Event::Connected {
                     socket,
-                    adopted: config::RELAY_KNOWS_GAME_CONTEXT,
+                    random: rand::random(),
                 });
             }
             Effect::Live(message) => {
@@ -134,6 +134,7 @@ impl App {
                     self.chat(chat::Event::Live { socket, message });
                 }
             }
+            Effect::Schedule(schedule) => self.bridge(bridge::Event::Schedule(schedule)),
             Effect::Notice(code) => self.notice(code),
         }
     }
@@ -155,7 +156,8 @@ impl App {
                 let operation = self.link.writes.pop_front().flatten();
                 operation.map(|operation| (operation, outcome(result)))
             }
-            transport::Event::Closed(_) => {
+            transport::Event::Closed(reason) => {
+                log::info!(error:? = reason; "connection closed");
                 self.link.connection = None;
                 self.link.open = false;
                 None
@@ -170,21 +172,10 @@ impl App {
     }
 
     pub(super) fn write_chat(&mut self, socket: Id, operation: Id, message: OutgoingMessage) {
-        let now = self.now();
-        let is_due = |bridge: &bridge::Bridge| bridge.before_chat().map(|at| at <= now.mono);
-        if message.channel.needs_game_context() {
-            if is_due(&self.bridge) == Some(true) {
-                self.bridge(bridge::Event::Tick);
-            }
-            if is_due(&self.bridge) == Some(false) {
-                self.link.held.push((socket, operation, message));
-                return;
-            }
-        }
-        let sendable = self.bridge.projection(now).sendable;
+        let players = self.bridge.players(self.now(), message.channel);
         let written = self
             .session
-            .message(message, &sendable)
+            .message(message, players)
             .and_then(|(current, frame)| match current == socket {
                 true => self.link.write(frame, Some(operation)),
                 false => Err(Code::Unwritten),
@@ -197,25 +188,13 @@ impl App {
         }
     }
 
-    pub(super) fn release_held_chat(&mut self) {
-        for (socket, operation, message) in std::mem::take(&mut self.link.held) {
-            self.write_chat(socket, operation, message);
-        }
-    }
-
-    pub(super) fn write_context(&mut self, frame: ClientFrame) {
+    pub(super) fn write_place(&mut self, frame: ClientFrame) {
         if self.link.write(frame, None).is_err() {
-            log::warn!("game context not written");
+            log::warn!("place of the player not written");
         }
     }
 
     fn connection_lost(&mut self, socket: Id) {
-        for (_, operation, _) in std::mem::take(&mut self.link.held) {
-            self.chat(chat::Event::Completed {
-                operation,
-                result: Err(Code::Unwritten),
-            });
-        }
         self.bridge(bridge::Event::Disconnected(socket));
         self.chat(chat::Event::Lost { socket });
     }

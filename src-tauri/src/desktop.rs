@@ -1,5 +1,7 @@
 pub mod autostart;
 pub mod callback;
+#[cfg(feature = "desktop")]
+pub mod documents;
 pub mod notifications;
 pub mod opener;
 #[cfg(feature = "desktop")]

@@ -7,8 +7,9 @@ use serde::{Deserialize, Deserializer, Serialize, de};
 use crate::{
     ids::{Channel, Id, Millis},
     settings::model::{
-        Accelerator, AccountRef, Appearance, BindingTarget, Bounds, ClockFormat, Font, Group,
-        HideMode, Idle, Layout, Notifications, Preset, Rgb, Theme,
+        Accelerator, AccountRef, Appearance, BindingTarget, Bounds, ClockFormat, ColorPart, Font,
+        HideMode, Idle, Layout, MessageSound, NotificationSound, Notifications, Paint, Preset, Rgb,
+        Theme,
     },
 };
 
@@ -36,7 +37,6 @@ pub enum Code {
     NoReplyPeer,
     NoBridge,
     NoGameRoute,
-    NoGameChannels,
     GameNotRunning,
     NotQueueable,
     Unconfigured,
@@ -45,7 +45,6 @@ pub enum Code {
     Transport,
     Certificate,
     Protocol,
-    UnsupportedMessage,
     ReadOnly,
     Corrupt,
     Incompatible,
@@ -84,7 +83,15 @@ pub enum AccountOp {
     CancelSignIn,
     SignOut,
     ChooseRoot { index: u32 },
-    ChooseAccount { account: AccountRef },
+    SetName { name: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum BridgeModeOp {
+    Check,
+    TurnOn,
+    TurnOff,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,7 +100,7 @@ pub enum PanelOp {
     OpenSettings,
     OpenAccount,
     Close,
-    Finish { bindings: Vec<Binding> },
+    Finish,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,7 +123,7 @@ pub enum BindingOp {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LayoutEdit {
-    pub orders: BTreeMap<Group, Vec<Channel>>,
+    pub order: Vec<Channel>,
     pub hidden: BTreeSet<Channel>,
     #[serde(deserialize_with = "Option::deserialize")]
     pub default_key: Option<Channel>,
@@ -142,13 +149,19 @@ pub enum Change {
     ShowUnreadDots(bool),
     ShowTimestamps(bool),
     TimestampFormat(ClockFormat),
+    #[serde(deserialize_with = "Option::deserialize")]
+    MentionColor(Option<Rgb>),
+    Colors(BTreeMap<ColorPart, Paint>),
     NotifyKeywords(Vec<String>),
-    NotifySoundEnabled(bool),
-    NotifySoundVolume(f32),
+    MessageSound(MessageSound),
+    MessageVolume(f32),
+    NotificationSound(NotificationSound),
+    NotificationVolume(f32),
     FadeWhenIdle(bool),
     AutoHideMode(HideMode),
     IdleCollapseSeconds(u8),
     AlwaysShowServerStats(bool),
+    StayOpen(bool),
     Layout(LayoutEdit),
 }
 
@@ -160,6 +173,8 @@ pub enum PreferenceOp {
     ResetLayout,
     RetrySave,
     SavePreset { slot: u32 },
+    SaveLook { slot: u32 },
+    ClearPreset { slot: u32 },
     RecallPreset { slot: u32 },
 }
 
@@ -202,7 +217,6 @@ fn channel_with_tab<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Channe
 pub enum Navigation {
     Select { view: View },
     Jump { key: Id },
-    Dismiss { key: Id },
     Ignore { sender: String },
     Unignore { sender: String },
     Recent { emoji: String },
@@ -216,12 +230,16 @@ pub enum Target {
         term: Option<String>,
     },
     Camp,
-    Minerva,
     #[serde(rename = "nukecodes")]
     NukeCodes,
     #[serde(rename = "serverstatus")]
     ServerStatus,
     Updates,
+    #[serde(rename = "hudmodloader")]
+    HudModLoader,
+    #[serde(rename = "textchat")]
+    TextChat,
+    Register,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -229,6 +247,7 @@ pub enum Target {
 pub enum LinkOp {
     Chat { key: Id, span: u32 },
     App { target: Target },
+    Documents,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -313,7 +332,6 @@ pub enum SurfaceOp {
     Collapse { height: f64 },
     Settled { generation: Id },
     Size { width: u32, height: u32 },
-    ModalSize { width: u32, height: u32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -334,7 +352,7 @@ pub enum Edge {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Gesture {
     Begin { edge: Edge },
-    Move { dx: f64, dy: f64 },
+    Move,
     End,
     Cancel,
 }
@@ -388,6 +406,16 @@ pub enum Submission {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
+pub enum BridgeMode {
+    /// No Text Chat mod with a bridge mode has run in the game.
+    NeedsMod,
+    Off,
+    On,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
 pub enum GestureMode {
     Native,
     Captured,
@@ -430,8 +458,8 @@ pub struct Build {
     pub platform: String,
     pub portable: bool,
     pub profiling: bool,
-    /// The relay accepts chat for Local, Party and Server.
-    pub game_channels: bool,
+    /// The version of a newer release.
+    pub update: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -441,22 +469,18 @@ pub struct Account {
     /// Display labels, not paths.
     pub roots: Vec<String>,
     pub selected_root: Option<String>,
-    pub choices: Vec<Choice>,
     pub selected: Option<AccountRef>,
+    /// The in-game name of the selected account.
+    pub name: Option<String>,
     pub status: AccountStatus,
+    /// The sign-in of the selected account.
+    pub expiry_ms: Option<Millis>,
+    /// The name to correct. Present only while the player must enter one.
+    pub name_entry: Option<String>,
     pub can_sign_in: bool,
     pub sign_in_failed: bool,
     pub refresh_unsaved: bool,
     pub onboarded: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(Deserialize))]
-#[serde(rename_all = "camelCase")]
-pub struct Choice {
-    pub account: AccountRef,
-    pub expiry_ms: Option<Millis>,
-    pub available: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -469,6 +493,9 @@ pub enum AccountStatus {
     Ready,
     Expired,
     Invalid,
+    Unregistered,
+    /// The relay compares a name that no source supplies.
+    NameNeeded,
     SignedOut,
 }
 
@@ -477,6 +504,7 @@ pub enum AccountStatus {
 pub struct Session {
     pub phase: Phase,
     pub problem: Option<Code>,
+    pub moderator: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -515,7 +543,6 @@ pub enum WindowMode {
     Expanded,
     Collapsing,
     Collapsed,
-    Expanding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -599,16 +626,41 @@ pub enum BridgeStatus {
     Waiting,
     Live,
     Expired,
-    Conflicting,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ChatSpan {
-    Text { value: String },
+    Text {
+        value: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        style: Option<TextStyle>,
+    },
     Break,
-    Link { label: String, url: String },
+    Link {
+        label: String,
+        url: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub struct TextStyle {
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub color: Option<TextColor>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub enum TextColor {
+    /// The color that the player chose for mentions.
+    Mention,
+    Rgb(Rgb),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -622,11 +674,20 @@ pub struct Row {
     pub tag: Option<String>,
     pub tag_color: Option<Rgb>,
     pub color: Option<Rgb>,
+    pub msg_color: Option<Rgb>,
     pub peer: Option<String>,
     pub spans: Vec<ChatSpan>,
     pub mention: bool,
     pub keyword: bool,
     pub playback: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(test, derive(Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub enum Cue {
+    Message,
+    Notification,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -637,8 +698,8 @@ pub enum UiAction {
     Blur,
     Wake,
     Remeasure,
-    Ping,
     Activity,
+    Sound { cue: Cue },
     Center { key: Id },
     Notice { code: Code, verb: Option<String> },
 }
@@ -677,4 +738,5 @@ pub enum UpdateBody {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/overlay/ipc/types/tests.rs"]
 mod tests;

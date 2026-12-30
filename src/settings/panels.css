@@ -1,16 +1,21 @@
-.tco-backdrop {
+/* Only the panel takes the pointer. The chat around it stays usable. */
+.tco-layer {
   position: fixed;
   inset: 0;
   z-index: 9000;
-  background: rgb(0 0 0 / 0.14);
+  pointer-events: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 6px;
+  padding: 6px 16px;
 }
 
 .tco-panel {
-  width: min(520px, 100%);
+  --control-height: 30px;
+  pointer-events: auto;
+  /* The width on the screen stays, so that the slider of the scale does not move away from the pointer. */
+  zoom: var(--tco-panel-zoom, 1);
+  width: min(520px / var(--tco-panel-zoom, 1), 100%);
   max-height: 100%;
   display: flex;
   flex-direction: column;
@@ -19,6 +24,7 @@
   color: var(--tco-text);
   font-family: var(--tco-font);
   font-size: 12px;
+  color-scheme: dark;
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.75);
   overflow: hidden;
 }
@@ -28,6 +34,7 @@
 }
 
 .tco-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -72,13 +79,10 @@
 }
 
 .tco-disclaimer {
-  padding: 6px 14px 8px;
-  flex-shrink: 0;
+  margin: 14px 0 0;
   font-size: 10px;
   line-height: 1.4;
   color: color-mix(in srgb, var(--tco-text) 65%, transparent);
-  background: var(--tco-panel-head);
-  border-bottom: 1px solid color-mix(in srgb, var(--tco-accent) 16%, transparent);
 }
 
 .tco-nav {
@@ -161,6 +165,34 @@
   color: var(--tco-text);
 }
 
+.tco-note p {
+  margin: 0;
+}
+
+.tco-guide {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.tco-guide li {
+  margin-bottom: 5px;
+}
+
+.tco-guide code {
+  white-space: nowrap;
+}
+
+.tco-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tco-accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .tco-note {
   margin: 4px 0 10px;
   font-size: 11px;
@@ -170,7 +202,7 @@
 
 .tco-btn {
   padding: 5px 10px;
-  min-height: 30px;
+  min-height: var(--control-height);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -199,6 +231,11 @@
   font-weight: 700;
 }
 
+.tco-btn:is(.tco-btn-primary, .tco-btn-active):focus-visible {
+  outline: 1px solid var(--tco-text);
+  outline-offset: 2px;
+}
+
 .tco-btn-active {
   border-color: var(--tco-accent);
   background: color-mix(in srgb, var(--tco-accent) 24%, var(--tco-control-bg));
@@ -213,6 +250,7 @@
 
 .tco-input {
   width: 100%;
+  height: var(--control-height);
   background: var(--tco-control-bg);
   border: 1px solid color-mix(in srgb, var(--tco-accent) 32%, transparent);
   color: var(--tco-text);
@@ -223,7 +261,12 @@
 .tco-input-num {
   width: 82px;
   margin-left: 6px;
-  color-scheme: dark;
+}
+
+.tco-line > .tco-input {
+  flex: 1;
+  width: auto;
+  min-width: 140px;
 }
 
 .tco-range {
@@ -243,10 +286,34 @@
 }
 
 .tco-checkbox {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
   width: 15px;
   height: 15px;
-  accent-color: var(--tco-accent);
+  margin: 0;
+  background: var(--tco-control-bg);
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 55%, transparent);
   cursor: pointer;
+}
+
+.tco-checkbox:checked {
+  background: var(--tco-accent);
+  border-color: var(--tco-accent);
+}
+
+.tco-checkbox:checked::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--tco-panel-bg);
+  clip-path: polygon(14% 44%, 0 62%, 40% 100%, 100% 18%, 84% 4%, 38% 66%);
+}
+
+.tco-checkbox:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .tco-select {
@@ -256,6 +323,7 @@
 
 .tco-select-btn {
   width: 100%;
+  height: var(--control-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -286,8 +354,23 @@
   background: var(--tco-panel-bg);
   border: 1px solid color-mix(in srgb, var(--tco-accent) 55%, transparent);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.8);
-  max-height: 200px;
-  overflow-y: auto;
+}
+
+.tco-select-row {
+  display: flex;
+}
+
+.tco-select-play {
+  flex: none;
+  width: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--tco-accent);
+  cursor: pointer;
+}
+
+.tco-select-play:hover {
+  background: color-mix(in srgb, var(--tco-accent) 18%, transparent);
 }
 
 .tco-select-item {
@@ -309,36 +392,6 @@
 .tco-select-item.active {
   color: var(--tco-accent);
   font-weight: 700;
-}
-
-.tco-font-preview {
-  padding: 6px 8px;
-  margin-top: 4px;
-  margin-bottom: 10px;
-  font-size: 14px;
-  line-height: 1.45;
-  background: var(--tco-control-bg);
-  border: 1px solid color-mix(in srgb, var(--tco-accent) 22%, transparent);
-}
-
-.tco-font-preview[data-font-id="theme"] {
-  font-family: var(--tco-font);
-}
-
-.tco-font-preview[data-font-id="system"] {
-  font-family: "Segoe UI", system-ui, sans-serif;
-}
-
-.tco-font-preview[data-font-id="arial"] {
-  font-family: Arial, "Liberation Sans", sans-serif;
-}
-
-.tco-font-preview[data-font-id="verdana"] {
-  font-family: Verdana, "DejaVu Sans", sans-serif;
-}
-
-.tco-font-preview[data-font-id="mono"] {
-  font-family: "Courier New", Courier, monospace;
 }
 
 .tco-kbblock {
@@ -386,19 +439,8 @@
   padding: 1px 5px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border: 1px solid color-mix(in srgb, var(--tco-accent) 40%, transparent);
-}
-
-.tco-badge-conflicting,
-.tco-badge-unavailable {
   color: var(--tco-danger);
-  border-color: color-mix(in srgb, var(--tco-danger) 60%, transparent);
-}
-
-.tco-badge-suspended,
-.tco-badge-pending {
-  color: var(--tco-warn);
-  border-color: color-mix(in srgb, var(--tco-warn) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tco-danger) 60%, transparent);
 }
 
 .tco-preset {
@@ -409,6 +451,15 @@
   margin-bottom: 6px;
   padding-bottom: 6px;
   border-bottom: 1px solid color-mix(in srgb, var(--tco-accent) 12%, transparent);
+}
+
+.tco-preset .tco-kbblock, .tco-preset .tco-inline-actions {
+  margin: 0;
+}
+
+.tco-preset .tco-kbbtn, .tco-preset .tco-btn {
+  height: 26px;
+  padding-block: 0;
 }
 
 .tco-preset-status {
@@ -423,8 +474,8 @@
   gap: 5px;
   background: var(--tco-control-bg);
   border: 1px solid color-mix(in srgb, var(--tco-accent) 32%, transparent);
-  padding: 4px 6px;
-  min-height: 34px;
+  padding: 3px 8px;
+  min-height: var(--control-height);
 }
 
 .tco-chip {
@@ -435,7 +486,8 @@
   border: 1px solid color-mix(in srgb, var(--tco-accent) 45%, transparent);
   color: var(--tco-text);
   font-size: 11px;
-  padding: 2px 6px;
+  line-height: 16px;
+  padding: 1px 6px;
 }
 
 .tco-chip-x {
@@ -459,7 +511,8 @@
   border: 0;
   color: var(--tco-text);
   font-size: 12px;
-  padding: 2px;
+  line-height: 18px;
+  padding: 0;
 }
 
 .tco-chipinput:focus-visible {
@@ -499,11 +552,23 @@
   margin: 0 0 6px;
 }
 
+.tco-inline-warn p:last-child,
+.tco-notice p:last-child {
+  margin-bottom: 0;
+}
+
 .tco-inline-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+/* Beside a button the flex row centers the text. */
+.tco-inline-actions > .tco-note,
+.tco-footer > .tco-note,
+.tco-line > .tco-lbl {
+  margin: 0;
 }
 
 .tco-list {
@@ -528,13 +593,6 @@
   border-color: var(--tco-accent);
 }
 
-.tco-card-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .tco-card-sub {
   font-size: 10px;
   color: color-mix(in srgb, var(--tco-text) 70%, transparent);
@@ -555,33 +613,173 @@
   font-weight: 700;
 }
 
-.tco-color-input {
+.tco-color {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tco-swatch {
   width: 28px;
-  height: 24px;
+  height: 22px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--tco-accent) 45%, transparent);
-  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 60%, transparent);
   cursor: pointer;
 }
 
-.tco-steps {
+.tco-swatch:hover, .tco-swatch[aria-expanded="true"] {
+  border-color: var(--tco-accent);
+}
+
+.tco-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 28px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: 180px;
+  padding: 8px;
+  background: var(--tco-panel-bg);
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 55%, transparent);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.8);
+  transform: translateX(-100%);
+}
+
+/* Without room on the left. */
+.tco-picker[data-right] {
+  left: 0;
+  transform: none;
+}
+
+.tco-picker-field {
+  position: relative;
+  height: 110px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.tco-picker-field > i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+
+.tco-picker-hue {
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  appearance: none;
+  cursor: pointer;
+}
+
+.tco-picker-hue::-webkit-slider-thumb {
+  width: 8px;
+  height: 16px;
+  border: 1px solid #000;
+  background: #fff;
+  appearance: none;
+}
+
+.tco-stops {
   display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.tco-stop {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--tco-text) 45%, transparent);
+  background: var(--tco-control-bg);
+  color: var(--tco-text);
+  font-size: 12px;
+  line-height: 14px;
+  cursor: pointer;
+}
+
+.tco-stop[aria-pressed="true"] {
+  outline: 2px solid var(--tco-text);
+}
+
+.tco-stop:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tco-preset-gradient {
+  flex: 1 0 40%;
+  height: 14px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--tco-text) 45%, transparent);
+  cursor: pointer;
+}
+
+.tco-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 4px 16px;
+  margin-bottom: 10px;
+}
+
+.tco-color-row {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  background: var(--tco-panel-head);
-  border-bottom: 1px solid color-mix(in srgb, var(--tco-accent) 20%, transparent);
-  font-size: 10px;
+  min-height: 24px;
+}
+
+.tco-color-row > span {
+  flex: 1;
+}
+
+/* The place of the reset button stays free, so that the swatches keep one column. */
+.tco-color-row > .tco-color {
+  width: 80px;
+}
+
+.tco-color-row .tco-btn {
+  width: 46px;
+}
+
+.tco-pages {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.tco-step {
-  color: color-mix(in srgb, var(--tco-text) 50%, transparent);
-}
-
-.tco-step.active {
+  white-space: nowrap;
   color: var(--tco-accent);
-  font-weight: 700;
+}
+
+.tco-page-arrow {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tco-page-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .tco-footer {

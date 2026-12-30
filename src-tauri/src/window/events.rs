@@ -42,11 +42,17 @@ pub enum Event {
         success: bool,
     },
     Gesture(Gesture),
+    /// The physical pointer position that `Effect::Track` asked for.
+    Dragged {
+        x: f64,
+        y: f64,
+    },
     Preset(Bounds),
+    /// The default size in the center of the present monitor.
+    Reset,
     Size {
         width: u32,
         height: u32,
-        modal: bool,
     },
     Observed {
         rect: PhysicalRect,
@@ -101,6 +107,7 @@ pub enum Effect {
     },
     Place(PhysicalRect),
     Begin(GestureMode),
+    Track,
     Persist(Bounds),
     Observe,
     Readback(Id),
@@ -109,4 +116,6 @@ pub enum Effect {
     SharedOutput(Option<bool>),
     Reconcile(bool),
     Reload,
+    /// Frees the memory of the page until `Reload`.
+    Unload,
 }

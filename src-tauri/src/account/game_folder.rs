@@ -4,6 +4,11 @@ use super::{Account, Effect};
 use crate::{ids::Id, settings::model::Source, storage::installations::Installation};
 
 impl Account {
+    pub fn installation(&self) -> Option<&Installation> {
+        let root = self.root.as_ref()?;
+        self.installations.iter().find(|found| found.root == *root)
+    }
+
     pub(super) fn discover(&mut self, out: &mut Vec<Effect>) {
         if self.discovery.is_none() {
             let tag = self.tag();
@@ -34,8 +39,8 @@ impl Account {
                 .or_else(|| at(self.last.as_ref()?)),
         }
         .cloned();
-        let is_accepted = |held| self.rejected_status(held).is_none();
-        let is_bound = self.selects(Source::Mod) && self.held.as_ref().is_some_and(is_accepted);
+        let is_bound =
+            self.selects(Source::Mod) && (self.usable().is_some() || self.disk.is_saving());
         let pinned = self
             .installations
             .iter()

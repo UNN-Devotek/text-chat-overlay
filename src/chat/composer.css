@@ -13,17 +13,11 @@
   letter-spacing: 0.04em;
   line-height: 14px;
 }
-.read-only {
-  margin: 0;
-  padding: 6px 8px;
-  border-top: 1px solid var(--line);
-  color: var(--accent);
-  font-size: 12px;
-}
 .composer {
   position: relative;
-  padding: 6px 0 8px;
-  border-top: 1px solid var(--line);
+  padding: 5px 0 6px;
+  border-top: 1px solid;
+  border-image: var(--input-line) 1;
 }
 .composer-line {
   display: flex;
@@ -32,7 +26,7 @@
   padding: 0 8px;
 }
 .prompt {
-  color: var(--accent);
+  color: var(--tco-input-icons, var(--accent));
   font-size: 16px;
   font-weight: bold;
 }
@@ -40,30 +34,30 @@
   display: block;
   flex: 1;
   min-width: 0;
-  max-height: 90px;
-  padding: 0;
+  max-height: 101px;
+  /* Room for the outline of the text, which the box would clip. */
+  margin: -4px -4px -4px -16px;
+  padding: 5px 4px 6px 16px;
   border: 0;
   outline: none;
   background: none;
-  color: var(--text);
+  caret-color: var(--tco-input-icons, auto);
+  color: color-mix(in srgb, var(--tco-input, var(--tco-text)) calc(var(--tco-text-alpha) * 100%), transparent);
   line-height: var(--tco-chat-line);
   overflow-wrap: anywhere;
   overflow-x: hidden;
   resize: none;
 }
-.composer textarea.tint {
-  color: color-mix(in srgb, var(--tint) calc(var(--tco-text-alpha) * 100%), transparent);
-}
 .counter {
   flex: none;
-  color: var(--accent);
+  color: var(--tco-input-icons, var(--accent));
   font-size: 10px;
 }
 .counter-amber {
-  color: #ffb000;
+  color: var(--tco-caution);
 }
 .counter-red {
-  color: #ff4444;
+  color: var(--tco-alarm);
 }
 .emoji-button {
   flex: none;
@@ -73,7 +67,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--tco-input-icons, var(--accent));
   font-size: 16px;
 }
 .emoji-button:hover {
@@ -85,7 +79,7 @@
   font-weight: bold;
 }
 .blocked {
-  color: #ffb000;
+  color: var(--tco-caution);
 }
 .suggestions {
   position: absolute;
@@ -168,7 +162,7 @@
 }
 
 /* Dialogs */
-.layout-dialog, .local-help {
+.local-help {
   width: 340px;
   padding: 10px 12px;
   font-size: 13px;
@@ -180,48 +174,6 @@
 }
 .popup p {
   margin: 0 0 8px;
-}
-.layout-default, .layout-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-height: 26px;
-}
-.layout-default {
-  justify-content: space-between;
-}
-.layout-row > :first-child {
-  flex: 1;
-}
-.layout-dialog select {
-  color-scheme: dark;
-}
-.layout-dialog select, .color-input {
-  padding: 2px 4px;
-  border: 1px solid var(--line);
-  background: rgb(var(--tco-bg));
-  color: var(--tco-text);
-}
-.layout-dialog input[type="checkbox"] {
-  margin: 0 6px 0 0;
-  accent-color: var(--tco-accent);
-}
-.color-input {
-  width: 72px;
-  font-size: 12px;
-}
-.color-input[aria-invalid="true"] {
-  border-color: #ff4444;
-}
-.button:disabled {
-  cursor: default;
-  opacity: 0.4;
-}
-.layout-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
 }
 .local-help dl {
   margin: 0 0 8px;

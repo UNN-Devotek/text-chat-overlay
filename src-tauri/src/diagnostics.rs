@@ -68,10 +68,6 @@ pub fn set_debug(debug: bool) {
     );
 }
 
-pub fn webview_failure() {
-    log::error!("webview_failure");
-}
-
 impl Log for Logger {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
         metadata.level() <= log::max_level()
@@ -142,7 +138,17 @@ impl<'kvs> VisitSource<'kvs> for Fields {
     fn visit_pair(&mut self, key: Key<'kvs>, value: Value<'kvs>) -> Result<(), Error> {
         let is_allowed = matches!(
             key.as_str(),
-            "error" | "kind" | "owner" | "phase" | "running" | "runtime" | "source" | "window"
+            "commit"
+                | "error"
+                | "kind"
+                | "owner"
+                | "phase"
+                | "players"
+                | "running"
+                | "runtime"
+                | "source"
+                | "window"
+                | "world"
         );
         if is_allowed {
             self.0.push_str(&format!(" {key}={value}"));

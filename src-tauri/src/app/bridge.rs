@@ -2,39 +2,51 @@ use tauri::Manager;
 
 use super::{App, Event};
 use crate::{
-    bridge::{self, Effect, Fallback, Reading, Snapshot},
+    account,
+    bridge::{self, Effect, Fallback, mode},
     chat,
     ids::{Channel, Id},
-    relay::wire::ClientFrame,
+    ipc::{
+        request::Reply,
+        types::{BridgeMode, BridgeModeOp, Code},
+    },
     storage::installations::{self, Roots},
 };
 
-#[derive(Default)]
-pub(super) struct View {
-    snapshot: Option<Snapshot>,
-    shared: Shared,
-}
-
 /// What chat knows of the bridge.
 #[derive(Clone, Default, PartialEq)]
-struct Shared {
+pub(super) struct Shared {
     socket: Option<Id>,
     own_name: Option<String>,
-    names: Vec<String>,
     sendable: Vec<Channel>,
+    in_world: bool,
 }
 
 impl App {
     pub(super) fn bridge(&mut self, event: bridge::Event) {
         if matches!(event, bridge::Event::AccountChanged) {
-            self.bridge_view.shared = Shared::default();
+            self.bridge_shared = Shared::default();
         }
         let now = self.now();
         for effect in self.bridge.handle(now, event) {
             self.bridge_effect(effect);
         }
+        self.log_bridge();
         self.share_bridge();
-        self.release_held_chat();
+    }
+
+    fn log_bridge(&mut self) {
+        let now = self.now();
+        let projection = self.bridge.projection(now);
+        let has_world = self.bridge.snapshot(now).is_some_and(|s| s.world.is_some());
+        let current = Some((projection.status, has_world));
+        if current != self.bridge_logged {
+            self.bridge_logged = current;
+            log::info!(
+                phase:? = projection.status, world = has_world, players = projection.count;
+                "bridge changed"
+            );
+        }
     }
 
     fn bridge_effect(&mut self, effect: Effect) {
@@ -69,49 +81,57 @@ impl App {
                     Event::Bridge(bridge::Event::Discovered(id, found))
                 });
             }
-            Effect::Read(id, candidates) => {
-                let clock = self.clock;
+            Effect::Read(id, paths) => {
                 self.poster.work(move || {
-                    let read = |candidate| Reading {
-                        started: clock.now().mono,
-                        export: bridge::read(candidate),
-                    };
-                    Event::Bridge(bridge::Event::Read(
-                        id,
-                        candidates.iter().map(read).collect(),
-                    ))
+                    let exports = paths.iter().map(|path| bridge::read(path)).collect();
+                    Event::Bridge(bridge::Event::Read(id, exports))
                 });
             }
-            Effect::Updated { snapshot, .. } => self.bridge_view.snapshot = Some(snapshot),
-            Effect::Cleared => self.bridge_view.snapshot = None,
-            Effect::Context {
-                socket, context, ..
-            } => {
+            Effect::Named { id, name } => self.account(account::Event::Named { id, name }),
+            Effect::Send(socket, frame) => {
                 if self.session.can_send() == Some(socket) {
-                    self.write_context(ClientFrame::GameContext(context));
+                    self.write_place(frame);
                 }
             }
         }
     }
 
+    pub(super) fn bridge_mode(&mut self, op: BridgeModeOp, reply: Reply<BridgeMode>) {
+        let Some(game) = self.account.installation().cloned() else {
+            return reply.send(Err(Code::Unavailable.into()));
+        };
+        let request = self.next_id();
+        self.waiting.bridge_mode.insert(request, reply);
+        self.poster.work(move || {
+            let result = mode::run(op, &game.root);
+            Event::BridgeMode(request, result.map_err(Into::into))
+        });
+    }
+
+    pub(super) fn bridge_mode_done(&mut self, request: Id, result: Result<BridgeMode, Code>) {
+        if let Some(reply) = self.waiting.bridge_mode.remove(&request) {
+            reply.send(result.map_err(Into::into));
+        }
+    }
+
     /// Chat clears its copy when a connection or an account ends, so a new socket sends it again.
     fn share_bridge(&mut self) {
-        let snapshot = self.bridge_view.snapshot.as_ref();
+        let now = self.now();
         let wanted = Shared {
             socket: self.session.can_send(),
-            own_name: snapshot.map(|snapshot| snapshot.own_name.clone()),
-            names: snapshot.map_or_else(Vec::new, |snapshot| snapshot.server.clone()),
-            sendable: self.bridge.projection(self.now()).sendable,
+            own_name: self.bridge.snapshot(now).map(|snapshot| snapshot.own_name),
+            sendable: self.bridge.projection(now).sendable,
+            in_world: self.bridge.is_in_world(now),
         };
-        if wanted == self.bridge_view.shared {
+        if wanted == self.bridge_shared {
             return;
         }
-        self.bridge_view.shared = wanted.clone();
+        self.bridge_shared = wanted.clone();
         self.chat(chat::Event::Bridge {
             socket: wanted.socket,
             own_name: wanted.own_name,
-            names: wanted.names,
             sendable: wanted.sendable,
+            in_world: wanted.in_world,
         });
     }
 }

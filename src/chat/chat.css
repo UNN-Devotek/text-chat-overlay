@@ -2,157 +2,172 @@
   color: color-mix(in srgb, var(--tint) calc(var(--tco-text-alpha) * 100%), transparent);
 }
 
-/* Tabs. Every item draws its part of the divider, so that the active tab stays open below. */
-.main-tabs {
+/*
+ * Tabs. Every item draws its part of the divider, so that the active tab stays open below.
+ * A fixed background joins the parts to one gradient over the width of the window.
+ */
+.drag-handle::after, .tabs::after, .header-controls::after, .tab-slot::before, .tab-slot::after {
+  height: 1px;
+  background: var(--lines) fixed;
+  content: "";
+}
+.drag-handle::after, .header-controls::after, .tab-slot::before, .tab-slot::after {
+  position: absolute;
+  bottom: 0;
+}
+.drag-handle::after, .header-controls::after, .tab-slot::before {
+  right: 0;
+  left: 0;
+}
+.tab-slot::after {
+  right: 0;
+  width: var(--space);
+}
+.channel-row {
   container-type: inline-size;
   display: flex;
   flex: none;
-  height: 23px;
-  padding: 0;
+  height: 24px;
 }
-.main-tabs-list {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  overflow: auto hidden;
-  scrollbar-width: none;
-}
-.main-tabs-list::before {
-  flex: none;
-  width: 8px;
-  content: "";
-}
-.main-tabs-list::after {
-  flex: 1;
-  content: "";
-}
-.main-tabs-list::before, .main-tabs-list::after, .main-tabs .header-controls {
-  border-bottom: 1px solid var(--line);
-}
-.main-tabs .header-controls {
-  padding: 0 6px 0 4px;
-}
-.main-tab {
+.drag-handle {
   position: relative;
   display: flex;
   flex: none;
-  gap: 4px;
   align-items: center;
-  height: 23px;
-  margin: 0;
-  padding: 3px 9px 0 8px;
-  border: solid transparent;
-  border-width: 0 1px 1px;
-  border-bottom-color: var(--line);
-  background: none;
-  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
-  font-weight: bold;
-  letter-spacing: var(--tco-tab-spacing);
-  text-transform: uppercase;
-  white-space: nowrap;
+  justify-content: center;
+  width: 18px;
+  padding-top: 3px;
+  color: color-mix(in srgb, var(--tco-accent) 60%, transparent);
 }
-.main-tab.active {
-  border-bottom-color: transparent;
+.drag-handle:hover {
   color: var(--accent);
 }
-.main-tab.active::before {
-  position: absolute;
-  top: 3px;
-  right: -1px;
-  bottom: -1px;
-  left: -1px;
-  border: solid color-mix(in srgb, var(--tco-accent) 50%, transparent);
-  border-width: 1px 1px 0;
-  content: "";
-}
-@container (max-width: 380px) {
-  .main-tab {
-    padding-right: 6px;
-    padding-left: 5px;
-    letter-spacing: 0;
-  }
-  .server-count, .status-text {
-    display: none;
-  }
-  .header-button.offline {
-    color: #ffb000;
-  }
-}
-@container (max-width: 300px) {
-  .main-tab {
-    padding-right: 3px;
-    padding-left: 2px;
-    font-size: 11px;
-  }
-  .main-tabs-list::before {
-    width: 4px;
-  }
-  .main-tabs .header-controls {
-    padding: 0 2px 0 0;
-  }
-}
-.sub-tabs {
+.tabs {
+  position: relative;
   display: flex;
-  flex: none;
-  gap: var(--tco-tab-gap);
-  align-items: center;
-  height: 22px;
-  padding: 0 6px 0 16px;
-  overflow: auto hidden;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   touch-action: none;
 }
-.sub-tab, .layout-button {
-  display: flex;
+.tabs::after {
+  flex: 1;
+  align-self: flex-end;
+}
+.channel-row .header-controls {
+  position: relative;
+  padding: 0 6px 0 4px;
+}
+/* The space around a tab moves the window. */
+.tab-slot {
+  --space: 2px;
+  position: relative;
   flex: none;
+  padding: 0 var(--space);
+}
+.tab-slot.active::before {
+  right: auto;
+  width: var(--space);
+}
+.tab {
+  position: relative;
+  display: flex;
   gap: 4px;
-  align-items: center;
-  height: 20px;
-  padding: 0;
+  align-items: baseline;
+  height: 24px;
+  padding: 3px 7px 1px;
   border: 0;
   background: none;
+  --color: var(--tco-tab, color-mix(in srgb, var(--tco-accent) 72%, transparent));
+  color: color-mix(in srgb, var(--color) calc(var(--tco-text-alpha) * 100%), transparent);
   font-size: calc(var(--tco-chat-size) - 1px);
   font-weight: bold;
+  line-height: 20px;
   letter-spacing: var(--tco-tab-spacing);
   text-transform: uppercase;
   white-space: nowrap;
 }
-.sub-tab {
-  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
+.tab:hover, .tab.active {
+  --color: var(--tco-tab-selected, var(--tco-accent));
 }
-.sub-tab:hover, .sub-tab.active {
-  color: var(--accent);
+.tab.active::before {
+  position: absolute;
+  inset: 3px 0 0;
+  border: solid;
+  border-width: 1px 1px 0;
+  border-image: var(--lines) 1;
+  content: "";
+}
+.tab:not(:hover, .active) .letters {
+  opacity: 0.85;
+}
+.letters {
+  white-space: pre;
+}
+/* A collapsed tab keeps its width, so that the row can measure whether it fits again. */
+.tab-slot.collapsed {
+  position: absolute;
+  visibility: hidden;
 }
 .drop-before {
-  box-shadow: -2px 0 var(--tco-accent);
+  box-shadow: inset 2px 0 var(--tco-accent);
 }
 .drop-after {
-  box-shadow: 2px 0 var(--tco-accent);
+  box-shadow: inset -2px 0 var(--tco-accent);
 }
-.layout-button {
-  color: var(--accent);
+@container (max-width: 380px) {
+  .tab {
+    padding-right: 4px;
+    padding-left: 4px;
+    letter-spacing: 0;
+  }
+  .server-count {
+    display: none;
+  }
+}
+/* The height of the capitals beside a badge or a tag. */
+@property --cap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 9px;
+}
+.tab, .menu-item, .thread-top, .row {
+  --cap: 1cap;
 }
 .badge {
-  display: inline-block;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 4px;
-  border-radius: 7px;
-  background: var(--tco-accent);
+  position: relative;
+  top: calc((1cap - var(--cap)) / 2);
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: center;
+  min-width: var(--cap);
+  height: var(--cap);
+  padding: 0 0.25em;
+  border-radius: var(--cap);
+  background: var(--tco-badge, var(--tco-accent));
   color: rgb(var(--tco-bg));
-  font-size: 11px;
-  font-weight: bold;
-  line-height: 14px;
+  font: bold calc(var(--cap) * 0.85)/0 "Segoe UI", system-ui, sans-serif;
   letter-spacing: 0;
-  text-align: center;
   text-shadow: none;
+}
+/* Sets the baseline that centers the capitals. */
+.badge::before {
+  height: calc((var(--cap) + 1cap) / 2);
+  content: "";
+}
+/* A larger area for the pointer. */
+.badge::after {
+  position: absolute;
+  inset: -5px -3px;
+  content: "";
 }
 .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--tco-accent);
+  background: var(--tco-unread, var(--tco-accent));
+  transform: translateY(calc(3px - 0.5cap));
 }
 
 /* Feed */
@@ -173,6 +188,13 @@
   padding: 4px 0;
   overflow: hidden auto;
   overflow-anchor: none;
+  /* The graphics card adds the halo once to the whole feed. As a text shadow the processor would draw it
+     again for every word with each new message. */
+  --halo: 0 0 transparent;
+  text-shadow: none;
+  filter:
+    drop-shadow(0 0 0.5px rgb(var(--tco-halo))) drop-shadow(0 0 1px rgb(var(--tco-halo)))
+    drop-shadow(0 0 2px rgb(var(--tco-halo))) drop-shadow(0 0 4px rgb(var(--tco-halo) / 0.6));
 }
 .row {
   padding: 1px 8px 1px 6px;
@@ -180,11 +202,19 @@
   overflow-wrap: anywhere;
 }
 .row-marked {
-  border-color: var(--tco-accent);
-  background: color-mix(in srgb, var(--tco-accent) 7%, transparent);
+  border-color: var(--tco-mention);
+  background: color-mix(in srgb, var(--tco-mention) 7%, transparent);
 }
 .row > * {
   margin-right: 0.25em;
+}
+.row > .time {
+  margin-right: 0.6em;
+}
+/* Smaller text shares the middle of the capitals beside it, not their baseline. */
+.row > .time, .tag {
+  position: relative;
+  top: calc((1cap - var(--cap)) / 2);
 }
 .chip, .conversation button {
   display: inline;
@@ -199,13 +229,22 @@ button.chip:hover {
   background: color-mix(in srgb, var(--tint) 16%, transparent);
 }
 .time {
-  color: color-mix(in srgb, var(--tco-text) calc(var(--tco-text-alpha) * 45%), transparent);
+  --color: var(--tco-time, color-mix(in srgb, var(--tco-text) 45%, transparent));
+  color: color-mix(in srgb, var(--color) calc(var(--tco-text-alpha) * 100%), transparent);
   font-size: 0.82em;
   font-variant-numeric: tabular-nums;
 }
 .tag {
   font-size: 0.82em;
   font-weight: bold;
+}
+.donor {
+  display: inline-block;
+  background: currentColor;
+  mask: url('./donors.svg?no-inline') 0 0 / auto 100% no-repeat;
+  width: var(--tco-chat-size);
+  height: var(--tco-chat-size);
+  vertical-align: calc((1cap - var(--tco-chat-size)) / 2);
 }
 .name {
   border-radius: 2px;
@@ -215,6 +254,10 @@ button.chip:hover {
   background: color-mix(in srgb, var(--tco-accent) 8%, transparent);
   color: var(--tco-accent);
 }
+/* A color of the relay wins over the one of the player. */
+.body:not(.tint), .thread-preview {
+  color: color-mix(in srgb, var(--tco-message, var(--tco-text)) calc(var(--tco-text-alpha) * 100%), transparent);
+}
 .body {
   font-weight: 600;
   unicode-bidi: plaintext;
@@ -222,14 +265,25 @@ button.chip:hover {
 .sender {
   unicode-bidi: isolate;
 }
+/* The text of a message is already semibold, and most fonts have no heavier face. */
+.bold {
+  font-weight: 900;
+  -webkit-text-stroke: 0.05em currentcolor;
+}
+.italic {
+  font-style: italic;
+}
+/* WebKitGTK draws a translucent underline in the wrong place. */
+.underline {
+  text-decoration: underline var(--tint, var(--tco-message, var(--tco-text)));
+}
 .mention, .link {
-  color: var(--accent);
   font-weight: bold;
   unicode-bidi: isolate;
 }
 .link {
+  color: var(--accent);
   cursor: pointer;
-  /* WebKitGTK draws a translucent underline in the wrong place. */
   text-decoration: underline var(--tco-accent);
 }
 .empty {
@@ -246,17 +300,17 @@ button.chip:hover {
 }
 
 /* Phosphor glow */
-:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .active:is(.main-tab, .sub-tab) {
-  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent), var(--halo);
+:root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .tab.active {
+  text-shadow: 0 0 6px color-mix(in srgb, currentcolor 60%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .chip {
   text-shadow: 0 0 3px color-mix(in srgb, currentcolor 50%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .body {
-  text-shadow: 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), var(--halo);
+  text-shadow: 0 0 2px color-mix(in srgb, currentcolor 30%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .mention {
-  text-shadow: 0 0 4px color-mix(in srgb, var(--accent) 50%, transparent);
+  text-shadow: 0 0 4px color-mix(in srgb, currentcolor 50%, transparent);
 }
 
 /* Whispers */
@@ -272,12 +326,12 @@ button.chip:hover {
   flex: none;
   width: 100%;
   padding: 4px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 45%, transparent);
   background: none;
-  color: var(--text);
+  color: color-mix(in srgb, var(--tco-input, var(--tco-text)) calc(var(--tco-text-alpha) * 100%), transparent);
 }
 .search::placeholder, .composer textarea::placeholder {
-  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 78%), transparent);
+  color: color-mix(in srgb, var(--tco-input, var(--tco-accent)) calc(var(--tco-text-alpha) * 78%), transparent);
   opacity: 1;
 }
 .threads {
@@ -298,13 +352,13 @@ button.chip:hover {
 .thread:hover {
   background: color-mix(in srgb, var(--tco-accent) 8%, transparent);
 }
-.thread b {
-  color: var(--accent);
+.thread b, .conversation b {
+  color: color-mix(in srgb, var(--tco-other-names, var(--tco-accent)) calc(var(--tco-text-alpha) * 100%), transparent);
 }
 .thread-top {
   display: flex;
   gap: 6px;
-  align-items: center;
+  align-items: baseline;
 }
 .thread-top b {
   overflow: hidden;
@@ -329,7 +383,8 @@ button.chip:hover {
   gap: 8px;
   justify-content: space-between;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid;
+  border-image: var(--lines) 1;
   color: var(--accent);
   font-size: 12px;
 }

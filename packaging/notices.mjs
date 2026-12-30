@@ -50,7 +50,7 @@ function* noticesIn(dir) {
   }
 }
 
-const mit = read('packaging/archives/licenses/MIT.txt')
+const mit = read('packaging/licenses/MIT.txt')
 for (const { name, version, license, dir, license_file, authors, repository } of components.values()) {
   if (!license?.trim()) throw new Error(`Missing license for ${name} ${version}`)
   const label = `${name} ${version} (${license})`
@@ -65,14 +65,20 @@ for (const { name, version, license, dir, license_file, authors, repository } of
   }
   if (!licensed) {
     const text = ['MIT', 'Apache-2.0 OR MIT'].includes(license) ? mit
-      : read(`packaging/archives/licenses/${license}.txt`)
+      : read(`packaging/licenses/${license}.txt`)
     include(`${label}\nAuthors: ${authors?.join(', ') || 'unspecified'}\nRepository: ${repository || 'unspecified'}`, text)
   }
 }
 
-include('Haxe standard library (MIT)\nCopyright (C)2005-2019 Haxe Foundation', mit)
 const snapshot = createHash('sha256').update(readFileSync('src/chat/emoji.json')).digest('hex')
 include(`Missive emoji data, snapshot SHA-256 ${snapshot} (MIT)`, read('src/chat/emoji.LICENSE'))
+for (const [label, file] of [
+  ['NSIS, the program of the Windows setup', 'NSIS'],
+  ['nsis-tauri-utils, plugin of the Windows setup (Apache-2.0 OR MIT)', 'nsis-tauri-utils'],
+  ['AppImage runtime, the start of the AppImage (MIT)', 'AppImage-runtime'],
+  ['linuxdeploy-plugin-gtk, start script in the AppImage (MIT)', 'linuxdeploy-plugin-gtk'],
+  ['Libraries in the AppImage', 'AppImage-libraries'],
+]) include(label, read(`packaging/licenses/${file}.txt`))
 const separator = '\n\n=== END OF THIRD-PARTY NOTICE ===\n\n'
 for (const text of groups.keys()) {
   if (text.includes(separator.trim())) throw new Error('Ambiguous notice separator')

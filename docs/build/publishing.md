@@ -1,137 +1,142 @@
 # Publishing
 
-Publish approved Prod releases to Nexus Mods, GitHub and Discord from the draft that [build and packaging](build-and-packaging.md#ci-and-release-gates) prepares and verifies. Never publish a Dev build or a release candidate.
+Three workflows publish the [downloads](build-and-packaging.md#downloads). A person starts each one in the Actions tab of the repository or with `gh workflow run`.
 
-## Feature inventory
+| Release | Branch | Workflows | Tag | Result |
+| --- | --- | --- | --- | --- |
+| Dev | `dev` | `dev-release.yml` | `vX.Y.Z-dev.N` | GitHub prerelease |
+| Prod | `main` | `release.yml`, then `publish.yml` | `vX.Y.Z` | Nexus Mods, GitHub release, Discord |
 
-Source paths refer to the [reference repository](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/tree/22b24032333aa7d5d247210d861126e7c6f0f6a6).
+`dev-release.yml` and `release.yml` take the input `platform`: `all` (default), `windows` or `linux`. A release has only the files of the selected platforms. Both Windows packages or both Linux packages always go together.
 
-| ID | Feature | Existing behavior | New behavior | Disposition | Source |
-| --- | --- | --- | --- | --- | --- |
-| BLD-023 | Nexus Mods publishing | Linux replaces previous files. Windows adds files for review. | CI follows [Nexus rules](#nexus-mods) for four overlay archives. No HUD archive. | Adapted | `Packaging/publish-nexus-release.ps1` $platforms, `Packaging/publish-nexus.ps1` Invoke-Nexus, `Packaging/nexus-file-metadata.ps1` Get-NexusExistingDescription |
-| BLD-024 | Discord announcement | Bot posts an embed and notifies an opt-in role. | CI sends equivalent [webhook content](#discord) without backend or bot. | Adapted | `backend/src/services/discordService.ts` postReleaseAnnouncement, `backend/src/utils/releaseAnnouncement.ts` releaseAnnouncementMessage |
-| BLD-025 | Release configuration | Mixed configuration sources. | Validate environment variables before uploading. | Adapted | `Packaging/release.ps1` Import-DotEnv, `backend/src/utils/releaseAnnouncement.ts` nexusModUrl |
+## Dev release
 
-## Pipeline
+```sh
+gh workflow run dev-release.yml --ref dev -f platform=all
+```
 
-Start `.github/workflows/publish.yml` manually from `main` with the release version. Only one run may be active. Each job requires the previous job to succeed.
+- The workflow needs a successful `ci.yml` push run of that commit on `dev`. It downloads the packages built and tested for the selected platforms.
+- `N` is one more than the highest build number in a tag or release record for that version. The tag points to the commit. If a failed upload leaves a draft or tag, a rerun uses the next number.
+- One Dev release runs at a time. A new request replaces an older pending request while a release is running.
+- The release holds the packages and `SHA256SUMS.txt` under the [names of the downloads](build-and-packaging.md#downloads). Its notes are `packaging/release/dev-notes.md`, the downloads with their VirusTotal scans, the installation steps and the merged pull requests that GitHub lists.
+- A prerelease never becomes the latest release, so the [command-line installers](build-and-packaging.md#command-line-installers) ignore it.
+- The Windows files are signed as those of a Prod release. VirusTotal scans every package. The notes show the result, but only a Prod release needs a clean one. Nexus Mods and Discord receive nothing.
+- The packages contain the readable [Dev relay address](build-and-packaging.md#build-variables).
+
+## Prod release
+
+`release.yml` [builds, signs, tests and scans](build-and-packaging.md#releaseyml) the packages and stops at a draft. The owner reviews the draft and adds notes. `publish.yml` then publishes it. It never publishes a Dev build or a release candidate. The check fails for a prerelease and for an asset name that contains a standalone `dev`.
+
+```sh
+gh workflow run release.yml --ref main -f platform=all
+gh workflow run publish.yml --ref main -f version=X.Y.Z -f dry_run=false
+```
+
+With `-f github_only=true` it publishes on GitHub alone and needs no variable or secret of Nexus Mods and Discord. A later run without it uploads the same packages to Nexus Mods. It posts no announcement, because the release is public already. [`discord.ts`](#local-runs) can post it.
+
+Start `publish.yml` from `main` with the release version. It publishes the platforms of the draft. One run is active at a time. A new request replaces an older pending request. Every job uses the GitHub environment `release` and needs the previous job to succeed. The scripts are in `packaging/publish/`.
 
 | Job | Work | Result |
 | --- | --- | --- |
-| `check` | Validate variables. Check every draft file’s size and SHA-256 against the index. Require signing, launch and scan receipts. Check Nexus file groups and webhook without changes. | Verified files and missing Nexus uploads. Dry runs print the plan and stop. |
-| `nexus` | Compare the release snapshot again before uploading missing archives sequentially. | New file versions |
-| `github` | Publish the draft as the latest release. Skip if already public. | `published=true` only if this run published it |
+| `check` | Validate variables. Match every draft file's size and SHA-256 to the index and `SHA256SUMS.txt`. Reject unexpected assets. Require the signing, launch and scan receipts. Read the Nexus file groups and the webhook without changing them. Unless the run is a dry run, store the packages as a workflow artifact. | Release snapshot and missing Nexus uploads. A dry run prints the plan and stops. |
+| `nexus` | Compare the snapshot again. Upload each missing package in turn. | New file versions |
+| `github` | Publish the draft. It becomes the latest release only if it holds both platforms, because the command-line installers of both read the latest release. Skip if it is already public. | `published=true` only if this run published it |
 | `discord` | Post the announcement if this run published the release. | Message ID in the job log |
 
-- Put release notes in the draft body. Nexus receives no notes. Write one `type(scope): description` line for each change, with features first. Describe the effect for the player. Use no headings or emojis. Empty notes fail the check.
-- After a failure, fix the cause and rerun the failed jobs. Uploads and publication skip completed work.
-- Upload failure blocks GitHub publication and announcement. A manual upload followed by a rerun is allowed.
+- The signing receipt must cover both Windows packages. The launch and scan receipts must cover every package of the release. Every file in a receipt must be `passed` and have the SHA-256 of the index.
+- A change to the draft after `check` stops the later jobs.
+- If the Prod tag already exists, it must point to the commit that built the draft. The jobs check this before uploading to Nexus Mods and before publishing on GitHub.
+- Put release notes in the draft body, in place of its first line and above the section Download, which stays. Nexus receives no notes. Write one `type(scope): description` line for each change, features first, in terms of the effect for the player. Use no headings or emojis. Notes that are empty or still hold the first line fail the check. Discord gets only the part above Download.
+- After a failure, fix the cause and rerun the failed jobs. Finished uploads and publication are skipped. An upload failure blocks publication and announcement. A manual upload followed by a rerun is allowed.
 
 ## Environment variables
 
-Scripts read only the process environment. No user profile, registry or configuration file. IDs, addresses and credentials have no defaults. Empty means unset. Report all missing and invalid names together.
+Scripts read only the process environment. IDs, addresses and credentials have no defaults. An empty value is unset. Each job validates the environment before its first request. The Nexus plan checks the group IDs for the selected uploads before reading any Nexus group. Tests use local fixtures and never contact Nexus Mods or Discord.
 
 ### Credentials
 
-Store these as secrets of the GitHub environment `release`. `VT_API_KEY` is a repository secret, because the scan runs before the release is approved.
+Secrets of the environment `release`, except that `VT_API_KEY` is a repository secret, because the scan runs before the release is approved.
 
 | Name | Value | Used by |
 | --- | --- | --- |
-| `NEXUS_API_KEY` | Personal API key of the account that owns the Nexus page. Use the account of the reference overlay | `check`, `nexus` |
-| `DISCORD_RELEASE_WEBHOOK_URL` | `https://discord.com/api/webhooks/<id>/<token>` of the updates channel of the reference project | `check`, `discord` |
+| `NEXUS_API_KEY` | Personal API key of the account that owns the Nexus page | `check`, `nexus` |
+| `DISCORD_RELEASE_WEBHOOK_URL` | `https://discord.com/api/webhooks/<id>/<token>` of the updates channel | `check`, `discord` |
 | `VT_API_KEY` | VirusTotal API key | Scan in the [release gates](build-and-packaging.md#ci-and-release-gates) |
 | `GITHUB_TOKEN` | Supplied by GitHub Actions | `check`, snapshot comparison in `nexus`, `github`, `discord` |
 
 ### Settings
 
-Store these as repository variables. The Prod build also reads the first two to compile the address of the Nexus page, and it has no access to the `release` environment.
+Repository variables. IDs are positive numbers without a leading zero.
 
 | Name | Required | Value |
 | --- | --- | --- |
-| `NEXUS_GAME_DOMAIN` | Yes | `fallout76` |
-| `NEXUS_MOD_ID` | Yes | Number in the address of the Nexus page. Never 4082, the page of the reference overlay |
-| `NEXUS_MOD_FILE_ID_WINDOWS` | Unless Windows is skipped | File group of the setup archive |
-| `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Unless Windows is skipped | File group of the portable archive |
-| `NEXUS_MOD_FILE_ID_LINUX` | Yes | File group of the AppImage archive |
-| `NEXUS_MOD_FILE_ID_LINUX_DEB` | Yes | File group of the Debian archive |
-| `DISCORD_RELEASE_ROLE_ID` | No | Role to notify, 17 to 20 digits. Use the overlay update role of the reference project. Without it the announcement notifies nobody |
+| `NEXUS_GAME_DOMAIN` | Except with `GITHUB_ONLY` | `fallout76` |
+| `NEXUS_MOD_ID` | Except with `GITHUB_ONLY` | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
+| `NEXUS_MOD_FILE_ID_WINDOWS` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the setup |
+| `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the portable EXE |
+| `NEXUS_MOD_FILE_ID_LINUX` | No | File group of the AppImage |
+| `NEXUS_MOD_FILE_ID_LINUX_DEB` | No | File group of the Debian package |
+| `DISCORD_RELEASE_ROLE_ID` | No | Role to notify, 17 to 20 digits. Without it nobody is notified |
 
 ### Run inputs
-
-The workflow form supplies these values as environment variables.
 
 | Name | Default | Value |
 | --- | --- | --- |
 | `RELEASE_VERSION` | None | `X.Y.Z` without a leading v or a suffix |
 | `PUBLISH_DRY_RUN` | `true` | `false` publishes |
-| `NEXUS_SKIP_WINDOWS` | `false` | `true` leaves out both Windows archives |
-| `DISCORD_SILENT` | `false` | `true` posts without a notification sound or badge |
+| `GITHUB_ONLY` | `false` | `true` leaves out Nexus Mods and Discord |
+| `NEXUS_SKIP_WINDOWS` | `false` | `true` uploads no Windows package to Nexus Mods. GitHub still publishes both |
+| `DISCORD_SILENT` | `false` | `true` posts without a sound or badge |
 
-`GITHUB_REPOSITORY` from GitHub Actions selects the repository.
+The flags accept only `true` or `false`. `GITHUB_REPOSITORY` from GitHub Actions selects the repository.
 
 ### Local runs
 
-`packaging/publish/.env.example` lists every name without a value. A local copy named `.env` must be ignored by Git and readable only by its owner. Load it with `node --env-file`. Only the check and the announcement support local runs. They also need `GITHUB_REPOSITORY` and a `GITHUB_TOKEN` with write access to the repository contents, because GitHub hides draft releases from other tokens.
+`packaging/publish/.env.example` lists every name without a value. Keep a local `.env` out of Git and readable only by its owner. Load it with `node --env-file`. Only the check and the announcement support local runs. They also need `GITHUB_REPOSITORY` and a `GITHUB_TOKEN` with write access to the repository contents, because GitHub hides draft releases from other tokens.
 
 ## Nexus Mods
 
-| Archive | File group variable | Previous version |
-| --- | --- | --- |
-| BLD-008 Windows setup | `NEXUS_MOD_FILE_ID_WINDOWS` | Kept |
-| BLD-009 Windows portable | `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Kept |
-| BLD-010 AppImage | `NEXUS_MOD_FILE_ID_LINUX` | Archived |
-| BLD-011 Debian package | `NEXUS_MOD_FILE_ID_LINUX_DEB` | Archived |
+Nexus Mods gets the [packages](build-and-packaging.md#downloads) of the release without an archive. It accepts an EXE. Whether it accepts an AppImage and a Debian package is open. A Linux package without a group ID is not uploaded, and the page then names GitHub as its source. The page has no HUD archive. Windows keeps the previous version. Linux archives it.
 
-1. Read `GET https://api.nexusmods.com/v3/mod-files/{id}/versions` for every group before the first upload. Stop if a group contains an `old_version` entry, because the API cannot recategorize it.
-2. Copy the description of the newest version unchanged. Prefer current versions to archived ones. If v3 omits the description field, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
-3. Skip a group that already has `RELEASE_VERSION` outside the categories `archived` and `removed`.
-4. Upload with [Nexus-Mods/upload-action](https://github.com/Nexus-Mods/upload-action), pinned to a full commit hash. Set the category `main` and the archive name without `.zip` as the display name, because Nexus Mods appends the extension.
+1. Read `GET https://api.nexusmods.com/v3/mod-files/{id}/versions` for every group before the first upload. Stop if a group has an `old_version` entry, because the API cannot recategorize it.
+2. Skip a group that already has `RELEASE_VERSION` outside the categories `archived` and `removed`.
+3. For a missing upload, copy the description of the newest version. Prefer current versions to archived ones and ignore removed ones. If v3 omits the description, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
+4. Upload with [Nexus-Mods/upload-action](https://github.com/Nexus-Mods/upload-action), pinned to a full commit hash. Set the category `main` and `TextChatOverlay-X.Y.Z-<system>-<package>` as display name, because Nexus Mods appends the extension.
 5. Nexus Mods can hold a Windows file for review. Keep every approved Windows version. A person archives old ones after the review.
-6. Build the ZIP files without Unix extra fields, as `zip -X` does. The reference recorded failed malware scans on Nexus Mods for other ZIP layouts from Linux.
 
-A file group exists only after a manual upload. For the first release,
+A file group exists only after a manual upload. To set up a page:
 
-1. Create a hidden page. Manually upload one placeholder archive at version `0.0.1` with a description per group.
-2. Copy group IDs from Advanced on the Files tab. Set the variables before building final Prod packages because they include the page address.
-3. Make the page visible after release approval. A person must archive the placeholders after publication.
-
-The upload action and the v3 upload API are beta versions. Check the action's release notes before changing the pinned version.
+1. Create a hidden page. Upload one placeholder file at version `0.0.1` with a description per group.
+2. Copy the group IDs from Advanced on the Files tab into the variables.
+3. Write to the support of Nexus Mods before the first upload, because the guidelines ask for it for a program with a network connection. Give the reason and the address of the source code.
+4. Fill in the disclosure of the [AI policy](https://help.nexusmods.com/article/180-ai-policy-changes-2026) accurately, for the files and for the images and texts of the page. The project owner decides on the classification.
+5. Use the [texts of the page](../nexus/README.md). Say on the page what the overlay needs and does: the account of the Text Chat mod and its Discord link, the data that goes to the relay as in the [privacy section](#support-and-privacy), the WebView2 download of the setup, the [changes on the PC](installation.md#what-the-overlay-changes), and that there is no automatic updater.
+6. Keep the page hidden until the first real files passed the scan and a person archived the placeholders, because public placeholders are prohibited.
 
 ## Discord
 
 | Part | Value |
 | --- | --- |
 | `content` | Mention of `DISCORD_RELEASE_ROLE_ID`, or absent |
-| `allowed_mentions` | `parse` empty, `roles` with only that ID. Release notes can never notify anyone |
+| `allowed_mentions` | `parse` empty, `roles` with only that ID. Release notes never notify anyone |
 | `flags` | 4096 if `DISCORD_SILENT` is `true` |
 | Embed title and link | `Text Chat Overlay X.Y.Z`, address of the GitHub release |
-| Embed description | Release notes, cut at the last full line within 4,000 characters |
-| Field Download | Windows setup, Windows portable, AppImage and Debian package. Maximum 1,024 characters |
-| Field Nexus Mods | Address of the Nexus page, and that an endorsement requires a download from there first |
+| Embed description | Release notes, cut at the last full line within 4,000 characters. The check fails if no line fits |
+| Field Download | The packages of the release for Windows setup, Windows portable, AppImage and Debian package, from the `browser_download_url` of the assets. Over 1,024 characters fails the check |
+| Field Nexus Mods | Address of the Nexus page. It asks for no endorsement, because the [guidelines](https://help.nexusmods.com/article/28-file-submission-guidelines) prohibit it |
 
-- Take the download addresses from the `browser_download_url` values of the published release.
-- The check validates the webhook with `GET`, which posts nothing.
-- Post once with `wait=true` and require a message ID. Retry up to five times after status 429, waiting up to 30 seconds for `retry_after`. Use exponential backoff for a missing delay or a 5xx status. Do not retry when the connection fails after sending, because the message may exist. A person then checks the channel.
+- The check validates the webhook with `GET`, which posts nothing. A draft release or a dry run never announces.
+- Post once with `wait=true` and require a message ID. Retry up to five times after 429 or a 5xx status. Wait `retry_after` seconds for 429, otherwise 2 to the power of the attempt number in seconds. Fail if the delay is invalid or over 30 seconds. Fail at once on any other status.
+- Do not retry when the connection fails after sending, because the message may exist. A person checks the channel.
 
 ## Support and privacy
 
 - Players report problems in the comments of the Nexus page. Turn GitHub issues off.
-- The public README must contain a privacy section. It says that the overlay sends the account ID, the sign-in token, its version and the player's messages to the relay, and, once the service supports the game channels, with the bridge mod also the names of the player and of the players on the server, in the party and nearby. It says that nothing else is collected and that logs and crash records stay on the computer.
-
-## End of the Electron overlay
-
-The Electron overlay stops 30 days after the first public release. On release day, announce the date in its update notice and on its Nexus page. What players must do before the shutdown depends on [OQ-AUTH-07](../plan/open-questions.md#questions-with-working-defaults).
+- The public README must contain a privacy section. It says that the overlay sends the account ID, the in-game name, the sign-in token, its version and the player's messages to the relay, and in bridge mode also the ID of the game server, the wanted state and the names of the players on the server, in the party and nearby. It says that a release asks GitHub for the latest version. It says that nothing else is collected and that logs and crash records stay on the computer.
 
 ## Security
 
-- Before the first run, create the `release` environment, restrict deployments to `main` and require the project owner as a reviewer. GitHub creates a missing environment without protection. On the GitHub Free plan this rule and environment secrets work only while the repository is public.
+- Before the first run, create the `release` environment, restrict deployments to `main` and require the project owner as reviewer. GitHub creates a missing environment without protection. On the GitHub Free plan this rule and environment secrets work only while the repository is public.
 - Pass each secret only to the step that uses it. The webhook address is a credential. Never write a secret to a log, artifact, command argument or release file.
-- Set workflow permissions to `contents: read`. Only `check`, `nexus` and `github` receive `contents: write`. In `nexus`, pass `GITHUB_TOKEN` only to the snapshot comparison step.
+- Set workflow permissions to `contents: read`. In `publish.yml` only `check`, `nexus` and `github` get `contents: write`. In `nexus`, pass `GITHUB_TOKEN` only to the snapshot comparison step.
 - Pin every third-party action to a full commit hash.
-
-## References
-
-- [Nexus Mods upload action inputs](https://github.com/Nexus-Mods/upload-action#inputs) and [API schema](https://github.com/Nexus-Mods/upload-action/blob/main/src/openapi.schema.ts)
-- [Discord webhooks](https://docs.discord.com/developers/resources/webhook) and [message limits](https://docs.discord.com/developers/resources/message)
-- [GitHub releases](https://docs.github.com/en/rest/releases/releases), [release assets](https://docs.github.com/en/rest/releases/assets) and [environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
-- [Reference release guide](https://github.com/UNN-Devotek/FCM-Fallout-Chat-Mod/blob/22b24032333aa7d5d247210d861126e7c6f0f6a6/docs/deployment/releasing-the-overlay.md)

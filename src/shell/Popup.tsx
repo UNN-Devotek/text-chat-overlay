@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useProjection } from '../ipc/store'
 import { chatZoom } from './geometry'
@@ -13,7 +13,7 @@ type Props = {
   at: Anchor, layer: Layer, role: string, label: string, className?: string, gap?: number
   /** Presses on the opener do not count as outside. */
   opener?: Element | null
-  onClose: () => void, onPointerLeave?: () => void, children: ReactNode
+  onClose: () => void, children: ReactNode
 }
 
 const start = (point: number, size: number, align?: string) =>
@@ -21,7 +21,7 @@ const start = (point: number, size: number, align?: string) =>
 const clamp = (value: number, size: number, available: number, gap: number) =>
   Math.max(gap, Math.min(value, available - size - gap))
 
-export function Popup({ at, layer, role, label, className = '', gap = 6, opener, onClose, onPointerLeave, children }: Props) {
+export function Popup({ at, layer, role, label, className = '', gap = 6, opener, onClose, children }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const { surface } = useShell()
   useLayer(ref, layer)
@@ -42,7 +42,9 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
   const close = useRef(onClose)
   useEffect(() => { close.current = onClose })
   const covered = useProjection(({ state }) => state.window.panel !== 'none')
-  useEffect(() => { if (covered) close.current() }, [covered])
+  // A popup of a panel opens while the panel already covers the chat.
+  const [inPanel] = useState(covered)
+  useEffect(() => { if (covered && !inPanel) close.current() }, [covered, inPanel])
   useEffect(() => {
     const element = ref.current!
     const press = (event: PointerEvent) => {
@@ -68,8 +70,7 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
   }, [surface, opener, layer])
 
   return createPortal(
-    <div ref={ref} className={`popup ${className}`} role={role} aria-label={label} data-zoomed=""
-      onPointerLeave={onPointerLeave}>{children}</div>,
+    <div ref={ref} className={`popup ${className}`} role={role} aria-label={label} data-zoomed="">{children}</div>,
     document.body,
   )
 }
@@ -81,10 +82,10 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
   return <button ref={ref} type="button" className="button" onClick={onClick}>Close</button>
 }
 
-export type MenuItem = { label: string, run: () => void, disabled?: boolean, keepOpen?: boolean }
+export type MenuItem = { label: string, run: () => void, mark?: ReactNode, keepOpen?: boolean }
 
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+  const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')]
   const index = items.indexOf(document.activeElement as HTMLButtonElement)
   const next = {
     ArrowDown: (index + 1) % items.length, ArrowUp: (index - 1 + items.length) % items.length,
@@ -101,14 +102,14 @@ export function Menu({ items, onClose, ...popup }: Omit<Props, 'layer' | 'role' 
   return (
     <Popup {...popup} layer="menu" role="menu" onClose={onClose}>
       <div ref={ref} onKeyDown={moveFocus}>
-        {items.map(({ label, run, disabled, keepOpen }) => (
-          <button key={label} type="button" role="menuitem" className="menu-item" disabled={disabled} onClick={() => {
+        {items.map(({ label, run, mark, keepOpen }) => (
+          <button key={label} type="button" role="menuitem" className="menu-item" onClick={() => {
             if (!keepOpen) {
               onClose()
               if (popup.opener instanceof HTMLElement) popup.opener.focus({ preventScroll: true })
             }
             run()
-          }}>{label}</button>
+          }}>{label}{mark}</button>
         ))}
       </div>
     </Popup>

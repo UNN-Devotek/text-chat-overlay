@@ -1,4 +1,4 @@
-name: Publish
+name: Prod release 2 - publish
 on:
   workflow_dispatch:
     inputs:
@@ -10,6 +10,10 @@ on:
         description: Check only
         default: true
         type: boolean
+      github_only:
+        description: No Nexus Mods and no Discord
+        default: false
+        type: boolean
       skip_windows:
         description: Skip Windows uploads to Nexus Mods
         default: false
@@ -20,7 +24,7 @@ on:
         type: boolean
 
 concurrency:
-  group: publish
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -29,6 +33,7 @@ permissions:
 env:
   RELEASE_VERSION: ${{ inputs.version }}
   PUBLISH_DRY_RUN: ${{ inputs.dry_run }}
+  GITHUB_ONLY: ${{ inputs.github_only }}
   NEXUS_SKIP_WINDOWS: ${{ inputs.skip_windows }}
   DISCORD_SILENT: ${{ inputs.silent }}
   NEXUS_GAME_DOMAIN: ${{ vars.NEXUS_GAME_DOMAIN }}
@@ -70,7 +75,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: verified-${{ github.run_attempt }}
-          path: verified/*.zip
+          path: verified/
           if-no-files-found: error
           compression-level: 0
 
@@ -78,7 +83,7 @@ jobs:
     needs: check
     permissions:
       contents: write
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !inputs.dry_run && !inputs.github_only }}
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -105,8 +110,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
-          filename: verified/nexus-windows-setup.zip
-          display_name: Text Chat Overlay Setup ${{ inputs.version }} (Windows)-Nexus
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Windows-Setup.exe
+          display_name: TextChatOverlay-${{ inputs.version }}-Windows-Setup
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].description }}
@@ -117,8 +122,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
-          filename: verified/nexus-windows-portable.zip
-          display_name: Text Chat Overlay Portable ${{ inputs.version }} (Windows)-Nexus
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Windows-Portable.exe
+          display_name: TextChatOverlay-${{ inputs.version }}-Windows-Portable
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].description }}
@@ -129,8 +134,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
-          filename: verified/nexus-linux-appimage.zip
-          display_name: Text Chat Overlay ${{ inputs.version }} (Linux AppImage)-Nexus
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Linux-x64.AppImage
+          display_name: TextChatOverlay-${{ inputs.version }}-Linux-AppImage
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].description }}
@@ -141,8 +146,8 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
-          filename: verified/nexus-linux-deb.zip
-          display_name: Text Chat Overlay ${{ inputs.version }} (Linux .deb)-Nexus
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Linux-x64.deb
+          display_name: TextChatOverlay-${{ inputs.version }}-Linux-deb
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].description }}
@@ -150,6 +155,9 @@ jobs:
 
   github:
     needs: [check, nexus]
+    if: >-
+      !cancelled() && !inputs.dry_run && needs.check.result == 'success' &&
+      (inputs.github_only || needs.nexus.result == 'success')
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -168,7 +176,7 @@ jobs:
 
   discord:
     needs: github
-    if: needs.github.outputs.published == 'true'
+    if: needs.github.outputs.published == 'true' && !inputs.github_only
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 20

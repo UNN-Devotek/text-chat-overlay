@@ -2,9 +2,7 @@ use tauri::WebviewWindow;
 use windows::Win32::{
     Foundation::{HWND, POINT, RECT},
     Graphics::Gdi::ClientToScreen,
-    UI::WindowsAndMessaging::{
-        GetClientRect, GetWindowPlacement, GetWindowRect, IsIconic, IsZoomed, WINDOWPLACEMENT,
-    },
+    UI::WindowsAndMessaging::{GetClientRect, GetWindowRect, IsIconic, IsWindowArranged, IsZoomed},
 };
 
 use super::{native, overlay::gone};
@@ -34,28 +32,24 @@ pub struct Display {
 
 pub(super) fn placement(hwnd: HWND) -> Result<Placement, WindowError> {
     let mut rect = RECT::default();
-    let mut placement = WINDOWPLACEMENT {
-        length: size_of::<WINDOWPLACEMENT>() as u32,
-        ..Default::default()
-    };
-    // SAFETY: Both structures are writable and `placement` has its size set.
-    unsafe {
-        GetWindowRect(hwnd, &mut rect).map_err(native)?;
-        GetWindowPlacement(hwnd, &mut placement).map_err(native)?;
-    }
+    // SAFETY: The structure is writable.
+    unsafe { GetWindowRect(hwnd, &mut rect).map_err(native)? };
     let mut bounds = physical(rect);
-    let restored = physical(placement.rcNormalPosition);
-    // SAFETY: Both calls accept any window handle.
-    let (minimized, maximized) = unsafe { (IsIconic(hwnd).as_bool(), IsZoomed(hwnd).as_bool()) };
+    // SAFETY: The calls accept any window handle.
+    let (minimized, maximized, snapped) = unsafe {
+        (
+            IsIconic(hwnd).as_bool(),
+            IsZoomed(hwnd).as_bool(),
+            IsWindowArranged(hwnd).as_bool(),
+        )
+    };
     let state = if minimized {
         ShowState::Minimized
     } else if maximized {
         // The outer rectangle includes borders beyond the screen.
         bounds = client_area(hwnd)?;
         ShowState::Maximized
-    // Windows keeps the restored size while a window is snapped. The restored position uses
-    // work area coordinates and is not comparable.
-    } else if (restored.width, restored.height) != (bounds.width, bounds.height) {
+    } else if snapped {
         ShowState::Snapped
     } else {
         ShowState::Normal

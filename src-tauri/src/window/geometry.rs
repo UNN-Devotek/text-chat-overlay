@@ -75,19 +75,51 @@ impl Monitor {
             height: len(b.height),
         }
     }
+    /// In the middle of the work area.
+    pub(super) fn center(self, b: Bounds) -> Bounds {
+        let area = self.logical(self.work);
+        let middle = |start: i32, free: u32, size: u32| start + (free as i32 - size as i32) / 2;
+        Bounds {
+            x: Some(middle(area.x, area.width, b.width)),
+            y: Some(middle(area.y, area.height, b.height)),
+            ..b
+        }
+    }
+    /// Cuts off what lies outside the work area.
+    pub(super) fn clip(self, b: Bounds) -> Bounds {
+        let area = self.logical(self.work);
+        let axis = |v: Option<i32>, len: u32, start: i32, space: u32| {
+            let v = v.unwrap_or(start);
+            let end = v
+                .saturating_add_unsigned(len)
+                .min(start.saturating_add_unsigned(space));
+            let v = v.max(start);
+            (Some(v), end.saturating_sub(v).max(1) as u32)
+        };
+        let (x, width) = axis(b.x, b.width, area.x, area.width);
+        let (y, height) = axis(b.y, b.height, area.y, area.height);
+        Bounds {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
     pub(super) fn fit(self, b: Bounds, min_height: u32) -> Bounds {
         let area = self.logical(self.work);
         let width = b.width.max(320).min(area.width);
         let height = b.height.max(min_height).min(area.height);
-        let axis = |v: Option<i32>, start: i32, space: u32| {
+        let axis = |v: Option<i32>, default: u32, start: i32, space: u32| {
             Some(
-                v.unwrap_or(start.saturating_add(60))
+                v.unwrap_or(start.saturating_add_unsigned(default))
                     .clamp(start, start.saturating_add_unsigned(space)),
             )
         };
+        let (free_width, free_height) = (area.width - width, area.height - height);
+        // The chat window of the game is at the top left and shows the code that links an account.
         Bounds {
-            x: axis(b.x, area.x, area.width - width),
-            y: axis(b.y, area.y, area.height - height),
+            x: axis(b.x, 60, area.x, free_width),
+            y: axis(b.y, free_height / 2, area.y, free_height),
             width,
             height,
         }

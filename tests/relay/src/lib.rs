@@ -1,7 +1,6 @@
 mod auth;
 mod chat;
 mod config;
-mod context;
 mod signin;
 mod socket;
 pub use auth::Token;
@@ -87,7 +86,7 @@ impl MockRelay {
             stop: rx,
         });
         let app = Router::new()
-            .route("/", get(upgrade))
+            .route("/connect", get(upgrade))
             .route("/healthz", get(|| async { "ok" }))
             .route("/signin", get(signin::page).post(signin::submit))
             .layer(DefaultBodyLimit::max(16384))

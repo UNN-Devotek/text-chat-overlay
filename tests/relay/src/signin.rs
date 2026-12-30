@@ -120,15 +120,8 @@ pub async fn submit(
             "This player name is not valid.",
         ));
     }
-    if hub.auth.sign_in_id(&name).is_none() {
-        return Ok(refuse(
-            &query,
-            StatusCode::CONFLICT,
-            "This player name was replaced by an in-game name. Enter your in-game name.",
-        ));
-    }
     let now = Instant::now();
-    let grants = &mut hub.auth.grants;
+    let grants = &mut hub.grants;
     grants.retain(|_, g| g.until > now);
     if grants.len() >= 256 {
         return Err(StatusCode::TOO_MANY_REQUESTS);

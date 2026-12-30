@@ -31,12 +31,15 @@ impl Lifecycle {
         self.intent = Intent::Hidden;
         out.push(Effect::Window(Window::Hide { explicit }))
     }
+    fn needs_show(&self) -> bool {
+        self.intent == Intent::Hidden || !self.status.visible || self.status.minimized
+    }
     pub(super) fn automatic(&mut self, out: &mut Vec<Effect>) {
         if self.user_hidden || !self.eligible() {
             if self.status.visible || self.intent != Intent::Hidden {
                 self.hide(false, out)
             }
-        } else if self.intent == Intent::Hidden || !self.status.visible || self.status.minimized {
+        } else if self.needs_show() {
             self.show(Show::Passive, out)
         }
     }
@@ -59,7 +62,10 @@ impl Lifecycle {
                 self.notify = Some(now + Duration::from_secs(8));
                 out.push(Effect::GameRequired)
             }
-            Event::Mention if self.eligible() => self.recover(Show::Passive, out),
+            Event::Mention if self.eligible() && self.needs_show() => {
+                self.recover(Show::Passive, out)
+            }
+            Event::Mention if self.eligible() => out.push(Effect::Window(Window::Wake)),
             Event::Panel(Panel::None) if self.phase == Phase::Setup => self.hide(true, out),
             Event::Activity => out.push(Effect::Window(Window::Wake)),
             Event::Panel(panel) if self.phase == Phase::Ready && panel != Panel::Setup => {

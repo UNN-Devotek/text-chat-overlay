@@ -1,12 +1,10 @@
+param([ValidateSet('prod', 'dev')][string]$Channel = 'prod')
 $ErrorActionPreference = 'Stop'
 $required = 'AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_SUBSCRIPTION_ID',
     'SIGNING_ENDPOINT','SIGNING_ACCOUNT','SIGNING_PROFILE','SIGNING_TIMESTAMP_URL',
-    'SIGNING_PUBLISHER','NEXUS_GAME_DOMAIN','NEXUS_MOD_ID'
+    'SIGNING_PUBLISHER'
 $missing = $required | Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
 if ($missing) { throw "Missing variables: $($missing -join ', ')" }
-if ($env:NEXUS_GAME_DOMAIN -cne 'fallout76' -or $env:NEXUS_MOD_ID -notmatch '^[1-9][0-9]*$' -or $env:NEXUS_MOD_ID -eq '4082') {
-    throw 'Invalid NEXUS_GAME_DOMAIN or NEXUS_MOD_ID'
-}
 
 function Get-SigningPackage($Name, $Version, $Hash) {
     $archive = "$env:RUNNER_TEMP\$Name.zip"
@@ -22,11 +20,11 @@ Get-SigningPackage microsoft.windows.sdk.buildtools 10.0.26100.3916 9cb064e5815c
     CertificateProfileName = $env:SIGNING_PROFILE
 } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\signing.json"
 
-$config = 'src-tauri/tauri.prod.conf.json'
-$prod = Get-Content -Raw $config | ConvertFrom-Json -AsHashtable
-if (!$prod.bundle.windows) { $prod.bundle.windows = @{} }
-$prod.bundle.windows.signCommand = @{
+$config = if ($Channel -eq 'prod') { 'src-tauri/tauri.prod.conf.json' } else { 'src-tauri/tauri.conf.json' }
+$settings = Get-Content -Raw $config | ConvertFrom-Json -AsHashtable
+if (!$settings.bundle.windows) { $settings.bundle.windows = @{} }
+$settings.bundle.windows.signCommand = @{
     cmd = 'pwsh'
     args = @('-NoProfile', '-File', "$PSScriptRoot\sign.ps1", '%1')
 }
-$prod | ConvertTo-Json -Depth 100 | Set-Content $config
+$settings | ConvertTo-Json -Depth 100 | Set-Content $config

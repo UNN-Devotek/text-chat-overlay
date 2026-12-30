@@ -93,7 +93,7 @@ impl App {
     fn game_changed(&mut self, running: bool) {
         self.chat(chat::Event::Game(running));
         // Chat forgot the names of the last game.
-        self.bridge_view = Default::default();
+        self.bridge_shared = Default::default();
         self.account(account::Event::GameChanged { running });
         self.bridge(match running {
             true => bridge::Event::Start,
@@ -163,7 +163,9 @@ impl App {
             return;
         }
         self.presentation.started = true;
-        let setup = lacks_credential || self.needs_setup();
+        // A player can finish the setup before the first account exists.
+        let had_account = self.settings.settings().setup.active_account.is_some();
+        let setup = self.needs_setup() || (lacks_credential && had_account);
         let tray = self.integration.has_tray();
         self.lifecycle(lifecycle::Event::Start { setup, tray });
     }
@@ -171,6 +173,9 @@ impl App {
     pub(super) fn window(&mut self, event: window::Event) {
         let now = self.now();
         let effects = self.window.handle(now, event);
+        if !self.window.has_active_gesture() {
+            self.presentation.gesture_until = None;
+        }
         self.present(effects);
     }
 
@@ -246,7 +251,13 @@ impl App {
                 }));
             }
             Effect::Begin(mode) => self.begin_gesture(mode),
-            Effect::Reload => report(self.surface.window.reload()),
+            Effect::Track => self.track_pointer(),
+            Effect::Reload => report(self.surface.load_page()),
+            Effect::Unload => {
+                log::info!("page unloaded");
+                self.shortcuts(shortcuts::Event::PageExited);
+                report(self.surface.unload_page());
+            }
             Effect::Persist(bounds) => {
                 self.store_bounds(bounds);
             }
@@ -352,6 +363,14 @@ impl App {
         report(started);
     }
 
+    /// WebKitGTK reports wrong screen positions while the window moves, so the page sends none.
+    fn track_pointer(&mut self) {
+        match self.surface.window.cursor_position() {
+            Ok(PhysicalPosition { x, y }) => self.window(window::Event::Dragged { x, y }),
+            Err(_) => report(Err(WindowError::NotFound)),
+        }
+    }
+
     fn end_gesture(&mut self) {
         self.presentation.gesture_until = None;
         self.observe_placement();
@@ -386,6 +405,7 @@ impl App {
             }
             native::Event::StackingFailed => self.show_notice(Notice::Stacking),
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
+            native::Event::RendererExited if self.window.is_unloaded() => {}
             native::Event::RendererExited => {
                 log::error!("webview_failure");
                 self.shortcuts(shortcuts::Event::PageExited);

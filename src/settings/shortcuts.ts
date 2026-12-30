@@ -1,4 +1,4 @@
-export interface AccelKeyEvent {
+interface AccelKeyEvent {
   key: string
   code?: string
   ctrlKey?: boolean
@@ -9,9 +9,10 @@ export interface AccelKeyEvent {
 
 /** Rust can register only these keys. */
 const BINDABLE_KEY = new RegExp('^([!-~]|F([1-9]|1[0-9]|2[0-4])|Space|Return|Tab|Backspace|Insert|Delete|Home|End'
-  + '|PageUp|PageDown|Left|Right|Up|Down|PrintScreen)$')
+  + '|PageUp|PageDown|Left|Right|Up|Down|PrintScreen'
+  + '|Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal|Enter))$')
 
-export const GAME_RESERVED_KEYS: Record<string, string> = {
+const GAME_RESERVED_KEYS: Record<string, string> = {
   Tab: 'Pip-Boy',
   Space: 'jump',
   E: 'interact',
@@ -30,8 +31,12 @@ export const GAME_RESERVED_KEYS: Record<string, string> = {
 /** WebKitGTK does not identify Tab while Shift is down. */
 export const keyOf = ({ key, code }: AccelKeyEvent) => key === 'Unidentified' && code === 'Tab' ? code : key
 
-export function accelFromEvent(e: AccelKeyEvent): string | null {
-  let key = keyOf(e)
+/** Windows reports the numpad without Num Lock as the ordinary Insert, Home and so on. */
+const isNumpad = ({ key, code }: AccelKeyEvent, windows: boolean) =>
+  code?.startsWith('Numpad') && (!windows || key.length === 1 || key === 'Enter')
+
+export function accelFromEvent(e: AccelKeyEvent, windows = false): string | null {
+  let key = isNumpad(e, windows) ? e.code! : keyOf(e)
   const mods: string[] = []
   if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl')
   if (e.altKey) mods.push('Alt')
@@ -50,14 +55,11 @@ export function prettyAccel(accel: string): string {
   if (!accel) return 'Unbound'
   return accel
     .replace(/CommandOrControl/g, 'Ctrl')
-    .replace(/\+/g, ' + ')
+    .replace(/Numpad/, 'Num ')
+    .replace(/\+(?!$)/g, ' + ')
 }
 
 export function gameReservedWarning(accel: string): string | null {
-  if (!accel) return null
-  if (/^(CommandOrControl|Ctrl|Control|Cmd|Command|Shift|Alt|Option|Super|Meta|Hyper)\+/i.test(accel)) {
-    return null
-  }
   const action = GAME_RESERVED_KEYS[accel]
   if (!action) return null
   return `Fallout 76 uses ${accel} for ${action}. Capturing this key can prevent game input or trigger both the overlay and the game. Add a modifier such as Alt+${accel} instead.`

@@ -26,7 +26,6 @@ export function useNavigation() {
         const value = editable(change(layoutOf(store.get()!.state)))
         void store.call('preferences', { kind: 'edit', change: { kind: 'layout', value } }).catch(report)
       },
-      resetLayout: () => void store.call('preferences', { kind: 'resetLayout' }).catch(report),
     }
   }, [store, report])
 }

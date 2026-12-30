@@ -9,6 +9,10 @@ type Entry = {
   /** The last text that Rust and the player agreed on. */
   agreed: string
   route: Draft | null
+  /** The text that a command replaced. It returns when the command is sent or cleared. */
+  aside: string
+  /** Changes when Rust replaces the visible text. */
+  revision: number
   /** Settles when the last queued request has finished. */
   work: Promise<void> | null
 }
@@ -29,7 +33,7 @@ export function createDrafts(store: Store) {
   const submitting = new Set<string>()
 
   const entryOf = (view: View): Entry =>
-    entries.get(keyOf(view)) ?? { view, text: '', agreed: '', route: null, work: null }
+    entries.get(keyOf(view)) ?? { view, text: '', agreed: '', route: null, aside: '', revision: 0, work: null }
 
   function put(view: View, change: Partial<Entry>) {
     const next = { ...entryOf(view), ...change }
@@ -91,9 +95,9 @@ export function createDrafts(store: Store) {
     const changed = projection.drafts.filter(draft => !seen.includes(draft))
     seen = projection.drafts
     for (const draft of changed) {
-      const { text, agreed } = entryOf(draft.view)
+      const { text, agreed, revision } = entryOf(draft.view)
       if (text === agreed || text === draft.text) {
-        put(draft.view, { text: draft.text, agreed: draft.text, route: draft })
+        put(draft.view, { text: draft.text, agreed: draft.text, route: draft, revision: revision + Number(text !== draft.text) })
       }
     }
   }
@@ -106,8 +110,13 @@ export function createDrafts(store: Store) {
       listeners.add(notify)
       return () => void listeners.delete(notify)
     },
+    /** Keeps the message in the composer while a command takes its place. */
+    setAside(view: View) {
+      const { text, aside } = entryOf(view)
+      put(view, { aside: aside || (text.startsWith('/') ? '' : text) })
+    },
     edit(view: View, text: string) {
-      put(view, { text })
+      put(view, text ? { text } : { text: entryOf(view).aside, aside: '' })
       void pump(view)
     },
     /**
@@ -125,9 +134,13 @@ export function createDrafts(store: Store) {
           const draft = await resolve(call, view, text)
           const peer = peerOf(draft)
           if (peer !== null && peer !== recipient) throw { code: 'wrongTarget', owner: null }
+          const { revision } = entryOf(view)
           const result = await call('submit', { view, text, route: draft.route })
-          const { text: current } = entryOf(view)
-          if (current.startsWith(text)) put(view, { text: current.slice(text.length), agreed: '', route: null })
+          const current = entryOf(view)
+          if (current.revision === revision && current.text.startsWith(text)) {
+            const rest = current.text.slice(text.length)
+            put(view, { agreed: '', route: null, ...(rest ? { text: rest } : { text: current.aside, aside: '' }) })
+          }
           return result
         })
       } finally {
@@ -138,7 +151,7 @@ export function createDrafts(store: Store) {
   }
 }
 
-export type Drafts = ReturnType<typeof createDrafts>
+type Drafts = ReturnType<typeof createDrafts>
 export const DraftsContext = createContext<Drafts | null>(null)
 
 export function useDrafts(): Drafts {

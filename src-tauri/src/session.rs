@@ -1,5 +1,6 @@
 mod protocol;
 #[cfg(all(test, feature = "loopback-relay"))]
+#[path = "../../tests/overlay/session/tests.rs"]
 mod tests;
 
 use crate::{
@@ -8,13 +9,15 @@ use crate::{
     ipc::types::{Code, Phase, Session as Projection},
     relay::{
         transport::{self, Failure, Output},
-        wire::{AuthErrorCode, ClientFrame, IncomingMessage, OutgoingMessage},
+        wire::{AuthErrorCode, ClientFrame, IncomingMessage, OutgoingMessage, PlayerListSchedule},
     },
 };
-use secrecy::{ExposeSecret, SecretString};
+use secrecy::SecretString;
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
+/// Chat before `connected` means an unknown account, unless `connected` follows in this time.
+const CHAT_GRACE: Duration = Duration::from_secs(3);
 /// A connection that ends earlier counts as a failure in the retry delay.
 const STABLE: Duration = Duration::from_secs(60);
 
@@ -30,6 +33,7 @@ pub enum Event {
     /// Trades the browser code on a new connection. `None` cancels.
     Exchange(Option<Exchange>),
     Shutdown,
+    /// Also replaces a healthy connection.
     Retry,
     /// After system sleep. An old socket can look open for minutes.
     Resumed,
@@ -59,8 +63,8 @@ enum SignIn {
 #[derive(Debug)]
 pub enum Effect {
     Open(Id),
-    Close(Id),
-    Authenticate(Id, ClientFrame),
+    Close,
+    Authenticate(ClientFrame),
     Rejected(Id, Credential, AuthErrorCode),
     Renew(Id, Credential),
     /// Answer with `Event::Account` before the next socket output.
@@ -73,6 +77,7 @@ pub enum Effect {
     },
     Playback(Vec<IncomingMessage>),
     Live(IncomingMessage),
+    Schedule(PlayerListSchedule),
     Notice(Code),
 }
 
@@ -82,6 +87,8 @@ pub struct Session {
     /// Credential of the connection and the account generation that owns it.
     sent: Option<(Id, Credential)>,
     auth_written: bool,
+    /// The relay sent chat before `connected`. It names an unknown account that way.
+    chat_before_connected: bool,
     rejected: Option<Credential>,
     cursor: Option<i64>,
     demand: bool,
@@ -99,6 +106,8 @@ pub struct Session {
     connected_at: Option<Duration>,
     slow_at: Option<Duration>,
     connected_once: bool,
+    /// None until the relay has answered for this account.
+    moderator: Option<bool>,
 }
 
 impl Default for Session {
@@ -108,6 +117,7 @@ impl Default for Session {
             credential: None,
             sent: None,
             auth_written: false,
+            chat_before_connected: false,
             rejected: None,
             cursor: None,
             demand: false,
@@ -129,15 +139,21 @@ impl Default for Session {
             connected_at: None,
             slow_at: None,
             connected_once: false,
+            moderator: None,
         }
     }
 }
 
 impl Session {
+    pub fn moderator(&self) -> Option<bool> {
+        self.moderator
+    }
+
     pub fn projection(&self) -> Projection {
         Projection {
             phase: self.phase,
             problem: self.problem,
+            moderator: self.moderator == Some(true),
         }
     }
 
@@ -150,16 +166,22 @@ impl Session {
         (self.phase == Phase::Connected).then_some(self.generation)
     }
 
+    /// The name that the relay knows this player by.
+    pub fn own_name(&self) -> Option<&str> {
+        self.credential.as_ref()?.name.as_deref()
+    }
+
+    /// Without `players` a game channel reaches nobody.
     pub fn message(
         &self,
         m: OutgoingMessage,
-        sendable: &[Channel],
+        players: Option<Vec<String>>,
     ) -> Result<(Id, ClientFrame), Code> {
         let id = self.can_send().ok_or(Code::Disconnected)?;
         if m.channel == Channel::Alert {
             return Err(Code::ReadOnly);
         }
-        if m.channel.needs_game_context() && !sendable.contains(&m.channel) {
+        if m.channel.needs_game_context() && players.is_none() {
             return Err(Code::NoGameRoute);
         }
         if m.message.trim().is_empty() {
@@ -173,7 +195,14 @@ impl Session {
             (None, Channel::Dm) | (Some(_), _) => return Err(Code::WrongTarget),
             _ => {}
         }
-        Ok((id, ClientFrame::Message(m)))
+        let players = players.unwrap_or_default();
+        Ok((
+            id,
+            ClientFrame::Message {
+                message: m,
+                players,
+            },
+        ))
     }
 
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
@@ -202,6 +231,7 @@ impl Session {
                     self.rejected = None;
                     self.permanent = None;
                     self.connected_once = false;
+                    self.moderator = None;
                 }
                 if matches!(self.sign_in, Some(SignIn::Accepted)) {
                     self.sign_in = None;
@@ -227,6 +257,11 @@ impl Session {
             Event::Retry => {
                 self.permanent = None;
                 self.rejected = None;
+                match self.phase {
+                    Phase::Connected => self.stop(&mut effects),
+                    Phase::Backoff => self.deadline = None,
+                    _ => {}
+                }
             }
             Event::Resumed => {
                 if self.sign_in.is_none() {
@@ -245,24 +280,27 @@ impl Session {
                             self.failure(at, reason, random, &mut effects);
                         }
                     }
-                    event if self.closing => self.late(event, &mut effects),
-                    _ if self.deadline.is_some_and(|end| at >= end) => {
-                        self.close(&mut effects);
-                        self.failure(at, Failure::Io, random, &mut effects);
+                    event => {
+                        if !self.closing && self.deadline.is_some_and(|end| at >= end) {
+                            self.time_out(at, random, &mut effects);
+                        }
+                        if self.closing {
+                            self.late(event, &mut effects);
+                        } else {
+                            self.socket(at, event, &mut effects);
+                        }
                     }
-                    event => self.socket(at, event, &mut effects),
                 }
             }
             Event::Tick { random } => {
                 if self.slow_at.is_some_and(|end| at >= end) {
                     self.slow_at = None;
-                    self.problem = Some(Code::SlowSignIn);
+                    self.problem.get_or_insert(Code::SlowSignIn);
                 }
                 if self.deadline.is_some_and(|end| at >= end) {
                     self.deadline = None;
                     if self.phase != Phase::Backoff {
-                        self.close(&mut effects);
-                        self.failure(at, Failure::Io, random, &mut effects);
+                        self.time_out(at, random, &mut effects);
                     }
                 }
             }
@@ -274,7 +312,7 @@ impl Session {
     fn close(&mut self, out: &mut Vec<Effect>) {
         if self.active && !self.closing {
             self.closing = true;
-            out.push(Effect::Close(self.generation));
+            out.push(Effect::Close);
         }
     }
 
@@ -319,6 +357,7 @@ impl Session {
         self.generation.0 += 1;
         self.active = true;
         self.auth_written = false;
+        self.chat_before_connected = false;
         self.deadline = Some(at + TIMEOUT);
         out.push(Effect::Open(self.generation));
     }
@@ -328,9 +367,7 @@ impl Session {
             .rejected
             .as_ref()
             .zip(self.credential.as_ref())
-            .is_some_and(|(a, b)| {
-                a.id == b.id && a.token.expose_secret() == b.token.expose_secret()
-            });
+            .is_some_and(|(rejected, new)| rejected.same_sign_in(new));
         let (phase, problem) = if !self.demand {
             (Phase::Stopped, None)
         } else if self.credential.is_none() || rejected {

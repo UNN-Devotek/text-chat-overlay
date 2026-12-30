@@ -1,0 +1,24 @@
+Text Chat Overlay, Dev build
+
+This is a test build. Expect defects.
+
+It installs beside a release version, is named Text Chat Overlay Dev and has
+its own settings. On Debian and Ubuntu the package is text-chat-overlay-dev.
+
+It uses the Dev chat service. You do not see messages of the release service,
+and players there do not see yours.
+
+The Windows files are signed by Lance Strickland. SmartScreen can still warn
+while a build is new. INSTALL.txt says how to check the signer first.
+
+SIGN IN
+1. Register with the in-game Text Chat mod.
+2. Ask the developer of the chat service to copy your account to the Dev
+   service.
+3. In the game folder open Data/modsdata. Copy textchat.json and name the copy
+   textchat-dev.json. Do this once.
+
+If the overlay says that the chat service does not know this account, step 2
+is still open. Select Retry in the overlay after the developer copied it.
+
+Never share these two files. They hold your sign-in.

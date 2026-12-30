@@ -4,6 +4,11 @@ pub(super) fn same_name(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 
+/// Whether the whispers of this name can open.
+pub(super) fn is_peer(name: &str) -> bool {
+    !name.trim().is_empty() && !name.contains(char::is_control)
+}
+
 /// The relay does not tell players their own name, and it can differ from the name in the game.
 #[derive(Default)]
 pub(super) struct OwnNames {
@@ -17,6 +22,18 @@ impl OwnNames {
     pub fn contain(&self, name: &str) -> bool {
         self.known.iter().any(|own| same_name(own, name))
     }
+    /// The relay misses names that end in a hyphen and marks no mentions in playback.
+    pub fn mentioned_in(&self, text: &str) -> bool {
+        let text = text.to_lowercase();
+        self.known.iter().any(|own| {
+            let mention = format!("@{}", own.trim().to_lowercase());
+            text.match_indices(&mention).any(|(start, _)| {
+                let rest = text[start + mention.len()..].trim_start_matches('.');
+                !text[..start].ends_with(char::is_alphanumeric)
+                    && !rest.starts_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '-'))
+            })
+        })
+    }
     /// Another player can send the same public text, so one echo does not prove the name.
     pub fn is_repeated(&mut self, sender: &str) -> bool {
         self.candidate
@@ -27,7 +44,13 @@ impl OwnNames {
     pub fn sent(&self, sender: &str, target: Option<&str>) -> bool {
         self.contain(sender)
             && (self.is_on_relay(sender)
-                || target.is_none_or(|target| same_name(sender, target) || !self.contain(target)))
+                || target.map_or(self.on_relay.is_none(), |target| {
+                    same_name(sender, target) || !self.contain(target)
+                }))
+    }
+    /// For a row without a target. The peer can send the same text at the same time.
+    pub fn may_have_written_to(&self, peer: &str, sender: &str) -> bool {
+        self.sent(sender, None) || self.on_relay.is_none() && !same_name(peer, sender)
     }
     fn is_on_relay(&self, name: &str) -> bool {
         self.on_relay
@@ -65,7 +88,12 @@ impl Chat {
         if is_echo {
             self.own_names.on_relay = Some(name.to_owned());
         }
-        let mut changed = false;
+        let count = self.rows.len();
+        let own_names = &self.own_names;
+        self.rows.retain(|Entry { row, target, .. }| {
+            row.channel != Channel::Dm || target.is_some() || !own_names.sent(&row.sender, None)
+        });
+        let mut changed = self.rows.len() != count;
         for entry in &mut self.rows {
             let row = &mut entry.row;
             let Some(old) = &row.peer else { continue };

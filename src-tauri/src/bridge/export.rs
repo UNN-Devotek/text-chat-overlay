@@ -1,135 +1,74 @@
-use super::Snapshot;
-use crate::config::CHANNEL;
-use serde::{Deserialize, Deserializer};
-use std::{collections::BTreeSet, time::Duration};
+use crate::{
+    ids::{PlayerId, player_name},
+    relay::wire::{World, WorldDetails},
+};
+use serde_json::Value;
+use std::collections::BTreeSet;
 
-pub const LIMIT: usize = 8192;
+pub const LIMIT: usize = 32 * 1024;
+/// A world can hold more than its usual 24 players.
+const MAX_NAMES: usize = 48;
 
-#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum Provider {
-    Xscal,
-    Zfe,
-}
-
-#[derive(Clone, Copy, Deserialize, PartialEq)]
-#[serde(rename_all = "lowercase")]
-pub(super) enum State {
-    Active,
-    Holding,
-    Inactive,
-}
-
-#[derive(Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+/// One write of a mod. `None` is unknown, an empty list is nobody.
 pub struct Export {
-    schema_version: u32,
-    environment: String,
-    provider: Provider,
-    build: String,
-    pub(super) session_id: String,
-    pub(super) world_generation: String,
-    pub(super) sequence: u64,
-    pub(super) observation_sequence: u64,
-    pub(super) observation_age_ms: f64,
-    pub(super) state: State,
-    own_name: String,
-    #[serde(deserialize_with = "list")]
-    server: Option<Vec<String>>,
-    #[serde(deserialize_with = "list")]
-    party: Option<Vec<String>>,
-    #[serde(deserialize_with = "list")]
-    nearby: Option<Vec<String>>,
+    /// Only a difference matters, because the clock can change.
+    pub time: f64,
+    pub own_name: String,
+    pub own_id: Option<PlayerId>,
+    pub world: Option<World>,
+    pub wanted: bool,
+    pub server: Option<Vec<String>>,
+    pub party: Option<Vec<String>>,
+    pub nearby: Option<Vec<String>>,
 }
 
-fn list<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
-    Option::deserialize(d)
+/// Mods of other authors write the file too, so a wrong optional field counts as missing.
+pub fn parse(bytes: &[u8]) -> Option<Export> {
+    let doc: Value = serde_json::from_slice(bytes).ok()?;
+    let own_name = player_name(doc["name"].as_str()?)?;
+    Some(Export {
+        time: doc["time"].as_f64()?,
+        own_id: doc["id"].as_str().and_then(|id| id.parse().ok()),
+        world: world(&doc),
+        wanted: doc["wanted"] == true,
+        server: others(&doc["server"], &own_name),
+        party: others(&doc["party"], &own_name),
+        nearby: others(&doc["nearby"], &own_name),
+        own_name,
+    })
 }
 
-fn identifier(s: &str) -> bool {
-    (1..=64).contains(&s.len())
-        && s.bytes()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-}
-
-fn normalized(value: &str) -> String {
-    value.trim().to_lowercase()
-}
-
-fn valid_list(names: &[String], own: &str) -> bool {
-    let mut seen = BTreeSet::from([normalized(own)]);
-    names.len() <= 24
-        && names
-            .windows(2)
-            .all(|p| p[0].encode_utf16().cmp(p[1].encode_utf16()).is_lt())
-        && names.iter().all(|n| {
-            !n.trim().is_empty() && n.encode_utf16().count() <= 64 && seen.insert(normalized(n))
-        })
-}
-
-pub fn parse(bytes: &[u8], provider: Provider) -> Option<Export> {
-    if bytes.len() > LIMIT {
+fn world(doc: &Value) -> Option<World> {
+    let text = doc["worldId"].as_str()?;
+    if text.len() > 16 || !text.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    let doc: Export = serde_json::from_slice(bytes).ok()?;
-    let safe = 1..=9_007_199_254_740_991;
-    (doc.schema_version == 2
-        && doc.environment == CHANNEL
-        && doc.provider == provider
-        && (1..=64).contains(&doc.build.encode_utf16().count())
-        && identifier(&doc.session_id)
-        && identifier(&doc.world_generation)
-        && safe.contains(&doc.sequence)
-        && safe.contains(&doc.observation_sequence)
-        && (0.0..=60000.).contains(&doc.observation_age_ms)
-        && doc.own_name.encode_utf16().count() <= 64
-        && (doc.state != State::Active
-            || (!doc.own_name.trim().is_empty() && doc.server.is_some()))
-        && [&doc.server, &doc.party, &doc.nearby]
-            .into_iter()
-            .flatten()
-            .all(|names| valid_list(names, &doc.own_name)))
-    .then_some(doc)
+    let id = u64::from_str_radix(text, 16).ok().filter(|id| *id != 0)?;
+    Some(World {
+        id,
+        details: world_details(doc),
+    })
 }
 
-fn roster(list: &Option<Vec<String>>) -> Option<BTreeSet<String>> {
-    list.as_ref()
-        .map(|names| names.iter().map(|s| normalized(s)).collect())
+fn world_details(doc: &Value) -> Option<WorldDetails> {
+    Some(WorldDetails {
+        world_type: code(&doc["worldType"])?,
+        world_region: code(&doc["worldRegion"])?,
+        is_owner: doc["isOwner"].as_bool()?,
+    })
 }
 
-impl Export {
-    pub(super) fn same_content(&self, other: &Self) -> bool {
-        self.provider == other.provider
-            && self.world_generation == other.world_generation
-            && normalized(&self.own_name) == normalized(&other.own_name)
-            && roster(&self.server) == roster(&other.server)
-            && roster(&self.party) == roster(&other.party)
-            && roster(&self.nearby) == roster(&other.nearby)
-    }
-
-    pub(super) fn snapshot(&self, observed_at: Duration) -> Option<Snapshot> {
-        Some(Snapshot {
-            world: self.world_generation.clone(),
-            own_name: self.own_name.clone(),
-            server: self.server.clone()?,
-            party: self.party.clone(),
-            nearby: self.nearby.clone(),
-            observed_at,
-        })
-    }
+fn code(value: &Value) -> Option<u32> {
+    value.as_u64()?.try_into().ok()
 }
 
-impl Snapshot {
-    pub(super) fn same_content(&self, other: &Self) -> bool {
-        self.world == other.world
-            && normalized(&self.own_name) == normalized(&other.own_name)
-            && self
-                .server
-                .iter()
-                .map(|s| normalized(s))
-                .collect::<BTreeSet<_>>()
-                == other.server.iter().map(|s| normalized(s)).collect()
-            && roster(&self.party) == roster(&other.party)
-            && roster(&self.nearby) == roster(&other.nearby)
-    }
+fn others(list: &Value, own_name: &str) -> Option<Vec<String>> {
+    let texts: Option<Vec<&str>> = list.as_array()?.iter().map(Value::as_str).collect();
+    let mut seen = BTreeSet::from([own_name.to_lowercase()]);
+    let names = texts?
+        .into_iter()
+        .filter_map(player_name)
+        .filter(|name| seen.insert(name.to_lowercase()))
+        .take(MAX_NAMES);
+    Some(names.collect())
 }

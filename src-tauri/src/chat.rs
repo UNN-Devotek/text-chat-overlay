@@ -2,6 +2,7 @@ mod feed;
 mod routes;
 mod send;
 #[cfg(test)]
+#[path = "../../tests/overlay/chat/tests.rs"]
 mod tests;
 mod views;
 mod whispers;
@@ -10,11 +11,11 @@ use crate::{
     format,
     ids::{Channel, Id, Millis, Now},
     ipc::types::{
-        Chat as Section, ChatSpan, Code, Draft, DraftEdit, Navigation, Route, Row,
+        Chat as Section, ChatSpan, Code, Cue, Draft, DraftEdit, Navigation, Route, Row,
         Section as Change, Submission, Submit, Target, UiAction, UpdateBody, View,
     },
     relay::wire::{IncomingMessage, OutgoingMessage},
-    settings::model::{Group, Layout, Notifications},
+    settings::model::{Layout, MessageSound, NotificationSound, Notifications},
 };
 pub use routes::page;
 use std::{
@@ -36,6 +37,7 @@ pub enum Event {
     Connected {
         account: Id,
         socket: Id,
+        own_name: Option<String>,
         playback: Vec<IncomingMessage>,
     },
     Live {
@@ -51,15 +53,14 @@ pub enum Event {
     Bridge {
         socket: Option<Id>,
         own_name: Option<String>,
-        names: Vec<String>,
         sendable: Vec<Channel>,
+        in_world: bool,
     },
     Navigate(Navigation),
     Cycle {
         backward: bool,
     },
     Global,
-    LastPublic,
     Edit(DraftEdit),
     Submit(Submit),
     Completed {
@@ -91,7 +92,6 @@ pub enum Effect {
     AutoAppear,
     Save(Navigation),
     InvalidNavigation,
-    Alert(Id),
 }
 
 struct Entry {
@@ -113,18 +113,23 @@ pub struct Chat {
     slept: bool,
     game: bool,
     server: bool,
-    /// Whether the relay accepts the game context, without which it routes no game channel.
-    game_channels: bool,
     own_names: OwnNames,
     bridge: bool,
-    observed: Vec<String>,
     sendable: BTreeSet<Channel>,
     revealed: BTreeSet<Channel>,
+    in_world: bool,
+    /// Stays without a world, because the player was typing in it.
+    kept: Option<Channel>,
+    /// Left without a world. It returns with the next one.
+    away: Option<View>,
     layout: Layout,
     keywords: Vec<String>,
-    sound: bool,
+    message_sound: bool,
+    notification_sound: bool,
     dots: bool,
-    last_ping: Option<Duration>,
+    last_cue: Option<(Cue, Duration)>,
+    /// Played since the player last saw the channel or conversation.
+    cued: BTreeSet<(Channel, Option<String>, Cue)>,
     view: View,
     public: View,
     startup: bool,
@@ -136,11 +141,8 @@ pub struct Chat {
     operation: u64,
 }
 
-impl Chat {
-    pub fn new(game_channels: bool) -> Self {
-        let global = View::Channel {
-            id: Channel::Global,
-        };
+impl Default for Chat {
+    fn default() -> Self {
         Self {
             account: Id(0),
             active: false,
@@ -150,19 +152,22 @@ impl Chat {
             slept: false,
             game: false,
             server: false,
-            game_channels,
             own_names: OwnNames::default(),
             bridge: false,
-            observed: Vec::new(),
             sendable: BTreeSet::new(),
             revealed: BTreeSet::new(),
+            in_world: false,
+            kept: None,
+            away: None,
             layout: Layout::default(),
             keywords: Vec::new(),
-            sound: false,
+            message_sound: false,
+            notification_sound: false,
             dots: true,
-            last_ping: None,
-            view: global.clone(),
-            public: global,
+            last_cue: None,
+            cued: BTreeSet::new(),
+            view: View::Combined,
+            public: View::Combined,
             startup: true,
             rows: VecDeque::new(),
             sequence: 0,
@@ -172,6 +177,9 @@ impl Chat {
             operation: 0,
         }
     }
+}
+
+impl Chat {
     pub fn section(&self) -> Section {
         let mut dots = BTreeSet::new();
         let mut mentions = Vec::new();
@@ -194,11 +202,8 @@ impl Chat {
             jump: self.jump(),
             unread,
             queued: self.outbox.len(),
-            revealed: self.revealed.iter().copied().collect(),
+            revealed: self.present_game_channels(),
         }
-    }
-    pub fn observed(&self) -> &[String] {
-        &self.observed
     }
 
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
@@ -213,7 +218,7 @@ impl Chat {
                 game: self.game,
                 operation: self.operation,
                 latest_socket: self.latest_socket,
-                ..Self::new(self.game_channels)
+                ..Self::default()
             };
             let mut effects = vec![Effect::Snapshot];
             if cancel {
@@ -222,7 +227,7 @@ impl Chat {
             return effects;
         }
         if let Event::Edit(DraftEdit { view, text }) = event {
-            if !self.active || !self.valid(&view) || matches!(view, View::Combined | View::Inbox) {
+            if !self.active || !self.valid(&view) || view == View::Inbox {
                 return vec![Effect::Edited(Err(Code::Invalid))];
             }
             self.store(&view, &text);
@@ -247,6 +252,7 @@ impl Chat {
             Event::Connected {
                 account,
                 socket,
+                own_name,
                 playback,
             } if self.active
                 && account == self.account
@@ -261,6 +267,11 @@ impl Chat {
                     .is_some_and(|start| time.saturating_sub(start) > Duration::from_secs(30));
                 if std::mem::take(&mut self.slept) || offline {
                     effects.push(notice(Code::MissedMessages));
+                }
+                if let Some(own) = own_name.filter(|n| !n.trim().is_empty())
+                    && self.learn_name(&own, false, &mut effects)
+                {
+                    effects.push(Effect::Snapshot);
                 }
                 self.receive(time, playback, true, &mut effects);
                 self.flush(time, &mut effects);
@@ -280,25 +291,19 @@ impl Chat {
                 if !running {
                     self.server = false;
                     self.clear_bridge();
+                    self.set_in_world(false);
                     self.purge_server(&mut effects);
                 }
             }
             Event::Bridge {
                 socket,
                 own_name,
-                names,
                 sendable,
+                in_world,
             } if self.active && self.game && (socket.is_none() || socket == self.socket) => {
                 self.clear_bridge();
+                self.set_in_world(in_world);
                 if let Some(own) = own_name.filter(|n| !n.trim().is_empty()) {
-                    for name in std::iter::once(&own).chain(names.iter()) {
-                        if self.observed.len() == 24 {
-                            break;
-                        }
-                        if !name.trim().is_empty() && !self.observed.contains(name) {
-                            self.observed.push(name.clone());
-                        }
-                    }
                     self.bridge = true;
                     if self.learn_name(&own, false, &mut effects) {
                         effects.insert(0, Effect::Snapshot);
@@ -313,8 +318,7 @@ impl Chat {
             }
             Event::Navigate(nav) => self.navigate(nav, &mut effects),
             Event::Cycle { backward } => self.cycle(backward),
-            Event::Global => self.select(self.fallback()),
-            Event::LastPublic => self.select(self.public.clone()),
+            Event::Global => self.go_global(),
             Event::Submit(input) => self.submit(now, input, &mut effects),
             Event::Completed { operation, result } => {
                 self.complete(time, operation, result, &mut effects)
@@ -338,7 +342,6 @@ impl Chat {
     }
     fn clear_bridge(&mut self) {
         self.bridge = false;
-        self.observed.clear();
         self.sendable.clear();
     }
 }

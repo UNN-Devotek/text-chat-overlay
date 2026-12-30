@@ -61,11 +61,21 @@ decimal_string!(
     /// Row keys and generations.
     Id(u64)
 );
-decimal_string!(PlayerId(i64));
+decimal_string!(
+    /// Two unsigned 32-bit numbers of the game joined as decimal text. That exceeds 64 bits.
+    PlayerId(u128)
+);
 decimal_string!(
     /// Unix milliseconds.
     Millis(i64)
 );
+
+/// `None` if the trimmed text cannot be the name of a player.
+pub fn player_name(text: &str) -> Option<String> {
+    let name = text.trim();
+    ((1..=64).contains(&name.encode_utf16().count()) && !name.contains(char::is_control))
+        .then(|| name.to_owned())
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
@@ -133,8 +143,9 @@ mod tests {
 
     #[test]
     fn identifiers_must_be_canonical() {
-        assert_eq!("-7".parse(), Ok(PlayerId(-7)));
-        for alias in ["", "+7", "07", " 7", "-0", "7.0", "9223372036854775808"] {
+        let longest = PlayerId(42_949_672_954_294_967_295);
+        assert_eq!("42949672954294967295".parse(), Ok(longest));
+        for alias in ["", "+7", "-7", "07", " 7", "-0", "7.0"] {
             assert_eq!(alias.parse::<PlayerId>(), Err(NotCanonical), "{alias}");
         }
         assert!(serde_json::from_str::<Id>("7").is_err());

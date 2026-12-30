@@ -2,7 +2,7 @@ use crate::{
     ids::{Id, Now},
     ipc::types::{self, Edge, Gesture, GestureMode, Measurement, Panel, PointerMode, WindowMode},
     platform::{InputSurface, Owner, PhysicalRect, Target, WindowError},
-    settings::model::Bounds,
+    settings::model::{Bounds, WindowPrefs},
 };
 use std::time::Duration;
 
@@ -11,6 +11,7 @@ mod geometry;
 mod input;
 mod placement;
 #[cfg(test)]
+#[path = "../../tests/overlay/window/tests.rs"]
 mod tests;
 mod transition;
 pub use geometry::Monitor;
@@ -23,17 +24,13 @@ const SETTLE: Duration = Duration::from_millis(500);
 /// A page that keeps crashing loads again only after this time.
 const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
-struct Motion {
-    start: Duration,
-    from: u32,
-    to: u32,
-    next: Duration,
-}
+/// How long the page stays loaded in a hidden window without a game.
+const UNLOAD_PAUSE: Duration = Duration::from_secs(60);
+
 struct PendingSize {
     id: Id,
     at: Option<Duration>,
     target: Bounds,
-    modal: bool,
 }
 struct Activation {
     id: Id,
@@ -46,8 +43,10 @@ struct Drag {
     mode: GestureMode,
     origin: Bounds,
     start: Bounds,
-    dx: f64,
-    dy: f64,
+    monitor: Monitor,
+    placed: bool,
+    /// The physical pointer position at the start.
+    pointer: Option<(f64, f64)>,
 }
 
 pub struct Window {
@@ -61,7 +60,6 @@ pub struct Window {
     /// The ordinary bounds while the present displays cannot hold them. The monitor of bounds
     /// from the settings is unknown.
     home: Option<(Bounds, Option<Monitor>)>,
-    modal_restore: Option<Bounds>,
     temporary: bool,
     status: Status,
     running: bool,
@@ -88,11 +86,14 @@ pub struct Window {
     size: Option<PendingSize>,
     save: Option<Duration>,
     strip: u32,
-    motion: Option<Motion>,
+    /// Of the page, in its own pixels. A text scale of the desktop makes them larger.
+    page_width: Option<f64>,
     repair: Option<Duration>,
     transition_at: Duration,
     reload: Option<Duration>,
     reloaded: Option<Duration>,
+    unload: Option<Duration>,
+    unloaded: bool,
     shutdown: bool,
 }
 impl Window {
@@ -116,7 +117,6 @@ impl Window {
             settling: None,
             saved: bounds,
             home: (wanted.x.is_some() && wanted != bounds).then_some((wanted, None)),
-            modal_restore: None,
             temporary: false,
             status: Status::default(),
             running: false,
@@ -143,11 +143,13 @@ impl Window {
             size: None,
             save: None,
             strip: 1,
-            motion: None,
+            page_width: None,
             repair: None,
             transition_at: Duration::ZERO,
             reload: None,
             reloaded: None,
+            unload: None,
+            unloaded: false,
             shutdown: false,
         })
     }
@@ -160,6 +162,10 @@ impl Window {
     }
     fn client(&self) -> PhysicalRect {
         self.observed.unwrap_or_else(|| self.placement())
+    }
+    #[cfg(feature = "desktop")]
+    pub(crate) fn has_active_gesture(&self) -> bool {
+        self.drag.is_some()
     }
     /// The ordinary bounds on the present displays.
     pub fn current_bounds(&self) -> Bounds {
@@ -197,11 +203,11 @@ impl Window {
             self.guard,
             self.blur,
             self.activation.as_ref().map(|a| a.until),
-            self.motion.as_ref().map(|m| m.next),
             self.repair,
             self.settling.map(|(_, until)| until),
             self.save,
             self.reload,
+            self.unload,
             self.size.as_ref().and_then(|s| s.at),
         ]
         .into_iter()
@@ -212,7 +218,8 @@ impl Window {
         if self.shutdown {
             return vec![];
         }
-        let effects = self.reduce(now.mono, event);
+        let mut effects = self.reduce(now.mono, event);
+        self.plan_page(now.mono, &mut effects);
         let placed = effects.iter().rev().find_map(|effect| match effect {
             Effect::Place(rect) => Some(*rect),
             _ => None,
@@ -245,6 +252,7 @@ impl Window {
                 return out;
             }
             Hide { explicit } => {
+                self.end_gesture(now, e);
                 if explicit {
                     self.return_game(now, e)
                 } else {
@@ -253,6 +261,7 @@ impl Window {
                 e.push(Effect::Hide);
             }
             Minimize => {
+                self.end_gesture(now, e);
                 self.cancel();
                 e.push(Effect::Minimize)
             }
@@ -293,12 +302,10 @@ impl Window {
                 return out;
             }
             Gesture(g) => self.gesture(now, g, e),
+            Dragged { x, y } => self.drag_to(x, y, e),
             Preset(b) => self.preset(now, b, e),
-            Size {
-                width,
-                height,
-                modal,
-            } => self.size(now, width, height, modal, e),
+            Reset => self.preset(now, self.monitor.center(WindowPrefs::default().bounds), e),
+            Size { width, height } => self.size(now, width, height, e),
             Observed {
                 rect,
                 maximized_or_snapped,
@@ -330,16 +337,7 @@ impl Window {
                 }
             }
             RendererExited => {
-                self.cancel();
-                self.ready = false;
-                self.context(types::InputContext::Normal, e);
-                self.drag = None;
-                self.cancel_size(e);
-                self.expand(now, true, e);
-                self.limits(e);
-                self.applied = None;
-                self.pending = None;
-                self.invalidate(e);
+                self.page_gone(now, e);
                 let last = self.reloaded.map_or(now, |last| last + RELOAD_PAUSE);
                 self.reload = Some(last.max(now));
                 self.reload(now, e);
@@ -348,14 +346,43 @@ impl Window {
             Shutdown => {
                 self.shutdown = true;
                 self.cancel();
-                self.cancel_size(e);
+                self.end_gesture(now, e);
+                self.size = None;
                 return out;
             }
         }
         self.input(self.status.visible && !self.status.minimized, e);
         out
     }
+    fn page_gone(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        self.cancel();
+        self.ready = false;
+        self.context(types::InputContext::Normal, e);
+        self.end_gesture(now, e);
+        self.cancel_size(e);
+        self.expand(now, true, e);
+        self.limits(e);
+        self.applied = None;
+        self.pending = None;
+        self.invalidate(e);
+    }
+    pub fn is_unloaded(&self) -> bool {
+        self.unloaded
+    }
+    fn plan_page(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        let used = self.running || self.status.visible;
+        if used && std::mem::take(&mut self.unloaded) {
+            e.push(Effect::Reload)
+        }
+        let unused = self.ready && !used;
+        self.unload = unused.then(|| self.unload.unwrap_or(now + UNLOAD_PAUSE));
+    }
     fn deadline(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        if self.unload.is_some_and(|t| t <= now) {
+            self.page_gone(now, e);
+            self.unloaded = true;
+            e.push(Effect::Unload)
+        }
         if self.guard.is_some_and(|t| t <= now) {
             self.guard = None
         }
@@ -383,7 +410,7 @@ impl Window {
             e.push(Effect::Persist(self.saved))
         }
         self.reload(now, e);
-        self.animate(now, e)
+        self.repair(now, e)
     }
     fn reload(&mut self, now: Duration, e: &mut Vec<Effect>) {
         if self.reload.is_some_and(|t| t <= now) {

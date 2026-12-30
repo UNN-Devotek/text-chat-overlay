@@ -1,15 +1,11 @@
-use super::Provider;
-use crate::{config::CHANNEL, storage::installations::Installation};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use crate::storage::installations::{Installation, data_folders};
+use std::path::{Path, PathBuf};
 
-#[derive(Clone)]
-pub struct Candidate {
-    pub path: PathBuf,
-    pub provider: Provider,
-}
+/// The user folder of the game's Proton prefix, relative to a Steam library.
+const PROTON_USER: &str = "steamapps/compatdata/1151340/pfx/drive_c/users/steamuser";
+
+const XSCAL_FILE: &str = "textchatbridge.json";
+const ZFE_FILE: &str = "Storage/TextChatServerBridge/state.json";
 
 pub enum Fallback<'a> {
     Windows {
@@ -21,35 +17,30 @@ pub enum Fallback<'a> {
     },
 }
 
-pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<Candidate> {
+/// In the order in which they supply the data.
+pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<PathBuf> {
     let running = installs.iter().any(|i| i.running);
     let mut paths = vec![];
-    let mut add = |base: PathBuf, provider: Provider| {
-        let path = match provider {
-            Provider::Xscal => base.join(format!("textchatserverbridge-{CHANNEL}.json")),
-            Provider::Zfe => {
-                base.join(format!("Storage/TextChatServerBridge/{CHANNEL}-state.json"))
-            }
-        };
+    let mut add = |path: PathBuf| {
         let path = resolve(&path);
-        if paths.len() < 64 && !paths.iter().any(|p: &Candidate| p.path == path) {
-            paths.push(Candidate { path, provider });
+        if paths.len() < 64 && !paths.contains(&path) {
+            paths.push(path);
         }
     };
-    for install in installs.iter().filter(|i| !running || i.running) {
-        for (folder, provider) in [("modsdata", Provider::Xscal), ("ZFE", Provider::Zfe)] {
+    for (folder, file) in [("modsdata", XSCAL_FILE), ("ZFE", ZFE_FILE)] {
+        for install in installs.iter().filter(|i| !running || i.running) {
             for base in folders(&install.root, folder) {
-                add(base, provider)
+                add(base.join(file))
             }
         }
     }
     match fallback {
         Fallback::Windows { documents, local } => {
             if let Some(dir) = documents {
-                add(dir.join("My Games/Fallout 76/ZFE"), Provider::Zfe)
+                add(dir.join("My Games/Fallout 76/ZFE").join(ZFE_FILE))
             }
             if let Some(dir) = local {
-                add(dir.join("ZFE"), Provider::Zfe)
+                add(dir.join("ZFE").join(ZFE_FILE))
             }
         }
         Fallback::Proton { libraries } => {
@@ -61,13 +52,13 @@ pub fn discover(installs: &[Installation], fallback: Fallback<'_>) -> Vec<Candid
                 .into_iter()
                 .chain(libraries.iter().filter(|_| known.is_none()).take(16))
             {
-                let user = library.join("steamapps/compatdata/1151340/pfx/drive_c/users/steamuser");
+                let user = library.join(PROTON_USER);
                 for folder in [
                     "Documents/My Games/Fallout 76",
                     "My Documents/My Games/Fallout 76",
                     "AppData/Local",
                 ] {
-                    add(user.join(folder).join("ZFE"), Provider::Zfe);
+                    add(user.join(folder).join("ZFE").join(ZFE_FILE));
                 }
             }
         }
@@ -91,37 +82,14 @@ fn resolve(path: &Path) -> PathBuf {
 }
 
 fn folders(root: &Path, name: &str) -> Vec<PathBuf> {
-    let default = root.join("Data").join(name);
-    let mut paths = vec![];
-    for base in ["Data", "data"] {
-        let dir = root.join(base).join(name);
-        if dir.is_dir() {
-            paths.push(dir)
-        }
-    }
-    if paths.is_empty() && cfg!(target_os = "linux") {
-        for base in matching(root, "Data") {
-            paths.extend(matching(&base, name));
-        }
-    }
+    let mut paths = data_folders(root, name);
     if paths.is_empty() {
-        paths.push(default)
+        paths.push(root.join("Data").join(name));
     }
     paths
 }
 
-fn matching(root: &Path, name: &str) -> Vec<PathBuf> {
-    fs::read_dir(root)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| entry.file_name().eq_ignore_ascii_case(name) && entry.path().is_dir())
-        .take(64)
-        .map(|e| e.path())
-        .collect()
-}
-
-pub fn read(candidate: &Candidate) -> Option<super::Export> {
-    let bytes = crate::storage::files::read_bounded(&candidate.path, super::export::LIMIT).ok()?;
-    super::parse(&bytes, candidate.provider)
+pub fn read(path: &Path) -> Option<super::Export> {
+    let bytes = crate::storage::files::read_bounded(path, super::export::LIMIT).ok()?;
+    super::parse(&bytes)
 }

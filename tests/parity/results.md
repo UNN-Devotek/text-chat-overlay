@@ -35,20 +35,20 @@
 
 | ID | Result | Code | Check |
 | --- | --- | --- | --- |
-| CHAT-001 | Done | `src/chat/MainTabs.tsx` | Trial |
-| CHAT-002 | Done | `src-tauri/src/chat/views.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
-| CHAT-003 | Done | `src/chat/channels.ts` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| CHAT-001 | Done | `src/chat/ChannelRow.tsx` | Trial |
+| CHAT-002 | Done | `src-tauri/src/chat/views.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
+| CHAT-003 | Done | `src/chat/channels.ts` | `hiding the default channel opens all channels and removes its rows from them` |
 | CHAT-004 | Done | `src/chat/FeedRow.tsx` | Trial |
 | CHAT-005 | Done | `src/chat/useTabDrag.ts` | `moving a tab keeps the saved place of a channel that has no tab` |
-| CHAT-006 | Done | `src/chat/SubTabs.tsx` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| CHAT-006 | Done | `src/settings/ChannelLayout.tsx` | `hiding the default channel opens all channels and removes its rows from them` |
 | CHAT-007 | Done | `src-tauri/src/chat/views.rs` | `server_default_reveals_without_granting_access` |
-| CHAT-008 | Done | `src/chat/LayoutDialog.tsx` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
-| CHAT-009 | Done | `src-tauri/src/chat/views.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
+| CHAT-008 | Done | `src/settings/ChannelLayout.tsx` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
+| CHAT-009 | Done | `src-tauri/src/chat/views.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
 | CHAT-010 | Done | `src-tauri/src/app/chat.rs` | `attention_is_live_only_and_combined_preserves_dots` |
-| CHAT-011 | Done | `src/chat/contrast.ts` | `an unreadable color falls back to a readable one` |
+| CHAT-011 | Done | `src/chat/contrast.ts` | `an unreadable color keeps its hue and turns lighter or darker` |
 | CHAT-012 | Absent | — | — |
 | CHAT-013 | Absent | — | — |
-| CHAT-014 | Done | `src/chat/channels.ts` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| CHAT-014 | Done | `src/chat/channels.ts` | `hiding the default channel opens all channels and removes its rows from them` |
 | CHAT-015 | Done | `src-tauri/src/chat/send.rs` | `server_default_reveals_without_granting_access` |
 | CHAT-016 | Done | `src-tauri/src/chat/send.rs` | `a bridge channel names the first thing that stops sending` |
 | CHAT-017 | Done | `src-tauri/src/session.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
@@ -56,7 +56,7 @@
 | CHAT-019 | Done | `src-tauri/src/format.rs` | `only_valid_visible_urls` |
 | CHAT-020 | Done | `src/shell/HeaderControls.tsx` | `a panel closes open popups, holds the focus and gives it back` |
 | CHAT-021 | Absent | — | — |
-| CHAT-022 | Done | `src/shell/HeaderControls.tsx` | `context_enables_listed_channels_and_expires_on_use` |
+| CHAT-022 | Done | `src/shell/HeaderControls.tsx` | `the_server_list_includes_the_team_and_nearby_players` |
 | CHAT-023 | Done | `src/shell/HeaderControls.tsx` | `server_default_reveals_without_granting_access` |
 | CHAT-024 | Absent | — | — |
 | CHAT-025 | Absent | — | — |
@@ -66,7 +66,7 @@
 | CHAT-029 | Done | `src/chat/sound.ts` | `attention_is_live_only_and_combined_preserves_dots` |
 | CHAT-030 | Done | `src-tauri/src/chat/feed.rs` | Trial |
 | CHAT-031 | Done | `src/shell/useIdle.ts` | Trial |
-| CHAT-032 | Done | `src/chat/MainTabs.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
+| CHAT-032 | Done | `src/chat/ChannelRow.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
 | CHAT-033 | Done | `src-tauri/src/chat/views.rs` | Trial |
 | CHAT-034 | Done | `src/chat/suggestions.ts` | `suggestions complete a command at the start and a public name at the caret` |
 | CHAT-035 | Done | `src/chat/Inbox.tsx` | `suggestions complete a command at the start and a public name at the caret` |
@@ -191,15 +191,15 @@
 | WIN-017 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
 | WIN-018 | Done | `src-tauri/src/platform/linux/window.rs` | Trial |
 | WIN-019 | Done | `src-tauri/src/platform/windows/overlay.rs` | Trial |
-| WIN-020 | Done | `src/settings/Dialog.tsx` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
-| WIN-021 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
+| WIN-020 | Done | `src/shell/gesture.ts` | `a_panel_never_changes_the_size_or_position` |
+| WIN-021 | Done | `src-tauri/src/window/placement.rs` | `a_panel_never_changes_the_size_or_position` |
 | WIN-022 | Done | `src/shell/ResizeHandles.tsx` | `a_captured_resize_holds_the_opposite_edges_and_is_saved` |
 | WIN-023 | Done | `src-tauri/src/window/transition.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
 | WIN-024 | Done | `src-tauri/src/window/geometry.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
 | WIN-025 | Done | `src-tauri/src/window/placement.rs` | `incidental_drift_snap_and_hot_unplug_preserve_ordinary_geometry` |
-| WIN-026 | Done | `src-tauri/src/window/placement.rs` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
+| WIN-026 | Done | `src-tauri/src/window/placement.rs` | `a_panel_never_changes_the_size_or_position` |
 | WIN-027 | Done | `src-tauri/src/window/placement.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
-| WIN-028 | Done | `src-tauri/src/window/placement.rs` | `temporary_modal_placement_never_replaces_normal_origin` |
+| WIN-028 | Absent | — | — |
 | WIN-029 | Done | `src-tauri/src/window.rs` | `output_reconciliation_withdraws_stale_probes_and_ambiguous_intersections` |
 | WIN-030 | Done | `src/shell/useIdle.ts` | Trial |
 | WIN-031 | Done | `src-tauri/src/window/transition.rs` | `collapsed_move_keeps_origin_and_native_minimum_does_not_loop` |
@@ -316,12 +316,12 @@
 | SET-023 | Done | `src/chat/sound.ts` | `attention_is_live_only_and_combined_preserves_dots` |
 | SET-024 | Done | `src/chat/sound.ts` | `appearance and notification sliders enforce documented ranges and steps` |
 | SET-025 | Done | `src-tauri/src/settings/model.rs` | `migrate_fields_independently_without_restoring_cleared_bindings` |
-| SET-026 | Done | `src-tauri/src/app/commands.rs` | `modal_drag_keeps_fractional_motion_and_preset_supersedes_restore` |
+| SET-026 | Done | `src-tauri/src/app/commands.rs` | `a_panel_never_changes_the_size_or_position` |
 | SET-027 | Done | `src-tauri/src/window/geometry.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-028 | Done | `src-tauri/src/window/geometry.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-029 | Absent | — | — |
 | SET-030 | Done | `src/shell/HeaderControls.tsx` | Trial |
-| SET-031 | Done | `src/chat/SubTabs.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
+| SET-031 | Done | `src/chat/ChannelRow.tsx` | `attention_is_live_only_and_combined_preserves_dots` |
 | SET-032 | Done | `src/styles/useAppearance.ts` | `applies theme, font, opacity, scanlines and chat scale to document root` |
 | SET-033 | Done | `src/styles/useAppearance.ts` | `font resolution and scale clamping handle invalid and extreme values` |
 | SET-034 | Done | `src/styles/useAppearance.ts` | `applies theme, font, opacity, scanlines and chat scale to document root` |
@@ -344,11 +344,11 @@
 | SET-051 | Absent | — | — |
 | SET-052 | Done | `src-tauri/src/settings/mod.rs` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
 | SET-053 | Done | `src-tauri/src/chat/views.rs` | `moving a tab keeps the saved place of a channel that has no tab` |
-| SET-054 | Done | `src-tauri/src/chat/views.rs` | `hiding the default channel chooses the next one and removes its rows from the combined feed` |
+| SET-054 | Done | `src-tauri/src/chat/views.rs` | `hiding the default channel opens all channels and removes its rows from them` |
 | SET-055 | Done | `src-tauri/src/chat/views.rs` | `server_default_reveals_without_granting_access` |
 | SET-056 | Done | `src-tauri/src/settings/mod.rs` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
 | SET-057 | Done | `src-tauri/src/settings/model.rs` | `colors_accept_only_six_digits` |
-| SET-058 | Done | `src-tauri/src/settings/model.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
+| SET-058 | Done | `src-tauri/src/settings/model.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
 | SET-059 | Absent | — | — |
 | SET-060 | Absent | — | — |
 | SET-061 | Done | `src-tauri/src/desktop/autostart.rs` | `unrelated_writes_leave_start_at_login_unset` |
@@ -363,7 +363,7 @@
 | SET-070 | Done | `src-tauri/src/window/placement.rs` | `size_persists_only_observed_bounds_and_rejects_late_readback` |
 | SET-071 | Done | `src-tauri/src/window/geometry.rs` | `interrupted_collapse_and_native_minimum_preserve_expanded_height` |
 | SET-072 | Done | `src-tauri/src/lifecycle.rs` | `linux_gate_requires_two_consecutive_misses_and_preserves_explicit_hide` |
-| SET-073 | Done | `src-tauri/src/chat/views.rs` | `layout_retains_dormant_slots_and_falls_back_to_parent` |
+| SET-073 | Done | `src-tauri/src/chat/views.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
 | SET-074 | Done | `src-tauri/src/chat/views.rs` | `server_default_reveals_without_granting_access` |
 | SET-075 | Done | `src-tauri/src/chat/feed.rs` | `attention_is_live_only_and_combined_preserves_dots` |
 | SET-076 | Done | `src-tauri/src/settings/mod.rs` | `setup wizard gates step 1 on usable account and submits bindings on finish` |
@@ -387,25 +387,25 @@
 | SET-094 | Done | `src-tauri/src/settings/mod.rs` | `rejected_setup_is_atomic_and_resets_preserve_account_data` |
 | SET-095 | Done | `src-tauri/src/account.rs` | `sign_out_deletes_only_the_service_credential` |
 | SET-096 | Done | `src/settings/shortcuts.ts` | `normalizes modifiers, letters, arrows, Space, Return and a literal plus` |
-| SET-097 | Done | `src/chat/SubTabs.tsx` | Trial |
-| SET-098 | Done | `src/shell/surface.ts` | Reading |
+| SET-097 | Done | `src/chat/ChannelRow.tsx` | Trial |
+| SET-098 | Done | `src/shell/Popup.tsx` | Reading |
 | SET-099 | Done | `src-tauri/src/settings/mod.rs` | Trial |
 
 ## BRG
 
 | ID | Result | Code | Check |
 | --- | --- | --- | --- |
-| BRG-001 | Done | `bridge-mod/package.py` | `test_targets_and_background_payload` |
+| BRG-001 | Done | `bridge-mod/package.py` | `test_build_is_reproducible_and_complete` |
 | BRG-002 | Done | `src-tauri/src/bridge/paths.rs` | `discovery_deduplicates_aliases_before_the_first_export` |
 | BRG-003 | Done | `src-tauri/src/app/bridge.rs` | `finds_the_game_in_every_steam_library` |
 | BRG-004 | Done | `bridge-mod/TextChatBridgeStorage.hx` | `test_storage_responses_use_gfx_reader` |
 | BRG-005 | Done | `bridge-mod/TextChatBridgeStorage.hx` | `test_storage_responses_use_gfx_reader` |
-| BRG-006 | Done | `src-tauri/src/bridge.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
-| BRG-007 | Done | `src-tauri/src/bridge.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
-| BRG-008 | Done | `src-tauri/src/bridge/cursor.rs` | `baseline_holding_and_replacement_do_not_extend_evidence` |
-| BRG-009 | Done | `src-tauri/src/bridge/export.rs` | `exact_schema_and_bounded_reader` |
-| BRG-010 | Done | `src-tauri/src/bridge.rs` | `disconnect_retains_cursor_and_rate_limited_clear_precedes_replacement` |
-| BRG-011 | Done | `src-tauri/src/bridge/sender.rs` | `mutual_transitive_and_direct_routes` |
+| BRG-006 | Done | `src-tauri/src/bridge.rs` | `discovery_repeats_until_a_file_counts_and_keeps_known_files` |
+| BRG-007 | Done | `src-tauri/src/bridge.rs` | `the_first_file_that_counts_supplies_the_data` |
+| BRG-008 | Done | `src-tauri/src/bridge/held.rs` | `values_last_through_a_reload_and_end_after_five_minutes` |
+| BRG-009 | Done | `src-tauri/src/bridge/export.rs` | `an_unreadable_file_changes_nothing` |
+| BRG-010 | Done | `src-tauri/src/bridge.rs` | `a_game_exit_another_account_or_a_sleep_clears_the_data` |
+| BRG-011 | Done | `src-tauri/src/bridge/sender.rs` | `a_server_is_joined_once_per_connection` |
 | BRG-012 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
 | BRG-013 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
 | BRG-014 | Done | `src-tauri/src/chat/send.rs` | `gate_checks_final_scalars_recipients_and_bridge_routes` |
@@ -427,14 +427,14 @@
 | BLD-002 | Done | `packaging/build.mjs` | Trial |
 | BLD-003 | Done | `packaging/build.mjs` | Trial |
 | BLD-004 | Done | `packaging/build.mjs` | Trial |
-| BLD-005 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-006 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-007 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-008 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-009 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-010 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-011 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-012 | Done | `packaging/cli/install.ps1` | Trial |
+| BLD-005 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-006 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-007 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-008 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-009 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-010 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-011 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-012 | Dropped | No Windows script, see [build and packaging](../../docs/build/build-and-packaging.md#command-line-installers) | None |
 | BLD-013 | Done | `packaging/cli/install.sh` | `managed AppImage plan, verification, upgrade and removal` |
 | BLD-014 | Done | `packaging/cli/uninstall.sh` | `managed AppImage plan, verification, upgrade and removal` |
 | BLD-015 | Done | `.github/workflows/ci.yml` | Trial |
@@ -442,7 +442,7 @@
 | BLD-017 | Done | `packaging/build.mjs` | Trial |
 | BLD-018 | Done | `packaging/build.mjs` | Trial |
 | BLD-019 | Done | `packaging/windows/hooks.nsh` | Trial |
-| BLD-020 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
+| BLD-020 | Dropped | No package holds the bridge mod | None |
 | BLD-021 | Absent | — | — |
 | BLD-022 | Done | `packaging/release/sign.ps1` | `scan requires completed results for the exact file` |
 | BLD-023 | Done | `packaging/publish/nexus.ts` | `Nexus prefers current descriptions, skips existing versions and blocks Old files` |

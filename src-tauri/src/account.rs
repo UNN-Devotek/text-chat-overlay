@@ -9,14 +9,15 @@ mod messages;
 mod projection;
 pub mod sign_in;
 #[cfg(test)]
+#[path = "../../tests/overlay/account/tests.rs"]
 mod tests;
 
-use std::{path::PathBuf, time::Duration};
+use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::{
-    ids::{Id, Now, PlayerId},
+    ids::{Id, Now, PlayerId, player_name},
     ipc::types::{AccountOp, AccountStatus, Code},
     relay::wire::AuthErrorCode,
     settings::model::{AccountRef, Setup, Source},
@@ -29,6 +30,8 @@ use sign_in::Grant;
 #[derive(Clone, Debug)]
 pub struct Credential {
     pub id: PlayerId,
+    /// The in-game name of the registration. The relay compares it.
+    pub name: Option<String>,
     pub token: SecretString,
     /// Unix milliseconds. Informs the player only and never blocks an attempt.
     pub expires_ms: i64,
@@ -38,6 +41,13 @@ impl Credential {
     pub fn same_pair(&self, other: &Self) -> bool {
         self.token.expose_secret() == other.token.expose_secret()
             && self.expires_ms == other.expires_ms
+    }
+
+    /// Whether the relay answers both sign-ins alike.
+    pub fn same_sign_in(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.name == other.name
+            && self.token.expose_secret() == other.token.expose_secret()
     }
 }
 
@@ -84,6 +94,8 @@ pub struct Account {
 
     selected: Option<AccountRef>,
     held: Option<Credential>,
+    /// From the server bridge or the player, for accounts without a name in the token file.
+    names: BTreeMap<PlayerId, String>,
     rejection: Option<(Credential, AccountStatus)>,
     signed_out: bool,
     /// `None` until this generation offered one.
@@ -117,6 +129,7 @@ impl Account {
                 !setup.signed_out && (sign_in_page.is_some() || account.source == Source::Mod)
             }),
             held: None,
+            names: setup.names.clone(),
             rejection: None,
             signed_out: setup.signed_out,
             offered: Some(None),
@@ -223,13 +236,17 @@ impl Account {
                 generation,
                 credential,
             } => self.renewed(generation, credential),
+            Event::Named { id, name } => {
+                self.remember_name(id, name, &mut out);
+                self.follow_game(id);
+            }
             Event::BrowserOpened { attempt, opened } => {
                 if self.is_attempt(attempt) {
                     let result = if opened {
                         Ok(())
                     } else {
                         self.sign_in = None;
-                        out.push(Effect::StopSignIn { attempt });
+                        out.push(Effect::StopSignIn);
                         Err(Code::SignInFailed)
                     };
                     self.reply_waiting(Wait::Browser, result, &mut out);
@@ -284,6 +301,9 @@ impl Account {
             }
             AccountOp::Retry => {
                 self.rejection = None;
+                if std::mem::take(&mut self.signed_out) {
+                    self.save_setup(out);
+                }
                 self.disk.want_read(self.disk.service.is_none());
                 self.discover(out);
                 Ok(Wait::Idle)
@@ -311,15 +331,41 @@ impl Account {
                 .map(|installation| self.transition = Some(Transition::Root(installation)))
                 .map(|()| Wait::Idle)
                 .ok_or(Code::Stale),
-            AccountOp::ChooseAccount { account } => self
-                .stored(account)
-                .map(|_| self.transition = Some(Transition::Select(account)))
-                .map(|()| Wait::Idle)
-                .ok_or(Code::Stale),
+            AccountOp::SetName { name } => self.set_name(&name, out),
         };
         match started {
             Ok(wait) => self.waiting.push((request, wait)),
             Err(code) => reply(out, request, Err(code)),
+        }
+    }
+
+    fn set_name(&mut self, name: &str, out: &mut Vec<Effect>) -> Result<Wait, Code> {
+        let id = self.unnamed().ok_or(Code::Stale)?;
+        let name = player_name(name).ok_or(Code::Invalid)?;
+        self.remember_name(id, name, out);
+        Ok(Wait::Idle)
+    }
+
+    fn remember_name(&mut self, id: PlayerId, name: String, out: &mut Vec<Effect>) {
+        if self.names.get(&id) != Some(&name) {
+            self.names.insert(id, name);
+            self.save_setup(out);
+        }
+    }
+
+    /// The game can run with another account of the token file.
+    fn follow_game(&mut self, id: PlayerId) {
+        let played = AccountRef {
+            source: Source::Mod,
+            id,
+        };
+        if self.selects(Source::Mod)
+            && self.selected != Some(played)
+            && self.sign_in.is_none()
+            && self.transition.is_none()
+            && self.stored(played).is_some()
+        {
+            self.transition = Some(Transition::Select(played));
         }
     }
 
@@ -418,6 +464,7 @@ impl Account {
         if generation == self.generation && !self.is_exchanging() {
             let status = match code {
                 AuthErrorCode::Expired => AccountStatus::Expired,
+                AuthErrorCode::Unregistered => AccountStatus::Unregistered,
                 AuthErrorCode::Invalid | AuthErrorCode::Other => AccountStatus::Invalid,
             };
             self.rejection = Some((credential, status));
@@ -435,12 +482,17 @@ impl Account {
             }
             return;
         }
-        let is_new = self
+        let old = self
             .held
             .as_ref()
-            .is_some_and(|held| held.id == credential.id && !held.same_pair(&credential));
-        if generation == self.generation && is_new {
-            self.hold(credential);
+            .filter(|held| held.id == credential.id && !held.same_pair(&credential));
+        if let Some(old) = old
+            && generation == self.generation
+        {
+            self.hold(Credential {
+                name: old.name.clone(),
+                ..credential
+            });
             self.disk.renewed();
         }
     }
@@ -474,6 +526,7 @@ impl Account {
             last_game_directory: self.last.clone(),
             active_account: self.selected.filter(|_| !self.signed_out),
             signed_out: self.signed_out,
+            names: self.names.clone(),
         });
     }
 
@@ -482,9 +535,9 @@ impl Account {
         if self.accepted().is_some() {
             return;
         }
-        let usable = self.usable().cloned();
+        let usable = self.usable();
         let is_unchanged = match (&usable, &self.offered) {
-            (Some(new), Some(Some(old))) => new.same_pair(old),
+            (Some(new), Some(Some(old))) => new.same_pair(old) && new.name == old.name,
             (None, Some(None)) => true,
             _ => false,
         };
@@ -501,16 +554,32 @@ impl Account {
         });
     }
 
-    fn usable(&self) -> Option<&Credential> {
-        self.held.as_ref().filter(|held| {
-            !self.signed_out && !self.quitting && self.rejected_status(held).is_none()
+    fn usable(&self) -> Option<Credential> {
+        self.named().filter(|credential| {
+            !self.signed_out && !self.quitting && self.obstacle(credential).is_none()
         })
     }
 
-    fn rejected_status(&self, held: &Credential) -> Option<AccountStatus> {
+    /// The held credential as it signs in.
+    fn named(&self) -> Option<Credential> {
+        let held = self.held.clone()?;
+        let name = held.name.or_else(|| self.names.get(&held.id).cloned());
+        Some(Credential { name, ..held })
+    }
+
+    /// The selected mod account, if its name does not come from the token file.
+    fn unnamed(&self) -> Option<PlayerId> {
+        let held = self.held.as_ref().filter(|held| held.name.is_none())?;
+        self.selects(Source::Mod).then_some(held.id)
+    }
+
+    fn obstacle(&self, credential: &Credential) -> Option<AccountStatus> {
+        if self.selects(Source::Mod) && credential.name.is_none() {
+            return Some(AccountStatus::NameNeeded);
+        }
         self.rejection
             .as_ref()
-            .filter(|(rejected, _)| rejected.token.expose_secret() == held.token.expose_secret())
+            .filter(|(rejected, _)| rejected.same_sign_in(credential))
             .map(|(_, status)| *status)
     }
 

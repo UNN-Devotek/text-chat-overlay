@@ -1,17 +1,18 @@
-import type { Action, BindingTarget, Code, Fault } from '../ipc/types'
+import type { Action, BindingTarget, Fault } from '../ipc/types'
+import { codeMessage } from '../shell/messages'
 
 /** `null` clears the message of the panel. */
 export type OnError = (message: string | null) => void
 
-export const ACTION_META: readonly { id: Action, label: string, defaultKey: string }[] = [
-  { id: 'focus', label: 'Open chat input', defaultKey: 'Insert' },
-  { id: 'toggle', label: 'Show / hide overlay', defaultKey: 'Delete' },
-  { id: 'settings', label: 'Open settings', defaultKey: 'Home' },
-  { id: 'nextChannel', label: 'Cycle channel (next)', defaultKey: 'PageDown' },
-  { id: 'prevChannel', label: 'Cycle channel (prev)', defaultKey: 'PageUp' },
-  { id: 'clanChat', label: 'Open clan chat', defaultKey: '' },
-  { id: 'goGlobal', label: 'Go to Global', defaultKey: '' },
-  { id: 'clickThrough', label: 'Toggle click-through', defaultKey: 'End' },
+export const ACTION_META: readonly { id: Action, label: string }[] = [
+  { id: 'focus', label: 'Open chat input' },
+  { id: 'toggle', label: 'Show / hide overlay' },
+  { id: 'settings', label: 'Open settings' },
+  { id: 'nextChannel', label: 'Cycle channel (next)' },
+  { id: 'prevChannel', label: 'Cycle channel (prev)' },
+  { id: 'clanChat', label: 'Open clan chat' },
+  { id: 'goGlobal', label: 'Go to Global' },
+  { id: 'clickThrough', label: 'Toggle click-through' },
 ]
 
 export const PRESET_TARGETS: readonly BindingTarget[] = [
@@ -25,67 +26,13 @@ export function bindingTargetLabel(target: BindingTarget): string {
   return `Preset ${slot}`
 }
 
-const CODE_MESSAGES: Record<Code, string> = {
-  denied: 'Action not permitted in the current state.',
-  invalid: 'Invalid value. Check your input and try again.',
-  stale: 'State changed. Refreshing…',
-  busy: 'Another action is in progress. Try again.',
-  closing: 'The overlay is closing.',
-  disconnected: 'Not connected to chat.',
-  unavailable: 'This action is currently unavailable.',
-  storage: 'Could not save changes. Check permissions and retry.',
-  cancelled: 'Action cancelled.',
-  conflict: 'That shortcut is already assigned.',
-  warning: 'That key is used by Fallout 76. Confirm to bind it anyway.',
-  native: 'The operating system rejected this request.',
-  offline: 'Offline. Check your connection and try again.',
-  tooLong: 'Value is too long.',
-  wrongTarget: 'Target changed. Try again.',
-  unwritten: 'Message could not be written.',
-  uncertain: 'Result could not be confirmed.',
-  usage: 'Invalid command usage.',
-  noReplyPeer: 'No recent whisper peer to reply to.',
-  noBridge: 'Server bridge is not connected.',
-  noGameRoute: 'Game channel is not currently available.',
-  noGameChannels: 'The chat service does not accept this channel from the overlay yet.',
-  gameNotRunning: 'Fallout 76 is not running.',
-  notQueueable: 'Cannot queue this message while offline.',
-  unconfigured: 'Dev backend not configured.',
-  slowSignIn: 'Sign-in is taking longer than expected. You can retry.',
-  rateLimited: 'Too many attempts. Wait a moment and try again.',
-  transport: 'Connection failed. Check your network and try again.',
-  certificate: 'Secure connection failed.',
-  protocol: 'Unexpected response from the chat server.',
-  unsupportedMessage: 'The relay does not support that action.',
-  readOnly: 'File is read-only. Check file permissions and retry.',
-  corrupt: 'Saved settings were corrupted and reset to defaults.',
-  incompatible: 'Saved settings use a newer format and cannot be overwritten.',
-  focusDenied: 'Could not focus the overlay window.',
-  inputGrab: 'Exclusive input grab detected.',
-  renewed: 'Sign-in renewed.',
-  sentCommand: 'Sent command to server.',
-  deliveryUnconfirmed: 'Delivery unconfirmed. Check chat before sending again.',
-  missedMessages: 'Some messages may have been missed while offline.',
-  signInFailed: 'Sign-in failed. Try again.',
-}
-
-export function codeMessage(code: Code): string {
-  return CODE_MESSAGES[code]
+export function isFault(error: unknown): error is Fault {
+  return Boolean(error && typeof error === 'object' && 'code' in error)
 }
 
 export function formatFault(error: unknown): string {
-  if (error && typeof error === 'object' && 'code' in error) {
-    const fault = error as Fault
-    if (fault.code === 'conflict' && fault.owner) {
-      return `Already assigned to ${bindingTargetLabel(fault.owner)}.`
-    }
-    if (fault.code in CODE_MESSAGES) {
-      return CODE_MESSAGES[fault.code]
-    }
+  if (isFault(error) && error.code === 'conflict' && error.owner) {
+    return `Already assigned to ${bindingTargetLabel(error.owner)}.`
   }
-  return 'Request failed. Try again.'
-}
-
-export function isFault(error: unknown): error is Fault {
-  return Boolean(error && typeof error === 'object' && 'code' in error)
+  return (isFault(error) && codeMessage(error.code)) || 'Request failed. Try again.'
 }

@@ -2,11 +2,13 @@
 pub enum Action {
     Show,
     Hide,
+    Reset,
     Focus,
     Toggle,
     ClickThrough,
     AutoClickThrough,
     Login,
+    StayOpen,
     CursorFix,
     PanelHide,
     Debug,
@@ -20,6 +22,8 @@ pub struct State {
     pub click_through: bool,
     pub automatic: bool,
     pub login: Option<bool>,
+    /// None hides the entry.
+    pub stay_open: Option<bool>,
     pub panel_hide: bool,
     pub debug: bool,
     /// The key that selects the composer. Empty without one.
@@ -69,10 +73,13 @@ mod native {
 
     pub struct Tray {
         icon: TrayIcon,
+        menu: Menu<Wry>,
         focus: MenuItem<Wry>,
         always: CheckMenuItem<Wry>,
         auto: CheckMenuItem<Wry>,
         login: CheckMenuItem<Wry>,
+        stay_open: CheckMenuItem<Wry>,
+        stay_open_at: usize,
         #[cfg(target_os = "linux")]
         panel: CheckMenuItem<Wry>,
         debug: CheckMenuItem<Wry>,
@@ -111,6 +118,7 @@ mod native {
             separator()?;
             item("show", "Show", true)?;
             item("hide", "Hide", true)?;
+            item("reset", "Reset position and size", true)?;
             separator()?;
             let focus = item("focus", &state.focus_label(), true)?;
             let always = check(
@@ -124,6 +132,15 @@ mod native {
                 Some(state.automatic),
             )?;
             let login = check("login", "Start at login", state.login)?;
+            let stay_open_at = menu.items()?.len();
+            let stay_open = CheckMenuItem::with_id(
+                app,
+                "stay_open",
+                "Stay open without the game (moderators)",
+                true,
+                false,
+                None::<&str>,
+            )?;
             #[cfg(target_os = "linux")]
             let panel = {
                 separator()?;
@@ -140,10 +157,14 @@ mod native {
             item("logs", "Open log folder", true)?;
             separator()?;
             item("quit", "Quit", true)?;
-            #[cfg(feature = "prod")]
-            let image = tauri::include_image!("icons/prod/16x16.png");
-            #[cfg(not(feature = "prod"))]
-            let image = tauri::include_image!("icons/dev/16x16.png");
+            #[cfg(all(feature = "prod", windows))]
+            let image = tauri::include_image!("icons/prod/32x32.png");
+            #[cfg(all(feature = "prod", not(windows)))]
+            let image = tauri::include_image!("icons/prod/tray.png");
+            #[cfg(all(not(feature = "prod"), windows))]
+            let image = tauri::include_image!("icons/dev/32x32.png");
+            #[cfg(not(any(feature = "prod", windows)))]
+            let image = tauri::include_image!("icons/dev/tray.png");
             let builder = TrayIconBuilder::new()
                 .menu(&menu)
                 .icon(image)
@@ -176,6 +197,7 @@ mod native {
                     dispatch(match event.id().as_ref() {
                         "show" => Action::Show,
                         "hide" => Action::Hide,
+                        "reset" => Action::Reset,
                         "focus" => Action::Focus,
                         "always" => Action::ClickThrough,
                         "auto" => Action::AutoClickThrough,
@@ -189,6 +211,7 @@ mod native {
                             }
                             Action::Login
                         }
+                        "stay_open" => Action::StayOpen,
                         "cursor" => Action::CursorFix,
                         "panel" => Action::PanelHide,
                         "debug" => Action::Debug,
@@ -200,10 +223,13 @@ mod native {
                 .build(app)?;
             Ok(Self {
                 icon,
+                menu,
                 focus,
                 always,
                 auto,
                 login,
+                stay_open,
+                stay_open_at,
                 #[cfg(target_os = "linux")]
                 panel,
                 debug,
@@ -216,6 +242,14 @@ mod native {
             self.auto.set_checked(state.automatic)?;
             self.login.set_enabled(state.login.is_some())?;
             self.login.set_checked(state.login.unwrap_or_default())?;
+            let listed = self.menu.get("stay_open").is_some();
+            match state.stay_open {
+                Some(_) if !listed => self.menu.insert(&self.stay_open, self.stay_open_at)?,
+                None if listed => self.menu.remove(&self.stay_open)?,
+                _ => {}
+            }
+            self.stay_open
+                .set_checked(state.stay_open.unwrap_or_default())?;
             #[cfg(target_os = "linux")]
             self.panel.set_checked(state.panel_hide)?;
             self.debug.set_checked(state.debug)

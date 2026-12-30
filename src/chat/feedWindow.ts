@@ -1,6 +1,6 @@
 import type { Id, Row } from '../ipc/types'
 
-export const PAGE = 100
+const PAGE = 100
 export const MOUNTED = 300
 const TYPICAL_HEIGHT = 20
 
@@ -46,7 +46,7 @@ export function createHeights() {
     },
   }
 }
-export type Heights = ReturnType<typeof createHeights>
+type Heights = ReturnType<typeof createHeights>
 
 /** The first row to mount so that the viewport is covered, or null when it already is. */
 export function shiftedStart(

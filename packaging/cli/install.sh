@@ -93,6 +93,7 @@ download "$url" "$file"
 actual=$(sha256sum < "$file")
 [ "${actual%% *}" = "$hash" ] || die 'SHA-256 mismatch.'
 
+stopped=no
 stop_overlay() {
     [ -f "$target" ] || return 0
     uid=$(id -u)
@@ -109,6 +110,7 @@ stop_overlay() {
             *) continue ;;
         esac
         kill -TERM "${proc##*/}" || continue
+        stopped=yes
         # The overlay takes up to 12 s to save and to restore the desktop.
         for delay in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
             [ -d "$proc" ] || break
@@ -117,10 +119,15 @@ stop_overlay() {
         [ ! -d "$proc" ] || die 'Quit Text Chat Overlay and retry.'
     done
 }
+reopen_overlay() {
+    # shellcheck disable=SC2086 # Without FUSE this is one option, else nothing.
+    if [ "$stopped" = yes ]; then setsid "$target" $extra </dev/null >/dev/null 2>&1 & fi
+}
 
 if [ "$format" = deb ]; then
     stop_overlay
-    sudo apt-get install --reinstall "$file"
+    sudo apt-get install --reinstall "$file" || { reopen_overlay; exit 1; }
+    reopen_overlay
     exit 0
 fi
 chmod +x "$file"
@@ -135,7 +142,7 @@ for link in "$icon/text-chat-overlay.png" "$data/applications/text-chat-overlay.
         ln -s "$dir/${link##*/}" "$link"
     fi
 done
-cp "$share/doc/text-chat-overlay/INSTALL-LINUX.txt" "$dir/"
+cp "$share/doc/text-chat-overlay/INSTALL.txt" "$dir/"
 cp "$share/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/"
 cp "$share/icons/hicolor/256x256/apps/text-chat-overlay.png" "$dir/"
 cat > "$stage/text-chat-overlay.desktop" <<DESKTOP
@@ -156,3 +163,4 @@ if ! mv -fT "$stage/version" "$marker"; then
     if [ -f "$stage/previous" ]; then mv -fT "$stage/previous" "$app"; else rm "$app"; fi
     die 'Failed to update the version marker.'
 fi
+reopen_overlay

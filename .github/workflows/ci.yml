@@ -55,7 +55,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb \
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libfuse2 xvfb squashfs-tools \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio
       - run: npm ci
       - run: npm run lint
@@ -98,7 +98,7 @@ jobs:
       - *rust-cache
       - *linux-packages
       - run: npm ci
-      - run: npm test -- src --silent
+      - run: npm test -- --silent
       - run: npm run icons
       - run: npm run build
       - name: Test Rust
@@ -124,46 +124,100 @@ jobs:
           rejects 'loopback-relay is Dev only' --features prod,loopback-relay
           TCO_DEV_RELAY_URL=wss://relay.fo76.chat rejects 'must not name the Prod relay'
 
-  stamp:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    outputs:
-      utc: ${{ steps.version.outputs.utc }}
+  # Holds the signing identity, so it takes no cache and runs no install script and no built package.
+  sign:
+    name: Sign (Windows)
+    if: github.event_name == 'push' && github.ref_name == 'dev'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+      SIGNING_TIMESTAMP_URL: ${{ vars.SIGNING_TIMESTAMP_URL }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
     steps:
-      - id: version
-        run: echo "utc=$(date -u +%Y%m%d%H%M%S)" >> "$GITHUB_OUTPUT"
+      - *checkout
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: ./packaging/release/prepare.ps1 -Channel dev
+      - run: npm ci --ignore-scripts
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: az account get-access-token --scope https://codesigning.azure.net/.default --output none
+      - run: npm run package
+        env:
+          TCO_DEV_RELAY_URL: ${{ secrets.TCO_DEV_RELAY_URL }}
+      - run: ./packaging/release/sign.ps1 (Resolve-Path 'artifacts/*Portable*.exe').Path
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: signed-Windows
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 1
 
   package:
     name: Package (${{ matrix.os }})
-    needs: stamp
+    needs: sign
+    if: "!cancelled() && github.event_name != 'pull_request' && needs.sign.result != 'failure'"
     strategy: *both-systems
     runs-on: ${{ matrix.image }}
     timeout-minutes: 60
     env:
       BUILD: ${{ inputs.build || (github.ref_name == 'main' && 'prod' || 'dev') }}
       CHANNEL: ${{ (inputs.build == 'prod' || (!inputs.build && github.ref_name == 'main')) && 'prod' || 'dev' }}
+      SIGNED: ${{ matrix.os == 'Windows' && needs.sign.result == 'success' }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
     steps:
       - *checkout
       - *node
-      - *rust-cache
+      - if: env.SIGNED == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: signed-Windows
+          path: artifacts
+      - if: env.SIGNED != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       - *linux-packages
-      - run: npm ci
+      - if: env.SIGNED != 'true'
+        run: npm ci
       - name: Build unsigned packages
+        if: env.SIGNED != 'true'
         run: npm run package -- ${{ env.CHANNEL == 'prod' && '--prod' || '' }}
         env:
           NO_STRIP: 'true'
-          TCO_STAMP: ${{ needs.stamp.outputs.utc }}
-          TCO_DEV_RELAY_URL: ${{ secrets[env.BUILD == 'mock' && 'TCO_MOCK_RELAY_URL' || 'TCO_DEV_RELAY_URL'] }}
+          TCO_DEV_RELAY_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_RELAY_URL || env.BUILD == 'dev' && secrets.TCO_DEV_RELAY_URL || '' }}
           TCO_DEV_SIGN_IN_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_SIGN_IN_URL || '' }}
-      - name: Install, start and remove the Linux packages
+      - name: Download the published releases of the channel
+        run: node packaging/release/previous.mjs "$CHANNEL" ${{ runner.os == 'Linux' && 'linux' || 'windows' }} previous
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Install, start, update and remove the Linux packages
         if: runner.os == 'Linux'
-        run: xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py "$CHANNEL"
-        timeout-minutes: 10
-      - name: Install, start and remove the Windows packages
+        run: xvfb-run -a dbus-run-session -- python3 packaging/release/linux.py "$CHANNEL" previous
+        timeout-minutes: 25
+      - name: Install, start, update and remove the Windows packages
         if: runner.os == 'Windows'
-        run: ./packaging/release/windows.ps1 -Channel $env:CHANNEL -Unsigned
-        timeout-minutes: 10
+        run: |
+          $before = (Get-ChildItem artifacts -File | Get-FileHash).Hash -join ' '
+          ./packaging/release/windows.ps1 -Channel $env:CHANNEL -Previous previous -Unsigned:($env:SIGNED -ne 'true')
+          if (!$before -or $before -ne ((Get-ChildItem artifacts -File | Get-FileHash).Hash -join ' ')) { throw 'Windows files changed' }
+        timeout-minutes: 25
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ env.BUILD }}-${{ runner.os }}-x64
@@ -173,6 +227,7 @@ jobs:
 
   relay:
     name: Mock relay
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     defaults:
@@ -205,13 +260,10 @@ jobs:
           tar -xzf haxe.tar.gz -C "$RUNNER_TEMP/haxe" --strip-components=1
           echo "$RUNNER_TEMP/haxe" >> "$GITHUB_PATH"
           echo "HAXE_STD_PATH=$RUNNER_TEMP/haxe/std" >> "$GITHUB_ENV"
-      - run: haxe test-state.hxml
-      - run: haxe test-export.hxml
-      - run: python3 -m unittest -q test_package.py
+      - name: Test
+        working-directory: tests/bridge
+        run: |
+          haxe test-state.hxml
+          haxe test-export.hxml
+          python3 -B -m unittest -q test_package.py
       - run: python3 package.py
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: bridge-mod
-          path: bridge-mod/*.zip
-          if-no-files-found: error
-          retention-days: 90

@@ -1,19 +1,12 @@
 use super::{feed::ignores, *};
 use Channel::{Alert, Clan, Dm, Event as Events, Global, Local, Party, Server, Trade};
-const GAME: [Channel; 6] = [Global, Trade, Events, Local, Party, Server];
+const ORDER: [Channel; 7] = [Global, Server, Events, Trade, Local, Party, Clan];
 
 impl Chat {
     pub fn tabs(&self) -> Vec<Channel> {
         let mut tabs = Vec::new();
-        for &id in self
-            .layout
-            .orders
-            .get(&Group::Game)
-            .into_iter()
-            .flatten()
-            .chain(&GAME)
-        {
-            if GAME.contains(&id) && self.visible(id) && !tabs.contains(&id) {
+        for &id in self.layout.order.iter().chain(&ORDER) {
+            if self.visible(id) && !tabs.contains(&id) {
                 tabs.push(id);
             }
         }
@@ -22,31 +15,64 @@ impl Chat {
     pub(super) fn visible(&self, id: Channel) -> bool {
         id == Alert
             || (!self.layout.hidden.contains(&id)
-                && (!id.needs_game_context() || self.revealed.contains(&id)))
+                && (!id.needs_game_context() || self.is_present(id)))
+    }
+    fn is_present(&self, id: Channel) -> bool {
+        let has_world = self.in_world || self.kept == Some(id);
+        match id {
+            Server => has_world,
+            Local => has_world && self.revealed.contains(&id),
+            _ => self.revealed.contains(&id),
+        }
+    }
+    pub(super) fn present_game_channels(&self) -> Vec<Channel> {
+        let mut channels = vec![Local, Party, Server];
+        channels.retain(|&id| self.is_present(id));
+        channels
+    }
+    pub(super) fn set_in_world(&mut self, in_world: bool) {
+        if self.in_world == in_world {
+            return;
+        }
+        self.in_world = in_world;
+        self.kept = match self.view {
+            View::Channel { id } if !in_world && self.drafts.contains_key(&self.view) => Some(id),
+            _ => None,
+        };
+        if self.startup || !self.valid(&self.public) {
+            self.public = self.initial();
+        }
+        if self.startup {
+            self.view = self.public.clone();
+        } else if !self.valid(&self.view) {
+            self.away = Some(std::mem::replace(&mut self.view, self.public.clone()));
+        } else if in_world
+            && !self.drafts.contains_key(&self.view)
+            && let Some(view) = self.away.take()
+            && self.valid(&view)
+        {
+            self.public = view.clone();
+            self.view = view;
+        }
+        self.mark_read();
     }
     pub(super) fn valid(&self, view: &View) -> bool {
         match view {
             View::Channel { id } => !matches!(id, Alert | Dm) && self.visible(*id),
-            View::Whisper { peer } => {
-                !peer.trim().is_empty() && !peer.contains(char::is_control) && self.visible(Dm)
-            }
+            View::Whisper { peer } => whispers::is_peer(peer) && self.visible(Dm),
             View::Inbox => self.visible(Dm),
             View::Combined => true,
         }
     }
-    pub(super) fn fallback(&self) -> View {
-        if self.visible(Global) {
-            return View::Channel { id: Global };
-        }
-        self.tabs()
-            .first()
-            .map_or(View::Combined, |&id| View::Channel { id })
+    fn channel_or_all(&self, id: Option<Channel>) -> View {
+        id.filter(|&id| self.visible(id))
+            .map_or(View::Combined, |id| View::Channel { id })
+    }
+    pub(super) fn go_global(&mut self) {
+        self.select(self.channel_or_all(Some(Global)));
     }
     fn initial(&self) -> View {
-        self.layout
-            .default_key
-            .filter(|&id| GAME.contains(&id) && self.visible(id))
-            .map_or_else(|| self.fallback(), |id| View::Channel { id })
+        self.channel_or_all(self.layout.default_key)
     }
     pub(super) fn reveal(&mut self, id: Channel) {
         if !id.needs_game_context() {
@@ -55,7 +81,8 @@ impl Chat {
         let before = self.initial();
         self.revealed.insert(id);
         let moved = self.startup && self.initial() != before;
-        let server_opened = id == Server && !std::mem::replace(&mut self.server, true);
+        let server_opened =
+            id == Server && self.is_present(Server) && !std::mem::replace(&mut self.server, true);
         let reapply =
             server_opened && self.layout.default_key == Some(Server) && self.visible(Server);
         if moved || (reapply && !self.drafts.contains_key(&self.view)) {
@@ -93,7 +120,8 @@ impl Chat {
         }
         self.layout = layout;
         self.dots = dots;
-        self.sound = notifications.notify_sound_enabled;
+        self.message_sound = notifications.message_sound != MessageSound::None;
+        self.notification_sound = notifications.notification_sound != NotificationSound::None;
         self.keywords = keywords;
         if self.startup || !self.valid(&self.public) {
             self.public = self.initial();
@@ -135,50 +163,35 @@ impl Chat {
     }
     fn activate(&mut self, view: View) {
         self.startup = false;
-        if matches!(
-            view,
-            View::Combined
-                | View::Channel {
-                    id: Global | Trade | Events | Server | Party | Local
-                }
-        ) {
+        self.away = None;
+        if view != self.view {
+            self.kept = None;
+        }
+        if matches!(view, View::Combined | View::Channel { .. }) {
             self.public = view.clone();
         }
         self.view = view;
         self.mark_read();
     }
     fn mark_read(&mut self) {
-        let combined = matches!(self.view, View::Combined | View::Channel { id: Global });
-        for entry in &mut self.rows {
-            let row = &entry.row;
-            if self.view == (View::Channel { id: row.channel }) {
+        let mut rows = std::mem::take(&mut self.rows);
+        for entry in &mut rows {
+            if self.covers(entry.row.channel, entry.row.peer.as_ref()) {
                 entry.dot = false;
                 entry.mention = false;
-            }
-            if combined && row.channel != Dm && !self.layout.hidden.contains(&row.channel) {
-                entry.mention = false;
-            }
-            if let View::Whisper { peer } = &self.view
-                && row.peer.as_ref() == Some(peer)
-            {
-                entry.unread = false;
+                entry.unread &= self.view == View::Inbox;
             }
         }
+        self.rows = rows;
+        let mut cued = std::mem::take(&mut self.cued);
+        cued.retain(|(channel, peer, _)| !self.covers(*channel, peer.as_ref()));
+        self.cued = cued;
     }
     pub(super) fn cycle(&mut self, backward: bool) {
-        let mut views: Vec<_> = self
-            .tabs()
-            .into_iter()
-            .map(|id| View::Channel { id })
-            .collect();
-        if self.visible(Clan) {
-            views.push(View::Channel { id: Clan });
-        }
+        let mut views = vec![View::Combined];
+        views.extend(self.tabs().into_iter().map(|id| View::Channel { id }));
         if self.visible(Dm) {
             views.push(View::Inbox);
-        }
-        if views.is_empty() {
-            return;
         }
         if backward {
             views.reverse();
@@ -211,12 +224,6 @@ impl Chat {
                     effects.push(Effect::InvalidNavigation);
                 }
             }
-            Navigation::Dismiss { key } => {
-                if let Some(entry) = self.rows.iter_mut().find(|e| e.row.key == key) {
-                    entry.mention = false;
-                    entry.jumpable = false;
-                }
-            }
             Navigation::Ignore { ref sender } | Navigation::Unignore { ref sender }
                 if !sender.trim().is_empty() =>
             {
@@ -236,12 +243,7 @@ impl Chat {
             *counts.entry(entry.row.channel).or_insert(0usize) += 1;
         }
         let count = |id: &Channel| counts.get(id).copied().unwrap_or_default();
-        let tabs = self.tabs();
-        let busiest = if count(&Clan) > tabs.iter().map(count).sum() {
-            Clan
-        } else {
-            tabs.into_iter().rev().max_by_key(count)?
-        };
+        let busiest = self.tabs().into_iter().rev().max_by_key(count)?;
         let mut unseen = self.rows.iter().filter(|e| e.mention);
         let oldest = unseen.find(|e| e.row.channel == busiest)?;
         Some(oldest.row.key)

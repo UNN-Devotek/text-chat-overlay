@@ -57,8 +57,7 @@ impl App {
                     log::warn!(error:? = fault.code; "navigation not saved");
                 }
             }
-            // The page raises alerts from their rows.
-            Effect::Alert(_) | Effect::Edited(_) | Effect::InvalidNavigation => {}
+            Effect::Edited(_) | Effect::InvalidNavigation => {}
         }
     }
 
@@ -73,9 +72,7 @@ impl App {
                 ignored: false,
             },
             Navigation::Recent { emoji } => settings::Event::Recent(emoji),
-            Navigation::Select { .. } | Navigation::Jump { .. } | Navigation::Dismiss { .. } => {
-                return Ok(());
-            }
+            Navigation::Select { .. } | Navigation::Jump { .. } => return Ok(()),
         };
         self.settings(event)
     }
@@ -146,13 +143,7 @@ impl App {
 
     pub(super) fn share_chat_settings(&mut self) {
         let settings = self.settings.settings();
-        let layout = settings
-            .setup
-            .active_account
-            .filter(|_| !settings.setup.signed_out)
-            .and_then(|account| settings.accounts.get(&account.id))
-            .cloned()
-            .unwrap_or_default();
+        let layout = settings.layout().cloned().unwrap_or_default();
         let dots = settings.appearance.show_unread_dots;
         let wanted = (layout, settings.notifications.clone(), dots);
         if self.chat_settings.as_ref() == Some(&wanted) {

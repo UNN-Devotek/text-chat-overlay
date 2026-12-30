@@ -1,6 +1,6 @@
 # Parity results
 
-[results.md](results.md) has one row for each [feature ID](../../docs/features/feature-parity.md). Update the row in the change that alters the behavior.
+[results.md](results.md) has one row for each [feature ID](../../docs/plan/feature-inventory.md). Update the row in the change that alters the behavior.
 
 | Column | Value |
 | --- | --- |

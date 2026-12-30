@@ -6,7 +6,8 @@ import type { Submission, View } from '../ipc/types'
 import { visualRect } from '../shell/geometry'
 import type { Anchor } from '../shell/Popup'
 import { useShell } from '../shell/surface'
-import { NAMES, blockedReason, channelColor, layoutOf, limitOf } from './channels'
+import { GLOBAL, NAMES, PM, blockedReason, channelColor, layoutOf, limitOf } from './channels'
+import { replaceSelection } from './compose'
 import { readable, usePalette } from './contrast'
 import { keyOf, useDraft, useDrafts } from './drafts'
 import { emojisIn } from './emoji'
@@ -16,22 +17,14 @@ import { alarmFrom, mentionInsert, replyText, suggest, warnFrom, type Suggestion
 import { SuggestionList } from './SuggestionList'
 import { visibleName } from './whispers'
 
-const MAX_HEIGHT = 90
+const MAX_HEIGHT = 101
 
 export type ComposerHandle = { mention: (name: string) => void, reply: (name: string) => void }
 type Props = {
-  view: Extract<View, { kind: 'channel' | 'whisper' }>
+  view: Exclude<View, { kind: 'inbox' }>
   ref: Ref<ComposerHandle>
   onResult: (result: Submission) => void
   onEmoji: (emoji: string) => void
-}
-
-/** Edits through the browser keep the undo history. */
-function replaceSelection(input: HTMLTextAreaElement, text: string) {
-  input.focus({ preventScroll: true })
-  if (document.execCommand?.('insertText', false, text)) return
-  input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end')
-  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 /** The line keeps its height while it is measured, because a taller feed would lose its scroll position. */
@@ -52,7 +45,6 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const drafts = useDrafts()
   const entry = useDraft(view)
   const layout = useProjection(({ state }) => layoutOf(state))
-  const build = useProjection(({ state }) => state.build)
   const running = useProjection(({ state }) => state.window)
   const bridge = useProjection(({ state }) => state.bridge)
   const session = useProjection(({ state }) => state.session)
@@ -66,15 +58,15 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
   const [picker, setPicker] = useState<Anchor | null>(null)
 
   const text = entry?.text ?? ''
-  const home = view.kind === 'whisper' ? 8 : view.id
+  const all = view.kind === 'combined'
+  const home = view.kind === 'channel' ? view.id : all ? GLOBAL : PM
   const route = entry?.route?.route
   const target = route && 'channel' in route ? route : null
   const channel = target?.channel ?? home
-  const redirected = target !== null && text !== '' && channel !== home
+  const redirected = target !== null && text !== '' && (all || channel !== home)
   const limit = entry?.route ? entry.route.limit ?? Infinity : limitOf(home)
   const used = entry?.route?.text === text ? entry.route.used : [...text].length
-  const attempted = route?.kind === 'unavailable' && /^\/s\s/i.test(text) ? 7 : channel
-  const blocked = blockedReason(attempted, { build, window: running, bridge, session })
+  const blocked = blockedReason(channel, { window: running, bridge, session })
 
   // The browser can bring back every text that an element has had. So each conversation, and each text
   // that the player did not type, gets a new element.
@@ -113,7 +105,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
 
   function refreshSuggestion(element: HTMLTextAreaElement) {
     const caret = element.selectionStart
-    const next = caret === element.selectionEnd ? suggest(element.value, caret, store.get()!.rows) : null
+    const next = caret === element.selectionEnd ? suggest(element.value, caret, store.get()!) : null
     setSuggestion(next)
     setSelected(next?.initial ?? 0)
   }
@@ -183,9 +175,9 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
       {blocked && <div className="blocked">{blocked}</div>}
       <div className="composer-line">
         <span className="prompt" aria-hidden="true">&gt;</span>
-        <textarea key={`${keyOf(view)} ${writes}`} ref={attach} data-composer="" className={redirected ? 'tint' : undefined} style={tint(color)} rows={1}
+        <textarea key={`${keyOf(view)} ${writes}`} ref={attach} data-composer="" rows={1}
           aria-label={`Message to ${view.kind === 'whisper' ? visibleName(view.peer) : NAMES[home]}`} disabled={!signedIn}
-          placeholder={signedIn ? 'Type a message...' : canSignIn ? 'Sign in to chat.' : 'No account selected.'} defaultValue=""
+          placeholder={signedIn ? 'Type a message...' : canSignIn ? 'Sign in to chat.' : 'No account linked yet.'} defaultValue=""
           onInput={event => {
             drafts.edit(view, event.currentTarget.value)
             refreshSuggestion(event.currentTarget)

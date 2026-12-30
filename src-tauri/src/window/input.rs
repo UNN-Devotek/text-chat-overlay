@@ -65,6 +65,7 @@ impl Window {
         // On Linux the page has no size before the first map. It measures again after that.
         let is_mapped = layout.width != 0. || layout.height != 0.;
         let context = layout.context;
+        self.page_width = is_mapped.then_some(layout.width);
         self.regions = regions(layout, self.client());
         if self.regions.is_none() && is_mapped {
             e.push(Effect::Remeasure);
@@ -77,19 +78,14 @@ impl Window {
         }
     }
     pub(super) fn surface(&self) -> InputSurface {
-        if self.panel != Panel::None
-            || self
-                .drag
-                .as_ref()
-                .is_some_and(|d| d.mode == GestureMode::Captured)
-        {
+        if self.panel != Panel::None || self.drag.as_ref().is_some_and(Drag::is_captured) {
             return InputSurface::Whole;
         }
         if self.pointer == PointerMode::Manual {
             return InputSurface::Empty;
         }
         let client = self.client();
-        let clipped = self.mode == WindowMode::Collapsed;
+        let clipped = self.mode == WindowMode::Collapsed && !self.is_hidden();
         let height = if clipped {
             self.monitor
                 .physical_bounds(Bounds {
@@ -101,7 +97,7 @@ impl Window {
         } else {
             client.height
         };
-        if self.pointer == PointerMode::Automatic && !(clipped && self.strip == 1) {
+        if self.pointer == PointerMode::Automatic && !self.is_hidden() {
             let Some(regions) = &self.regions else {
                 return InputSurface::Empty;
             };

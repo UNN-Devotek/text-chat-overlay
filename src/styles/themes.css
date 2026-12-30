@@ -1,13 +1,33 @@
-:root[data-theme="fo76-wasteland"] {
+:root:is([data-theme="fo76-wasteland"], [data-theme="text-chat"], [data-theme="chevrons"], [data-theme="shadows"]) {
   --tco-accent: #f5cb5b;
   --tco-accent-dim: #c9a84e;
   --tco-text: #faf4da;
   --tco-bg: 10 9 7;
-  --tco-panel-bg: rgb(12 10 8 / 0.985);
+  --tco-panel-bg: rgb(12 10 8);
   --tco-panel-head: rgb(18 15 11 / 0.95);
   --tco-control-bg: rgb(26 22 16 / 0.92);
-  --tco-active-tab-text: #120d00;
-  --tco-input-bg: rgb(10 9 7 / 0.94);
+}
+
+/* The gold frame of the logo, with the flag inside. */
+:root[data-theme="text-chat"] {
+  --tco-frame-stops: #ffd264, #efad3c, #a56431;
+  --tco-line-stops: #e22016, #f28917, #efe524, #78b82a, #3f78d8, #a04cc8;
+  --tco-tab-stops: #e22016, #f28917, #efe524, #78b82a, #3f78d8, #a04cc8;
+  --tco-help-stops: #e22016, #f28917, #efe524, #78b82a, #3f78d8, #a04cc8;
+}
+
+:root[data-theme="chevrons"] {
+  --tco-frame-stops: #7bcce5, #f4aec8, #ffffff, #f4aec8, #7bcce5;
+  --tco-line-stops: #7bcce5, #f4aec8, #ffffff, #f4aec8, #7bcce5;
+  --tco-tab-stops: #7bcce5, #f4aec8, #ffffff, #f4aec8, #7bcce5;
+  --tco-help-stops: #7bcce5, #f4aec8, #ffffff, #f4aec8, #7bcce5;
+}
+
+:root[data-theme="shadows"] {
+  --tco-frame-stops: #1dae85, #d635d8;
+  --tco-line-stops: #1dae85, #d635d8;
+  --tco-tab-stops: #1dae85, #d635d8;
+  --tco-help-stops: #1dae85, #d635d8;
 }
 
 :root[data-theme="vault-tec-green"] {
@@ -15,11 +35,9 @@
   --tco-accent-dim: #0ea843;
   --tco-text: #18ff62;
   --tco-bg: 10 15 10;
-  --tco-panel-bg: rgb(8 12 8 / 0.985);
+  --tco-panel-bg: rgb(8 12 8);
   --tco-panel-head: rgb(12 20 12 / 0.95);
   --tco-control-bg: rgb(16 28 16 / 0.92);
-  --tco-active-tab-text: #001a08;
-  --tco-input-bg: rgb(12 18 12 / 0.94);
 }
 
 :root[data-theme="amber"] {
@@ -27,11 +45,9 @@
   --tco-accent-dim: #b07000;
   --tco-text: #ffb000;
   --tco-bg: 15 10 0;
-  --tco-panel-bg: rgb(14 10 2 / 0.985);
+  --tco-panel-bg: rgb(14 10 2);
   --tco-panel-head: rgb(22 15 4 / 0.95);
   --tco-control-bg: rgb(30 21 6 / 0.92);
-  --tco-active-tab-text: #1a0800;
-  --tco-input-bg: rgb(18 12 0 / 0.94);
 }
 
 :root[data-theme="white"] {
@@ -39,38 +55,73 @@
   --tco-accent-dim: #a0a0a0;
   --tco-text: #f0f0f0;
   --tco-bg: 10 10 10;
-  --tco-panel-bg: rgb(10 10 10 / 0.985);
+  --tco-panel-bg: rgb(10 10 10);
   --tco-panel-head: rgb(18 18 18 / 0.95);
   --tco-control-bg: rgb(26 26 26 / 0.92);
-  --tco-active-tab-text: #111111;
-  --tco-input-bg: rgb(12 12 12 / 0.94);
 }
 
-/* WIN-037 & WIN-038: static scanline layer behind content at z-index 0. */
-body::before {
+/* A panel stands on the background of the player too, because every foreground is matched to it. */
+:root[data-background] {
+  --tco-panel-bg: rgb(var(--tco-bg));
+  --tco-panel-head: rgb(var(--tco-bg));
+  --tco-control-bg: rgb(var(--tco-bg));
+}
+
+:root[data-background="light"] {
+  --tco-halo: 255 255 255;
+}
+
+:root[data-background="light"] .tco-panel {
+  color-scheme: light;
+}
+
+/* Everything that opens over the chat takes the colors of the player for popups. */
+:root[data-popup] :is(.popup, .suggestions, .notice-toast, .tco-panel) {
+  --tco-bg: var(--tco-popup-bg);
+  --tco-text: var(--tco-popup-text);
+  --tco-accent: var(--tco-popup-accent);
+  --tco-accent-dim: var(--tco-popup-accent);
+  --tco-danger: var(--tco-popup-danger);
+  --tco-warn: var(--tco-popup-warn);
+  --tco-caution: var(--tco-popup-caution);
+  --tco-alarm: var(--tco-popup-alarm);
+  --tco-live: var(--tco-popup-live);
+  --tco-input: initial;
+}
+
+:root[data-popup-background] :is(.popup, .suggestions, .notice-toast, .tco-panel) {
+  --tco-panel-bg: rgb(var(--tco-bg));
+  --tco-panel-head: rgb(var(--tco-bg));
+  --tco-control-bg: rgb(var(--tco-bg));
+  color-scheme: dark;
+  text-shadow: none;
+}
+
+:root[data-popup-background="light"] :is(.popup, .suggestions, .notice-toast, .tco-panel) {
+  color-scheme: light;
+}
+
+/* Without a color of the player the value is invalid, and the plain border shows. */
+:root :is(.popup, .suggestions, .notice-toast, .tco-panel, .tco-select-pop, .tco-picker) {
+  border-image: linear-gradient(120deg, var(--tco-popup-frame-stops)) 1;
+}
+
+/* Above the page, because its background would hide the lines. */
+body::after {
   content: "";
   position: fixed;
   inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent 0,
-    transparent 2px,
-    rgb(0 0 0 / 0.3) 2px,
-    rgb(0 0 0 / 0.3) 3px
-  );
-  background-size: 100% 3px;
+  z-index: 2;
+  background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.6) 2px 3px);
   opacity: var(--tco-scanline);
+  pointer-events: none;
 }
 
-:root[data-scanlines="off"] body::before,
-:root[data-collapse] body::before,
+:root[data-scanlines="off"] body::after,
 :root[data-collapse] body::after {
   display: none;
 }
 
-/* WIN-038: fixed subtle CRT overlay over chat for green and amber themes. */
 :root[data-scanlines="on"][data-theme="vault-tec-green"] [data-chat-root]::after,
 :root[data-scanlines="on"][data-theme="amber"] [data-chat-root]::after {
   content: "";
@@ -88,7 +139,7 @@ body::before {
   background-size: 100% 2px;
 }
 
-/* WIN-052: zoom only the chat root; keep settings and setup at native scale. */
+/* The settings panel takes the same zoom itself. */
 :root[data-chat-scaled="true"] [data-chat-root] {
   zoom: var(--tco-chat-zoom);
 }

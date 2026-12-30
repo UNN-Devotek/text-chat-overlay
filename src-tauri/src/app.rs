@@ -18,7 +18,7 @@ mod surface;
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet, VecDeque},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -34,7 +34,7 @@ use crate::{
     ipc::{
         request::{Reply, Request},
         stream::Stream,
-        types::{Build, Code, State, Submission, UiAction, UpdateBody},
+        types::{BridgeMode, BridgeStatus, Build, Code, State, Submission, UiAction, UpdateBody},
     },
     lifecycle::{Lifecycle, Shortcuts as Scope},
     platform::{DetectionError, GameSample, Owner, WindowError},
@@ -70,6 +70,7 @@ enum Event {
     Account(crate::account::Event),
     Settings(crate::settings::Event),
     Bridge(crate::bridge::Event),
+    BridgeMode(Id, Result<BridgeMode, Code>),
     Chat(crate::chat::Event),
     Shortcuts(shortcuts::Event),
     Tray(tray::Action),
@@ -84,6 +85,8 @@ enum Event {
     },
     #[cfg(target_os = "linux")]
     CursorRepaired(&'static str),
+    /// A newer release with this version exists.
+    Update(String),
     DesktopRestored,
     /// The event loop has ended.
     Exiting,
@@ -162,6 +165,7 @@ impl Poster {
 #[derive(Default)]
 struct Waiting {
     account: HashMap<Id, Reply<()>>,
+    bridge_mode: HashMap<Id, Reply<BridgeMode>>,
     saved: Vec<settings::Saved>,
     submission: Option<Reply<Submission>>,
     sizes: VecDeque<Reply<Option<Bounds>>>,
@@ -191,6 +195,8 @@ struct App {
     stream: Stream,
     link: relay::Link,
     surface: Surface,
+    /// Held while a renewed token is written.
+    credential_save: Arc<Mutex<()>>,
     /// None once the shutdown restores it.
     desktop: Option<Desktop>,
     presentation: surface::Presentation,
@@ -204,7 +210,9 @@ struct App {
     taken_keys: Vec<String>,
     sign_in: account::SignIn,
     chat_settings: chat::Applied,
-    bridge_view: bridge::View,
+    bridge_shared: bridge::Shared,
+    /// The status in the log and whether the world ID is known.
+    bridge_logged: Option<(BridgeStatus, bool)>,
     game: GameSample,
     samplers: samplers::Samplers,
     waiting: Waiting,
@@ -235,6 +243,7 @@ impl App {
             Event::Resumed => {
                 self.chat(crate::chat::Event::Resumed);
                 self.event(Event::Account(crate::account::Event::Resumed));
+                self.bridge(crate::bridge::Event::Resumed);
                 self.session(crate::session::Event::Resumed);
             }
             Event::Tick => self.tick(),
@@ -254,6 +263,7 @@ impl App {
                 }
             }
             Event::Bridge(event) => self.bridge(event),
+            Event::BridgeMode(request, result) => self.bridge_mode_done(request, result),
             Event::Chat(event) => self.chat(event),
             Event::Shortcuts(event) => self.shortcuts(event),
             Event::Tray(action) => self.tray(action),
@@ -266,12 +276,13 @@ impl App {
             Event::CursorInspected { missing } => self.cursor_inspected(missing),
             #[cfg(target_os = "linux")]
             Event::CursorRepaired(outcome) => self.cursor_repaired(outcome),
+            Event::Update(version) => self.build.update = Some(version),
             Event::DesktopRestored => self.desktop_restored(),
             Event::Exiting => self.save_at_exit(),
         }
     }
 
-    /// The bridge comes before chat, because a pending context change delays game channels.
+    /// The bridge comes before chat, so that the relay knows the server before a message to it.
     fn tick(&mut self) {
         use crate::{account, bridge, chat, lifecycle, session, settings, window};
         let now = self.now().mono;
@@ -304,6 +315,7 @@ impl App {
     }
 
     fn settle(&mut self) {
+        self.update_residency();
         if self.stream.is_open() {
             let state = self.state();
             self.stream.publish(state);
@@ -328,16 +340,12 @@ impl App {
     }
 
     fn state(&self) -> State {
-        let session = self.session.projection();
         State {
             build: self.build.clone(),
             account: self
                 .account
                 .projection(self.settings.settings().setup.onboarded),
-            session: crate::ipc::types::Session {
-                phase: session.phase,
-                problem: session.problem,
-            },
+            session: self.session.projection(),
             window: self.window.projection(self.integration.has_tray()),
             preferences: self.settings.projection(self.shortcuts.keys()),
             chat: self.chat.section(),

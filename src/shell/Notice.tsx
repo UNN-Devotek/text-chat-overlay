@@ -1,18 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { isGlobal } from '../chat/channels'
+import { ALERT } from '../chat/channels'
 import { oneLine } from '../chat/text'
 import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
 import { useExpiryWarning } from './expiry'
 import { chatZoom, visualRect } from './geometry'
-import { accountText, messageOf } from './messages'
+import { accountText, messageOf, needsRegistration } from './messages'
 import { useShell } from './surface'
 
 const TOAST_MS = 3500
 const CLICK_THROUGH_MS = 1500
 
-export type Toast = { text: string, duration: number }
+type Toast = { text: string, duration: number }
 type Notify = (text: string, duration?: number) => void
 
 /** One replaceable toast. The newest text wins. */
@@ -35,23 +35,16 @@ export function useActionNotices(notify: (text: string) => void) {
   }), [store, notify])
 }
 
-/** Alert rows are part of the combined feed. Other views show them as a toast. */
+/** Alert rows are part of every channel. Whispers show them as a toast. */
 export function useAlertNotices(notify: (text: string) => void) {
   const store = useStore()
-  useEffect(() => {
-    let last = store.get()?.rows.at(-1)
-    return store.watch(() => {
-      const projection = store.get()
-      if (!projection) return
-      const { rows, state: { chat: { view } } } = projection
-      const added = last ? rows.slice(rows.lastIndexOf(last) + 1) : rows
-      const appended = added.length < rows.length || !last
-      last = rows.at(-1)
-      const combined = view.kind === 'combined' || isGlobal(view)
-      const alert = appended && !combined && added.filter(row => row.channel === 2 && !row.playback).at(-1)
-      if (alert) notify(oneLine(alert))
-    })
-  }, [store, notify])
+  useEffect(() => store.watch(update => {
+    if (update?.kind !== 'feed') return
+    const { kind } = store.get()!.state.chat.view
+    if (kind !== 'inbox' && kind !== 'whisper') return
+    const alert = update.append.filter(row => row.channel === ALERT && !row.playback).at(-1)
+    if (alert) notify(oneLine(alert))
+  }), [store, notify])
 }
 
 export function useClickThroughNotice(notify: Notify) {
@@ -77,8 +70,10 @@ function usePersistent(): { text: string, action?: string, run?: () => Promise<n
   const text = accountText({ status, canSignIn })
   if (text) {
     if (status === 'signingIn') return { text, action: 'Cancel', run: account('cancelSignIn') }
+    if (status === 'signedOut' && !canSignIn) return { text, action: 'Sign in', run: account('retry') }
     if (status === 'unreadable') return { text, action: 'Retry', run: account('retry') }
-    return { text, action: canSignIn ? 'Sign in' : 'Account', run: () => store.call('panel', { kind: 'openAccount' }) }
+    const action = needsRegistration({ status, canSignIn }) ? 'Show steps' : canSignIn && status !== 'nameNeeded' ? 'Sign in' : 'Account'
+    return { text, action, run: () => store.call('panel', { kind: 'openAccount' }) }
   }
   if (refreshUnsaved) {
     return {

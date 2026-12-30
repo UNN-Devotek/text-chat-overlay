@@ -27,11 +27,19 @@
     "index": 0
    },
    {
-    "kind": "chooseAccount",
-    "account": {
-     "source": "mod",
-     "id": "42"
-    }
+    "kind": "setName",
+    "name": "PlayerA"
+   }
+  ],
+  "bridge_mode": [
+   {
+    "kind": "check"
+   },
+   {
+    "kind": "turnOn"
+   },
+   {
+    "kind": "turnOff"
    }
   ],
   "panel": [
@@ -45,14 +53,7 @@
     "kind": "close"
    },
    {
-    "kind": "finish",
-    "bindings": [
-     {
-      "action": "focus",
-      "keybind": "Insert",
-      "accepted": true
-     }
-    ]
+    "kind": "finish"
    }
   ],
   "preferences": [
@@ -61,6 +62,20 @@
     "change": {
      "kind": "themeId",
      "value": "vault-tec-green"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "themeId",
+     "value": "chevrons"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "themeId",
+     "value": "shadows"
     }
    },
    {
@@ -129,6 +144,64 @@
    {
     "kind": "edit",
     "change": {
+     "kind": "mentionColor",
+     "value": "#4A9FE0"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "mentionColor",
+     "value": null
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "colors",
+     "value": {
+      "ownName": "#4A9FE0",
+      "inputLine": "#E22016",
+      "inputIcons": "#7BCCE5",
+      "unreadDots": "#50C878",
+      "badges": "#E22016",
+      "helpText": [
+       "#7BCCE5",
+       "#F4AEC8"
+      ],
+      "lines": [
+       "#1DAE85",
+       "#D635D8"
+      ],
+      "background": "#101820"
+     }
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "colors",
+     "value": {
+      "popupBackground": "#FFFFFF",
+      "popupText": "#101820",
+      "popupAccent": "#4A9FE0",
+      "popupFrame": [
+       "#1DAE85",
+       "#D635D8"
+      ]
+     }
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "colors",
+     "value": {}
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
      "kind": "notifyKeywords",
      "value": [
       "trade"
@@ -138,14 +211,28 @@
    {
     "kind": "edit",
     "change": {
-     "kind": "notifySoundEnabled",
-     "value": true
+     "kind": "messageSound",
+     "value": "typewriter-key"
     }
    },
    {
     "kind": "edit",
     "change": {
-     "kind": "notifySoundVolume",
+     "kind": "messageVolume",
+     "value": 0.25
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "notificationSound",
+     "value": "none"
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "notificationVolume",
      "value": 0.25
     }
    },
@@ -180,15 +267,20 @@
    {
     "kind": "edit",
     "change": {
+     "kind": "stayOpen",
+     "value": true
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
      "kind": "layout",
      "value": {
-      "orders": {
-       "game": [
-        3,
-        1,
-        6
-       ]
-      },
+      "order": [
+       3,
+       1,
+       6
+      ],
       "hidden": [
        6
       ],
@@ -204,7 +296,7 @@
     "change": {
      "kind": "layout",
      "value": {
-      "orders": {},
+      "order": [],
       "hidden": [],
       "defaultKey": null,
       "colors": {}
@@ -222,6 +314,14 @@
    },
    {
     "kind": "savePreset",
+    "slot": 1
+   },
+   {
+    "kind": "saveLook",
+    "slot": 1
+   },
+   {
+    "kind": "clearPreset",
     "slot": 1
    },
    {
@@ -276,10 +376,6 @@
    {
     "kind": "jump",
     "key": "18446744073709551615"
-   },
-   {
-    "kind": "dismiss",
-    "key": "7"
    },
    {
     "kind": "ignore",
@@ -410,11 +506,6 @@
     "kind": "size",
     "width": 520,
     "height": 500
-   },
-   {
-    "kind": "modalSize",
-    "width": 640,
-    "height": 560
    }
   ],
   "layout": [
@@ -527,9 +618,7 @@
     "edge": "nw"
    },
    {
-    "kind": "move",
-    "dx": -1.5,
-    "dy": 2.5
+    "kind": "move"
    },
    {
     "kind": "end"
@@ -539,6 +628,9 @@
    }
   ],
   "open_link": [
+   {
+    "kind": "documents"
+   },
    {
     "kind": "chat",
     "key": "7",
@@ -560,12 +652,6 @@
    {
     "kind": "app",
     "target": {
-     "kind": "minerva"
-    }
-   },
-   {
-    "kind": "app",
-    "target": {
      "kind": "nukecodes"
     }
    },
@@ -579,6 +665,24 @@
     "kind": "app",
     "target": {
      "kind": "updates"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "hudmodloader"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "textchat"
+    }
+   },
+   {
+    "kind": "app",
+    "target": {
+     "kind": "register"
     }
    }
   ],
@@ -660,6 +764,11 @@
   "gesture": [
    "native",
    "captured"
+  ],
+  "bridge_mode": [
+   "needsMod",
+   "off",
+   "on"
   ],
   "fault": [
    {
@@ -747,10 +856,6 @@
     "owner": null
    },
    {
-    "code": "noGameChannels",
-    "owner": null
-   },
-   {
     "code": "gameNotRunning",
     "owner": null
    },
@@ -780,10 +885,6 @@
    },
    {
     "code": "protocol",
-    "owner": null
-   },
-   {
-    "code": "unsupportedMessage",
     "owner": null
    },
    {
@@ -837,41 +938,26 @@
    "kind": "snapshot",
    "state": {
     "build": {
-     "version": "1.0.0-dev.0",
+     "version": "1.0.0",
      "channel": "dev",
      "platform": "linux",
      "portable": false,
      "profiling": false,
-     "gameChannels": true
+     "update": null
     },
     "account": {
      "roots": [
       "Fallout 76 (Steam)"
      ],
      "selectedRoot": "Fallout 76 (Steam)",
-     "choices": [
-      {
-       "account": {
-        "source": "service",
-        "id": "42"
-       },
-       "expiryMs": "1900000000000",
-       "available": true
-      },
-      {
-       "account": {
-        "source": "mod",
-        "id": "43"
-       },
-       "expiryMs": null,
-       "available": false
-      }
-     ],
      "selected": {
       "source": "service",
       "id": "42"
      },
+     "name": "PlayerA",
      "status": "ready",
+     "expiryMs": "1900000000000",
+     "nameEntry": null,
      "canSignIn": true,
      "signInFailed": false,
      "refreshUnsaved": false,
@@ -879,7 +965,8 @@
     },
     "session": {
      "phase": "connected",
-     "problem": null
+     "problem": null,
+     "moderator": false
     },
     "window": {
      "running": true,
@@ -900,7 +987,7 @@
     },
     "preferences": {
      "fadeWhenIdle": false,
-     "autoHideMode": "subtabs",
+     "autoHideMode": "tabs",
      "idleCollapseSeconds": 25,
      "appearance": {
       "themeId": "fo76-wasteland",
@@ -911,21 +998,26 @@
       "scanlineIntensity": 0.08,
       "showHints": true,
       "showUnreadDots": true,
-      "showTimestamps": false,
-      "timestampFormat": "12h"
+      "showTimestamps": true,
+      "timestampFormat": "12h",
+      "mentionColor": null,
+      "colors": {}
      },
      "notifications": {
       "notifyKeywords": [],
-      "notifySoundEnabled": false,
-      "notifySoundVolume": 0.5
+      "messageSound": "none",
+      "messageVolume": 0.5,
+      "notificationSound": "terminal-confirm",
+      "notificationVolume": 0.2
      },
      "layout": {
-      "orders": {},
+      "order": [],
       "hidden": [],
       "defaultKey": null,
       "colors": {},
       "ignoredSenders": [],
       "alwaysShowServerStats": true,
+      "stayOpen": false,
       "recentEmoji": []
      },
      "presets": [
@@ -936,35 +1028,43 @@
         "y": 60,
         "width": 520,
         "height": 500
-       }
+       },
+       "look": null
       },
       {
        "keybind": "Shift+F2",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F3",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F4",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F5",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F6",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F7",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F8",
-       "bounds": null
+       "bounds": null,
+       "look": null
       }
      ],
      "keys": [
@@ -1051,9 +1151,10 @@
      "timestamp": "1800000000000",
      "channel": 1,
      "sender": "Player B",
-     "tag": "Overseer",
+     "tag": "[MOD]",
      "tagColor": "#4A9FE0",
      "color": "#C8A840",
+     "msgColor": null,
      "peer": null,
      "mention": false,
      "keyword": false,
@@ -1085,6 +1186,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": "#FF6644",
      "peer": null,
      "mention": true,
      "keyword": true,
@@ -1092,7 +1194,25 @@
      "spans": [
       {
        "kind": "text",
-       "value": "@Player_A join us"
+       "value": "@Player_A",
+       "style": {
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "color": "mention"
+       }
+      },
+      {
+       "kind": "text",
+       "value": " join us",
+       "style": {
+        "bold": false,
+        "italic": true,
+        "underline": true,
+        "color": {
+         "rgb": "#50C878"
+        }
+       }
       }
      ]
     },
@@ -1104,6 +1224,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": null,
      "peer": "Player B",
      "mention": false,
      "keyword": false,
@@ -1139,12 +1260,12 @@
    "change": {
     "kind": "build",
     "value": {
-     "version": "1.0.0-dev.0",
+     "version": "1.0.0",
      "channel": "dev",
      "platform": "linux",
      "portable": false,
      "profiling": false,
-     "gameChannels": true
+     "update": null
     }
    },
    "accountGeneration": "5"
@@ -1158,29 +1279,14 @@
       "Fallout 76 (Steam)"
      ],
      "selectedRoot": "Fallout 76 (Steam)",
-     "choices": [
-      {
-       "account": {
-        "source": "service",
-        "id": "42"
-       },
-       "expiryMs": "1900000000000",
-       "available": true
-      },
-      {
-       "account": {
-        "source": "mod",
-        "id": "43"
-       },
-       "expiryMs": null,
-       "available": false
-      }
-     ],
      "selected": {
       "source": "service",
       "id": "42"
      },
+     "name": "PlayerA",
      "status": "ready",
+     "expiryMs": "1900000000000",
+     "nameEntry": null,
      "canSignIn": true,
      "signInFailed": false,
      "refreshUnsaved": false,
@@ -1195,7 +1301,8 @@
     "kind": "session",
     "value": {
      "phase": "connected",
-     "problem": null
+     "problem": null,
+     "moderator": false
     }
    },
    "accountGeneration": "5"
@@ -1230,7 +1337,7 @@
     "kind": "preferences",
     "value": {
      "fadeWhenIdle": false,
-     "autoHideMode": "subtabs",
+     "autoHideMode": "tabs",
      "idleCollapseSeconds": 25,
      "appearance": {
       "themeId": "fo76-wasteland",
@@ -1241,21 +1348,26 @@
       "scanlineIntensity": 0.08,
       "showHints": true,
       "showUnreadDots": true,
-      "showTimestamps": false,
-      "timestampFormat": "12h"
+      "showTimestamps": true,
+      "timestampFormat": "12h",
+      "mentionColor": null,
+      "colors": {}
      },
      "notifications": {
       "notifyKeywords": [],
-      "notifySoundEnabled": false,
-      "notifySoundVolume": 0.5
+      "messageSound": "none",
+      "messageVolume": 0.5,
+      "notificationSound": "terminal-confirm",
+      "notificationVolume": 0.2
      },
      "layout": {
-      "orders": {},
+      "order": [],
       "hidden": [],
       "defaultKey": null,
       "colors": {},
       "ignoredSenders": [],
       "alwaysShowServerStats": true,
+      "stayOpen": false,
       "recentEmoji": []
      },
      "presets": [
@@ -1266,35 +1378,43 @@
         "y": 60,
         "width": 520,
         "height": 500
-       }
+       },
+       "look": null
       },
       {
        "keybind": "Shift+F2",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F3",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F4",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F5",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F6",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F7",
-       "bounds": null
+       "bounds": null,
+       "look": null
       },
       {
        "keybind": "Shift+F8",
-       "bounds": null
+       "bounds": null,
+       "look": null
       }
      ],
      "keys": [
@@ -1405,6 +1525,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": "#FF6644",
      "peer": null,
      "mention": true,
      "keyword": true,
@@ -1412,7 +1533,25 @@
      "spans": [
       {
        "kind": "text",
-       "value": "@Player_A join us"
+       "value": "@Player_A",
+       "style": {
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "color": "mention"
+       }
+      },
+      {
+       "kind": "text",
+       "value": " join us",
+       "style": {
+        "bold": false,
+        "italic": true,
+        "underline": true,
+        "color": {
+         "rgb": "#50C878"
+        }
+       }
       }
      ]
     },
@@ -1424,6 +1563,7 @@
      "tag": null,
      "tagColor": null,
      "color": null,
+     "msgColor": null,
      "peer": "Player B",
      "mention": false,
      "keyword": false,
@@ -1487,14 +1627,23 @@
   {
    "kind": "action",
    "value": {
-    "kind": "ping"
+    "kind": "activity"
    },
    "accountGeneration": "5"
   },
   {
    "kind": "action",
    "value": {
-    "kind": "activity"
+    "kind": "sound",
+    "cue": "message"
+   },
+   "accountGeneration": "5"
+  },
+  {
+   "kind": "action",
+   "value": {
+    "kind": "sound",
+    "cue": "notification"
    },
    "accountGeneration": "5"
   },

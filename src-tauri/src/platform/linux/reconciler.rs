@@ -23,7 +23,7 @@ pub enum Step<'a, T> {
 /// Applies the latest target on its own thread, one step at a time. Dropping it also cleans up.
 pub struct Reconciler<T> {
     sender: Sender<Message<T>>,
-    finished: Receiver<()>,
+    finished: Receiver<bool>,
 }
 
 impl<T: Send + 'static> Reconciler<T> {
@@ -36,8 +36,7 @@ impl<T: Send + 'static> Reconciler<T> {
         let (finish, finished) = channel();
         thread::spawn(move || {
             apply_targets(&messages, delays, &mut run);
-            run(Step::CleanUp);
-            let _ = finish.send(());
+            let _ = finish.send(run(Step::CleanUp));
         });
         Self { sender, finished }
     }
@@ -48,10 +47,10 @@ impl<T: Send + 'static> Reconciler<T> {
         let _ = self.sender.send(Message::Target(target));
     }
 
-    /// False if the cleanup did not finish within the limit.
+    /// False if the cleanup fails or exceeds the limit.
     pub fn stop(self, limit: Duration) -> bool {
         let _ = self.sender.send(Message::Stop);
-        self.finished.recv_timeout(limit).is_ok()
+        self.finished.recv_timeout(limit) == Ok(true)
     }
 }
 
@@ -111,7 +110,7 @@ mod tests {
                 Step::CleanUp => None,
             };
             sender.send(step).unwrap();
-            step.is_some_and(|(target, _)| target == 2)
+            step.is_none_or(|(target, _)| target == 2)
         });
         reconciler.set(1);
         for last_attempt in [false, false, true] {
@@ -143,5 +142,11 @@ mod tests {
         release.send(()).unwrap();
         assert_eq!(steps.recv_timeout(LIMIT), Ok(3));
         assert!(reconciler.stop(LIMIT));
+    }
+
+    #[test]
+    fn stop_reports_a_failed_cleanup() {
+        let reconciler = Reconciler::<bool>::spawn(&[], |step| !matches!(step, Step::CleanUp));
+        assert!(!reconciler.stop(LIMIT));
     }
 }

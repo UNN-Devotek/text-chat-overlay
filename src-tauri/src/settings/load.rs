@@ -1,8 +1,14 @@
 use super::{bindings, edit, model::*};
-use crate::{ids::Channel, ipc::types::Code};
+use crate::{
+    ids::{Channel, player_name},
+    ipc::types::Code,
+};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 #[derive(Default)]
 struct Reader {
@@ -74,22 +80,35 @@ impl Reader {
         list
     }
 
+    fn colors<K: Ord, V: DeserializeOwned>(
+        &mut self,
+        v: &Value,
+        parse: impl Fn(&str) -> Option<K>,
+    ) -> BTreeMap<K, V> {
+        let mut colors = BTreeMap::new();
+        for (key, value) in self.section(v, "colors").as_object().into_iter().flatten() {
+            if let Some(key) = self.valid(parse(key))
+                && let Some(color) = self.valid(serde_json::from_value(value.clone()).ok())
+            {
+                colors.insert(key, color);
+            }
+        }
+        colors
+    }
+
     fn layout(&mut self, v: &Value) -> Layout {
         let mut l = Layout {
             ignored_senders: self
                 .strings(v, "ignoredSenders")
-                .iter()
-                .map(|s| s.trim().to_owned())
+                .into_iter()
+                .map(|s| crate::format::display_text(s).trim().to_owned())
                 .filter(|s| !s.is_empty())
                 .collect(),
             always_show_server_stats: self.field(v, "alwaysShowServerStats", true),
+            stay_open: self.field(v, "stayOpen", false),
+            order: self.channels(v, "order", edit::tab),
             ..Layout::default()
         };
-        let orders = self.section(v, "orders");
-        if orders.get("game").is_some() {
-            l.orders
-                .insert(Group::Game, self.channels(orders, "game", edit::game));
-        }
         l.hidden = self.channels(v, "hidden", edit::tab).into_iter().collect();
         l.default_key = self.checked(v, "defaultKey", None, |c: &Option<Channel>| {
             c.is_none_or(edit::tab)
@@ -97,20 +116,12 @@ impl Reader {
         if let Some(c) = l.default_key {
             l.hidden.remove(&c);
         }
-        if let Some(colors) = self.section(v, "colors").as_object() {
-            for (key, value) in colors {
-                let channel = key
-                    .parse::<u8>()
-                    .ok()
-                    .filter(|n| n.to_string() == *key)
-                    .and_then(|n| Channel::try_from(n).ok());
-                if let Some(c) = self.valid(channel)
-                    && let Some(rgb) = self.valid(value.as_str().and_then(|s| s.parse().ok()))
-                {
-                    l.colors.insert(c, rgb);
-                }
-            }
-        }
+        l.colors = self.colors(v, |key| {
+            key.parse::<u8>()
+                .ok()
+                .filter(|n| n.to_string() == key)
+                .and_then(|n| Channel::try_from(n).ok())
+        });
         for token in self.strings(v, "recentEmoji") {
             if !edit::emoji(&token) {
                 self.warning = true;
@@ -162,6 +173,10 @@ impl Reader {
         for (preset, slot) in shortcuts.presets.iter_mut().zip(presets) {
             self.warning |= !slot.is_object();
             preset.keybind = self.binding(slot, "keybind", &preset.keybind);
+            if let Some(look) = slot.get("look").filter(|v| !v.is_null()) {
+                self.warning |= !look.is_object();
+                preset.look = look.is_object().then(|| self.appearance(look));
+            }
             if let Some(rect) = slot.get("bounds").filter(|v| !v.is_null()) {
                 let b = self.bounds(rect);
                 preset.bounds = self.valid(
@@ -190,6 +205,26 @@ impl Reader {
         shortcuts
     }
 
+    fn appearance(&mut self, v: &Value) -> Appearance {
+        let mut a = Appearance::default();
+        a.theme_id = self.field(v, "themeId", a.theme_id);
+        a.font_id = self.field(v, "fontId", a.font_id);
+        a.font_size = self.checked(v, "fontSize", a.font_size, |n| (9..=22).contains(n));
+        a.window_opacity =
+            self.checked(v, "windowOpacity", a.window_opacity, |n| edit::step(*n, 0.));
+        a.text_opacity = self.checked(v, "textOpacity", a.text_opacity, |n| edit::step(*n, 0.3));
+        a.scanline_intensity = self.checked(v, "scanlineIntensity", a.scanline_intensity, |n| {
+            edit::step(*n, 0.)
+        });
+        a.show_hints = self.field(v, "showHints", a.show_hints);
+        a.show_unread_dots = self.field(v, "showUnreadDots", a.show_unread_dots);
+        a.show_timestamps = self.field(v, "showTimestamps", a.show_timestamps);
+        a.timestamp_format = self.field(v, "timestampFormat", a.timestamp_format);
+        a.mention_color = self.field(v, "mentionColor", None);
+        a.colors = self.colors(v, |key| serde_json::from_value(key.into()).ok());
+        a
+    }
+
     fn read(&mut self, root: &Value) -> Settings {
         let mut s = Settings::default();
         let v = self.section(root, "setup");
@@ -207,6 +242,13 @@ impl Reader {
         }
         s.setup.onboarded = self.field(v, "onboarded", false);
         s.setup.signed_out = self.field(v, "signedOut", false);
+        if let Some(names) = self.section(v, "names").as_object() {
+            for (id, name) in names {
+                let id = self.valid(id.parse().ok());
+                let name = self.valid(name.as_str().and_then(player_name));
+                s.setup.names.extend(id.zip(name));
+            }
+        }
         let v = self.section(root, "window");
         let bounds = self.section(v, "bounds");
         s.window.bounds = self.bounds(bounds);
@@ -218,25 +260,15 @@ impl Reader {
                 (5..=120).contains(n)
             });
         let v = self.section(root, "appearance");
-        let a = &mut s.appearance;
-        a.theme_id = self.field(v, "themeId", a.theme_id);
-        a.font_id = self.field(v, "fontId", a.font_id);
-        a.font_size = self.checked(v, "fontSize", a.font_size, |n| (9..=22).contains(n));
-        a.window_opacity =
-            self.checked(v, "windowOpacity", a.window_opacity, |n| edit::step(*n, 0.));
-        a.text_opacity = self.checked(v, "textOpacity", a.text_opacity, |n| edit::step(*n, 0.3));
-        a.scanline_intensity = self.checked(v, "scanlineIntensity", a.scanline_intensity, |n| {
-            edit::step(*n, 0.)
-        });
-        a.show_hints = self.field(v, "showHints", a.show_hints);
-        a.show_unread_dots = self.field(v, "showUnreadDots", a.show_unread_dots);
-        a.show_timestamps = self.field(v, "showTimestamps", a.show_timestamps);
-        a.timestamp_format = self.field(v, "timestampFormat", a.timestamp_format);
+        s.appearance = self.appearance(v);
         let v = self.section(root, "notifications");
         let n = &mut s.notifications;
         n.notify_keywords = edit::keywords(self.strings(v, "notifyKeywords"));
-        n.notify_sound_enabled = self.field(v, "notifySoundEnabled", false);
-        n.notify_sound_volume = self.checked(v, "notifySoundVolume", n.notify_sound_volume, |n| {
+        n.message_sound = self.field(v, "messageSound", n.message_sound);
+        n.message_volume =
+            self.checked(v, "messageVolume", n.message_volume, |n| edit::step(*n, 0.));
+        n.notification_sound = self.field(v, "notificationSound", n.notification_sound);
+        n.notification_volume = self.checked(v, "notificationVolume", n.notification_volume, |n| {
             edit::step(*n, 0.)
         });
         let shortcuts = self.section(root, "shortcuts");

@@ -1,21 +1,46 @@
 import {
-  BRIDGED, CLAN, NAMES, availableTabs, channelColor, editable, hideTab, moveTab, setColor, setDefault, showTab,
+  ALERT, NAMES, channelColor, editable, hideTab, moveTab, orderOf, setColor, setDefault, showTab,
 } from '../chat/channels'
-import { usePalette } from '../chat/contrast'
-import { useProjection } from '../ipc/store'
 import type { Layout, LayoutEdit } from '../ipc/types'
+import { stopsOf } from '../styles/useAppearance'
+import { ColorInput } from './ColorInput'
 
 export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (layout: LayoutEdit) => void }) {
-  const revealed = useProjection(({ state }) => state.chat.revealed)
-  const { accent } = usePalette()
-  const order = availableTabs(layout, BRIDGED)
+  const order = orderOf(layout)
   const edit = (next: LayoutEdit) => onEdit(editable(next))
+
+  const defaultButton = (id: number | null, name: string) => {
+    const isDefault = layout.defaultKey === id
+    return (
+      <button
+        type="button"
+        className={isDefault ? 'tco-btn tco-btn-sm tco-btn-active' : 'tco-btn tco-btn-sm'}
+        aria-pressed={isDefault}
+        aria-label={`Set ${name} as default channel`}
+        onClick={() => edit(setDefault(layout, id))}
+      >
+        {isDefault ? 'Default' : 'Set default'}
+      </button>
+    )
+  }
+  const color = (id: number) => (
+    <ColorInput
+      label={`${NAMES[id]} channel color`}
+      resetLabel={`Reset ${NAMES[id]} color`}
+      value={layout.colors[id] ?? null}
+      fallback={[channelColor(id, layout)]}
+      onChange={value => edit(setColor(layout, id, value && stopsOf(value)[0]))}
+    />
+  )
 
   return (
     <div className="tco-list" aria-label="Channel layout">
-      {[...order, CLAN].map((id, index) => {
+      <div className="tco-chan-row">
+        <span className="tco-chan-name">All</span>
+        {defaultButton(null, 'All')}
+      </div>
+      {order.map((id, index) => {
         const name = NAMES[id]
-        const isDefault = layout.defaultKey === id
         return (
           <div key={id} className="tco-chan-row">
             <input
@@ -23,60 +48,36 @@ export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (lay
               className="tco-checkbox"
               checked={!layout.hidden.includes(id)}
               aria-label={`Show ${name} channel`}
-              onChange={e => edit(e.target.checked ? showTab(layout, id) : hideTab(layout, revealed, id))}
+              onChange={e => edit((e.target.checked ? showTab : hideTab)(layout, id))}
             />
             <span className="tco-chan-name">{name}</span>
-            {id !== CLAN && (
-              <>
-                <button
-                  type="button"
-                  className="tco-btn tco-btn-sm"
-                  disabled={index === 0}
-                  aria-label={`Move ${name} left`}
-                  onClick={() => edit(moveTab(layout, BRIDGED, id, order[index - 1]))}
-                >
-                  ←
-                </button>
-                <button
-                  type="button"
-                  className="tco-btn tco-btn-sm"
-                  disabled={index === order.length - 1}
-                  aria-label={`Move ${name} right`}
-                  onClick={() => edit(moveTab(layout, BRIDGED, id, order[index + 1]))}
-                >
-                  →
-                </button>
-                <button
-                  type="button"
-                  className={isDefault ? 'tco-btn tco-btn-sm tco-btn-active' : 'tco-btn tco-btn-sm'}
-                  aria-pressed={isDefault}
-                  aria-label={`Set ${name} as default channel`}
-                  onClick={() => edit(setDefault(layout, id))}
-                >
-                  {isDefault ? 'Default' : 'Set default'}
-                </button>
-              </>
-            )}
-            <input
-              type="color"
-              className="tco-color-input"
-              aria-label={`${name} channel color`}
-              value={(channelColor(id, layout) ?? accent).toLowerCase()}
-              onChange={e => edit(setColor(layout, id, e.target.value.toUpperCase()))}
-            />
-            {layout.colors[id] && (
-              <button
-                type="button"
-                className="tco-btn tco-btn-sm"
-                aria-label={`Reset ${name} color`}
-                onClick={() => edit(setColor(layout, id, null))}
-              >
-                Reset
-              </button>
-            )}
+            <button
+              type="button"
+              className="tco-btn tco-btn-sm"
+              disabled={index === 0}
+              aria-label={`Move ${name} left`}
+              onClick={() => edit(moveTab(layout, id, order[index - 1]))}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="tco-btn tco-btn-sm"
+              disabled={index === order.length - 1}
+              aria-label={`Move ${name} right`}
+              onClick={() => edit(moveTab(layout, id, order[index + 1]))}
+            >
+              →
+            </button>
+            {defaultButton(id, name)}
+            {color(id)}
           </div>
         )
       })}
+      <div className="tco-chan-row">
+        <span className="tco-chan-name">{NAMES[ALERT]}</span>
+        {color(ALERT)}
+      </div>
     </div>
   )
 }

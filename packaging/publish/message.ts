@@ -1,11 +1,16 @@
 import { PublishError, type Settings } from './config.ts'
-import { platforms } from './nexus.ts'
+import { packages } from './nexus.ts'
 
 export function message(settings: Settings, notes: string, url: string, links: Record<string, string>) {
-  const labels = ['Windows setup', 'Windows portable', 'AppImage', 'Debian package']
-  const downloads = platforms.map((kind, i) => '[' + labels[i] + '](' + links[kind] + ')').join('\n')
+  const labels = {
+    'windows-setup': 'Windows setup', 'windows-portable': 'Windows portable',
+    'linux-appimage': 'AppImage', 'linux-deb': 'Debian package',
+  }
+  const downloads = packages.filter(kind => links[kind])
+    .map(kind => '[' + labels[kind] + '](' + links[kind] + ')').join('\n')
   if (downloads.length > 1024) throw new PublishError('Download field exceeds 1024 characters')
-  const text = notes.trim().replaceAll('\r\n', '\n')
+  // The field Download has the files, so the section of the release is left out.
+  const text = notes.replaceAll('\r\n', '\n').split('\n## Download\n')[0].trim()
   const description = text.length <= 4000 ? text : text.slice(0, Math.max(0, text.lastIndexOf('\n', 4000)))
   if (!description) throw new PublishError('No complete release note within 4000 characters')
   return {
@@ -17,7 +22,7 @@ export function message(settings: Settings, notes: string, url: string, links: R
       fields: [
         { name: 'Download', value: downloads },
         { name: 'Nexus Mods', value: 'https://www.nexusmods.com/' + settings.domain + '/mods/' +
-          settings.mod + '\nDownload from Nexus Mods first to endorse the overlay.' },
+          settings.mod },
       ],
     }],
   }

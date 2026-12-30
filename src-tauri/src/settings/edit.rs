@@ -43,9 +43,6 @@ pub(super) fn emoji(value: &str) -> bool {
     })
 }
 
-pub(super) fn game(c: Channel) -> bool {
-    !matches!(c, Channel::Alert | Channel::Clan | Channel::Dm)
-}
 pub(super) fn tab(c: Channel) -> bool {
     !matches!(c, Channel::Alert | Channel::Dm)
 }
@@ -58,34 +55,21 @@ pub(super) fn order(list: &mut Vec<Channel>) {
 fn apply_layout(layout: &mut Layout, mut edit: LayoutEdit) -> Result<(), Code> {
     if edit.hidden.iter().any(|&c| !tab(c))
         || edit.default_key.is_some_and(|c| !tab(c))
-        || edit.orders.values().flatten().any(|&c| !game(c))
-        || edit.colors.values().any(|rgb| rgb.0 > 0xffffff)
+        || edit.order.iter().any(|&c| !tab(c))
     {
         return Err(Code::Invalid);
     }
-    for list in edit.orders.values_mut() {
-        order(list)
-    }
+    order(&mut edit.order);
     if let Some(key) = edit.default_key
         && edit.hidden.contains(&key)
     {
         if layout.default_key == Some(key) {
-            edit.default_key = std::iter::once(Channel::Global)
-                .chain(edit.orders.values().flatten().copied())
-                .chain([
-                    Channel::Trade,
-                    Channel::Event,
-                    Channel::Clan,
-                    Channel::Local,
-                    Channel::Party,
-                    Channel::Server,
-                ])
-                .find(|c| !edit.hidden.contains(c));
+            edit.default_key = None;
         } else {
             edit.hidden.remove(&key);
         }
     }
-    layout.orders = edit.orders;
+    layout.order = edit.order;
     layout.hidden = edit.hidden;
     layout.default_key = edit.default_key;
     layout.colors = edit.colors;
@@ -99,8 +83,13 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
             | Change::WindowOpacity(_)
             | Change::TextOpacity(_)
             | Change::ScanlineIntensity(_)
-            | Change::NotifySoundVolume(_)
+            | Change::MessageVolume(_)
+            | Change::NotificationVolume(_)
             | Change::IdleCollapseSeconds(_)
+            | Change::MentionColor(_)
+            // A color picker sends each step.
+            | Change::Colors(_)
+            | Change::Layout(_)
     );
     let a = &mut s.appearance;
     let n = &mut s.notifications;
@@ -116,13 +105,18 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
         Change::ShowUnreadDots(v) => a.show_unread_dots = v,
         Change::ShowTimestamps(v) => a.show_timestamps = v,
         Change::TimestampFormat(v) => a.timestamp_format = v,
+        Change::MentionColor(v) => a.mention_color = v,
+        Change::Colors(v) => a.colors = v,
         Change::NotifyKeywords(v) => n.notify_keywords = keywords(v),
-        Change::NotifySoundEnabled(v) => n.notify_sound_enabled = v,
-        Change::NotifySoundVolume(v) if step(v, 0.) => n.notify_sound_volume = v,
+        Change::MessageSound(v) => n.message_sound = v,
+        Change::MessageVolume(v) if step(v, 0.) => n.message_volume = v,
+        Change::NotificationSound(v) => n.notification_sound = v,
+        Change::NotificationVolume(v) if step(v, 0.) => n.notification_volume = v,
         Change::FadeWhenIdle(v) => idle.fade_when_idle = v,
         Change::AutoHideMode(v) => idle.auto_hide_mode = v,
         Change::IdleCollapseSeconds(v @ 5..=120) => idle.idle_collapse_seconds = v,
         Change::AlwaysShowServerStats(v) => layout(s)?.always_show_server_stats = v,
+        Change::StayOpen(v) => layout(s)?.stay_open = v,
         Change::Layout(v) => apply_layout(layout(s)?, v)?,
         _ => return Err(Code::Invalid),
     }

@@ -23,7 +23,7 @@ impl Notice {
             Self::CursorRepair(outcome) => outcome,
             Self::Stacking => {
                 "The game can cover the chat. Add a window rule to your desktop that keeps the chat \
-                 above other windows. The Linux ZIP file contains one for KDE."
+                 above other windows. Guide and licenses in the settings has one for KDE."
             }
             Self::GameRequired => "Launch Fallout 76 to open the overlay.",
             Self::Cursor => {

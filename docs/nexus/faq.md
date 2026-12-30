@@ -1,0 +1,67 @@
+# Questions and answers
+
+## The overlay
+
+**Do I need the Text Chat mod?**
+Once, to link your account. After that the overlay works on its own for Global, Trade, Event, Clan and private messages. For Server, Party and Local the mod must run in bridge mode.
+
+**Do I need a script extender?**
+Not for the overlay itself. The Text Chat mod needs xScal, so you need it to link your account and for bridge mode.
+
+**Do people with the mod see my messages?**
+Yes. The mod and the overlay use the same chat.
+
+**Can I use both at the same time?**
+Yes. In bridge mode the chat window in the game is off and you chat in the overlay. Without bridge mode you can have both.
+
+**Can I put it on my second monitor?**
+Yes. Drag it there. It remembers its place.
+
+**The overlay does not show over the game.**
+Set Fallout 76 to Borderless Windowed.
+
+**Where are Server, Party and Local?**
+Turn on bridge mode and enter a world. If the game was already running, restart it.
+
+**It says that the chat service does not know my account.**
+Link your account with the Text Chat mod, then select **Retry**. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
+
+**It says that my sign-in expired.**
+The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, the overlay cannot renew it alone. Start the game once with the Text Chat mod and xScal, then select **Retry**.
+
+**Does it run on Steam Deck and Linux?**
+Yes, in a normal desktop session. Game Mode and gamescope are not supported.
+
+**Does it work with Game Pass?**
+Yes. If it does not find the game, choose the folder in the setup.
+
+**Is it safe?**
+The code is public on [GitHub](https://github.com/UNN-Devotek/text-chat-overlay), the Windows files are signed, and each release links its VirusTotal scans. The overlay does not read the memory of the game or inject anything. New files can still cause a warning, because Windows and browsers do not know them yet.
+
+**What does it send?**
+Your account ID, your in-game name, your sign-in, the version and your messages go to the Text Chat service. In bridge mode also the ID of your server, whether you are wanted, and the names of the players on your server, in your team and near you. Nothing else is collected.
+
+**Does it update itself?**
+No. Download the new version and run it. Your settings stay.
+
+**Is it allowed?**
+Bethesda describes its position in its [article about mods](https://help.bethesda.net/app/answers/detail/a_id/44429/kw/mod). The overlay is a separate program and does not change the game. You use it at your own risk.
+
+**Where do I report a problem?**
+In the comments of this page. Say which Windows or Linux you use and what you did. Remove names and account IDs from pictures and logs.
+
+## The Text Chat mod
+
+The author answers more in a [separate article](https://www.nexusmods.com/fallout76/articles/231).
+
+**Why are some names above players blue?**
+They use the Text Chat mod too. The purple text below a name is the clan.
+
+**After a game update I see "Lookup Failed" everywhere.**
+That comes from another mod that changes the texts of the game, for example for sorting or a translation. Update or remove that mod.
+
+**How do I hide the chat in the game for a while?**
+Open it and press Home. It stays hidden until you open it again.
+
+**Does the mod work with Game Pass?**
+Yes, says its author.

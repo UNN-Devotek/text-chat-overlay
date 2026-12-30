@@ -7,7 +7,7 @@ use super::{MAX_BYTES, StoreError};
 use crate::{
     account::{Credential, Ticket},
     ids::PlayerId,
-    storage::files::{FileError, Staged, read_bounded},
+    storage::files::{FileError, Staged, check_direct_file, read_bounded},
 };
 
 #[cfg(windows)]
@@ -31,12 +31,13 @@ mod protection {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Stored<'a> {
-    id: i64,
+    id: u128,
     token: std::borrow::Cow<'a, str>,
     expires_at: i64,
 }
 
 pub fn read(path: &Path) -> Result<Credential, StoreError> {
+    check_direct_file(path)?;
     let plain = protection::open(&read_bounded(path, MAX_BYTES)?)?;
     let stored: Stored = serde_json::from_slice(&plain).map_err(|_| StoreError::Malformed)?;
     if stored.token.is_empty() || stored.expires_at < 0 {
@@ -44,6 +45,7 @@ pub fn read(path: &Path) -> Result<Credential, StoreError> {
     }
     Ok(Credential {
         id: PlayerId(stored.id),
+        name: None,
         token: stored.token.into_owned().into(),
         expires_ms: stored.expires_at,
     })
@@ -63,6 +65,10 @@ pub fn write(path: &Path, credential: &Credential, ticket: &Ticket) -> Result<()
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).map_err(FileError::from)?;
     }
-    Staged::write(path, &sealed)?.commit(|| ticket.check())?;
+    check_direct_file(path)?;
+    Staged::write(path, &sealed)?.commit(|| {
+        ticket.check()?;
+        check_direct_file(path)
+    })?;
     Ok(())
 }
