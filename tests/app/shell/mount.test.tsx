@@ -316,6 +316,9 @@ test('a moderator action writes its command into the composer and sends nothing'
   await userEvent.click(screen.getByRole('menuitem', { name: 'Mute…' }))
   expect(document.querySelector<HTMLTextAreaElement>('[data-composer]')!.value).toBe('/mute "Player B" ')
   expect(calls('submit')).toEqual([])
+  await act(async () => fake.arrive(1, { channel: 1, sender: 'Player" B', peer: null }))
+  open()
+  expect(items()).not.toContain('Mute…')
 })
 
 test('Message opens the exact whisper peer even when its display name has no directional marks', async () => {

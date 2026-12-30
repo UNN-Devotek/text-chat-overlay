@@ -316,15 +316,21 @@ pub fn link_label(url: &str) -> Option<String> {
         .strip_prefix("www.")
         .filter(|s| !s.is_empty())
         .unwrap_or(host);
-    let mut label = host.to_owned();
-    if parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some() {
-        label.push_str("/…");
-    }
-    if label.chars().count() > 32 {
-        label = label.chars().take(31).collect();
-        label.push('…');
-    }
-    Some(label)
+    let rest = if parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some() {
+        "/…"
+    } else {
+        ""
+    };
+    let length = host.chars().count();
+    let room = 32 - rest.chars().count();
+    // The end of a host names its owner, so a long one loses its start.
+    let host = if length > room {
+        let end: String = host.chars().skip(length - (room - 1)).collect();
+        format!("…{end}")
+    } else {
+        host.to_owned()
+    };
+    Some(host + rest)
 }
 
 #[cfg(test)]
@@ -431,6 +437,10 @@ mod tests {
     #[test]
     fn references_controls_and_url_labels() {
         assert_eq!(plain(&spans("a&#13;&#10;b&#13;c")), "a\nb\nc");
+        assert_eq!(
+            link_label("https://www.nexusmods.com.fallout76-mods-151.example.net/a").as_deref(),
+            Some("…allout76-mods-151.example.net/…")
+        );
         assert_eq!(link_label("https://www./a").as_deref(), Some("www./…"));
         assert_eq!(link_label("https://www.").as_deref(), Some("www."));
         assert_eq!(
