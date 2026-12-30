@@ -42,7 +42,7 @@ Until the player selects a view or types, the selected view follows the default 
 - A drag of a tab starts after 5 px. The dragged tab takes the place of the drop target. It does not select a view and suppresses the click that ends it. Escape, pointer loss or a change of the tab set cancels it.
 - Hiding a channel removes it from the row, All, cycling and badges. Hiding the selected channel selects the startup view. [Settings](../settings/settings-reference.md#channel-layout) hold the default channel, visibility, order and colors.
 - Next and previous channel keys cycle All, the visible channels and PM in the order of the row. A thread counts as PM. The Global key selects Global, or All when Global is hidden. The Clan key selects Clan.
-- Colors persist per account and channel through [settings](../settings/settings-reference.md). The defaults are those of the Text Chat mod: Local `#DB5E5E`, Global `#77E57C`, Alert `#B384E0`, Trade `#C7CEB1`, Party `#85A1C4`, Clan `#CEB1E2`, Event `#FFC0CB`, Server `#F27F5C`, PM `#FFC7A5`. Row chips use the channel color, tabs the theme accent, message text the theme foreground. Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
+- Colors persist per account and channel through [settings](../settings/settings-reference.md). The defaults are those of the Text Chat mod: Local `#DB5E5E`, Global `#77E57C`, Alert `#B384E0`, Trade `#C7CEB1`, Party `#85A1C4`, Clan `#CEB1E2`, Event `#FFC0CB`, Server `#F27F5C`, PM `#FFC7A5`. Row chips use the channel color, tabs the accent, message text the theme foreground, unless the player [changes them](../settings/settings-reference.md#colors). Changes repaint existing rows. All foregrounds follow the [contrast rule](#safe-text-and-media).
 
 ## Command routing
 
@@ -205,7 +205,13 @@ A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whi
 
 `color`, `tagColor`, `msgColor` and font colors take six hexadecimal digits with an optional leading `#`. `color` applies to the sender, `tagColor` to a nonempty tag and `msgColor` to the message text, where a font color wins. Each falls back to the local default. Arbitrary CSS is never accepted.
 
-Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background. The page blends a color below that with white, or with black on a light background, in steps of 5 % until it reaches the contrast. Text keeps a dark outline on transparent backgrounds. Contrast over arbitrary game pixels cannot be guaranteed.
+The [colors of the player](../settings/settings-reference.md#colors) and those of the relay apply in this order:
+
+- The own name takes the color for the own name, then `color`, then the accent. A row counts as own when its sender equals the account name, ignoring case.
+- Any other name takes the color for other names, then `color`, then the accent. An own whisper shows “to {peer}”, which names the other player.
+- `tagColor`, `msgColor` and font colors win over the colors of the player.
+
+Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background, also when the player chose it. The page blends a color below that with white, or with black on a light background, in steps of 5 % until it reaches the contrast. Text keeps a dark outline on transparent backgrounds, or a white one if the player chose a light background. Contrast over arbitrary game pixels cannot be guaranteed.
 
 ## Emoji and media
 

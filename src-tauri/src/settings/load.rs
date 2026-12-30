@@ -5,7 +5,10 @@ use crate::{
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
 
 #[derive(Default)]
 struct Reader {
@@ -77,6 +80,18 @@ impl Reader {
         list
     }
 
+    fn colors<K: Ord>(&mut self, v: &Value, parse: impl Fn(&str) -> Option<K>) -> BTreeMap<K, Rgb> {
+        let mut colors = BTreeMap::new();
+        for (key, value) in self.section(v, "colors").as_object().into_iter().flatten() {
+            if let Some(key) = self.valid(parse(key))
+                && let Some(rgb) = self.valid(value.as_str().and_then(|s| s.parse().ok()))
+            {
+                colors.insert(key, rgb);
+            }
+        }
+        colors
+    }
+
     fn layout(&mut self, v: &Value) -> Layout {
         let mut l = Layout {
             ignored_senders: self
@@ -97,20 +112,12 @@ impl Reader {
         if let Some(c) = l.default_key {
             l.hidden.remove(&c);
         }
-        if let Some(colors) = self.section(v, "colors").as_object() {
-            for (key, value) in colors {
-                let channel = key
-                    .parse::<u8>()
-                    .ok()
-                    .filter(|n| n.to_string() == *key)
-                    .and_then(|n| Channel::try_from(n).ok());
-                if let Some(c) = self.valid(channel)
-                    && let Some(rgb) = self.valid(value.as_str().and_then(|s| s.parse().ok()))
-                {
-                    l.colors.insert(c, rgb);
-                }
-            }
-        }
+        l.colors = self.colors(v, |key| {
+            key.parse::<u8>()
+                .ok()
+                .filter(|n| n.to_string() == key)
+                .and_then(|n| Channel::try_from(n).ok())
+        });
         for token in self.strings(v, "recentEmoji") {
             if !edit::emoji(&token) {
                 self.warning = true;
@@ -240,6 +247,7 @@ impl Reader {
         a.show_timestamps = self.field(v, "showTimestamps", a.show_timestamps);
         a.timestamp_format = self.field(v, "timestampFormat", a.timestamp_format);
         a.mention_color = self.field(v, "mentionColor", None);
+        a.colors = self.colors(v, |key| serde_json::from_value(key.into()).ok());
         let v = self.section(root, "notifications");
         let n = &mut s.notifications;
         n.notify_keywords = edit::keywords(self.strings(v, "notifyKeywords"));

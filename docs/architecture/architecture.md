@@ -129,12 +129,14 @@ type Key = {action: BindingTarget, keybind: Accelerator,
   status: "active" | "suspended" | "conflicting" | "unavailable" | "pending"}
 type Bounds = {x: number | null, y: number | null, width: number, height: number}
 type Preset = {keybind: Accelerator, bounds: Bounds | null}
+type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "tabs" | "selectedTab"
+  | "frame" | "background" | "accent"
 type Appearance = {
   themeId: "fo76-wasteland" | "vault-tec-green" | "amber" | "white"
   fontId: "theme" | "system" | "arial" | "verdana" | "mono"
   fontSize: number, windowOpacity: number, textOpacity: number, scanlineIntensity: number
   showHints: boolean, showUnreadDots: boolean, showTimestamps: boolean, timestampFormat: "12h" | "24h"
-  mentionColor: string | null
+  mentionColor: string | null, colors: Partial<Record<ColorPart, string>>
 }
 type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
 type LayoutEdit = {order: number[], hidden: number[],

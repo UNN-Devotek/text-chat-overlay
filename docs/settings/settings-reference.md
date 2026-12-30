@@ -69,6 +69,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 | Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
 | Theme | `appearance.themeId` | `fo76-wasteland` (Fallout 76 (amber)), `vault-tec-green` (Vault-Tec Green), `amber`, `white` | `fo76-wasteland` |
 | Font | `appearance.fontId` | `theme` (Theme default), `system`, `arial`, `verdana`, `mono` | `theme` |
+| Colors | `appearance.colors` | Map from [part](#colors) to `#RRGGBB` | empty |
 | Mention color | `appearance.mentionColor` | `#RRGGBB` or null for the theme accent | null |
 | Background Opacity | `appearance.windowOpacity` | 0 to 1, step 0.01 | 0.9 |
 | Text Opacity | `appearance.textOpacity` | 0.3 to 1, step 0.01 | 1 |
@@ -92,6 +93,29 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 - The time format shows only while timestamps are on, and its value is kept while they are off.
 
 RESET DEFAULTS asks for confirmation. It resets `appearance`, `notifications`, `window.fadeWhenIdle`, `window.autoHideMode`, `window.idleCollapseSeconds` and `shortcuts`, including the preset geometry. It discards slider edits that are not sent yet and waits for edits in progress. It keeps `setup`, `desktop`, `window.bounds` and the account layouts. CLOSE flushes pending edits first.
+
+#### Colors
+
+A part without an entry in `appearance.colors` follows the theme. Each part has a color picker and, once it has an entry, a reset.
+
+| Part | Key | Applies to | Without an entry |
+| --- | --- | --- | --- |
+| Your name | `ownName` | Own name in the feed | Relay color, then accent |
+| Other names | `otherNames` | Names of other players in the feed, the inbox and the conversation header | Relay color in the feed, then accent |
+| Message text | `messageText` | Message text and inbox previews | Theme text |
+| Timestamps | `timestamps` | Times in the feed and the inbox | Theme text at 45% |
+| Input text | `inputText` | Typed text and placeholder of the composer and the inbox search | Theme text, placeholder in the accent |
+| Tabs | `tabs` | Tabs that are not selected | Accent at 72% |
+| Selected tab | `selectedTab` | Selected or hovered tab | Accent |
+| Frame | `frame` | Window border, outline of the selected tab and dividers, such as the line below the tabs | Accent at 25% to 50% |
+| Background | `background` | Chat, popups, settings and setup. Background Opacity still sets the alpha of the chat | Theme background |
+| Accent | `accent` | Buttons, badges, dots, scrollbars, links, hints and every part above that follows the accent | Theme accent |
+
+- The colors stay when the theme changes. They apply on top of every theme and at once while the picker is open.
+- [Chat functionality](../chat/chat-functionality.md#safe-text-and-media) defines the order of these colors and those of the relay, and the contrast rule. The picker shows the chosen color, the chat the readable one. Frame is no text and keeps the chosen color.
+- On an own background the parts that show at a reduced strength get stronger where the contrast rule needs it.
+- An own background also replaces the background of the panels. On a light one the outline of the text is white.
+- Reset all colors clears `appearance.colors` and `appearance.mentionColor`. Channel colors stay.
 
 #### Channel layout
 
@@ -190,7 +214,7 @@ Setup works without the game. Back keeps unsaved choices. Closing setup early hi
    - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
 2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. The step can be passed without a change.
 3. **Customize.** Holds every setting of the [Appearance tab](#appearance) and the keys in four tabs. The settings apply at once, and the upper part of the window stays free for the chat.
-   - **Look:** theme, font, mention color, opacity, scanlines, scale, footer hints and unread dots.
+   - **Look:** theme, font, colors, opacity, scanlines, scale, footer hints and unread dots.
    - **Chat:** timestamps, observed players, channel order, visibility and colors.
    - **Window:** size and idle behavior.
    - **Keys:** shows defaults and conflicts, and recommends keys that the game and its chat do not use. Keys can be cleared. If Open chat input and Show / hide overlay are both unbound and there is no tray, it warns that a hidden overlay cannot be restored.
@@ -214,16 +238,16 @@ An account map key is a canonical decimal player ID. A token, [credential file](
 
 - Settings load before the controls exist and before shortcuts register. A missing file means defaults.
 - Each missing field takes its default on its own, including single actions and preset slots. Only an absent binding inherits a default. An empty string is an explicit clear.
-- Rust validates exact types, finite values, steps, ranges, enums, canonical account IDs, channel IDs, six-digit colors, absolute folder paths without NUL, unique bindings and complete preset rectangles (x, y, and a positive width and height).
+- Rust validates exact types, finite values, steps, ranges, enums, canonical account IDs, channel IDs, color parts, six-digit colors, absolute folder paths without NUL, unique bindings and complete preset rectangles (x, y, and a positive width and height).
 - An invalid saved field takes its default and raises the warning "Some saved settings were invalid. Their defaults are in use." A binding that repeats an earlier one is cleared. More than eight preset slots also raise the warning.
 - Layout lists drop duplicates and keep first-seen order. Negative monitor coordinates stay. [Window constraints](../overlay/window-and-rendering.md) apply before a restore.
-- `schemaVersion` is 1. A file without it is version 0: missing keys take their defaults and Rust writes the file back stamped. Unknown fields are ignored on load and kept on write.
+- `schemaVersion` is 1. A file without it is version 0: missing keys take their defaults and Rust writes the file back stamped. Unknown fields are ignored on load and kept on write. Unknown or invalid entries of a color map are dropped, and the other entries stay.
 - A version above 1 blocks the profile for this run. Changes are refused, nothing is overwritten, and the panel shows "Saved settings use a newer format and cannot be overwritten."
 - The file is read up to 8 MiB, and a byte order mark is skipped. A symbolic link or an unreadable file blocks the profile. Only a missing file is a fresh profile. A read error is never taken for one.
 - On malformed JSON, a root that is not an object or a `schemaVersion` that is not an integer, Rust first copies the original to `settings.corrupt-<unix milliseconds>.json` in the same folder, then writes the defaults and shows "Saved settings were corrupted and reset to defaults." If the copy fails, the defaults stay in memory and the profile is blocked. While the profile is blocked, setup does not open, because its choices cannot be saved.
 
 **Write**
 
-- Continuous edits (scale, background and text opacity, scanline intensity, notification volume, auto-hide delay, mention color, channel layout and window bounds) coalesce for 400 ms after the latest change. The panel sends sliders after 400 ms or on release. Discrete changes write at once and cancel stale timers. Pending changes flush when the panel closes and on an orderly exit. An identical state is not written again.
+- Continuous edits (scale, background and text opacity, scanline intensity, notification volume, auto-hide delay, colors, mention color, channel layout and window bounds) coalesce for 400 ms after the latest change. The panel sends sliders after 400 ms or on release. Discrete changes write at once and cancel stale timers. Pending changes flush when the panel closes and on an orderly exit. An identical state is not written again.
 - Rust writes a private temporary file beside the target, flushes and syncs it, then replaces the target atomically on the same filesystem. It syncs the folder where the system supports that. It never truncates the file first. A file is at most 8 MiB.
 - On failure the previous file stays, the temporary file is removed and the state stays dirty. A newer pending edit keeps its write deadline. The panel shows "Could not save changes. Check permissions and retry." or "File is read-only. Check file permissions and retry." with Retry save.

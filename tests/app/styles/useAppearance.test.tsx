@@ -7,7 +7,7 @@ import { state as sample } from '../ipc/fixtures'
 import { StoreContext, createStore } from '../../../src/ipc/store'
 import type { Appearance, State } from '../../../src/ipc/types'
 import { resolveFontFamily, scaleZoomValue } from '../../../src/styles/themes'
-import { useAppearance } from '../../../src/styles/useAppearance'
+import { applyAppearance, useAppearance } from '../../../src/styles/useAppearance'
 
 function mountAppearance(appearance: Partial<Appearance>) {
   const initial: State = structuredClone(sample)
@@ -84,6 +84,30 @@ describe('useAppearance', () => {
     expect(el.style.getPropertyValue('--tco-font')).toContain('Segoe UI')
 
     unmount()
+  })
+
+  test('colors of the player stay readable on their background and leave with the setting', () => {
+    const el = document.documentElement
+    const shown = (name: string) => el.style.getPropertyValue(name)
+    const { appearance } = sample.preferences
+    const theme = document.createElement('style')
+    theme.textContent = ':root { --tco-text: #ffffff; --tco-accent: #ffffff }'
+    document.head.append(theme)
+    applyAppearance({ ...appearance, colors: { background: '#FFFFFF', tabs: '#FFFFFF', timestamps: '#102030', frame: '#FFFFFF' } })
+    expect(shown('--tco-bg')).toBe('255 255 255')
+    expect(el.dataset.background).toBe('light')
+    expect(shown('--tco-tab')).toBe('rgb(115 115 115)')
+    expect(shown('--tco-time')).toBe('rgb(16 32 48)')
+    expect(shown('--tco-frame')).toBe('#FFFFFF')
+    applyAppearance({ ...appearance, colors: { background: '#FFFFFF' } })
+    for (const name of ['--tco-text', '--tco-time', '--tco-tab']) expect(shown(name)).toMatch(/^rgb\((11[56]) \1 \1\)$/)
+
+    applyAppearance({ ...appearance, themeId: 'white', colors: { tabs: '#4A9FE0' } })
+    expect(shown('--tco-tab')).toBe('rgb(74 159 224)')
+    applyAppearance({ ...appearance, colors: {} })
+    expect(el.dataset.background).toBeUndefined()
+    for (const name of ['--tco-bg', '--tco-tab', '--tco-time', '--tco-frame', '--tco-text', '--tco-accent']) expect(shown(name)).toBe('')
+    theme.remove()
   })
 
   test('font resolution and scale clamping handle invalid and extreme values', () => {

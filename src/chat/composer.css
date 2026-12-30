@@ -39,7 +39,7 @@
   border: 0;
   outline: none;
   background: none;
-  color: var(--text);
+  color: color-mix(in srgb, var(--tco-input, var(--tco-text)) calc(var(--tco-text-alpha) * 100%), transparent);
   line-height: var(--tco-chat-line);
   overflow-wrap: anywhere;
   overflow-x: hidden;
@@ -54,10 +54,10 @@
   font-size: 10px;
 }
 .counter-amber {
-  color: #ffb000;
+  color: var(--tco-caution);
 }
 .counter-red {
-  color: #ff4444;
+  color: var(--tco-alarm);
 }
 .emoji-button {
   flex: none;
@@ -79,7 +79,7 @@
   font-weight: bold;
 }
 .blocked {
-  color: #ffb000;
+  color: var(--tco-caution);
 }
 .suggestions {
   position: absolute;

@@ -22,6 +22,8 @@ const changes: Change[] = [
   { kind: 'timestampFormat', value: '24h' },
   { kind: 'mentionColor', value: '#4A9FE0' },
   { kind: 'mentionColor', value: null },
+  { kind: 'colors', value: { ownName: '#4A9FE0', background: '#101820' } },
+  { kind: 'colors', value: {} },
   { kind: 'notifyKeywords', value: ['trade'] },
   { kind: 'notifySoundEnabled', value: true },
   { kind: 'notifySoundVolume', value: 0.25 },
@@ -145,7 +147,7 @@ export const state: State = {
       themeId: 'fo76-wasteland', fontId: 'theme', fontSize: 14, windowOpacity: 0.9, textOpacity: 0.95,
       scanlineIntensity: 0.08, showHints: true, showUnreadDots: true, showTimestamps: true,
       timestampFormat: '12h',
-      mentionColor: null,
+      mentionColor: null, colors: {},
     },
     notifications: { notifyKeywords: [], notifySoundEnabled: false, notifySoundVolume: 0.5 },
     layout: {

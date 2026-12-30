@@ -151,6 +151,23 @@
    {
     "kind": "edit",
     "change": {
+     "kind": "colors",
+     "value": {
+      "ownName": "#4A9FE0",
+      "background": "#101820"
+     }
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "colors",
+     "value": {}
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
      "kind": "notifyKeywords",
      "value": [
       "trade"
@@ -942,7 +959,8 @@
       "showUnreadDots": true,
       "showTimestamps": true,
       "timestampFormat": "12h",
-      "mentionColor": null
+      "mentionColor": null,
+      "colors": {}
      },
      "notifications": {
       "notifyKeywords": [],
@@ -1280,7 +1298,8 @@
       "showUnreadDots": true,
       "showTimestamps": true,
       "timestampFormat": "12h",
-      "mentionColor": null
+      "mentionColor": null,
+      "colors": {}
      },
      "notifications": {
       "notifyKeywords": [],

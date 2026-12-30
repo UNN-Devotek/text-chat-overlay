@@ -557,6 +557,27 @@ describe('Panels', () => {
     ])
   })
 
+  test('a color of a part is edited and reset without the others', async () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.preferences.appearance.mentionColor = '#4A9FE0'
+      s.preferences.appearance.colors = { ownName: '#112233', frame: '#445566' }
+    })
+    clickButton(host, 'Appearance')
+    const input = host.querySelector<HTMLInputElement>('[aria-label="Your name color"]')!
+    expect(input.value).toBe('#112233')
+    expect(host.querySelector('[aria-label="Reset tabs color"]')).toBeNull()
+    await act(async () => { fireEvent.change(input, { target: { value: '#ff00aa' } }) })
+    await act(async () => { host.querySelector<HTMLElement>('[aria-label="Reset frame color"]')!.click() })
+    await act(async () => { clickButton(host, 'Reset all colors') })
+    expect(calls.map(c => c.input)).toEqual([
+      { kind: 'edit', change: { kind: 'colors', value: { ownName: '#FF00AA', frame: '#445566' } } },
+      { kind: 'edit', change: { kind: 'colors', value: { ownName: '#112233' } } },
+      { kind: 'edit', change: { kind: 'colors', value: {} } },
+      { kind: 'edit', change: { kind: 'mentionColor', value: null } },
+    ])
+  })
+
   test.each(['settings', 'setup'] as const)('the %s panel takes the scale of the chat', panel => {
     const { host } = renderPanels(s => {
       s.window.panel = panel

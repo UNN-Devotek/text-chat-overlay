@@ -60,7 +60,8 @@
   padding: 3px 7px 1px;
   border: 0;
   background: none;
-  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
+  --color: var(--tco-tab, color-mix(in srgb, var(--tco-accent) 72%, transparent));
+  color: color-mix(in srgb, var(--color) calc(var(--tco-text-alpha) * 100%), transparent);
   font-size: calc(var(--tco-chat-size) - 1px);
   font-weight: bold;
   letter-spacing: var(--tco-tab-spacing);
@@ -68,12 +69,12 @@
   white-space: nowrap;
 }
 .tab:hover, .tab.active {
-  color: var(--accent);
+  --color: var(--tco-tab-selected, var(--tco-accent));
 }
 .tab.active::before {
   position: absolute;
   inset: 3px 0 0;
-  border: solid color-mix(in srgb, var(--tco-accent) 50%, transparent);
+  border: solid var(--tco-frame, color-mix(in srgb, var(--tco-accent) 50%, transparent));
   border-width: 1px 1px 0;
   content: "";
 }
@@ -164,7 +165,8 @@ button.chip:hover {
   background: color-mix(in srgb, var(--tint) 16%, transparent);
 }
 .time {
-  color: color-mix(in srgb, var(--tco-text) calc(var(--tco-text-alpha) * 45%), transparent);
+  --color: var(--tco-time, color-mix(in srgb, var(--tco-text) 45%, transparent));
+  color: color-mix(in srgb, var(--color) calc(var(--tco-text-alpha) * 100%), transparent);
   font-size: 0.82em;
   font-variant-numeric: tabular-nums;
 }
@@ -188,6 +190,10 @@ button.chip:hover {
   background: color-mix(in srgb, var(--tco-accent) 8%, transparent);
   color: var(--tco-accent);
 }
+/* A color of the relay wins over the one of the player. */
+.body:not(.tint), .thread-preview {
+  color: color-mix(in srgb, var(--tco-message, var(--tco-text)) calc(var(--tco-text-alpha) * 100%), transparent);
+}
 .body {
   font-weight: 600;
   unicode-bidi: plaintext;
@@ -205,7 +211,7 @@ button.chip:hover {
 }
 /* WebKitGTK draws a translucent underline in the wrong place. */
 .underline {
-  text-decoration: underline var(--tint, var(--tco-text));
+  text-decoration: underline var(--tint, var(--tco-message, var(--tco-text)));
 }
 .mention, .link {
   font-weight: bold;
@@ -231,13 +237,13 @@ button.chip:hover {
 
 /* Phosphor glow */
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .tab.active {
-  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent), var(--halo);
+  text-shadow: 0 0 6px color-mix(in srgb, currentcolor 60%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .chip {
   text-shadow: 0 0 3px color-mix(in srgb, currentcolor 50%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .body {
-  text-shadow: 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), var(--halo);
+  text-shadow: 0 0 2px color-mix(in srgb, currentcolor 30%, transparent), var(--halo);
 }
 :root:is([data-theme="vault-tec-green"], [data-theme="amber"]) .mention {
   text-shadow: 0 0 4px color-mix(in srgb, currentcolor 50%, transparent);
@@ -256,12 +262,12 @@ button.chip:hover {
   flex: none;
   width: 100%;
   padding: 4px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 45%, transparent);
   background: none;
-  color: var(--text);
+  color: color-mix(in srgb, var(--tco-input, var(--tco-text)) calc(var(--tco-text-alpha) * 100%), transparent);
 }
 .search::placeholder, .composer textarea::placeholder {
-  color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 78%), transparent);
+  color: color-mix(in srgb, var(--tco-input, var(--tco-accent)) calc(var(--tco-text-alpha) * 78%), transparent);
   opacity: 1;
 }
 .threads {
@@ -282,8 +288,8 @@ button.chip:hover {
 .thread:hover {
   background: color-mix(in srgb, var(--tco-accent) 8%, transparent);
 }
-.thread b {
-  color: var(--accent);
+.thread b, .conversation b {
+  color: color-mix(in srgb, var(--tco-other-names, var(--tco-accent)) calc(var(--tco-text-alpha) * 100%), transparent);
 }
 .thread-top {
   display: flex;

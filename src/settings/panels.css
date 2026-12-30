@@ -603,6 +603,33 @@
   cursor: pointer;
 }
 
+.tco-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 4px 16px;
+  margin-bottom: 10px;
+}
+
+.tco-color-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.tco-color-row > span {
+  flex: 1;
+}
+
+/* The place of the reset button stays free, so that the swatches keep one column. */
+.tco-color-row > input:last-child {
+  margin-right: 52px;
+}
+
+.tco-color-row > .tco-btn {
+  width: 46px;
+}
+
 .tco-steps {
   display: flex;
   flex-wrap: wrap;
