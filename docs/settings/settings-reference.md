@@ -112,10 +112,12 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 | Help text | `helpText` | Keys and version below the input | Accent. In the themes with a gradient the one of the tabs |
 | Tabs | `tabs` | Tabs that are not selected | Accent at 72% |
 | Selected tab | `selectedTab` | Selected or hovered tab | Accent |
+| Unread dots | `unreadDots` | Dots on tabs with new messages | Accent |
+| Notification badges | `badges` | Numbers for mentions, keywords and private messages | Accent |
 | Frame | `frame` | Window border | Accent at 25% |
 | Lines | `lines` | Dividers, such as the line below the tabs, and the outline of the selected tab | Accent at 45% |
 | Background | `background` | Chat, popups, settings and setup. Background Opacity still sets the alpha of the chat | Theme background |
-| Accent | `accent` | Buttons, badges, dots, scrollbars, links and every part above that follows the accent | Theme accent |
+| Accent | `accent` | Buttons, scrollbars, links and every part above that follows the accent | Theme accent |
 | Pop-up background | `popupBackground` | Everything that opens over the chat: right-click menus, dropdowns, the status popup, the emoji picker, suggestions, toasts, settings and setup | Background |
 | Pop-up text | `popupText` | Text in them | Theme text |
 | Pop-up accent | `popupAccent` | Menu entries, headings, buttons and controls in them | Accent |

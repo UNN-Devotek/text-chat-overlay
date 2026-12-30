@@ -33,7 +33,7 @@ export type Preset = {keybind: Accelerator, bounds: Bounds | null}
 /** One color, or the colors of a gradient. */
 export type Paint = string | string[]
 export type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "inputLine" | "inputIcons" | "helpText"
-  | "tabs" | "selectedTab"
+  | "tabs" | "selectedTab" | "unreadDots" | "badges"
   | "frame" | "lines" | "background" | "accent"
   | "popupBackground" | "popupText" | "popupAccent" | "popupFrame"
 export type Appearance = {

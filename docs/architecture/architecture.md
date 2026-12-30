@@ -130,7 +130,7 @@ type Bounds = {x: number | null, y: number | null, width: number, height: number
 type Preset = {keybind: Accelerator, bounds: Bounds | null}
 type Paint = string | string[]
 type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "inputLine" | "inputIcons" | "helpText"
-  | "tabs" | "selectedTab"
+  | "tabs" | "selectedTab" | "unreadDots" | "badges"
   | "frame" | "lines" | "background" | "accent"
   | "popupBackground" | "popupText" | "popupAccent" | "popupFrame"
 type Appearance = {

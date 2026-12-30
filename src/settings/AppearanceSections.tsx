@@ -147,6 +147,8 @@ const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent'
   { part: 'helpText', label: 'Help text', fallback: 'helpText' },
   { part: 'tabs', label: 'Tabs', fallback: 'tabs' },
   { part: 'selectedTab', label: 'Selected tab', fallback: 'tabs' },
+  { part: 'unreadDots', label: 'Unread dots', fallback: 'accent' },
+  { part: 'badges', label: 'Notification badges', fallback: 'accent' },
   { part: 'frame', label: 'Frame', fallback: 'frame' },
   { part: 'lines', label: 'Lines', fallback: 'lines' },
   { part: 'background', label: 'Background', fallback: 'background' },

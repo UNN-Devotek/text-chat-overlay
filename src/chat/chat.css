@@ -145,7 +145,7 @@
   height: var(--cap);
   padding: 0 0.25em;
   border-radius: var(--cap);
-  background: var(--tco-accent);
+  background: var(--tco-badge, var(--tco-accent));
   color: rgb(var(--tco-bg));
   font: bold calc(var(--cap) * 0.85)/0 "Segoe UI", system-ui, sans-serif;
   letter-spacing: 0;
@@ -166,7 +166,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--tco-accent);
+  background: var(--tco-unread, var(--tco-accent));
   transform: translateY(calc(3px - 0.5cap));
 }
 

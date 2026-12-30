@@ -10,7 +10,7 @@ import { MONOSPACE_FONT, clampRange, resolveFontFamily, scaleZoomValue } from '.
 const PART_COLORS: Partial<Record<ColorPart, string>> = {
   ownName: '--tco-own-name', otherNames: '--tco-other-names', timestamps: '--tco-time', messageText: '--tco-message',
   inputText: '--tco-input', helpText: '--tco-help', inputIcons: '--tco-input-icons',
-  tabs: '--tco-tab', selectedTab: '--tco-tab-selected',
+  tabs: '--tco-tab', selectedTab: '--tco-tab-selected', unreadDots: '--tco-unread', badges: '--tco-badge',
 }
 /** These parts show a gradient. The others take its first color. */
 const GRADIENT_PARTS: Partial<Record<ColorPart, string>> = {
