@@ -155,10 +155,14 @@ mod native {
             item("logs", "Open log folder", true)?;
             separator()?;
             item("quit", "Quit", true)?;
-            #[cfg(feature = "prod")]
+            #[cfg(all(feature = "prod", windows))]
             let image = tauri::include_image!("icons/prod/32x32.png");
-            #[cfg(not(feature = "prod"))]
+            #[cfg(all(feature = "prod", not(windows)))]
+            let image = tauri::include_image!("icons/prod/tray.png");
+            #[cfg(all(not(feature = "prod"), windows))]
             let image = tauri::include_image!("icons/dev/32x32.png");
+            #[cfg(not(any(feature = "prod", windows)))]
+            let image = tauri::include_image!("icons/dev/tray.png");
             let builder = TrayIconBuilder::new()
                 .menu(&menu)
                 .icon(image)

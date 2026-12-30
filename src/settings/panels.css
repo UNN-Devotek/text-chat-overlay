@@ -594,13 +594,80 @@
   font-weight: 700;
 }
 
-.tco-color-input {
+.tco-color {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tco-swatch {
   width: 28px;
-  height: 24px;
+  height: 22px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--tco-accent) 45%, transparent);
-  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 60%, transparent);
   cursor: pointer;
+}
+
+.tco-swatch:hover, .tco-swatch[aria-expanded="true"] {
+  border-color: var(--tco-accent);
+}
+
+.tco-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 28px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: 180px;
+  padding: 8px;
+  background: var(--tco-panel-bg);
+  border: 1px solid color-mix(in srgb, var(--tco-accent) 55%, transparent);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.8);
+  transform: translateX(-100%);
+}
+
+/* Without room on the left. */
+.tco-picker[data-right] {
+  left: 0;
+  transform: none;
+}
+
+.tco-picker-field {
+  position: relative;
+  height: 110px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.tco-picker-field > i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+
+.tco-picker-hue {
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  appearance: none;
+  cursor: pointer;
+}
+
+.tco-picker-hue::-webkit-slider-thumb {
+  width: 8px;
+  height: 16px;
+  border: 1px solid #000;
+  background: #fff;
+  appearance: none;
 }
 
 .tco-colors {
@@ -622,11 +689,11 @@
 }
 
 /* The place of the reset button stays free, so that the swatches keep one column. */
-.tco-color-row > input:last-child {
-  margin-right: 52px;
+.tco-color-row > .tco-color {
+  width: 80px;
 }
 
-.tco-color-row > .tco-btn {
+.tco-color-row .tco-btn {
   width: 46px;
 }
 

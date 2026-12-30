@@ -96,7 +96,7 @@ RESET DEFAULTS asks for confirmation. It resets `appearance`, `notifications`, `
 
 #### Colors
 
-A part without an entry in `appearance.colors` follows the theme. Each part has a color picker and, once it has an entry, a reset.
+A part without an entry in `appearance.colors` follows the theme. Each part has a color picker and, once it has an entry, a reset. The picker opens inside the panel and has a field for saturation and brightness, a hue slider and a hex field. It is part of the page, because the picker of the system is a window of its own. An incomplete hex entry changes nothing.
 
 | Part | Key | Applies to | Without an entry |
 | --- | --- | --- | --- |

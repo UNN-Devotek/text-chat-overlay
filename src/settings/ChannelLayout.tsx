@@ -2,7 +2,7 @@ import {
   ALERT, NAMES, channelColor, editable, hideTab, moveTab, orderOf, setColor, setDefault, showTab,
 } from '../chat/channels'
 import type { Layout, LayoutEdit } from '../ipc/types'
-import { ColorInput } from './controls'
+import { ColorInput } from './ColorInput'
 
 export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (layout: LayoutEdit) => void }) {
   const order = orderOf(layout)

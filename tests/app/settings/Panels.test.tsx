@@ -79,6 +79,13 @@ function clickButton(container: HTMLElement, text: string | RegExp) {
   return btn
 }
 
+const swatch = (host: HTMLElement, label: string) => host.querySelector<HTMLElement>(`[aria-label^="${label}: "]`)!
+
+function enterColor(host: HTMLElement, label: string, value: string) {
+  if (!host.querySelector('.tco-picker')) fireEvent.click(swatch(host, label))
+  fireEvent.change(host.querySelector('[aria-label="Hex color"]')!, { target: { value } })
+}
+
 describe('Panels', () => {
   test('renders nothing when panel is none', () => {
     const { host } = renderPanels(s => {
@@ -540,16 +547,33 @@ describe('Panels', () => {
     expect(alerts()).toEqual([])
   })
 
+  test('the color picker works with the keys and closes before the panel', () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.preferences.appearance.mentionColor = '#FF0000'
+    })
+    clickButton(host, 'Appearance')
+    fireEvent.click(swatch(host, 'Mention color'))
+    const field = host.querySelector<HTMLElement>('.tco-picker-field')!
+    expect(document.activeElement).toBe(field)
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    fireEvent.change(host.querySelector('[aria-label="Hue"]')!, { target: { value: '240' } })
+    expect(calls.map(c => (c.input as { change: { value: string } }).change.value)).toEqual(['#FA0000', '#0000FA'])
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(host.querySelector('.tco-picker')).toBeNull()
+    expect(document.activeElement).toBe(swatch(host, 'Mention color'))
+    expect(host.querySelector('.tco-panel')).not.toBeNull()
+  })
+
   test('the mention color applies at once and returns to the theme', async () => {
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
       s.preferences.appearance.mentionColor = '#4A9FE0'
     })
     clickButton(host, 'Appearance')
-    const input = host.querySelector<HTMLInputElement>('[aria-label="Mention color"]')!
-    expect(input.value).toBe('#4a9fe0')
+    expect(swatch(host, 'Mention color').getAttribute('aria-label')).toBe('Mention color: #4A9FE0')
     expect(document.documentElement.style.getPropertyValue('--tco-mention')).toBe('#4A9FE0')
-    await act(async () => { fireEvent.change(input, { target: { value: '#ff00aa' } }) })
+    enterColor(host, 'Mention color', '#ff00aa')
     await act(async () => { host.querySelector<HTMLElement>('[aria-label="Reset mention color"]')!.click() })
     expect(calls.map(c => c.input)).toEqual([
       { kind: 'edit', change: { kind: 'mentionColor', value: '#FF00AA' } },
@@ -564,10 +588,9 @@ describe('Panels', () => {
       s.preferences.appearance.colors = { ownName: '#112233', frame: '#445566' }
     })
     clickButton(host, 'Appearance')
-    const input = host.querySelector<HTMLInputElement>('[aria-label="Your name color"]')!
-    expect(input.value).toBe('#112233')
     expect(host.querySelector('[aria-label="Reset tabs color"]')).toBeNull()
-    await act(async () => { fireEvent.change(input, { target: { value: '#ff00aa' } }) })
+    enterColor(host, 'Your name color', 'ff00a')
+    enterColor(host, 'Your name color', 'ff00aa')
     await act(async () => { host.querySelector<HTMLElement>('[aria-label="Reset frame color"]')!.click() })
     await act(async () => { clickButton(host, 'Reset all colors') })
     expect(calls.map(c => c.input)).toEqual([
@@ -590,7 +613,7 @@ describe('Panels', () => {
   test('a channel without its own color shows the default of the Text Chat mod', () => {
     const { host } = renderPanels(s => { s.window.panel = 'settings' })
     clickButton(host, 'Appearance')
-    expect(host.querySelector<HTMLInputElement>('[aria-label="Clan channel color"]')!.value).toBe('#ceb1e2')
+    expect(swatch(host, 'Clan channel color').getAttribute('aria-label')).toBe('Clan channel color: #CEB1E2')
   })
 
   test('setup preserves accepted status for existing saved bindings on finish', async () => {
