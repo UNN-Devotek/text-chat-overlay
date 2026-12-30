@@ -75,6 +75,8 @@ def launch(version, identifier, binary, *args):
 
 SAVED = {
     'schemaVersion': 1,
+    # The setup panel of older builds enlarges the window.
+    'setup': {'onboarded': True},
     'appearance': {'themeId': 'amber'},
     'window': {'bounds': {'x': 120, 'y': 90, 'width': 640, 'height': 480}},
 }
