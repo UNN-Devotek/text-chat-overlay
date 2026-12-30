@@ -136,7 +136,8 @@ the released state and receives only pull requests from `dev`. Both are [protect
 
 - Write technical specifications: requirements, contracts, values, and states.
 - Use short, direct sentences and present tense. Use `must`, `should`, and `may` for requirements.
-- Omit marketing language, filler, history and repetition. Link to the owning document.
+- Omit marketing language, filler, history and repetition. Link to the owning document. Only the texts for players in
+  `docs/nexus/` may advertise, and every claim in them must be true for the released version.
 - Do not restate a heading, table row or field name in the next sentence.
 - Mark unknowns as open questions. Do not present an assumption as a fact.
 - Do not include local paths, machine names, user names, or credentials.
