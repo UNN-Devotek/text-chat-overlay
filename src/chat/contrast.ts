@@ -5,7 +5,9 @@ const STEPS = 20
 type Rgb = [number, number, number]
 
 function parse(color: string): Rgb | null {
-  const hex = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim())
+  // The build shortens colors of the themes, such as #fff.
+  const full = color.trim().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3')
+  const hex = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(full)
   if (hex) return [parseInt(hex[1], 16), parseInt(hex[2], 16), parseInt(hex[3], 16)]
   const parts = color.trim().replace(/^rgb\((.*)\)$/, '$1').split(/[\s,]+/).map(Number)
   return parts.length === 3 && parts.every(Number.isFinite) ? parts as Rgb : null

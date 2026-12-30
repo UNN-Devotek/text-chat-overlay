@@ -3,7 +3,7 @@ import { rows, state } from '../ipc/fixtures'
 import type { Row, View } from '../../../src/ipc/types'
 import { EMPTY_LAYOUT, blockedReason, hideTab, moveTab, rowsOf, visibleTabs } from '../../../src/chat/channels'
 import { overflowing } from '../../../src/chat/useOverflow'
-import { mixed, readable } from '../../../src/chat/contrast'
+import { mixed, readable, toHex } from '../../../src/chat/contrast'
 import { emojisIn } from '../../../src/chat/emoji'
 import { createHeights, mountedRange, shiftedStart } from '../../../src/chat/feedWindow'
 import { suggest } from '../../../src/chat/suggestions'
@@ -126,4 +126,9 @@ test('a sent message gives its emoji once and in order', () => {
 test('a peer with directional controls is not mistaken for the player', () => {
   expect(isOwnWhisper(row(1, { channel: 8, sender: 'Peer', peer: '\u202ePeer' }))).toBe(false)
   expect(isOwnWhisper(row(2, { channel: 8, sender: 'Me', peer: 'Peer' }))).toBe(true)
+})
+
+test('a shortened theme color keeps its color', () => {
+  expect(toHex('#fff')).toBe('#ffffff')
+  expect(toHex('#1a2b3c')).toBe('#1a2b3c')
 })

@@ -129,7 +129,7 @@ type Key = {action: BindingTarget, keybind: Accelerator,
 type Bounds = {x: number | null, y: number | null, width: number, height: number}
 type Preset = {keybind: Accelerator, bounds: Bounds | null}
 type Paint = string | string[]
-type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "inputLine" | "helpText"
+type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "inputLine" | "inputIcons" | "helpText"
   | "tabs" | "selectedTab"
   | "frame" | "lines" | "background" | "accent"
   | "popupBackground" | "popupText" | "popupAccent" | "popupFrame"

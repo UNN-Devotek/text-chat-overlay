@@ -184,6 +184,7 @@ pub enum ColorPart {
     InputText,
     InputLine,
     HelpText,
+    InputIcons,
     Tabs,
     SelectedTab,
     Frame,

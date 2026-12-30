@@ -143,6 +143,7 @@ const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent'
   { part: 'timestamps', label: 'Timestamps', fallback: 'text' },
   { part: 'inputText', label: 'Input text', fallback: 'text' },
   { part: 'inputLine', label: 'Line above input', fallback: 'lines' },
+  { part: 'inputIcons', label: 'Input icons', fallback: 'accent' },
   { part: 'helpText', label: 'Help text', fallback: 'helpText' },
   { part: 'tabs', label: 'Tabs', fallback: 'tabs' },
   { part: 'selectedTab', label: 'Selected tab', fallback: 'tabs' },

@@ -108,6 +108,7 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 | Timestamps | `timestamps` | Times in the feed and the inbox | Theme text at 45% |
 | Input text | `inputText` | Typed text and placeholder of the composer and the inbox search | Theme text, placeholder in the accent |
 | Line above input | `inputLine` | Line between the chat and the input | Lines |
+| Input icons | `inputIcons` | Arrow before the input, text cursor, emoji button and character counter. Near and over the limit the counter keeps the warning colors | Accent, the text cursor in the input text |
 | Help text | `helpText` | Keys and version below the input | Accent. In the themes with a gradient the one of the tabs |
 | Tabs | `tabs` | Tabs that are not selected | Accent at 72% |
 | Selected tab | `selectedTab` | Selected or hovered tab | Accent |
