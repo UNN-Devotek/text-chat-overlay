@@ -18,11 +18,11 @@ export function chatZoom(): number {
   return (chat && Number(getComputedStyle(chat).zoom)) || 1
 }
 
-/** Window pixels, whether or not the element is inside the zoomed chat. */
-export function visualRect(element: Element) {
+/** Window pixels, whether or not the element is inside a zoomed area. */
+export function visualRect(element: Element, zoom = chatZoom()) {
   const { left, top, width, height } = element.getBoundingClientRect()
-  const zoomed = chatElement()?.contains(element) || element.hasAttribute('data-zoomed')
-  const factor = zoomed && !rectsIncludeZoom() ? chatZoom() : 1
+  const zoomed = chatElement()?.contains(element) || element.closest('[data-zoomed]')
+  const factor = zoomed && !rectsIncludeZoom() ? zoom : 1
   return {
     left: left * factor, top: top * factor, width: width * factor, height: height * factor,
     right: (left + width) * factor, bottom: (top + height) * factor,

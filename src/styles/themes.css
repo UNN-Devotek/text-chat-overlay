@@ -72,7 +72,7 @@ body::after {
   background-size: 100% 2px;
 }
 
-/* WIN-052: zoom only the chat root; keep settings and setup at native scale. */
+/* WIN-052: the settings panel takes the same zoom itself. */
 :root[data-chat-scaled="true"] [data-chat-root] {
   zoom: var(--tco-chat-zoom);
 }

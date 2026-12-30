@@ -557,6 +557,15 @@ describe('Panels', () => {
     ])
   })
 
+  test.each(['settings', 'setup'] as const)('the %s panel takes the scale of the chat', panel => {
+    const { host } = renderPanels(s => {
+      s.window.panel = panel
+      s.preferences.appearance.fontSize = 21
+    })
+    const { style } = host.querySelector<HTMLElement>('.tco-panel')!
+    expect(style.getPropertyValue('--tco-panel-zoom')).toBe('1.5')
+  })
+
   test('a channel without its own color shows the default of the Text Chat mod', () => {
     const { host } = renderPanels(s => { s.window.panel = 'settings' })
     clickButton(host, 'Appearance')
