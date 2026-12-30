@@ -22,7 +22,7 @@ Setup and the General tab of the settings show the mode in the selected game fol
 
 - Change only the value. Keep all other bytes of the file. Never add the line, because a version without it has no bridge mode.
 - Turning bridge mode on first removes the line `TextChatServerBridge` from `Data/hudmodloader.ini`. Only one mod may write the bridge file, and early test builds installed that one.
-- Refuse both changes while the game runs. The toggle is disabled then, above “Close Fallout 76 to change this.”
+- Both changes are possible while the game runs, because the mod reads the file only when the game starts and does not write it in between. The section then says “Fallout 76 is running. A change takes effect after you restart it.”
 - Replace each file in one step. A read-only file stops the operation.
 - Without a linked account the overlay offers only to [turn it off](../auth/auth-and-token-storage.md#account-and-session-states).
 - Say below the toggle that the in-game chat window is disabled while bridge mode is on.

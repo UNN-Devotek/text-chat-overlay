@@ -97,9 +97,6 @@ impl App {
     }
 
     pub(super) fn bridge_mode(&mut self, op: BridgeModeOp, reply: Reply<BridgeMode>) {
-        if op != BridgeModeOp::Check && !self.game.pids.is_empty() {
-            return reply.send(Err(Code::GameRunning.into()));
-        }
         let Some(game) = self.account.installation().cloned() else {
             return reply.send(Err(Code::Unavailable.into()));
         };

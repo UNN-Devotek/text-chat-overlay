@@ -38,7 +38,6 @@ pub enum Code {
     NoBridge,
     NoGameRoute,
     GameNotRunning,
-    GameRunning,
     NotQueueable,
     Unconfigured,
     SlowSignIn,

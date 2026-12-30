@@ -68,10 +68,12 @@ export function BridgeModeSection({ onError }: { onError: OnError }) {
     <div className="tco-section">
       <h3 className="tco-sec">Bridge mode</h3>
       {mode !== 'needsMod' && (
-        <Toggle label="Use bridge mode" checked={mode === 'on'} disabled={busy || isGameRunning}
+        <Toggle label="Use bridge mode" checked={mode === 'on'} disabled={busy}
           onChange={value => void run(value ? 'turnOn' : 'turnOff')} />
       )}
-      {mode !== 'needsMod' && isGameRunning && <p className="tco-note">Close Fallout 76 to change this.</p>}
+      {mode !== 'needsMod' && isGameRunning && (
+        <p className="tco-note">Fallout 76 is running. A change takes effect after you restart it.</p>
+      )}
       <p className="tco-note" role="status">
         {mustRegister
           ? 'Bridge mode is on. The Text Chat mod can link your account only while it is off.'
