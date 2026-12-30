@@ -223,7 +223,7 @@ Setup works without the game. Back keeps unsaved choices. Closing setup early hi
 1. **Account.** Shows the selected account, or the steps to link one with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only.
    - Next stays disabled without a usable account, beside “Waiting for your account…”. A network outage alone does not erase setup.
    - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
-2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. The step can be passed without a change.
+2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. It also explains how to turn it on in the game: **XSCAL PLUGINS** below Settings in the main menu, then **Text Chat**. Both change the same line. The step can be passed without a change.
 3. **Customize.** Holds every setting of the [Appearance tab](#appearance), the keys, timestamps, observed players and idle behavior in four tabs. The settings apply at once.
    - **Look:** theme, font, colors, opacity, scanlines, scale, footer hints and unread dots.
    - **Chat:** timestamps, observed players, channel order, visibility and colors.
