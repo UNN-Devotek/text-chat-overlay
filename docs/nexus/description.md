@@ -61,8 +61,7 @@ The articles have the details: Installation, Usage and settings, Questions and a
 
 ## Thanks
 
-To the author of the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod and its service, which this overlay is built for. The rules and the terms of use of the Text Chat service apply here too.
-
-Also to the creator of xScal, which makes the mod and its bridge mode possible.
+- **The author of [Text Chat](https://www.nexusmods.com/fallout76/mods/151)**, for the mod and the chat service that this overlay is built for. The rules and the terms of use of the Text Chat service apply here too.
+- **The author of xScal**, the script extender that makes the Text Chat mod and its bridge mode possible. Thank you for your work and for the fast updates after every game patch.
 
 Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda Softworks or ZeniMax Media.
