@@ -19,7 +19,7 @@ function InGameSteps() {
         <li>Install xScal and the Text Chat mod from Nexus Mods, if you do not have them yet.</li>
         <li>Start Fallout 76. In the main menu select <b>XSCAL PLUGINS</b>, right below Settings.</li>
         <li>Select <b>Text Chat</b> and set <b>Bridge mode</b> to ON.</li>
-        <li>Restart the game.</li>
+        <li>Enter a world. If you were already in one, restart the game first.</li>
       </ol>
     </>
   )
