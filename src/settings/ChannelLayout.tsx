@@ -1,12 +1,10 @@
 import {
   ALERT, NAMES, channelColor, editable, hideTab, moveTab, orderOf, setColor, setDefault, showTab,
 } from '../chat/channels'
-import { usePalette } from '../chat/contrast'
 import type { Layout, LayoutEdit } from '../ipc/types'
 import { ColorInput } from './controls'
 
 export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (layout: LayoutEdit) => void }) {
-  const { accent } = usePalette()
   const order = orderOf(layout)
   const edit = (next: LayoutEdit) => onEdit(editable(next))
 
@@ -29,7 +27,7 @@ export function ChannelLayout({ layout, onEdit }: { layout: Layout, onEdit: (lay
       label={`${NAMES[id]} channel color`}
       resetLabel={`Reset ${NAMES[id]} color`}
       value={layout.colors[id] ?? null}
-      fallback={channelColor(id, layout) ?? accent}
+      fallback={channelColor(id, layout)}
       onChange={value => edit(setColor(layout, id, value))}
     />
   )

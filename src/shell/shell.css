@@ -34,6 +34,9 @@ body {
 [data-collapse="full"] body {
   opacity: 0;
 }
+[data-collapse] #chat-root {
+  height: var(--expanded-height, 100%);
+}
 .collapsible {
   transition: opacity 240ms ease, visibility 240ms ease;
 }

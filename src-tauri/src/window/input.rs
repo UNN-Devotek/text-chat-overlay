@@ -65,6 +65,7 @@ impl Window {
         // On Linux the page has no size before the first map. It measures again after that.
         let is_mapped = layout.width != 0. || layout.height != 0.;
         let context = layout.context;
+        self.page_width = is_mapped.then_some(layout.width);
         self.regions = regions(layout, self.client());
         if self.regions.is_none() && is_mapped {
             e.push(Effect::Remeasure);

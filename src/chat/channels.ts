@@ -11,7 +11,10 @@ export const SERVER = 7
 /** The relay needs the players from the bridge file for these channels. */
 const BRIDGED = [0, 4, SERVER]
 const DEFAULT_ORDER = [GLOBAL, SERVER, 6, 3, 0, 4, CLAN]
-const COLORS: Record<number, string> = { 1: '#C8A840', 3: '#4A9FE0', 6: '#50C878' }
+/** The defaults of the Text Chat mod. */
+const COLORS: Record<number, string> = {
+  0: '#DB5E5E', 1: '#77E57C', 2: '#B384E0', 3: '#C7CEB1', 4: '#85A1C4', 5: '#CEB1E2', 6: '#FFC0CB', 7: '#F27F5C', 8: '#FFC7A5',
+}
 
 export const EMPTY_LAYOUT: LayoutEdit = { order: [], hidden: [], defaultKey: null, colors: {} }
 export const editable = ({ order, hidden, defaultKey, colors }: LayoutEdit): LayoutEdit =>
@@ -57,8 +60,8 @@ export function setColor(layout: LayoutEdit, id: number, color: string | null): 
   return { ...layout, colors: color ? { ...colors, [id]: color } : colors }
 }
 
-export const channelColor = (id: number, layout: LayoutEdit): string | null =>
-  layout.colors[id] ?? COLORS[id] ?? null
+export const channelColor = (id: number, layout: LayoutEdit): string =>
+  layout.colors[id] ?? COLORS[id]
 
 export function rowsOf(rows: Row[], view: View, layout: LayoutEdit, revealed: number[]): Row[] {
   if (view.kind === 'inbox') return []

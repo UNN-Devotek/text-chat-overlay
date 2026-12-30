@@ -198,7 +198,7 @@ type State = {
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null, moderator: boolean}
   window: {running: boolean, visible: boolean, focused: boolean,
-    mode: "expanded" | "collapsing" | "collapsed" | "expanding",
+    mode: "expanded" | "collapsing" | "collapsed",
     pointer: "normal" | "manual" | "automatic", panel: "none" | "setup" | "account" | "settings",
     generation: Id, collapseGeneration: Id, tray: boolean, bounds: Bounds}
   preferences: Idle & {appearance: Appearance, notifications: Notifications,
