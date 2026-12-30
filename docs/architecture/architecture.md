@@ -38,7 +38,7 @@ Only `app` wires adapters. Only adapters import Tauri, platform or transport lib
 | `app` | Events, startup and exit (`desktop` feature). |
 | `ipc` | Receives invokes, sends the projection, holds the contract types. |
 | `account`, `session`, `chat`, `settings`, `lifecycle`, `window` | The owners above. |
-| `bridge` | Exports, held values, snapshots, mod installation, server and player list messages. |
+| `bridge` | Exports, held values, snapshots, [bridge mode](../bridge/server-bridge.md#bridge-mode) switch, server and player list messages. |
 | `relay`, `format` | TLS, WebSocket framing and JSON codecs. Message bodies to inert spans. |
 | `storage` | Bounded reads and atomic writes (`files.rs`). Both [credential sources](../auth/auth-and-token-storage.md#credential-sources), polled every 2 s while no account is usable and reread before each connection attempt, and the [refresh transaction](../auth/auth-and-token-storage.md#refresh-transaction) (`credentials`). `fn discover(game: Option<&GameSample>, roots: &Roots) -> Vec<Installation>` (`installations`). |
 | `desktop` | Tray, shortcuts, notifications, picker, opener, login registration, [sign-in listener](../auth/auth-and-token-storage.md#sign-in-with-the-service). |
@@ -47,7 +47,7 @@ Only `app` wires adapters. Only adapters import Tauri, platform or transport lib
 
 The page invokes and subscribes only through `src/ipc/`, and only `src/ipc/backend.ts` calls Tauri. `src/shared/commands.json` holds the chat command and event tables once: Rust reads it with `include_str!`, TypeScript imports it. `tests/` holds the tests, the fixtures and the mock relay, `experiments/` the [browser preview](#test-seams) and the performance scripts, `packaging/` the distribution scripts and `bridge-mod/` the Haxe source of the [bridge mod](../bridge/server-bridge.md#bridge-mod).
 
-`build.rs` stops the build when a dev URL breaks the [build variables](../build/build-and-packaging.md#build-variables) or names `relay.fo76.chat`, when the channel feature does not match the Tauri identifier and name (`prod`: `text-chat-overlay`, `Text Chat Overlay`; Dev: `text-chat-overlay.dev`, `Text Chat Overlay Dev`), or when the Tauri version differs from the crate version, which the relay headers carry. It copies `TCO_BRIDGE_ARCHIVE` to `bridge.ba2` (empty means no mod) and registers the commands below, `probe` only with `perf-probes`.
+`build.rs` stops the build when a dev URL breaks the [build variables](../build/build-and-packaging.md#build-variables) or names `relay.fo76.chat`, when the channel feature does not match the Tauri identifier and name (`prod`: `text-chat-overlay`, `Text Chat Overlay`; Dev: `text-chat-overlay.dev`, `Text Chat Overlay Dev`), or when the Tauri version differs from the crate version, which the relay headers carry. It registers the commands below, `probe` only with `perf-probes`.
 
 ## Edge contracts
 
@@ -287,7 +287,7 @@ Choices:
 
 Connection and retry follow the [connection lifecycle](../api/backend-api-spec.md#connection-lifecycle), including whole-second `Retry-After`. Account storage never derives `Debug` or `Serialize` for the secret. Storage failures offer Retry. The log takes only records whose target starts with the crate name. The [log rules](../overlay/game-lifecycle.md#desktop-integration-and-failure-handling) own its content.
 
-1. A failed startup exits with code 1, a message on stderr and, on Windows, a dialog (not in a portable build with `TCO_PORTABLE_NO_DIALOG=1`). Messages: `An X11 or XWayland display is required.`, `WebKitGTK 4.1 is not installed.`, and on Windows `Microsoft Edge WebView2 is not installed.` with the download address.
+1. A failed startup exits with code 1, a message on stderr and, on Windows, a dialog (not in a portable build with `TCO_PORTABLE_NO_DIALOG=1`). The [lifecycle](../overlay/game-lifecycle.md#start-up-failure) lists the messages.
 2. A portable build keeps all data in `TCOData/<channel>/` beside the executable, webview data in `Session` there. The folder must be writable and no link may lead out of it. Before `Builder::build`, the identifier becomes the channel identifier, a dot and the first 8 bytes of the SHA-256 of the canonical folder in hex. An installed build uses the Tauri app config and log folders.
 3. Setup loads settings, installs the log, creates the hidden window and clears desktop state that a crash left (`panel-recovery.json`, owned window rules). Then it starts the account, login registration and samplers. Early launch recovery waits for the first layout.
 4. Close hides. Quit runs the [shutdown rules](../overlay/game-lifecycle.md#desktop-integration-and-failure-handling) once. The account closes after the connection, because the relay can renew the token until then. The process exits when settings are saved and shortcuts, account and desktop are done, or after 12 s. The log is flushed before the tray is disposed. When Windows ends the session, the exit event saves unsaved settings.
