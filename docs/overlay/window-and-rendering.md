@@ -214,7 +214,7 @@ Settings keep desktop logical bounds. The overlay selects monitors by physical r
 - For 500 ms after an owned placement or after the window appears, ordinary bounds that differ from the requested ones are ignored, then the bounds are read once. The bounds of a hidden window are never read. The same read follows any captured gesture that issued a placement, including one that returned to its starting bounds. The position applies first, then the size.
 - A move or resize saves after 400 ms of quiet. The saved size changes only if a dimension differs by more than 2 logical pixels. Minimized, maximized and snapped geometry is never saved. Quit saves the expanded size, also during an animation.
 - An open panel never changes the size or position of the window. The panel fits into it and scrolls.
-- A position preset restores x, y, width and height, clamped to the nearest work area, and is saved.
+- A preset with a geometry restores x, y, width and height, clamped to the nearest work area, and is saved.
 - Reset position and size in the tray places the default size in the center of the work area of the present monitor, saves it and shows the window. Other settings stay.
 - A numeric size request from the appearance settings is validated on both sides. Rust places the clamped size and finishes at the first matching resize or after a 250 ms readback. It reports the observed size or a failure, never an unobserved size. It fails while the window is minimized, maximized or snapped.
 

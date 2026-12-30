@@ -127,7 +127,7 @@ type BindingOp = {kind: "begin", action: BindingTarget} | {kind: "cancel"}
 type Key = {action: BindingTarget, keybind: Accelerator,
   status: "active" | "suspended" | "conflicting" | "unavailable" | "pending"}
 type Bounds = {x: number | null, y: number | null, width: number, height: number}
-type Preset = {keybind: Accelerator, bounds: Bounds | null}
+type Preset = {keybind: Accelerator, bounds: Bounds | null, look: Appearance | null}
 type Paint = string | string[]
 type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "inputLine" | "inputIcons" | "helpText"
   | "tabs" | "selectedTab" | "unreadDots" | "badges"
@@ -154,7 +154,7 @@ type Replacement<T> = {[K in keyof T]: {kind: K, value: T[K]}}[keyof T]
 type Change = Replacement<Appearance & Notifications & Idle & {alwaysShowServerStats: boolean, stayOpen: boolean, layout: LayoutEdit}>
 type PreferenceOp = {kind: "edit", change: Change}
   | {kind: "resetDefaults" | "resetLayout" | "retrySave"}
-  | {kind: "savePreset" | "recallPreset", slot: number}
+  | {kind: "savePreset" | "saveLook" | "clearPreset" | "recallPreset", slot: number}
 ```
 
 

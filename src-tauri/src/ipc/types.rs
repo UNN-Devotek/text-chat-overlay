@@ -173,6 +173,8 @@ pub enum PreferenceOp {
     ResetLayout,
     RetrySave,
     SavePreset { slot: u32 },
+    SaveLook { slot: u32 },
+    ClearPreset { slot: u32 },
     RecallPreset { slot: u32 },
 }
 

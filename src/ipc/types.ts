@@ -29,7 +29,7 @@ export type BindingOp = {kind: "begin", action: BindingTarget} | {kind: "cancel"
 export type Key = {action: BindingTarget, keybind: Accelerator,
   status: "active" | "suspended" | "conflicting" | "unavailable" | "pending"}
 export type Bounds = {x: number | null, y: number | null, width: number, height: number}
-export type Preset = {keybind: Accelerator, bounds: Bounds | null}
+export type Preset = {keybind: Accelerator, bounds: Bounds | null, look: Appearance | null}
 /** One color, or the colors of a gradient. */
 export type Paint = string | string[]
 export type ColorPart = "ownName" | "otherNames" | "timestamps" | "messageText" | "inputText" | "inputLine" | "inputIcons" | "helpText"
@@ -57,7 +57,7 @@ export type Replacement<T> = {[K in keyof T]: {kind: K, value: T[K]}}[keyof T]
 export type Change = Replacement<Appearance & Notifications & Idle & {alwaysShowServerStats: boolean, stayOpen: boolean, layout: LayoutEdit}>
 export type PreferenceOp = {kind: "edit", change: Change}
   | {kind: "resetDefaults" | "resetLayout" | "retrySave"}
-  | {kind: "savePreset" | "recallPreset", slot: number}
+  | {kind: "savePreset" | "saveLook" | "clearPreset" | "recallPreset", slot: number}
 
 export type View = {kind: "combined"} | {kind: "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
   | {kind: "whisper", peer: string}

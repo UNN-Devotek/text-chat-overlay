@@ -575,6 +575,28 @@ describe('Panels', () => {
     expect(alerts()).toEqual([])
   })
 
+  test('a preset shows what it holds and offers recall and clear only then', () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      const { presets } = s.preferences
+      presets[0] = { ...presets[0], bounds: null, look: null }
+      presets[1] = { ...presets[1], bounds: null, look: { ...s.preferences.appearance, themeId: 'white' } }
+    })
+    clickButton(host, 'Keybinds')
+    const button = (label: string) => host.querySelector<HTMLElement>(`[aria-label="${label}"]`)
+    const status = [...host.querySelectorAll('.tco-preset-status')].map(e => e.textContent)
+    expect(status[0]).toBe('— unsaved —')
+    expect(status[1]).toMatch(/^Look: /)
+    expect(button('Recall Preset 1')).toBeNull()
+    expect(button('Clear Preset 1')).toBeNull()
+    fireEvent.click(button('Save look to Preset 1')!)
+    fireEvent.click(button('Recall Preset 2')!)
+    fireEvent.click(button('Clear Preset 2')!)
+    expect(calls.map(c => c.input)).toEqual([
+      { kind: 'saveLook', slot: 1 }, { kind: 'recallPreset', slot: 2 }, { kind: 'clearPreset', slot: 2 },
+    ])
+  })
+
   test('the color picker works with the keys and closes before the panel', () => {
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'

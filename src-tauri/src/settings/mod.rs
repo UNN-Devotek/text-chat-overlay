@@ -136,6 +136,7 @@ impl Store {
     }
 
     pub fn handle(&mut self, now: Now, event: Event) -> Vec<Effect> {
+        let mut recalled = None;
         match event {
             Event::Written(id, result) => {
                 if self.generation != id {
@@ -156,12 +157,19 @@ impl Store {
             }
             Event::Tick => {}
             Event::Preference(PreferenceOp::RecallPreset { slot }) => {
-                return vec![match preset(&self.current, slot)
-                    .and_then(|p| p.bounds.ok_or(Code::Unavailable))
+                let preset = match preset(&self.current, slot) {
+                    Ok(preset) if !preset.is_empty() => preset.clone(),
+                    Ok(_) => return vec![Effect::Rejected(Code::Unavailable.into())],
+                    Err(code) => return vec![Effect::Rejected(code.into())],
+                };
+                recalled = preset.bounds.map(Effect::Recall);
+                if let Some(look) = preset.look
+                    && !self.blocked
+                    && look != self.current.appearance
                 {
-                    Ok(bounds) => Effect::Recall(bounds),
-                    Err(code) => Effect::Rejected(code.into()),
-                }];
+                    Arc::make_mut(&mut self.current).appearance = look;
+                    self.due = Some(now.mono);
+                }
             }
             _ if self.blocked => {
                 return vec![Effect::Rejected(
@@ -188,17 +196,21 @@ impl Store {
                 }
             }
         }
+        recalled.into_iter().chain(self.save_due(now)).collect()
+    }
+
+    fn save_due(&mut self, now: Now) -> Option<Effect> {
         if self.writing.is_some() || self.due.is_none_or(|t| t > now.mono) {
-            return vec![];
+            return None;
         }
         self.due = None;
         let Some(write) = self.unsaved() else {
             self.write_error = None;
-            return vec![];
+            return None;
         };
         self.generation.0 += 1;
         self.writing = Some(self.current.clone());
-        vec![Effect::Save(self.generation, write)]
+        Some(Effect::Save(self.generation, write))
     }
 }
 
@@ -232,6 +244,15 @@ fn apply(s: &mut Settings, event: Event) -> Result<bool, Fault> {
                     return Err(Code::Unavailable.into());
                 }
                 s.shortcuts.presets[slot as usize - 1].bounds = Some(b);
+            }
+            PreferenceOp::SaveLook { slot } => {
+                preset(s, slot)?;
+                s.shortcuts.presets[slot as usize - 1].look = Some(s.appearance.clone());
+            }
+            PreferenceOp::ClearPreset { slot } => {
+                preset(s, slot)?;
+                let preset = &mut s.shortcuts.presets[slot as usize - 1];
+                (preset.bounds, preset.look) = (None, None);
             }
             _ => return Err(Code::Invalid.into()),
         },

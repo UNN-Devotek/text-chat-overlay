@@ -187,6 +187,21 @@ fn coalesce_latest_edit_serialize_and_retry_only_unsaved_changes() {
 }
 
 #[test]
+fn a_look_survives_a_restart() {
+    let dir = TestDir::new();
+    let mut s = load(&dir.0, 0);
+    let (first, _) = save(s.handle(now(0), edit(Change::ThemeId(Theme::Chevrons))));
+    let look = Event::Preference(PreferenceOp::SaveLook { slot: 2 });
+    s.handle(now(0), look);
+    let (_, write) = save(s.handle(now(0), Event::Written(first, Ok(()))));
+    write.save(&dir.0).unwrap();
+    let s = load(&dir.0, 0);
+    let look = s.settings().shortcuts.presets[1].look.as_ref();
+    assert_eq!(look, Some(&s.settings().appearance));
+    assert_eq!(look.unwrap().theme_id, Theme::Chevrons);
+}
+
+#[test]
 fn a_reset_color_leaves_the_file_and_defaults_clear_the_rest() {
     let dir = TestDir::new();
     dir.write(
@@ -340,6 +355,33 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
     );
     assert!(
         matches!(&s.handle(now(0),Event::Preference(PreferenceOp::RecallPreset{slot:8}))[..],[Effect::Recall(b)] if *b==bounds)
+    );
+    let red: BTreeMap<_, _> = [(ColorPart::Accent, Paint::Solid(Rgb(0xAA_20_33)))].into();
+    let theme = |s: &mut Store, theme| {
+        let change = Change::ThemeId(theme);
+        s.handle(now(0), Event::Preference(PreferenceOp::Edit { change }));
+    };
+    let change = Change::Colors(red.clone());
+    s.handle(now(0), Event::Preference(PreferenceOp::Edit { change }));
+    theme(&mut s, Theme::Chevrons);
+    s.handle(
+        now(0),
+        Event::Preference(PreferenceOp::SaveLook { slot: 8 }),
+    );
+    theme(&mut s, Theme::White);
+    let change = Change::Colors(BTreeMap::new());
+    s.handle(now(0), Event::Preference(PreferenceOp::Edit { change }));
+    let recall = Event::Preference(PreferenceOp::RecallPreset { slot: 8 });
+    assert!(matches!(&s.handle(now(0), recall)[..], [Effect::Recall(b), ..] if *b == bounds));
+    assert_eq!(s.settings().appearance.theme_id, Theme::Chevrons);
+    assert_eq!(s.settings().appearance.colors, red);
+    s.handle(
+        now(0),
+        Event::Preference(PreferenceOp::ClearPreset { slot: 8 }),
+    );
+    let recall = Event::Preference(PreferenceOp::RecallPreset { slot: 8 });
+    assert!(
+        matches!(&s.handle(now(0), recall)[..], [Effect::Rejected(f)] if f.code == Code::Unavailable)
     );
     for op in [PreferenceOp::ResetDefaults, PreferenceOp::ResetLayout] {
         s.handle(now(0), Event::Preference(op));

@@ -173,6 +173,10 @@ impl Reader {
         for (preset, slot) in shortcuts.presets.iter_mut().zip(presets) {
             self.warning |= !slot.is_object();
             preset.keybind = self.binding(slot, "keybind", &preset.keybind);
+            if let Some(look) = slot.get("look").filter(|v| !v.is_null()) {
+                self.warning |= !look.is_object();
+                preset.look = look.is_object().then(|| self.appearance(look));
+            }
             if let Some(rect) = slot.get("bounds").filter(|v| !v.is_null()) {
                 let b = self.bounds(rect);
                 preset.bounds = self.valid(
@@ -199,6 +203,26 @@ impl Reader {
             }
         }
         shortcuts
+    }
+
+    fn appearance(&mut self, v: &Value) -> Appearance {
+        let mut a = Appearance::default();
+        a.theme_id = self.field(v, "themeId", a.theme_id);
+        a.font_id = self.field(v, "fontId", a.font_id);
+        a.font_size = self.checked(v, "fontSize", a.font_size, |n| (9..=22).contains(n));
+        a.window_opacity =
+            self.checked(v, "windowOpacity", a.window_opacity, |n| edit::step(*n, 0.));
+        a.text_opacity = self.checked(v, "textOpacity", a.text_opacity, |n| edit::step(*n, 0.3));
+        a.scanline_intensity = self.checked(v, "scanlineIntensity", a.scanline_intensity, |n| {
+            edit::step(*n, 0.)
+        });
+        a.show_hints = self.field(v, "showHints", a.show_hints);
+        a.show_unread_dots = self.field(v, "showUnreadDots", a.show_unread_dots);
+        a.show_timestamps = self.field(v, "showTimestamps", a.show_timestamps);
+        a.timestamp_format = self.field(v, "timestampFormat", a.timestamp_format);
+        a.mention_color = self.field(v, "mentionColor", None);
+        a.colors = self.colors(v, |key| serde_json::from_value(key.into()).ok());
+        a
     }
 
     fn read(&mut self, root: &Value) -> Settings {
@@ -236,22 +260,7 @@ impl Reader {
                 (5..=120).contains(n)
             });
         let v = self.section(root, "appearance");
-        let a = &mut s.appearance;
-        a.theme_id = self.field(v, "themeId", a.theme_id);
-        a.font_id = self.field(v, "fontId", a.font_id);
-        a.font_size = self.checked(v, "fontSize", a.font_size, |n| (9..=22).contains(n));
-        a.window_opacity =
-            self.checked(v, "windowOpacity", a.window_opacity, |n| edit::step(*n, 0.));
-        a.text_opacity = self.checked(v, "textOpacity", a.text_opacity, |n| edit::step(*n, 0.3));
-        a.scanline_intensity = self.checked(v, "scanlineIntensity", a.scanline_intensity, |n| {
-            edit::step(*n, 0.)
-        });
-        a.show_hints = self.field(v, "showHints", a.show_hints);
-        a.show_unread_dots = self.field(v, "showUnreadDots", a.show_unread_dots);
-        a.show_timestamps = self.field(v, "showTimestamps", a.show_timestamps);
-        a.timestamp_format = self.field(v, "timestampFormat", a.timestamp_format);
-        a.mention_color = self.field(v, "mentionColor", None);
-        a.colors = self.colors(v, |key| serde_json::from_value(key.into()).ok());
+        s.appearance = self.appearance(v);
         let v = self.section(root, "notifications");
         let n = &mut s.notifications;
         n.notify_keywords = edit::keywords(self.strings(v, "notifyKeywords"));

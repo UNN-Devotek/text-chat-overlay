@@ -1,13 +1,18 @@
-import type { Binding, Bounds } from '../ipc/types'
+import type { Binding, Bounds, Preset } from '../ipc/types'
 import { useProjection, useStore } from '../ipc/store'
 import { ACTION_META, PRESET_TARGETS, type OnError } from './faults'
 import { ShortcutButton } from './controls'
 import { useRun } from './run'
+import { THEMES } from '../styles/themes'
 
-function formatBounds(bounds: Bounds | null): string {
-  if (!bounds) return '— unsaved —'
-  const pos = bounds.x !== null && bounds.y !== null ? `${bounds.x},${bounds.y}` : 'default'
-  return `${bounds.width}×${bounds.height} @ ${pos}`
+function formatBounds({ x, y, width, height }: Bounds): string {
+  return `${width}×${height} @ ${x !== null && y !== null ? `${x},${y}` : 'default'}`
+}
+
+function describe(preset: Preset | undefined): string {
+  const theme = THEMES.find(({ id }) => id === preset?.look?.themeId)
+  return [preset?.bounds && formatBounds(preset.bounds), theme && `Look: ${theme.label}`].filter(Boolean).join(' · ')
+    || '— unsaved —'
 }
 
 export function KeybindsTab({ onError }: { onError: OnError }) {
@@ -49,9 +54,10 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
         </div>
       )}
 
-      <h3 className="tco-sec">Position presets</h3>
+      <h3 className="tco-sec">Presets</h3>
       <p className="tco-note">
-        Move and size the overlay, then click SET POS to save that geometry to a preset.
+        A preset can move the overlay, change its look, or both with one key. Click SET POS to save the present position
+        and size, and SET LOOK to save the present theme, colors, font, scale and transparency.
       </p>
       {PRESET_TARGETS.map((target, index) => {
         const slot = index + 1
@@ -75,17 +81,35 @@ export function KeybindsTab({ onError }: { onError: OnError }) {
               >
                 SET POS
               </button>
-              {preset?.bounds && (
-                <button
-                  type="button"
-                  className="tco-btn tco-btn-sm"
-                  aria-label={`Recall Preset ${slot}`}
-                  onClick={() => void run('preferences', { kind: 'recallPreset', slot })}
-                >
-                  Recall
-                </button>
+              <button
+                type="button"
+                className="tco-btn tco-btn-sm"
+                aria-label={`Save look to Preset ${slot}`}
+                onClick={() => void run('preferences', { kind: 'saveLook', slot })}
+              >
+                SET LOOK
+              </button>
+              {(preset?.bounds || preset?.look) && (
+                <>
+                  <button
+                    type="button"
+                    className="tco-btn tco-btn-sm"
+                    aria-label={`Recall Preset ${slot}`}
+                    onClick={() => void run('preferences', { kind: 'recallPreset', slot })}
+                  >
+                    Recall
+                  </button>
+                  <button
+                    type="button"
+                    className="tco-btn tco-btn-sm"
+                    aria-label={`Clear Preset ${slot}`}
+                    onClick={() => void run('preferences', { kind: 'clearPreset', slot })}
+                  >
+                    Clear
+                  </button>
+                </>
               )}
-              <span className="tco-preset-status">{formatBounds(preset?.bounds ?? null)}</span>
+              <span className="tco-preset-status">{describe(preset)}</span>
             </div>
           </div>
         )
