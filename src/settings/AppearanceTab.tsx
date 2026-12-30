@@ -11,8 +11,8 @@ export function AppearanceTab({ edits, onError }: { edits: Edits, onError: OnErr
       <LiveStatus edits={edits} />
       <ThemeAndFont edits={edits} />
       <Colors edits={edits} />
-      <Timestamps edits={edits} />
       <OpacityAndScale edits={edits} />
+      <Timestamps edits={edits} />
       <IdleBehavior edits={edits} />
       <Channels edits={edits} onError={onError} />
     </div>

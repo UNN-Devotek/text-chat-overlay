@@ -147,6 +147,10 @@ const COLOR_PARTS: readonly { part: ColorPart, label: string, fallback: 'accent'
   { part: 'lines', label: 'Lines', fallback: 'lines' },
   { part: 'background', label: 'Background', fallback: 'background' },
   { part: 'accent', label: 'Accent', fallback: 'accent' },
+  { part: 'popupBackground', label: 'Pop-up background', fallback: 'background' },
+  { part: 'popupText', label: 'Pop-up text', fallback: 'text' },
+  { part: 'popupAccent', label: 'Pop-up accent', fallback: 'accent' },
+  { part: 'popupFrame', label: 'Pop-up frame', fallback: 'accent' },
 ]
 
 function ColorRow({ label, value, fallback, gradient, onChange }: {

@@ -180,6 +180,21 @@
     "kind": "edit",
     "change": {
      "kind": "colors",
+     "value": {
+      "popupBackground": "#FFFFFF",
+      "popupText": "#101820",
+      "popupAccent": "#4A9FE0",
+      "popupFrame": [
+       "#1DAE85",
+       "#D635D8"
+      ]
+     }
+    }
+   },
+   {
+    "kind": "edit",
+    "change": {
+     "kind": "colors",
      "value": {}
     }
    },

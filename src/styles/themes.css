@@ -72,6 +72,37 @@
   color-scheme: light;
 }
 
+/* Everything that opens over the chat takes the colors of the player for popups. */
+:root[data-popup] :is(.popup, .suggestions, .notice-toast, .tco-panel) {
+  --tco-bg: var(--tco-popup-bg);
+  --tco-text: var(--tco-popup-text);
+  --tco-accent: var(--tco-popup-accent);
+  --tco-accent-dim: var(--tco-popup-accent);
+  --tco-danger: var(--tco-popup-danger);
+  --tco-warn: var(--tco-popup-warn);
+  --tco-caution: var(--tco-popup-caution);
+  --tco-alarm: var(--tco-popup-alarm);
+  --tco-live: var(--tco-popup-live);
+  --tco-input: initial;
+}
+
+:root[data-popup-background] :is(.popup, .suggestions, .notice-toast, .tco-panel) {
+  --tco-panel-bg: rgb(var(--tco-bg));
+  --tco-panel-head: rgb(var(--tco-bg));
+  --tco-control-bg: rgb(var(--tco-bg));
+  color-scheme: dark;
+  text-shadow: none;
+}
+
+:root[data-popup-background="light"] :is(.popup, .suggestions, .notice-toast, .tco-panel) {
+  color-scheme: light;
+}
+
+/* Without a color of the player the value is invalid, and the plain border shows. */
+:root :is(.popup, .suggestions, .notice-toast, .tco-panel, .tco-select-pop, .tco-picker) {
+  border-image: linear-gradient(120deg, var(--tco-popup-frame-stops)) 1;
+}
+
 /* Above the page, because its background would hide the lines. */
 body::after {
   content: "";

@@ -25,6 +25,7 @@ const changes: Change[] = [
   { kind: 'mentionColor', value: '#4A9FE0' },
   { kind: 'mentionColor', value: null },
   { kind: 'colors', value: { ownName: '#4A9FE0', lines: ['#1DAE85', '#D635D8'], background: '#101820' } },
+  { kind: 'colors', value: { popupBackground: '#FFFFFF', popupText: '#101820', popupAccent: '#4A9FE0', popupFrame: ['#1DAE85', '#D635D8'] } },
   { kind: 'colors', value: {} },
   { kind: 'notifyKeywords', value: ['trade'] },
   { kind: 'notifySoundEnabled', value: true },

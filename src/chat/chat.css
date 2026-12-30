@@ -73,7 +73,7 @@
   position: relative;
   display: flex;
   gap: 4px;
-  align-items: center;
+  align-items: baseline;
   height: 24px;
   padding: 3px 7px 1px;
   border: 0;
@@ -82,6 +82,7 @@
   color: color-mix(in srgb, var(--color) calc(var(--tco-text-alpha) * 100%), transparent);
   font-size: calc(var(--tco-chat-size) - 1px);
   font-weight: bold;
+  line-height: 20px;
   letter-spacing: var(--tco-tab-spacing);
   text-transform: uppercase;
   white-space: nowrap;
@@ -124,26 +125,49 @@
     display: none;
   }
 }
+/* The height of the capitals beside a badge. */
+@property --cap {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 9px;
+}
+.tab, .menu-item, .thread-top {
+  --cap: 1cap;
+}
 .badge {
-  display: inline-block;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 4px;
-  border-radius: 7px;
+  position: relative;
+  top: calc((1cap - var(--cap)) / 2);
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: center;
+  min-width: var(--cap);
+  height: var(--cap);
+  padding: 0 0.25em;
+  border-radius: var(--cap);
   background: var(--tco-accent);
   color: rgb(var(--tco-bg));
-  font-size: 11px;
-  font-weight: bold;
-  line-height: 14px;
+  font: bold calc(var(--cap) * 0.85)/0 "Segoe UI", system-ui, sans-serif;
   letter-spacing: 0;
-  text-align: center;
   text-shadow: none;
+}
+/* Sets the baseline that centers the capitals. */
+.badge::before {
+  height: calc((var(--cap) + 1cap) / 2);
+  content: "";
+}
+/* A larger area for the pointer. */
+.badge::after {
+  position: absolute;
+  inset: -5px -3px;
+  content: "";
 }
 .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--tco-accent);
+  transform: translateY(calc(3px - 0.5cap));
 }
 
 /* Feed */
@@ -322,7 +346,7 @@ button.chip:hover {
 .thread-top {
   display: flex;
   gap: 6px;
-  align-items: center;
+  align-items: baseline;
 }
 .thread-top b {
   overflow: hidden;
