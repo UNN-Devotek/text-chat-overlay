@@ -6,6 +6,8 @@ use tauri::{
     utils::{config::BundleType, platform::bundle_type},
 };
 
+use crate::platform::linux::update::is_extracted_image;
+
 /// An entry in the login folder of the desktop.
 pub(super) struct Login {
     file: PathBuf,
@@ -30,11 +32,16 @@ pub(super) fn login(app: &AppHandle) -> Option<Login> {
     // Linux marks the path of a program that an update replaced.
     let program = program.strip_suffix(" (deleted)").unwrap_or(program);
     let folder = user_config_dir().join("autostart");
-    Login::new(folder, &app.package_info().name, program)
+    let arguments = if is_extracted_image() {
+        " --appimage-extract-and-run"
+    } else {
+        ""
+    };
+    Login::new(folder, &app.package_info().name, program, arguments)
 }
 
 impl Login {
-    fn new(folder: PathBuf, name: &str, program: &str) -> Option<Self> {
+    fn new(folder: PathBuf, name: &str, program: &str, arguments: &str) -> Option<Self> {
         if program.contains(char::is_control) {
             return None;
         }
@@ -42,7 +49,7 @@ impl Login {
         Some(Self {
             file: folder.join(format!("{name}.desktop")),
             entry: format!(
-                "[Desktop Entry]\nType=Application\nName={name}\nExec={program}\n\
+                "[Desktop Entry]\nType=Application\nName={name}\nExec={program}{arguments}\n\
                  StartupNotify=false\nTerminal=false\n"
             ),
         })
@@ -87,7 +94,14 @@ mod tests {
     #[test]
     fn writes_and_removes_one_quoted_entry() {
         let folder = Folder::new("login");
-        let login = |program| Login::new(folder.0.join("autostart"), "Text Chat Overlay", program);
+        let login = |program| {
+            Login::new(
+                folder.0.join("autostart"),
+                "Text Chat Overlay",
+                program,
+                " --option",
+            )
+        };
         assert!(login("/opt/a\nb").is_none());
         let login = login(r#"/opt/My App/50%\"$x`"#).unwrap();
         assert!(!login.is_enabled().unwrap());
@@ -97,7 +111,7 @@ mod tests {
         let written =
             fs::read_to_string(folder.0.join("autostart/Text Chat Overlay.desktop")).unwrap();
         assert!(
-            written.contains("\nExec=\"/opt/My App/50%%\\\\\\\\\\\\\"\\\\$x\\\\`\"\n"),
+            written.contains("\nExec=\"/opt/My App/50%%\\\\\\\\\\\\\"\\\\$x\\\\`\" --option\n"),
             "{written}"
         );
         login.disable().unwrap();

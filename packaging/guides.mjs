@@ -16,3 +16,14 @@ export function writeGuide(kind, channel) {
     .replaceAll('<package>', mainBinaryName).replaceAll('<version>', version))
   return path
 }
+
+/** Writes the script that removes every Linux package of a channel and returns its path. */
+export function writeUninstaller(channel) {
+  const { productName, mainBinaryName, identifier } = channel === 'dev' ? dev : prod
+  const path = 'packaging/generated/uninstall.sh'
+  mkdirSync('packaging/generated', { recursive: true })
+  const script = readFileSync(join(import.meta.dirname, 'cli/uninstall.sh'), 'utf8')
+  writeFileSync(path, script.replace(/^name=.*$/m, `name='${productName}'`)
+    .replace(/^package=.*$/m, `package=${mainBinaryName}`).replace(/^profile=.*$/m, `profile=${identifier}`))
+  return path
+}

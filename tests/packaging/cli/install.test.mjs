@@ -27,7 +27,7 @@ case "\${1-}" in ''|--appimage-extract-and-run) echo ${version} > "$HOME/reopene
 dir=squashfs-root/usr/share
 mkdir -p "$dir/doc/text-chat-overlay" "$dir/text-chat-overlay" "$dir/icons/hicolor/256x256/apps"
 echo ${version} > "$dir/doc/text-chat-overlay/INSTALL.txt"
-touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/icons/hicolor/256x256/apps/text-chat-overlay.png"
+touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/text-chat-overlay/uninstall.sh" "$dir/icons/hicolor/256x256/apps/text-chat-overlay.png"
 `
     const sha256 = createHash('sha256').update(payload).digest('hex')
     const asset = { kind: 'linux-appimage', name: 'app', url: base + '/download/app', size: payload.length, sha256 }
@@ -92,7 +92,14 @@ touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/icons/
   writeFileSync(home + '/bin/kreadconfig6', '#!/bin/sh\necho user,text-chat-overlay-keepabove\n', { mode: 0o755 })
   writeFileSync(home + '/bin/kwriteconfig6', '#!/bin/sh\necho "$6=$7" >> "$HOME/changes"\n', { mode: 0o755 })
   writeFileSync(rules, '[text-chat-overlay-keepabove]\nabove=true\n[user]\nabove=false\n')
-  await uninstall()
+  const downloaded = home + '/Text Chat Overlay-1.0.0.AppImage'
+  const foreign = home + '/Text Chat Overlay Dev-1.0.0.AppImage'
+  const login = home + '/.config/autostart/Text Chat Overlay.desktop'
+  mkdirSync(home + '/.config/autostart')
+  for (const file of [downloaded, foreign, login]) writeFileSync(file, '')
+  copyFileSync(scripts + 'uninstall.sh', home + '/uninstall.sh')
+  await run('uninstall.sh')
+  assert.ok(!existsSync(downloaded) && !existsSync(login) && existsSync(foreign))
   assert.equal(readFileSync(rules, 'utf8'), '[user]\nabove=false\n')
   assert.equal(readFileSync(home + '/changes', 'utf8'), 'rules=user\ncount=1\n')
   assert.ok(!existsSync(image) && !existsSync(marker) && existsSync(settings))

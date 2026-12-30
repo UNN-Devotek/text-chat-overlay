@@ -1,8 +1,8 @@
 <product> for Linux, AppImage
 
 INSTALL
-Move the AppImage to a permanent folder. Allow execution in its properties
-under Permissions, then open it. If it fails because FUSE is unavailable,
+Move the AppImage and uninstall.sh to a permanent folder. Allow execution of
+the AppImage in its properties under Permissions, then open it. If it fails because FUSE is unavailable,
 open a terminal in the folder that holds the AppImage and run
 "./<product>-<version>.AppImage" --appimage-extract-and-run
 On Steam Deck use Desktop Mode.
@@ -13,7 +13,9 @@ version by itself. Otherwise open it. If the new file has another name, open
 it, then delete the old one. Your settings, the position and the size stay.
 
 REMOVE
-Turn off Start at login in the tray and quit. If you moved the AppImage into
-place yourself, delete it. If you installed it with install.sh, download
-uninstall.sh from the GitHub release and run sh uninstall.sh in the folder
-where you saved it.
+Quit <product> from the tray, open a terminal in the folder of the
+AppImage and uninstall.sh and run
+sh uninstall.sh
+It removes the AppImage and the start at login. Your settings stay unless you
+add --purge. An installation by install.sh has the script in
+~/.local/share/TextChatOverlay.

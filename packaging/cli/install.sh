@@ -126,7 +126,7 @@ reopen_overlay() {
 
 if [ "$format" = deb ]; then
     stop_overlay
-    sudo apt-get install --reinstall "$file"
+    sudo apt-get install --reinstall "$file" || { reopen_overlay; exit 1; }
     reopen_overlay
     exit 0
 fi
@@ -143,7 +143,7 @@ for link in "$icon/text-chat-overlay.png" "$data/applications/text-chat-overlay.
     fi
 done
 cp "$share/doc/text-chat-overlay/INSTALL.txt" "$dir/"
-cp "$share/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/"
+cp "$share/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$share/text-chat-overlay/uninstall.sh" "$dir/"
 cp "$share/icons/hicolor/256x256/apps/text-chat-overlay.png" "$dir/"
 cat > "$stage/text-chat-overlay.desktop" <<DESKTOP
 [Desktop Entry]

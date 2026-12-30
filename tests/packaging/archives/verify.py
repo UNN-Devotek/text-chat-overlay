@@ -28,9 +28,13 @@ for name, files in expected.items():
         if name.endswith("Linux-deb"):
             package_id = b"text-chat-overlay-dev" if dev else b"text-chat-overlay"
             assert f'sudo apt install "./{package}"\n'.encode() in guide
-            assert b"sudo apt remove " + package_id + b"\n" in guide
-            assert b"/usr/share/" + package_id + b"/" in guide
+            assert b"sh /usr/share/" + package_id + b"/uninstall.sh\n" in guide
         if name.endswith("Linux-AppImage"):
             assert f'"./{package}" --appimage-extract-and-run\n'.encode() in guide
+        if "Linux" in name:
+            script = archive.read("uninstall.sh")
+            assert b"\nname='" + product + b"'\n" in script
+            assert (b"\nprofile=text-chat-overlay.dev\n" in script) == dev
+            assert (b"\npackage=text-chat-overlay-dev\n" in script) == dev
         sums = [f"{hashlib.sha256(archive.read(file)).hexdigest()}  {file}\n" for file in sorted(files)]
         assert archive.read("SHA256SUMS.txt") == "".join(sums).encode()

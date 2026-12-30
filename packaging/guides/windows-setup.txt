@@ -12,4 +12,4 @@ Your settings, the position and the size stay.
 REMOVE
 Open Settings > Apps > Installed apps, find <product> and select
 Uninstall. Your settings stay on this computer unless you select Delete the
-application data.
+application data. The folder of the app also holds uninstall.exe.

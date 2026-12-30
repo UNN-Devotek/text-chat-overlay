@@ -93,12 +93,16 @@ impl Program {
 
     fn launch(&self) -> Command {
         let mut command = Command::new(&self.path);
-        // The folder of an AppImage that runs without FUSE.
-        if std::env::var("APPDIR").is_ok_and(|folder| folder.contains("appimage_extracted_")) {
+        if is_extracted_image() {
             command.env("APPIMAGE_EXTRACT_AND_RUN", "1");
         }
         command
     }
+}
+
+/// Whether this AppImage runs without FUSE.
+pub fn is_extracted_image() -> bool {
+    std::env::var("APPDIR").is_ok_and(|folder| folder.contains("appimage_extracted_"))
 }
 
 fn identity(path: &Path) -> Option<Identity> {

@@ -12,6 +12,7 @@ version by itself. If it does not, start <product> from the
 applications menu. Your settings, the position and the size stay.
 
 REMOVE
-Turn off Start at login in the tray and quit. Remove <package> in your
-software installer or run
-sudo apt remove <package>
+Quit <product> from the tray and run
+sh /usr/share/<package>/uninstall.sh
+It removes the package and the start at login. Your settings stay unless you
+add --purge. The same script is in the ZIP.

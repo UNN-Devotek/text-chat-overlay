@@ -6,6 +6,7 @@ import { ALERT, PM, channelColor, layoutOf, rowsOf } from './channels'
 import { readable, usePalette } from './contrast'
 import { FeedRow, type RowActions } from './FeedRow'
 import { isOwnWhisper } from './whispers'
+import { useOwnName } from './moderation'
 import { useFeedScroll } from './useFeedScroll'
 
 type Props = { view: View, actions: RowActions, center: Id | null, onCentered: () => void }
@@ -19,7 +20,7 @@ export function Feed({ view, actions, center, onCentered }: Props) {
   const { showTimestamps, timestampFormat } = useProjection(({ state }) => state.preferences.appearance)
   // The relay names a moderator in `connected`, but sends the echo of their messages without a tag.
   const moderator = useProjection(({ state }) => state.session.moderator)
-  const ownName = useProjection(({ state }) => state.account.name?.toLowerCase())
+  const ownName = useOwnName()
   const palette = usePalette()
   const rows = useMemo(() => rowsOf(all, view, layout, revealed), [all, view, layout, revealed])
   const colors = useMemo(() => Array.from({ length: 9 }, (_, id) =>

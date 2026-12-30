@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useProjection } from '../ipc/store'
 import { chatZoom } from './geometry'
@@ -42,7 +42,9 @@ export function Popup({ at, layer, role, label, className = '', gap = 6, opener,
   const close = useRef(onClose)
   useEffect(() => { close.current = onClose })
   const covered = useProjection(({ state }) => state.window.panel !== 'none')
-  useEffect(() => { if (covered) close.current() }, [covered])
+  // A popup of a panel opens while the panel already covers the chat.
+  const [inPanel] = useState(covered)
+  useEffect(() => { if (covered && !inPanel) close.current() }, [covered, inPanel])
   useEffect(() => {
     const element = ref.current!
     const press = (event: PointerEvent) => {

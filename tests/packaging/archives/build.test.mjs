@@ -16,8 +16,8 @@ function expected(product, build, channel) {
     [`TextChatOverlay-${build}-Windows-Portable`]: [
       `${portable}${product} Portable ${v}.exe`, `${portable}TCOData/${channel}/KEEP-TCOData-WITH-THE-EXE.txt`,
     ],
-    [`TextChatOverlay-${build}-Linux-AppImage`]: [`${product}-${v}.AppImage`, rule],
-    [`TextChatOverlay-${build}-Linux-deb`]: [`${product}-${v}.deb`],
+    [`TextChatOverlay-${build}-Linux-AppImage`]: [`${product}-${v}.AppImage`, rule, 'uninstall.sh'],
+    [`TextChatOverlay-${build}-Linux-deb`]: [`${product}-${v}.deb`, 'uninstall.sh'],
   }
 }
 

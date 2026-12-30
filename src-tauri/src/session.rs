@@ -257,8 +257,10 @@ impl Session {
             Event::Retry => {
                 self.permanent = None;
                 self.rejected = None;
-                if self.phase == Phase::Connected {
-                    self.stop(&mut effects);
+                match self.phase {
+                    Phase::Connected => self.stop(&mut effects),
+                    Phase::Backoff => self.deadline = None,
+                    _ => {}
                 }
             }
             Event::Resumed => {

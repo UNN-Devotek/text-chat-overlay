@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from 'node:os'
 import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
-import { writeGuide } from './guides.mjs'
+import { writeGuide, writeUninstaller } from './guides.mjs'
 import './icons.mjs'
 
 execFileSync(process.execPath, ['packaging/notices.mjs'], { stdio: 'inherit' })
@@ -25,7 +25,9 @@ if (windows) {
   }
 } else {
   const share = `/usr/share/${mainBinaryName}`
+  const uninstaller = writeUninstaller(channel)
   const files = kind => ({
+    [`${share}/uninstall.sh`]: `../${uninstaller}`,
     [`${share}/${rule}`]: `../packaging/linux/${rule}`,
     [`/usr/share/doc/${mainBinaryName}/INSTALL.txt`]: `../${writeGuide(kind, channel)}`,
     [`/usr/share/doc/${mainBinaryName}/${notices}`]: `../packaging/generated/${notices}`,

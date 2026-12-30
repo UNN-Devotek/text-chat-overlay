@@ -165,7 +165,7 @@ type PreferenceOp = {kind: "edit", change: Change}
 ```ts
 type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 | 5 | 6 | 7}
   | {kind: "whisper", peer: string}
-type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
+type Navigation = {kind: "select", view: View} | {kind: "jump", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 type Target = {kind: "wiki", term: string | null}
   | {kind: "camp" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat" | "register"}

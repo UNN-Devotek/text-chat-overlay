@@ -196,6 +196,17 @@ fn retry_sends_a_rejected_token_once_more() {
 }
 
 #[test]
+fn a_refresh_ends_the_wait_after_a_failure() {
+    let mut s = start();
+    s.handle(now(1), socket(1, Wire::Closed(Failure::Io)));
+    assert_eq!(s.projection().phase, Phase::Backoff);
+    assert!(matches!(
+        s.handle(now(2), Event::Retry).as_slice(),
+        [Effect::Open(Id(2))]
+    ));
+}
+
+#[test]
 fn rejection_wins_over_close_until_token_changes() {
     let mut s = start();
     s.handle(now(0), socket(1, Wire::Opened));

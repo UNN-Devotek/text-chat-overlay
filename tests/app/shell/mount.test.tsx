@@ -321,6 +321,24 @@ test('a moderator action writes its command into the composer and sends nothing'
   expect(items()).not.toContain('Mute…')
 })
 
+test('an own message offers no action against the player', async () => {
+  await act(async () => {
+    fake.set('account', { name: 'PlayerA' })
+    fake.set('session', { moderator: true })
+    fake.arrive(1, { channel: 1, sender: 'playera', peer: null })
+  })
+  fireEvent.contextMenu([...document.querySelectorAll('.row')].at(-1)!)
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent))
+    .toEqual(['Reply', 'Copy Message', 'Copy Username'])
+})
+
+test('a right click opens the text menu inside a panel', async () => {
+  await act(async () => fake.set('window', { panel: 'settings' }))
+  fireEvent.contextMenu(document.querySelector('.tco-line')!)
+  expect(screen.getByRole('menuitem', { name: 'Select all' })).toBeTruthy()
+  await act(async () => fake.set('window', { panel: 'none' }))
+})
+
 test('Message opens the exact whisper peer even when its display name has no directional marks', async () => {
   const peer = 'Player\u200e B'
   await act(async () => fake.set('chat', { view: { kind: 'whisper', peer } }))
