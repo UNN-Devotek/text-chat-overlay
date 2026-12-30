@@ -70,7 +70,6 @@ for (const { name, version, license, dir, license_file, authors, repository } of
   }
 }
 
-include('Haxe standard library (MIT)\nCopyright (C)2005-2019 Haxe Foundation', mit)
 const snapshot = createHash('sha256').update(readFileSync('src/chat/emoji.json')).digest('hex')
 include(`Missive emoji data, snapshot SHA-256 ${snapshot} (MIT)`, read('src/chat/emoji.LICENSE'))
 const separator = '\n\n=== END OF THIRD-PARTY NOTICE ===\n\n'
