@@ -73,7 +73,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 ### Downloads
 
-GitHub and Nexus Mods get the packages themselves and no archives, because a browser sees the signature of an EXE, but not of an EXE in a ZIP.
+GitHub gets the packages themselves and no archives, because a browser sees the signature of an EXE, but not of an EXE in a ZIP. Nexus Mods gets the EXE files in the same way and the Linux packages in [one ZIP](publishing.md#nexus-mods).
 
 | Download | Package |
 | --- | --- |

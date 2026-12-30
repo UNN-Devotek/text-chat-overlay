@@ -5,8 +5,7 @@ type Job = 'check' | 'nexus' | 'github' | 'discord'
 export const groupVariables = {
   'windows-setup': 'NEXUS_MOD_FILE_ID_WINDOWS',
   'windows-portable': 'NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE',
-  'linux-appimage': 'NEXUS_MOD_FILE_ID_LINUX',
-  'linux-deb': 'NEXUS_MOD_FILE_ID_LINUX_DEB',
+  linux: 'NEXUS_MOD_FILE_ID_LINUX',
 } as const
 
 export class PublishError extends Error {}

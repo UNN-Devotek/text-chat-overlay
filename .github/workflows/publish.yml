@@ -41,7 +41,6 @@ env:
   NEXUS_MOD_FILE_ID_WINDOWS: ${{ vars.NEXUS_MOD_FILE_ID_WINDOWS }}
   NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: ${{ vars.NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE }}
   NEXUS_MOD_FILE_ID_LINUX: ${{ vars.NEXUS_MOD_FILE_ID_LINUX }}
-  NEXUS_MOD_FILE_ID_LINUX_DEB: ${{ vars.NEXUS_MOD_FILE_ID_LINUX_DEB }}
   DISCORD_RELEASE_ROLE_ID: ${{ vars.DISCORD_RELEASE_ROLE_ID }}
 
 jobs:
@@ -111,10 +110,11 @@ jobs:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
           filename: verified/TextChatOverlay-${{ inputs.version }}-Windows-Setup.exe
-          display_name: TextChatOverlay-${{ inputs.version }}-Windows-Setup
+          display_name: TextChatOverlay ${{ inputs.version }} Windows Setup
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].description }}
+          allow_mod_manager_download: 'false'
           archive_existing_version: 'false'
       - name: Upload windows-portable
         if: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
@@ -123,34 +123,32 @@ jobs:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
           filename: verified/TextChatOverlay-${{ inputs.version }}-Windows-Portable.exe
-          display_name: TextChatOverlay-${{ inputs.version }}-Windows-Portable
+          display_name: TextChatOverlay ${{ inputs.version }} Windows Portable
           category: main
           version: ${{ inputs.version }}
           description: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].description }}
+          allow_mod_manager_download: 'false'
           archive_existing_version: 'false'
-      - name: Upload linux-appimage
-        if: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
+      - name: Pack the Linux files
+        if: ${{ fromJSON(steps.plan.outputs.uploads)['linux'].file_id }}
+        run: |
+          folder="TextChatOverlay-$RELEASE_VERSION-Linux App Image & Deb"
+          mkdir "$folder"
+          mv verified/*-Linux-x64.AppImage verified/*-Linux-x64.deb "$folder/"
+          chmod +x "$folder"/*.AppImage
+          zip -qr0 "$folder.zip" "$folder"
+      - name: Upload linux
+        if: ${{ fromJSON(steps.plan.outputs.uploads)['linux'].file_id }}
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
-          file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
-          filename: verified/TextChatOverlay-${{ inputs.version }}-Linux-x64.AppImage
-          display_name: TextChatOverlay-${{ inputs.version }}-Linux-AppImage
+          file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux'].file_id }}
+          filename: TextChatOverlay-${{ inputs.version }}-Linux App Image & Deb.zip
+          display_name: TextChatOverlay ${{ inputs.version }} Linux App Image - Deb
           category: main
           version: ${{ inputs.version }}
-          description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].description }}
-          archive_existing_version: 'true'
-      - name: Upload linux-deb
-        if: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
-        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
-        with:
-          api_key: ${{ secrets.NEXUS_API_KEY }}
-          file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
-          filename: verified/TextChatOverlay-${{ inputs.version }}-Linux-x64.deb
-          display_name: TextChatOverlay-${{ inputs.version }}-Linux-deb
-          category: main
-          version: ${{ inputs.version }}
-          description: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].description }}
+          description: ${{ fromJSON(steps.plan.outputs.uploads)['linux'].description }}
+          allow_mod_manager_download: 'false'
           archive_existing_version: 'true'
 
   github:

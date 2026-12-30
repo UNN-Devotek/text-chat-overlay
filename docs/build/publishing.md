@@ -75,8 +75,7 @@ Repository variables. IDs are positive numbers without a leading zero.
 | `NEXUS_MOD_ID` | Except with `GITHUB_ONLY` | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
 | `NEXUS_MOD_FILE_ID_WINDOWS` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the setup |
 | `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the portable EXE |
-| `NEXUS_MOD_FILE_ID_LINUX` | No | File group of the AppImage |
-| `NEXUS_MOD_FILE_ID_LINUX_DEB` | No | File group of the Debian package |
+| `NEXUS_MOD_FILE_ID_LINUX` | Linux in draft | File group of the Linux ZIP |
 | `DISCORD_RELEASE_ROLE_ID` | No | Role to notify, 17 to 20 digits. Without it nobody is notified |
 
 ### Run inputs
@@ -97,18 +96,26 @@ The flags accept only `true` or `false`. `GITHUB_REPOSITORY` from GitHub Actions
 
 ## Nexus Mods
 
-Nexus Mods gets the [packages](build-and-packaging.md#downloads) of the release without an archive. It accepts an EXE. Whether it accepts an AppImage and a Debian package is open. A Linux package without a group ID is not uploaded, and the page then names GitHub as its source. The page has no HUD archive. Windows keeps the previous version. Linux archives it.
+Nexus Mods gets three files. It refuses an AppImage and a Debian package, so both go into one ZIP. The EXE files go up as they are. The page has no HUD archive. Windows keeps the previous version. Linux archives it. No file offers the download with a mod manager.
+
+| File | Name on the page | Contents |
+| --- | --- | --- |
+| `TextChatOverlay-X.Y.Z-Windows-Setup.exe` | `TextChatOverlay X.Y.Z Windows Setup` | Setup |
+| `TextChatOverlay-X.Y.Z-Windows-Portable.exe` | `TextChatOverlay X.Y.Z Windows Portable` | Portable EXE |
+| `TextChatOverlay-X.Y.Z-Linux App Image & Deb.zip` | `TextChatOverlay X.Y.Z Linux App Image - Deb` | A folder with the name of the ZIP that holds the AppImage and the Debian package |
+
+The job `nexus` packs the ZIP from the verified files.
 
 1. Read `GET https://api.nexusmods.com/v3/mod-files/{id}/versions` for every group before the first upload. Stop if a group has an `old_version` entry, because the API cannot recategorize it.
 2. Skip a group that already has `RELEASE_VERSION` outside the categories `archived` and `removed`.
-3. For a missing upload, copy the description of the newest version. Prefer current versions to archived ones and ignore removed ones. If v3 omits the description, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
-4. Upload with [Nexus-Mods/upload-action](https://github.com/Nexus-Mods/upload-action), pinned to a full commit hash. Set the category `main` and `TextChatOverlay-X.Y.Z-<system>-<package>` as display name, because Nexus Mods appends the extension.
+3. Take the description of the file from `packaging/publish/nexus.ts`. It has at most 255 characters.
+4. Upload with [Nexus-Mods/upload-action](https://github.com/Nexus-Mods/upload-action), pinned to a full commit hash, in the category `main`.
 5. Nexus Mods can hold a Windows file for review. Keep every approved Windows version. A person archives old ones after the review.
 
 A file group exists only after a manual upload. To set up a page:
 
-1. Create a hidden page. Upload one placeholder file at version `0.0.1` with a description per group.
-2. Copy the group IDs from Advanced on the Files tab into the variables.
+1. Create a hidden page. Upload one placeholder file at version `0.0.1` per group.
+2. Copy the group IDs from Advanced on the Files tab into the variables. A group ID is a number of about seven digits, such as `8764851`. A code of letters or the 14-digit ID of the page does not work.
 3. Write to the support of Nexus Mods before the first upload, because the guidelines ask for it for a program with a network connection. Give the reason and the address of the source code.
 4. Fill in the disclosure of the [AI policy](https://help.nexusmods.com/article/180-ai-policy-changes-2026) accurately, for the files and for the images and texts of the page. The project owner decides on the classification.
 5. Use the [texts of the page](../nexus/README.md). Say on the page what the overlay needs and does: the account of the Text Chat mod and its Discord link, the data that goes to the relay as in the [privacy section](#support-and-privacy), the WebView2 download of the setup, the [changes on the PC](installation.md#what-the-overlay-changes), and that there is no automatic updater.

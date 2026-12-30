@@ -13,7 +13,7 @@ import { packages, plan } from '../../../packaging/publish/nexus.ts'
 const env = {
   RELEASE_VERSION: '1.0.0', GITHUB_REPOSITORY: 'owner/repo', GITHUB_TOKEN: 'fixture-github',
   NEXUS_API_KEY: 'fixture-nexus', NEXUS_GAME_DOMAIN: 'fallout76', NEXUS_MOD_ID: '12',
-  NEXUS_MOD_FILE_ID_LINUX: '21', NEXUS_MOD_FILE_ID_LINUX_DEB: '22', NEXUS_SKIP_WINDOWS: 'true',
+  NEXUS_MOD_FILE_ID_LINUX: '21', NEXUS_SKIP_WINDOWS: 'true',
   DISCORD_RELEASE_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/fixture-webhook',
 }
 const settings = config('check', env)
@@ -51,29 +51,20 @@ test('CLI errors contain only variable names', () => {
   assert.equal(result.stderr.trim(), 'Missing or invalid variables: RELEASE_VERSION, NEXUS_MOD_ID')
 })
 
-test('Nexus matches descriptions by game-scoped file ID when v3 omits them', async t => {
-  const base = await serve(t, (req, res) => {
-    if (req.url === '/v1/games/fallout76/mods/12/files.json') {
-      res.end(JSON.stringify({ files: [{ file_id: 71, description: 'legacy' }] }))
-    } else {
-      res.end(JSON.stringify({ data: { versions: [{ ...current, game_scoped_id: '71', description: undefined }] } }))
-    }
-  })
-  assert.equal((await plan(settings, packages, base))['linux-deb'].description, 'legacy')
-})
+const current = { category: 'main', version: '0.9.0' }
+const windows = { ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_WINDOWS: '19', NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: '20' }
 
-const current = { category: 'main', version: '0.9.0', position: '2', description: ' current ' }
-
-test('Nexus prefers current descriptions, skips existing versions and blocks Old files', async t => {
-  const versions = [current, { ...current, position: '3', category: 'archived', description: 'older' }]
+test('Nexus gets one upload for both Linux packages, skips existing versions and blocks Old files', async t => {
+  const versions = [current, { category: 'archived', version: settings.version }]
   const base = await serve(t, (req, res) => {
     assert.equal(req.headers.apikey, settings.apiKey)
-    const group = req.url?.includes('/21/') ? [{ ...current, version: settings.version, description: null }] : versions
+    const group = req.url?.includes('/19/') ? [{ ...current, version: settings.version }] : versions
     res.end(JSON.stringify({ data: { versions: group } }))
   })
-  assert.deepEqual(await plan(settings, packages, base), { 'linux-deb': { file_id: '22', description: ' current ' } })
-  versions.push({ ...current, position: '4', description: 'x'.repeat(256) })
-  await assert.rejects(plan(settings, packages, base), /oversized/)
+  const uploads = await plan(config('check', windows), packages, base)
+  assert.deepEqual(Object.entries(uploads).map(([kind, { file_id }]) => [kind, file_id]), [['windows-portable', '20'], ['linux', '21']])
+  for (const { description } of Object.values(uploads)) assert(description && description.length <= 255)
+  assert.deepEqual(Object.keys(await plan(settings, packages, base)), ['linux'])
   versions.push({ ...current, category: 'old_version' })
   await assert.rejects(plan(settings, packages, base), /Old files/)
 })
@@ -81,19 +72,10 @@ test('Nexus prefers current descriptions, skips existing versions and blocks Old
 test('Nexus validates all selected groups before making requests', async t => {
   let requests = 0
   const base = await serve(t, (_, res) => { requests++; res.writeHead(500).end() })
-  const windows = packages.filter(kind => kind.startsWith('windows'))
-  await assert.rejects(plan({ ...settings, skip: false }, windows, base),
-    /NEXUS_MOD_FILE_ID_WINDOWS, NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE/)
-  const duplicate = { ...settings, groups: { ...settings.groups, 'linux-deb': '21' } }
-  await assert.rejects(plan(duplicate, packages, base), /distinct file group/)
+  await assert.rejects(plan(config('check', { ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_LINUX: '' }), packages, base),
+    /NEXUS_MOD_FILE_ID_WINDOWS, NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE, NEXUS_MOD_FILE_ID_LINUX/)
+  await assert.rejects(plan(config('check', { ...windows, NEXUS_MOD_FILE_ID_LINUX: '20' }), packages, base), /distinct file group/)
   assert.equal(requests, 0)
-})
-
-test('Nexus skips the Linux packages without a file group', async t => {
-  const base = await serve(t, (_, res) => res.end(JSON.stringify({ data: { versions: [current] } })))
-  const windows = config('check', { ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_LINUX: '', NEXUS_MOD_FILE_ID_LINUX_DEB: '',
-    NEXUS_MOD_FILE_ID_WINDOWS: '19', NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: '20' })
-  assert.deepEqual(Object.keys(await plan(windows, packages, base)), ['windows-setup', 'windows-portable'])
 })
 
 async function fixture(t: TestContext, released: readonly string[] = packages) {
@@ -204,12 +186,10 @@ for (const platform of ['windows', 'linux']) {
   test('a release of ' + platform + ' alone passes and does not become the latest', async t => {
     const released = packages.filter(kind => kind.startsWith(platform))
     const { base, state, log } = await fixture(t, released)
-    const nexus = config('check', platform === 'windows' ? {
-      ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_LINUX: '', NEXUS_MOD_FILE_ID_LINUX_DEB: '',
-      NEXUS_MOD_FILE_ID_WINDOWS: '19', NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: '20',
-    } : { ...env, NEXUS_SKIP_WINDOWS: 'false' })
+    const nexus = config('check', platform === 'windows' ? { ...windows, NEXUS_MOD_FILE_ID_LINUX: '' }
+      : { ...env, NEXUS_SKIP_WINDOWS: 'false' })
     const snapshot = await check(nexus, base)
-    assert.deepEqual(log.mock.calls[1].arguments, ['Nexus uploads:', released.join(', ')])
+    assert.deepEqual(log.mock.calls[1].arguments, ['Nexus uploads:', platform === 'linux' ? 'linux' : released.join(', ')])
     assert.equal(await publish(live, snapshot, base), true)
     assert.equal(state.latest, 'false')
   })
@@ -320,7 +300,7 @@ for (const category of ['archived', 'main']) {
   test('Nexus re-upload decision for ' + category, async t => {
     const versions = [{ ...current, version: settings.version, category }]
     const base = await serve(t, (_, res) => res.end(JSON.stringify({ data: { versions } })))
-    assert.equal(Object.keys(await plan(settings, packages, base)).length, category === 'archived' ? 2 : 0)
+    assert.equal(Object.keys(await plan(settings, packages, base)).length, category === 'archived' ? 1 : 0)
   })
 }
 
