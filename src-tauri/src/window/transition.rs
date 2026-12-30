@@ -1,14 +1,15 @@
 use super::*;
 impl Window {
     pub(super) fn limits(&self, e: &mut Vec<Effect>) {
-        let collapsed = matches!(self.mode, WindowMode::Collapsed | WindowMode::Collapsing);
+        let collapsed = matches!(self.mode, WindowMode::Collapsed | WindowMode::Collapsing)
+            && !self.is_hidden();
         let min_height = if collapsed {
             self.strip
         } else {
             self.bounds.height.min(280)
         };
         let work = self.monitor.bounds(self.monitor.work);
-        let max_height = if self.mode == WindowMode::Collapsed {
+        let max_height = if collapsed && self.mode == WindowMode::Collapsed {
             self.strip
         } else {
             work.height
@@ -38,7 +39,11 @@ impl Window {
         self.transition_at = now;
         self.invalidate(e);
     }
-    /// The hidden strip is always one pixel.
+    /// The full hide has a strip of one pixel. The window keeps its size, so that the pointer
+    /// wakes it anywhere in its place.
+    pub(super) fn is_hidden(&self) -> bool {
+        self.strip == 1 && matches!(self.mode, WindowMode::Collapsed | WindowMode::Collapsing)
+    }
     fn strip_height(&self, page: u32) -> u32 {
         let width = f64::from(self.monitor.bounds(self.client()).width);
         match self.page_width {
@@ -52,8 +57,13 @@ impl Window {
         if id != self.collapse || self.mode != WindowMode::Collapsing {
             return;
         }
+        let height = if self.is_hidden() {
+            self.bounds.height
+        } else {
+            self.strip
+        };
         self.limits(e);
-        self.finish(now, WindowMode::Collapsed, self.strip, e)
+        self.finish(now, WindowMode::Collapsed, height, e)
     }
     pub(super) fn expand(&mut self, now: Duration, wake: bool, e: &mut Vec<Effect>) {
         if self.mode == WindowMode::Expanded {

@@ -126,7 +126,7 @@ Rust owns the registration. It is available for Windows MSI and NSIS installs an
 
 ### Tray
 
-The icon is the 16 by 16 [product icon](../build/build-and-packaging.md#icon) of the channel. The tooltip is the heading. There is no online, unread or update state. Closing the window hides it and never quits.
+The icon is the 32 by 32 [product icon](../build/build-and-packaging.md#icon) of the channel. The tooltip is the heading. There is no online, unread or update state. Closing the window hides it and never quits.
 
 Menu order, with separators where shown:
 

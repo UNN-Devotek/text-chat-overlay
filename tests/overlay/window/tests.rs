@@ -227,10 +227,10 @@ fn interrupted_collapse_and_native_minimum_preserve_expanded_height() {
     w.handle(at(0), Event::Collapse(62));
     let stale = w.collapse;
     w.handle(at(1), Event::Wake);
-    w.handle(at(2), Event::Collapse(1));
+    w.handle(at(2), Event::Collapse(30));
     assert!(w.handle(at(3), Event::Settled(stale)).is_empty());
     w.handle(at(4), Event::Settled(w.collapse));
-    assert_eq!(w.bounds.height, 1);
+    assert_eq!(w.bounds.height, 30);
     assert_eq!(w.expanded_bounds().height, 500);
     assert_eq!(w.handle(at(504), Event::Deadline), [Effect::Observe]);
     w.handle(
@@ -254,8 +254,30 @@ fn interrupted_collapse_and_native_minimum_preserve_expanded_height() {
     assert_eq!(places.count(), 1);
 }
 #[test]
+fn a_fully_hidden_window_keeps_its_size_and_wakes_anywhere_in_its_place() {
+    for pointer in [PointerMode::Normal, PointerMode::Automatic] {
+        let mut w = window(Host::Linux);
+        w.handle(at(0), visible(false));
+        w.handle(at(0), Event::Pointer(pointer));
+        w.handle(at(0), Event::Collapse(1));
+        let folded = w.handle(at(1), Event::Settled(w.collapse));
+        assert_eq!((w.mode, w.bounds.height), (WindowMode::Collapsed, 500));
+        assert_eq!(w.surface(), InputSurface::Whole);
+        let expanded = w.handle(at(900), Event::Expand);
+        let moves = |e: &Effect| matches!(e, Effect::Place(_));
+        assert!(!folded.iter().chain(&expanded).any(moves));
+        assert_eq!(w.mode, WindowMode::Expanded);
+    }
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(false));
+    w.handle(at(0), Event::GameForeground(true));
+    w.handle(at(0), Event::Collapse(1));
+    w.handle(at(900), Event::Settled(w.collapse));
+    assert_eq!(w.surface(), InputSurface::Empty);
+}
+#[test]
 fn the_strip_has_the_height_of_the_row_on_a_desktop_with_a_text_scale() {
-    for (text_scale, page, expected) in [(1., 28, 28), (1.25, 28, 35), (1.25, 1, 1)] {
+    for (text_scale, page, expected) in [(1., 28, 28), (1.25, 28, 35)] {
         let mut w = window(Host::Linux);
         w.handle(at(0), visible(false));
         let client = w.client();

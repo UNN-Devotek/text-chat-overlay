@@ -85,7 +85,7 @@ impl Window {
             return InputSurface::Empty;
         }
         let client = self.client();
-        let clipped = self.mode == WindowMode::Collapsed;
+        let clipped = self.mode == WindowMode::Collapsed && !self.is_hidden();
         let height = if clipped {
             self.monitor
                 .physical_bounds(Bounds {
@@ -97,7 +97,7 @@ impl Window {
         } else {
             client.height
         };
-        if self.pointer == PointerMode::Automatic && !(clipped && self.strip == 1) {
+        if self.pointer == PointerMode::Automatic && !self.is_hidden() {
             let Some(regions) = &self.regions else {
                 return InputSurface::Empty;
             };

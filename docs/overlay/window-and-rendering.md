@@ -45,9 +45,9 @@ Rust owns one policy per window. The first matching state applies. Only successf
 | 1 | Hidden or minimized | Sampling stops and the regions are discarded. |
 | 2 | Settings or onboarding open, or a captured gesture active | Whole client. |
 | 3 | Manual click-through | Empty. Insert and Home clear it. |
-| 4 | Automatic hover | Union of the visible UI rectangles, or empty without a valid report. A fully hidden window keeps only the wake strip. |
+| 4 | Automatic hover | Union of the visible UI rectangles, or empty without a valid report. Not while the window is fully hidden. |
 | 5 | Game has the foreground on the output of the overlay, overlay not focused, 800 ms focus guard not running | Empty. |
-| 6 | Otherwise | Whole client. A collapsed window gets the client clipped to the strip height, which is 1 logical pixel for the full hide. |
+| 6 | Otherwise | Whole client. A collapsed window gets the client clipped to the strip height. A fully hidden window keeps the whole client, so that the pointer wakes it anywhere in its place. |
 
 - Each active show starts the focus guard for 800 ms.
 - On Linux without foreground detection, a running game counts as having the foreground.
@@ -238,9 +238,9 @@ Collapse is off by default (`fadeWhenIdle`). The idle time is `idleCollapseSecon
 | --- | --- |
 | Idle | The timer resets on mouse movement to a new screen position, press, key, wheel, a visible show, channel navigation, and an active message or mention. Typing, open popups and menus, settings, onboarding, blocking setup and movement keep it reset. |
 | Allowed | Rust collapses only a visible, expanded window that is not minimized, maximized or snapped, not in a gesture, size request or panel, and taller than the strip. |
-| Measure | The strip ends with the line below the channel row: the bottom of the row minus the top of the chat root, in visual pixels, including a visible child that hangs below the row by up to 8 px, rounded up. A probe detects whether the browser reports rectangles after CSS zoom. A measurement from 12 to 160 is used, any other becomes 62. Rust converts it with the ratio of window width to viewport width, because a text scale of the desktop makes page pixels larger than window pixels. The full hide uses 1 and is not converted. |
+| Measure | The strip ends with the line below the channel row: the bottom of the row minus the top of the chat root, in visual pixels, including a visible child that hangs below the row by up to 8 px, rounded up. A probe detects whether the browser reports rectangles after CSS zoom. A measurement from 12 to 160 is used, any other becomes 62. Rust converts it with the ratio of window width to viewport width, because a text scale of the desktop makes page pixels larger than window pixels. The full hide reports 1 and has no strip. |
 | Hide | The `tabs` mode clips the body below the strip and fades the content after it. The `full` mode fades the entire body. Both take 240 ms with `ease`. On the next animation frame the page awaits the matching `body` transitions with `Promise.allSettled`. Without a transition it completes at once. A superseded generation never shrinks the window. |
-| Native shrink | Rust keeps the expanded height, lowers the minimum to 320 × the strip height, freezes the maximum width and sets the strip height in one step at the current origin. The clipped page already shows nothing below the strip. |
+| Native shrink | Rust keeps the expanded height, lowers the minimum to 320 × the strip height, freezes the maximum width and sets the strip height in one step at the current origin. The clipped page already shows nothing below the strip. In the full hide the window keeps its size and only the page is invisible. |
 | Expand | Rust releases the maximum, restores the remembered height (at least 280, default 500) in one step and then the normal minimum. If the desktop moved the strip to a place without room for the whole window, the window moves into the work area and saves its adjusted position. The page waits until the window has grown, at most 260 ms, and then removes the clip over 240 ms. The chat keeps its expanded height while the window is a strip, so its layout and scroll position do not change. |
 | Wake | Interaction, an active message, a mention, a show, a focus request and a change of view expand the window. A mention that needs a show shows the window passively. |
 | Recovery | A resize of a collapsed window that the overlay did not cause is debounced for 60 ms and ignored within 550 ms of a transition. The page then resets the scroll offsets of host and document, measures again and restores the constraints. It does not replace the expanded snapshot. |
