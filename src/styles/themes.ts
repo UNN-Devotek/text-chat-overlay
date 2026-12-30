@@ -1,6 +1,6 @@
 import type { Appearance } from '../ipc/types'
 
-export type ThemeId = Appearance['themeId']
+type ThemeId = Appearance['themeId']
 type FontId = Appearance['fontId']
 
 const SYSTEM_FONT = '"Segoe UI", system-ui, sans-serif'
