@@ -1,4 +1,4 @@
-<img src="assets/icon/text-chat-overlay.svg" width="96" alt="Text Chat Overlay icon">
+<img src="assets/icon/text-chat-overlay-wordmark.svg" width="360" alt="Text Chat Overlay">
 
 # Text Chat Overlay
 

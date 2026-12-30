@@ -156,9 +156,9 @@ mod native {
             separator()?;
             item("quit", "Quit", true)?;
             #[cfg(feature = "prod")]
-            let image = tauri::include_image!("icons/prod/16x16.png");
+            let image = tauri::include_image!("icons/prod/32x32.png");
             #[cfg(not(feature = "prod"))]
-            let image = tauri::include_image!("icons/dev/16x16.png");
+            let image = tauri::include_image!("icons/dev/32x32.png");
             let builder = TrayIconBuilder::new()
                 .menu(&menu)
                 .icon(image)
