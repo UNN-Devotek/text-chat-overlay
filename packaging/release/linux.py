@@ -33,6 +33,21 @@ def check_media(root):
             raise RuntimeError(f'The AppImage has no GStreamer plugin {name}')
 
 
+def check_licenses(root):
+    """Every library of Ubuntu in the AppImage needs its copyright file."""
+    names = {path.name for path in (root / 'usr/lib').rglob('*.so*') if path.name != 'libgsttauriasset.so'}
+    listed = subprocess.run(['dpkg', '-S', *(f'*/{name}' for name in sorted(names))],
+                            capture_output=True, text=True).stdout
+    owners = {}
+    for line in listed.splitlines():
+        packages, _, path = line.partition(': ')
+        owners.setdefault(Path(path).name, set()).update(name.partition(':')[0] for name in packages.split(', '))
+    missing = {name: owners.get(name) for name in names
+               if not any((root / 'usr/share/doc' / owner / 'copyright').is_file() for owner in owners.get(name, ()))}
+    if missing or not (root / 'usr/share/common-licenses/LGPL-2.1').is_file():
+        raise RuntimeError(f'Libraries without a copyright file: {missing}')
+
+
 def check_bundle(executable):
     subprocess.run(['node', 'packaging/release/inspect.mjs', executable], check=True)
     for path in executable.parents[2].rglob('*'):
@@ -237,6 +252,7 @@ def smoke(channel, previous):
         subprocess.run([image, '--appimage-extract'], cwd=folder, check=True, stdout=subprocess.DEVNULL)
         check_bundle(Path(folder) / 'squashfs-root/usr/bin' / binary)
         check_media(Path(folder) / 'squashfs-root')
+        check_licenses(Path(folder) / 'squashfs-root')
         subprocess.run(['dpkg-deb', '-x', deb, 'deb'], cwd=folder, check=True)
         check_bundle(Path(folder) / 'deb/usr/bin' / binary)
     launch(version, identifier, image)

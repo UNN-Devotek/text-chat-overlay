@@ -1,0 +1,13 @@
+The AppImage contains unmodified libraries of Ubuntu 22.04, among them GTK,
+WebKitGTK and GStreamer. Many are under the GNU LGPL, some under the GNU GPL
+or other free licenses. They are separate files that the overlay loads.
+
+Run the AppImage with --appimage-extract to unpack it. Then
+- usr/share/doc/<package>/copyright names the authors and licenses of a library
+- usr/share/common-licenses holds the texts of the GNU licenses
+- you can replace a library under usr/lib and start AppRun
+
+The source of each library is in the archive of Ubuntu, under
+https://launchpad.net/ubuntu/jammy/+source/<source package>
+
+The Debian package contains none of these libraries.

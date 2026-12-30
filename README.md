@@ -77,7 +77,8 @@ It collects nothing else. Logs and crash records stay on the computer.
 
 ## License
 
-[MIT](LICENSE). Each overlay ZIP has THIRD-PARTY-NOTICES.txt with the dependency licenses.
+[MIT](LICENSE). Each overlay ZIP and package has this license as `LICENSE.txt` and the licenses of its components as
+`THIRD-PARTY-NOTICES.txt`. The emoji data in `src/chat/emoji.json` has its [own license](src/chat/emoji.LICENSE).
 
 The logo is based on the one of the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod, by its author.
 It uses the font [Fontdiner Swanky](https://fonts.google.com/specimen/Fontdiner+Swanky) by Font Diner,

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path, PureWindowsPath
 from zipfile import ZipFile
 
-COMMON = ["INSTALL.txt", "THIRD-PARTY-NOTICES.txt"]
+COMMON = ["INSTALL.txt", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt"]
 
 expected = json.load(sys.stdin)
 assert sorted(Path("archives").iterdir()) == sorted(Path("archives", name + ".zip") for name in expected)

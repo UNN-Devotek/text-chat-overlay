@@ -56,7 +56,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 `npm run package` builds Dev, `npm run package -- --prod` builds Prod, into `artifacts/`. The steps:
 
-1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. A component without a license fails the build.
+1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. It also covers NSIS, its Tauri plugin, the AppImage runtime and the libraries in the AppImage, with the texts in `packaging/archives/licenses/`. A component without a license fails the build. The AppImage carries the copyright file of each Ubuntu library and the texts of the GNU licenses, and the package check fails if one is missing.
 2. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
 3. Copy each output to the name below. The version inside a Dev Debian package is `V+<UTC time of the commit>`, because apt skips a package with the installed version.
 
@@ -86,6 +86,7 @@ Every archive also holds:
 
 - `INSTALL.txt`, the guide of its package. `packaging/guides.mjs` joins it from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. It uses the product and package names of the build channel. The installer and Linux packages carry the same guide.
 - `DEV-BUILD.txt`, only in Dev, with the limits of a test build and its sign-in.
+- `LICENSE.txt`, the MIT license of the overlay. The packages carry it too.
 - `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file).
 
 Entries have the timestamp 1980-01-01 and no extra fields.
