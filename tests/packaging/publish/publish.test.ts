@@ -92,7 +92,7 @@ test('Nexus validates all selected groups before making requests', async t => {
 async function fixture(t: TestContext, released: readonly string[] = packages) {
   const version = settings.version
   const kinds = [...released, ...released.map(kind => 'zip-' + kind),
-    'install-ps1', 'install-sh', 'uninstall-sh']
+    'install-sh', 'uninstall-sh']
   const files = kinds.map(kind => ({
     kind, name: kind, size: kind.length, sha256: createHash('sha256').update(kind).digest('hex'),
     url: 'https://github.com/owner/repo/releases/download/v1.0.0/' + kind,

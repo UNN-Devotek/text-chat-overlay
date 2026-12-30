@@ -40,6 +40,11 @@ pub(super) fn login(app: &AppHandle) -> Option<Login> {
     Login::new(folder, &app.package_info().name, program, arguments)
 }
 
+/// Whether the player turned the entry off in the settings of the desktop.
+pub(super) fn is_refused(app: &AppHandle) -> bool {
+    login(app).is_some_and(|login| login.is_turned_off())
+}
+
 impl Login {
     fn new(folder: PathBuf, name: &str, program: &str, arguments: &str) -> Option<Self> {
         if program.contains(char::is_control) {
@@ -64,6 +69,14 @@ impl Login {
 
     pub(super) fn disable(&self) -> io::Result<()> {
         fs::remove_file(&self.file)
+    }
+
+    fn is_turned_off(&self) -> bool {
+        fs::read_to_string(&self.file).is_ok_and(|entry| {
+            entry
+                .lines()
+                .any(|line| matches!(line, "Hidden=true" | "X-GNOME-Autostart-enabled=false"))
+        })
     }
 
     pub(super) fn is_enabled(&self) -> io::Result<bool> {
@@ -114,6 +127,9 @@ mod tests {
             written.contains("\nExec=\"/opt/My App/50%%\\\\\\\\\\\\\"\\\\$x\\\\`\" --option\n"),
             "{written}"
         );
+        assert!(!login.is_turned_off());
+        fs::write(&login.file, format!("{written}Hidden=true\n")).unwrap();
+        assert!(login.is_turned_off());
         login.disable().unwrap();
         assert!(!login.is_enabled().unwrap());
     }

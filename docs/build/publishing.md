@@ -106,7 +106,10 @@ A file group exists only after a manual upload. To set up a page:
 
 1. Create a hidden page. Upload one placeholder archive at version `0.0.1` with a description per group.
 2. Copy the group IDs from Advanced on the Files tab into the variables before the final Prod build, because the build embeds the page address.
-3. Make the page visible after release approval. A person archives the placeholders after publication.
+3. Write to the support of Nexus Mods before the first upload, because the guidelines ask for it for a program with a network connection. Give the reason and the address of the source code.
+4. Fill in the disclosure of the [AI policy](https://help.nexusmods.com/article/180-ai-policy-changes-2026) accurately, for the files and for the images and texts of the page. The project owner decides on the classification.
+5. Say on the page what the overlay needs and does: the account of the Text Chat mod and its Discord link, the data that goes to the relay as in the [privacy section](#support-and-privacy), the WebView2 download of the setup, the [changes on the PC](installation.md#what-the-overlay-changes), and that there is no automatic updater.
+6. Keep the page hidden until the first real files passed the scan and a person archived the placeholders, because public placeholders are prohibited.
 
 ## Discord
 
@@ -118,7 +121,7 @@ A file group exists only after a manual upload. To set up a page:
 | Embed title and link | `Text Chat Overlay X.Y.Z`, address of the GitHub release |
 | Embed description | Release notes, cut at the last full line within 4,000 characters. The check fails if no line fits |
 | Field Download | The archives of the release for Windows setup, Windows portable, AppImage and Debian package, from the `browser_download_url` of the assets. Over 1,024 characters fails the check |
-| Field Nexus Mods | Address of the Nexus page and the line `Download from Nexus Mods first to endorse the overlay.` |
+| Field Nexus Mods | Address of the Nexus page. It asks for no endorsement, because the [guidelines](https://help.nexusmods.com/article/28-file-submission-guidelines) prohibit it |
 
 - The check validates the webhook with `GET`, which posts nothing. A draft release or a dry run never announces.
 - Post once with `wait=true` and require a message ID. Retry up to five times after 429 or a 5xx status. Wait `retry_after` seconds for 429, otherwise 2 to the power of the attempt number in seconds. Fail if the delay is invalid or over 30 seconds. Fail at once on any other status.

@@ -65,17 +65,7 @@ apt also installs the recommended helper programs that your distribution has. Th
 
 ### Install with a command
 
-The commands install the latest release, or update an installed one. They check the size and SHA-256 of the download. They do not install Dev builds.
-
-Windows, in PowerShell:
-
-```powershell
-irm https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.ps1 | iex
-```
-
-It runs the setup without questions, also checks its signature, and has no options. Start the overlay from the Start menu afterwards.
-
-Linux:
+This works only on Linux. The command installs the latest release, or updates an installed one. It checks the size and SHA-256 of the download. It does not install Dev builds.
 
 ```sh
 curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.sh && sh install.sh
@@ -88,14 +78,14 @@ curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/dow
 | `--format deb` | Installs the Debian package. Needs `apt-get`, a terminal and `sudo` |
 | `--print-plan` | Shows what the script detects and chooses. Downloads and changes nothing |
 
-If the installed version is the latest or newer, both scripts ask before they install it again.
+If the installed version is the latest or newer, the script asks before it installs it again.
 
 ### Windows SmartScreen
 
 The Windows files of releases and of the `dev` branch are signed. Dev builds up to `1.0.0-dev.4` are not. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new.
 
 1. Open **Properties** of the EXE, then **Digital Signatures**.
-2. Compare the name of the signer with the one in [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt). Releases and Dev builds have the same signer.
+2. The signer must be **Lance Strickland**, who signs for Devotek.
 3. Select **Details**. Windows must say that the signature is OK.
 4. If both are right, select **More info** and **Run anyway** in the warning. Otherwise delete the file.
 
@@ -143,6 +133,20 @@ Quit the overlay from the tray. Move the whole folder with `TCOData`, then run t
 | AppImage and Debian package | `~/.config/text-chat-overlay` | `~/.local/share/text-chat-overlay` and `~/.cache/text-chat-overlay` |
 
 On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these places. **Open log folder** in the tray menu opens the logs. The account of the Text Chat mod stays in its own file in the game folder.
+
+## What the overlay changes
+
+| Place | Change |
+| --- | --- |
+| Login of the system | An installed version starts at login until you turn it off in the tray menu or in the system |
+| `Data/configuration/chatmod.ini` in the game folder | One line, only when you switch bridge mode |
+| `Data/hudmodloader.ini` in the game folder | Turning bridge mode on removes the line of an old bridge mod of this project |
+| `Data/modsdata/textchat.json` in the game folder | The overlay reads your sign-in of the Text Chat mod and stores a renewed one there |
+| Keys | It registers the keys that you see under **Keybinds**. It does not record other keys |
+| Processes | It looks for the game by its name. It does not read the memory of the game, change its code or inject anything |
+| Wayland on Linux | **Fix FO76 cursor lock (Wayland)** in the tray menu changes two values of the Proton prefix, only when you select it |
+
+It connects to the chat service only. The [README](../../README.md) says what it sends. It has no automatic updater.
 
 ## Uninstall
 

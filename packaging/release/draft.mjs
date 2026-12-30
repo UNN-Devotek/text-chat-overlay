@@ -25,7 +25,7 @@ function collect(directory, names) {
 collect('artifacts', names)
 collect('archives', archives)
 collect('packaging/cli', {
-  'install-ps1': 'install.ps1', 'install-sh': 'install.sh', 'uninstall-sh': 'uninstall.sh',
+  'install-sh': 'install.sh', 'uninstall-sh': 'uninstall.sh',
 })
 // The jobs of a platform that is not part of the release leave no output.
 const evidence = text => text ? JSON.parse(text) : {}

@@ -4,11 +4,11 @@ mod linux;
 mod windows;
 
 #[cfg(all(feature = "desktop", target_os = "linux"))]
-use linux::login;
-#[cfg(all(feature = "desktop", target_os = "linux"))]
 pub use linux::program;
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+use linux::{is_refused, login};
 #[cfg(all(feature = "desktop", windows))]
-use windows::login;
+use windows::{is_refused, login};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Package {
@@ -60,16 +60,21 @@ pub fn detect(_app: &tauri::AppHandle) -> Package {
     }
 }
 
+/// The player can also turn the entry off in the system. Only a `request` in the overlay turns it on again.
 #[cfg(feature = "desktop")]
 pub fn reconcile(
     app: &tauri::AppHandle,
     saved: Option<bool>,
+    request: bool,
 ) -> Result<Option<bool>, crate::ipc::types::Code> {
     use crate::ipc::types::Code;
     let Some(enabled) = detect(app).desired(saved) else {
         return Ok(None);
     };
     let login = login(app).ok_or(Code::Native)?;
+    if enabled && !request && is_refused(app) {
+        return Ok(Some(false));
+    }
     if enabled {
         login.enable().map_err(|_| Code::Native)?;
     } else if login.is_enabled().map_err(|_| Code::Native)? {

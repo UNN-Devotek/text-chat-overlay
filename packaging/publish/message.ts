@@ -21,7 +21,7 @@ export function message(settings: Settings, notes: string, url: string, links: R
       fields: [
         { name: 'Download', value: downloads },
         { name: 'Nexus Mods', value: 'https://www.nexusmods.com/' + settings.domain + '/mods/' +
-          settings.mod + '\nDownload from Nexus Mods first to endorse the overlay.' },
+          settings.mod + '' },
       ],
     }],
   }

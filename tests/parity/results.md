@@ -434,7 +434,7 @@
 | BLD-009 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
 | BLD-010 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
 | BLD-011 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-012 | Done | `packaging/cli/install.ps1` | Trial |
+| BLD-012 | Dropped | No Windows script, see [build and packaging](../../docs/build/build-and-packaging.md#command-line-installers) | None |
 | BLD-013 | Done | `packaging/cli/install.sh` | `managed AppImage plan, verification, upgrade and removal` |
 | BLD-014 | Done | `packaging/cli/uninstall.sh` | `managed AppImage plan, verification, upgrade and removal` |
 | BLD-015 | Done | `.github/workflows/ci.yml` | Trial |

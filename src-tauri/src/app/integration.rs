@@ -160,8 +160,9 @@ impl App {
 
     pub(super) fn apply_login(&self, saved: Option<bool>) {
         let app = self.handle.clone();
+        let request = self.integration.login_pending;
         self.poster
-            .work(move || Event::LoginApplied(autostart::reconcile(&app, saved)));
+            .work(move || Event::LoginApplied(autostart::reconcile(&app, saved, request)));
     }
 
     pub(super) fn login_applied(&mut self, result: Result<Option<bool>, Code>) {
