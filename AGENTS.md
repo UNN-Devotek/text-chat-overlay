@@ -33,6 +33,10 @@ bridge mod starts as a copy of its [reference source](docs/bridge/server-bridge.
 Use [docs/README.md](docs/README.md) to find the owning document. Read it before editing a feature.
 Update it in the same change if behavior changes.
 
+[docs/build/installation.md](docs/build/installation.md) is the canonical installation document. A change to packages,
+installers, requirements, update, removal or first start must update it in the same change. The guides in
+`packaging/guides/` ship offline. They must agree with it and stay usable on their own.
+
 The backend contract is [docs/api/backend-api-spec.md](docs/api/backend-api-spec.md). Do not add
 message types, fields or endpoints it does not define. The Text Chat protocol takes
 precedence over the reference overlay.

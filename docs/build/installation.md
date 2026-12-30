@@ -1,0 +1,196 @@
+# Installation
+
+This guide is for players. It covers the installation, first start, update and removal of every package. [Build and packaging](build-and-packaging.md) describes how the packages work.
+
+The [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) has only Dev builds, marked as prereleases. Read [Dev builds](#dev-builds) before you install one. The [commands](#install-with-a-command) need a release and fail until the first one is published.
+
+## Requirements
+
+| | Windows | Linux |
+| --- | --- | --- |
+| System | 64-bit (x64) Windows 10 version 1903 or later, or Windows 11 | 64-bit (x64) with glibc 2.35 or later, such as Ubuntu 22.04 or Debian 12 |
+| Web component | Microsoft Edge WebView2. The setup downloads it if it is missing. The portable version does not | WebKitGTK 4.1. The AppImage contains it. The Debian package installs it |
+| Desktop | No requirement | X11, or Wayland with XWayland. See [Linux desktops](../overlay/window-and-rendering.md#linux-desktops) |
+| Helper program | None | `kdotool` on KDE Wayland, `xdotool` on X11. Hyprland needs neither |
+
+- Set Fallout 76 to Borderless Windowed. No overlay can show over exclusive fullscreen.
+- On Linux do not run the game inside gamescope. On Steam Deck use Desktop Mode.
+- Without the helper program the overlay does not hide with the game, and its keys stay active in other programs.
+- Chat needs the in-game Text Chat mod. See [First start](#first-start).
+
+## Choose a file
+
+Each release has one ZIP per package. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
+
+| File | Choose it for |
+| --- | --- |
+| `TextChatOverlay-<version>-Windows-Setup.zip` | Windows. It adds a Start menu entry and can start at login |
+| `TextChatOverlay-<version>-Windows-Portable.zip` | Windows without an installation. Everything stays in one folder. It cannot start at login |
+| `TextChatOverlay-<version>-Linux-deb.zip` | Debian, Ubuntu and distributions based on them |
+| `TextChatOverlay-<version>-Linux-AppImage.zip` | Every other Linux distribution, and Steam Deck |
+
+Extract the ZIP before you open a file in it. `INSTALL.txt` in the ZIP holds the short offline version of this guide.
+
+## Install
+
+### Windows setup
+
+1. Run the Setup EXE. It needs no administrator rights. Stay online, because it may have to download WebView2.
+2. Choose a folder. The default is `%LOCALAPPDATA%\Text Chat Overlay`.
+3. Start **Text Chat Overlay** on the last page or from the Start menu.
+
+The overlay then starts at login. **Start at login** in the tray menu turns this off.
+
+### Windows portable
+
+1. Drag the folder `Text Chat Overlay Portable` to a place where you can write, such as the desktop.
+2. Run the EXE in it. If a message says that WebView2 is not installed, install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and run the EXE again.
+
+The folder `TCOData` beside the EXE holds your settings and your sign-in. Keep it beside the EXE and never share it.
+
+### Linux AppImage
+
+1. Move the AppImage to a permanent folder.
+2. Allow execution in its properties, or run `chmod +x` on it.
+3. Open it. Without FUSE, run it in a terminal with the option `--appimage-extract-and-run`.
+
+**Start at login** in the tray menu is off for a downloaded AppImage.
+
+### Debian package
+
+1. Open a terminal in the extracted folder and run `sudo apt install ./*.deb`.
+2. Start **Text Chat Overlay** from the applications menu.
+
+apt also installs the recommended helper programs that your distribution has. The overlay then starts at login. **Start at login** in the tray menu turns this off.
+
+### Install with a command
+
+The commands install the latest release, or update an installed one. They check the size and SHA-256 of the download. They do not install Dev builds.
+
+Windows, in PowerShell:
+
+```powershell
+irm https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.ps1 | iex
+```
+
+It runs the setup without questions, also checks its signature, and has no options. Start the overlay from the Start menu afterwards.
+
+Linux:
+
+```sh
+curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.sh && sh install.sh
+```
+
+| Option of `install.sh` | Effect |
+| --- | --- |
+| `--format auto` | Default. On Debian and Ubuntu it asks whether to install the Debian package. Otherwise it installs the AppImage |
+| `--format appimage` | Installs the AppImage for your user in `~/.local/share/TextChatOverlay`, with an entry in the applications menu. It starts at login |
+| `--format deb` | Installs the Debian package. Needs `apt-get`, a terminal and `sudo` |
+| `--print-plan` | Shows what the script detects and chooses. Downloads and changes nothing |
+
+If the installed version is the latest or newer, both scripts ask before they install it again.
+
+### Windows SmartScreen
+
+The Windows files of releases and of the `dev` branch are signed. Dev builds up to `1.0.0-dev.4` are not. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new.
+
+1. Open **Properties** of the EXE, then **Digital Signatures**.
+2. Compare the name of the signer with the one in [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt). Releases and Dev builds have the same signer.
+3. Select **Details**. Windows must say that the signature is OK.
+4. If both are right, select **More info** and **Run anyway** in the warning. Otherwise delete the file.
+
+## First start
+
+The setup of the overlay opens at the first start. It works without the game, except for linking an account.
+
+1. **Account.** The overlay uses the account of the in-game Text Chat mod.
+   1. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later and xScal 0.7.45 or later from Nexus Mods. Follow the instructions on their pages.
+   2. Start the game and enter a world. The in-game chat shows a verification code.
+   3. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and select **Link Discord**. Stay in the game until you are registered.
+   4. Return to the overlay. It finds the account by itself. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
+2. **Bridge mode.** Local, Party and Server need it. Close the game and turn on **Use bridge mode**. The in-game chat window is then disabled, and you chat in the overlay.
+3. **Customize.** Choose looks and keys, then select **Finish**.
+
+Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later under **Settings**, **General**.
+
+After the setup the overlay waits in the tray and shows itself when the game runs. Insert opens the chat input, Delete hides or shows the overlay and Home opens the settings.
+
+More details: [account states](../auth/auth-and-token-storage.md#account-and-session-states), [bridge mode](../bridge/server-bridge.md#bridge-mode), [setup steps](../settings/settings-reference.md#setup-gates), [keys](../settings/settings-reference.md#keybinds).
+
+## Update
+
+The overlay does not look for updates. Download the new ZIP of the same package, or run the [command](#install-with-a-command) again. You do not need to remove the old version. Settings, sign-in, position and size stay.
+
+| Package | Update |
+| --- | --- |
+| Windows setup | Run the new Setup EXE. It closes the overlay, replaces it and opens it again without questions. It keeps the folder, the shortcuts and the choice for start at login |
+| Windows portable | Put the new EXE beside the old one and run it. It closes the old one. Then delete the old EXE. If both have the same name, quit the overlay from the tray first and replace the EXE |
+| AppImage | Replace the file and allow execution. If the new file has another name, open it, then delete the old one |
+| Debian package | Install the new package in the same way |
+
+On Linux a running overlay notices that its file was replaced and opens the new version. If it does not, start the overlay again. The new version closes the old one.
+
+## Move the portable version
+
+Quit the overlay from the tray. Move the whole folder with `TCOData`, then run the EXE at its new place.
+
+## Settings and data
+
+| Package | Settings and sign-in | Logs and web data |
+| --- | --- | --- |
+| Windows setup | `%APPDATA%\text-chat-overlay` | `%LOCALAPPDATA%\text-chat-overlay` |
+| Windows portable | `TCOData\prod` beside the EXE | The same folder |
+| AppImage and Debian package | `~/.config/text-chat-overlay` | `~/.local/share/text-chat-overlay` and `~/.cache/text-chat-overlay` |
+
+On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these places. **Open log folder** in the tray menu opens the logs. The account of the Text Chat mod stays in its own file in the game folder.
+
+## Uninstall
+
+Turn off bridge mode first if you want the in-game chat window back. No removal changes the files of the game or its mods.
+
+| Installation | Removal | Settings and sign-in |
+| --- | --- | --- |
+| Windows setup | **Settings**, **Apps**, **Installed apps**, **Text Chat Overlay**, **Uninstall** | Stay, unless you select **Delete the application data** |
+| Windows portable | Quit from the tray and delete the folder | Deleted with the folder |
+| Downloaded AppImage | Turn off **Start at login** in the tray menu, quit and delete the file | Stay |
+| AppImage from `install.sh` | Quit from the tray and run `uninstall.sh` | Stay, unless you add `--purge` |
+| Debian package | Turn off **Start at login** in the tray menu, quit and run `sudo apt remove text-chat-overlay` | Stay |
+
+```sh
+curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/uninstall.sh && sh uninstall.sh
+```
+
+To remove everything, also delete the folders under [Settings and data](#settings-and-data). `sh uninstall.sh --purge` does this on Linux for every package of a release. If you imported the KWin rule by hand, remove it in System Settings, Window Management, Window Rules. `uninstall.sh` also removes the rule that the overlay sets itself.
+
+## Dev builds
+
+A Dev build is a test build. It installs beside a release and shares nothing with it.
+
+| | Release | Dev build |
+| --- | --- | --- |
+| Name | Text Chat Overlay | Text Chat Overlay Dev |
+| Debian package | `text-chat-overlay` | `text-chat-overlay-dev` |
+| Settings and data folders | `text-chat-overlay` | `text-chat-overlay.dev` |
+| Portable data | `TCOData\prod` | `TCOData\dev` |
+| Chat service | Release service | Dev service. Players of one do not see messages of the other |
+| Account file of the mod | `textchat.json` | `textchat-dev.json` |
+
+Use the names of the Dev build in the steps above. The sign-in needs more steps, which [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt) in the ZIP describes. The [commands](#install-with-a-command) and `uninstall.sh` manage releases only. The game has one bridge mode setting for both.
+
+## Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| "Microsoft Edge WebView2 is not installed." | Install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
+| "The folder of the app must be writable and hold its own TCOData folder." | Move the portable folder to a place where you can write |
+| "Choose an empty folder or the registered … folder." in the Windows setup | Quit the overlay from the tray and select Retry. If the folder holds another program, choose an empty one |
+| "Quit Text Chat Overlay and retry." or "Quit Text Chat Overlay from the tray and retry." in a Linux script | Quit from the tray and run the script again |
+| "An X11 or XWayland display is required." | Turn on XWayland in your desktop or use an X11 session |
+| The AppImage does not open | Allow execution. Without FUSE use `--appimage-extract-and-run` |
+| No window shows | The overlay shows itself when the game runs. To see it without the game or after you hid it, start it again |
+| The game covers the overlay | Set the game to Borderless Windowed. On KWin before 6.5 import `text-chat-overlay-keepabove.kwinrule` in System Settings, Window Management, Window Rules. It is beside the AppImage, or in `/usr/share/text-chat-overlay/` |
+| No tray icon on GNOME | Install support for AppIndicator |
+| The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
+| No verification code in the game | Turn off bridge mode, start the game and enter a world |
+| "The chat service does not know this account." | Link the account as in [First start](#first-start), then select **Retry**. For a Dev build see `DEV-BUILD.txt` |
+| Bridge mode cannot be changed | Close the game. If the overlay offers **Get the Text Chat mod**, install it, start the game once and select **Check again** |
