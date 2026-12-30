@@ -214,6 +214,9 @@ def main():
     logo("text-chat-overlay-square", "Text Chat Overlay", 640, 640, (1.72, -60, -20), [
         word("TEXT", 1, 319, 132, green, 1.12), word("CHAT", 1, 319, 312, pink, 1.12), word("OVERLAY", .7, 319, 496, green, 1.46)])
 
+    logo("text-chat-overlay-wide", "Text Chat Overlay", 640, 360, (1.0, 0, 0), [
+        word("TEXT", .6, 172, 110, green, 1.25), word("CHAT", .6, 464, 102, pink, 1.25),
+        word("OVERLAY", .72, 319, 247, green, 1.25)])
     text_chat = [("TEXT", GREEN), ("CHAT", PINK)]
     for crop, middle in ("", 160), ("-top", 62):
         nexus_banner(f"nexus-text-chat{crop}", "Text Chat", text_chat, .54, middle)
