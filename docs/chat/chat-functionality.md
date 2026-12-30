@@ -179,7 +179,7 @@ enum TextColor { Mention, Rgb(Rgb) }
 | --- | --- |
 | Text nodes | Decode HTML named and numeric references once. Normalize CRLF and CR to LF. Emit Break for each LF. Drop control characters except tab |
 | `br` | One Break |
-| `b`, `i`, `u` | Bold, italic and underlined text. They nest and can close in any order |
+| `b`, `i`, `u` | Bold, italic and underlined text. They nest and can close in any order. Bold text without a color of the relay takes the accent color |
 | `font` with `color` | Text color. The innermost valid color counts. `[[MENTION_COLOR]]`, with or without a leading `#`, is the [mention color](../settings/settings-reference.md#appearance) of the player. Other attributes and invalid colors have no effect |
 | `script`, `style`, `template`, `iframe`, `object`, `svg`, `math` | Discard the whole subtree, text included |
 | Other elements, including anchors and images | Strip tags and every attribute. Keep descendant text. Ignore comments and declarations |
