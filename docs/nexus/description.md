@@ -47,7 +47,7 @@ The Text Chat mod draws its chat inside the game. The overlay is a separate wind
 
 - **Open source.** Read every line, build it yourself or suggest a change: [github.com/UNN-Devotek/text-chat-overlay](https://github.com/UNN-Devotek/text-chat-overlay)
 - **No spyware, no ads, no tracking.** The overlay talks only to the Text Chat service. It sends your messages, your in-game name and account, and in bridge mode the players around you, so that Server, Party and Local reach the right people. Nothing else is collected, and logs stay on your PC.
-- **Hands off the game.** It does not read the memory of the game, inject anything or record your keys. It changes a file of the Text Chat mod only when you switch bridge mode or when your sign-in is renewed.
+- **Hands off the game.** It does not read the memory of the game, inject anything or record your keys. It writes to the files of the Text Chat mod in only two cases. When the chat service sends a fresh sign-in token before the old one expires, the overlay saves it for the next start, just like the mod does. And when you turn bridge mode on or off, it changes that one setting.
 - **Light.** Written in Rust. The Windows setup is about 6 MB, because it uses the browser engine that Windows already has.
 - **Signed.** The Windows files are signed, and each release on GitHub links its VirusTotal scans.
 
