@@ -95,11 +95,11 @@ Entries have the timestamp 1980-01-01 and no extra fields.
 
 The setup uses the built-in Tauri NSIS template with `bundle.windows.nsis.installMode` set to `currentUser`. It installs to `%LOCALAPPDATA%\<product name>` by default, reuses a registered folder, and keeps the folder choice, Desktop and Start Menu shortcuts and the per-user uninstall entry.
 
-`packaging/windows/hooks.nsh` runs `release.ps1` before install and before uninstall:
+`packaging/windows/hooks.nsh` frees the folder before install and before uninstall. It runs no script and no other program, because virus scanners flag an installer that does:
 
-- A folder with an EXE must be the folder and binary registered under the per-user uninstall key. Any other such folder belongs to another product, and the script exits with 1.
-- The script closes a running overlay with the session-end request that Restart Manager uses, because the tray intercepts `WM_CLOSE`. It acts only on a process with the exact executable path and the SID of the current user. It waits up to 10 seconds for the exit, then up to 5 seconds for the file to open exclusively. Otherwise it exits with 1.
-- On exit 1 the setup shows "Choose an empty folder or the registered `<product>` folder. Close the installed overlay from the tray and retry." with Retry and Cancel. Silent mode aborts with error level 1.
+- A folder with an EXE must be the folder and binary registered under the per-user uninstall key. Any other such folder belongs to another product, and the setup refuses it.
+- The setup closes a running overlay with the session-end request that Restart Manager uses, because the tray intercepts `WM_CLOSE`. It does so only if the installed EXE is in use, and finds the process by the single-instance window with the identifier of the product. It waits up to 20 seconds until the file can be written. Otherwise it refuses the folder.
+- After a refusal the setup shows "Choose an empty folder or the registered `<product>` folder. Close the installed overlay from the tray and retry." with Retry and Cancel. Silent mode aborts with error level 1.
 
 A setup that finds its installation updates it without a question: it starts itself again with `/P /UPDATE /R`, closes the overlay, replaces the files, keeps shortcuts and start at login, and opens the new version. It never runs the old uninstaller.
 
@@ -142,7 +142,7 @@ On Steam Deck use the native AppImage in Desktop Mode. [Game mode and nested Gam
 
 | Branch | Role | Packages after a push |
 | --- | --- | --- |
-| `dev` | Default branch. Every change arrives through a pull request from its own branch | Dev |
+| `dev` | Default branch. Every change arrives through a pull request from its own branch | Dev, the Windows files signed |
 | `main` | Released state. Receives only pull requests from `dev` | Prod, unsigned |
 
 GitHub protects both branches, also from administrators: changes only through a pull request, no force push and no deletion. A merge requires these checks of `ci.yml`: `Lint (Windows)`, `Lint (Linux)`, `Type check`, `Unit tests (Windows)`, `Unit tests (Linux)`, `Mock relay` and `Bridge mod`. A pull request to `dev` must also contain the current `dev`. Change the protection together with a job name.
@@ -160,7 +160,8 @@ Runs on every pull request, on pushes to `dev` and `main`, and on request. A man
 | `Unit tests (Windows)`, `Unit tests (Linux)` | Frontend and Rust tests. Linux also runs the packaging tests and checks that the build fails for `prod` with `loopback-relay` and for `TCO_DEV_RELAY_URL=wss://relay.fo76.chat`. |
 | `Mock relay` | Format, Clippy and tests of `tests/relay` |
 | `Bridge mod` | Haxe 4.3.7 (checked by SHA-256), the bridge tests, then `package.py`. The result is not packaged. |
-| `Package (Windows)`, `Package (Linux)` | After a push or a manual run: `npm run package` (Prod for `main` or `build=prod`), then the smoke test on the unsigned packages. Uploads `artifacts/` as `<build>-<OS>-x64` for 90 days. |
+| `Sign (Windows)` | After a push to `dev`: builds and signs the Windows packages as in [release.yml](#releaseyml). Only this job may request the signing identity. It uses no cache, runs no install script and starts no package. |
+| `Package (Windows)`, `Package (Linux)` | After a push or a manual run: `npm run package` (Prod for `main` or `build=prod`), then the smoke test. After a push to `dev` the Windows files come signed from `Sign (Windows)`. All others are unsigned. Uploads `artifacts/` as `<build>-<OS>-x64` for 90 days. |
 
 Anyone signed in to GitHub can download CI artifacts, so they hold no credentials.
 
@@ -191,4 +192,4 @@ The draft holds each package and its archive, the three scripts and the metadata
 
 `receipt-signing.json` and `receipt-scan.json` cover both Windows EXEs. A release without Windows has neither. `receipt-launch.json` covers every package. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file. A receipt hash must equal the hash of the uploaded file. `SHA256SUMS.txt` lists the assets in `index.json`.
 
-Repository variables: `NEXUS_GAME_DOMAIN`, `NEXUS_MOD_ID` as in [publishing](publishing.md#settings), `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `SIGNING_ACCOUNT`, `SIGNING_PROFILE`, `SIGNING_ENDPOINT` (regional URL), `SIGNING_TIMESTAMP_URL` (Microsoft timestamp URL) and `SIGNING_PUBLISHER` (exact certificate subject). `sign` stops if a variable of Azure or signing is empty. Repository secret: `VT_API_KEY`. The Azure identity is federated with GitHub OIDC for the `main` branch of this repository and holds the role Artifact Signing Certificate Profile Signer on the profile. GitHub supplies `GITHUB_TOKEN` as `GH_TOKEN`, `GITHUB_REPOSITORY` and `GITHUB_SHA`. Release artifacts between jobs live one day. No signing material is cached.
+Repository variables: `NEXUS_GAME_DOMAIN`, `NEXUS_MOD_ID` as in [publishing](publishing.md#settings), `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `SIGNING_ACCOUNT`, `SIGNING_PROFILE`, `SIGNING_ENDPOINT` (regional URL), `SIGNING_TIMESTAMP_URL` (Microsoft timestamp URL) and `SIGNING_PUBLISHER` (exact certificate subject). `sign` stops if a variable of Azure or signing is empty. Repository secret: `VT_API_KEY`. The Azure identity is federated with GitHub OIDC for the branches `main` and `dev` of this repository and holds the role Artifact Signing Certificate Profile Signer on the profile. GitHub supplies `GITHUB_TOKEN` as `GH_TOKEN`, `GITHUB_REPOSITORY` and `GITHUB_SHA`. Release artifacts between jobs live one day. No signing material is cached.

@@ -1,3 +1,4 @@
+param([ValidateSet('prod', 'dev')][string]$Channel = 'prod')
 $ErrorActionPreference = 'Stop'
 $required = 'AZURE_CLIENT_ID','AZURE_TENANT_ID','AZURE_SUBSCRIPTION_ID',
     'SIGNING_ENDPOINT','SIGNING_ACCOUNT','SIGNING_PROFILE','SIGNING_TIMESTAMP_URL',
@@ -19,11 +20,11 @@ Get-SigningPackage microsoft.windows.sdk.buildtools 10.0.26100.3916 9cb064e5815c
     CertificateProfileName = $env:SIGNING_PROFILE
 } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\signing.json"
 
-$config = 'src-tauri/tauri.prod.conf.json'
-$prod = Get-Content -Raw $config | ConvertFrom-Json -AsHashtable
-if (!$prod.bundle.windows) { $prod.bundle.windows = @{} }
-$prod.bundle.windows.signCommand = @{
+$config = if ($Channel -eq 'prod') { 'src-tauri/tauri.prod.conf.json' } else { 'src-tauri/tauri.conf.json' }
+$settings = Get-Content -Raw $config | ConvertFrom-Json -AsHashtable
+if (!$settings.bundle.windows) { $settings.bundle.windows = @{} }
+$settings.bundle.windows.signCommand = @{
     cmd = 'pwsh'
     args = @('-NoProfile', '-File', "$PSScriptRoot\sign.ps1", '%1')
 }
-$prod | ConvertTo-Json -Depth 100 | Set-Content $config
+$settings | ConvertTo-Json -Depth 100 | Set-Content $config
