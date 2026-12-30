@@ -145,7 +145,8 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 - A row shows in line: channel chip `[Name]`, time, tag `[tag]`, sender and colon, body. Whisper rows have no chip. The Alert chip is plain text. Another chip opens its channel.
 - The time is local, 12-hour or 24-hour, hours and minutes, at 0.82 em. An invalid timestamp shows nothing. [Settings](../settings/settings-reference.md) owns the switches.
 - Flair grants no permission.
-- The row menu (right click) offers what applies: Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. Alert has Copy Message only. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
+- All text outside of buttons and drag areas can be selected and copied with the keys of the system. A right click outside of fields and rows offers Copy for the selection, Copy {name} on a name of the player list, and Select all for the popup, panel or feed. Fields keep the menu of the system. The player list stays open while part of it is selected. The click that ends a selection on a sender inserts no mention.
+- The row menu (right click) offers what applies: Copy for a selection, Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. Alert has Copy Message only. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
 - An empty feed says “No Radio Signals Detected...”, or “No Private Messages Yet...” in a thread.
 
 ### Feed bounds

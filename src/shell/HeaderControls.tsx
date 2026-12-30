@@ -6,6 +6,7 @@ import { visualRect } from './geometry'
 import { sessionText } from './messages'
 import { Menu, Popup, type Anchor } from './Popup'
 import { useShell } from './surface'
+import { TextMenu, selectedText, textAt } from './TextMenu'
 
 /** Time to cross the space between the button and its popup. */
 const LEAVE_MS = 250
@@ -23,10 +24,15 @@ function Status() {
   const pinned = useProjection(({ state }) => state.preferences.layout?.alwaysShowServerStats)
   const button = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
+  const [menu, setMenu] = useState<ReturnType<typeof textAt>>(null)
+  const list = useRef<HTMLDivElement>(null)
   const inside = useRef(false)
   const leaving = useRef(0)
   const open = () => setAt(below(button.current!))
-  const close = () => setAt(null)
+  const close = () => {
+    setAt(null)
+    setMenu(null)
+  }
   const enter = () => {
     inside.current = true
     clearTimeout(leaving.current)
@@ -34,6 +40,8 @@ function Status() {
   }
   const leave = () => {
     inside.current = false
+    // The player can still copy the selection.
+    if (selectedText() && list.current?.contains(getSelection()!.anchorNode)) return
     leaving.current = window.setTimeout(close, LEAVE_MS)
   }
   // A press in the popup takes the focus from the button.
@@ -51,11 +59,17 @@ function Status() {
     {at && (
       <Popup at={at} layer="popup" role="tooltip" label="Connection status" className="status-popup"
         opener={button.current} onClose={close}>
-        <div>{sessionText({ session, account })}</div>
-        {inWorld && <div>{observed}</div>}
-        {inWorld && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
+        <div ref={list} onContextMenu={event => {
+          event.preventDefault()
+          setMenu(textAt(event))
+        }}>
+          <div>{sessionText({ session, account })}</div>
+          {inWorld && <div>{observed}</div>}
+          {inWorld && names.length > 0 && <ul className="server-names">{names.map(name => <li key={name}>{name}</li>)}</ul>}
+        </div>
       </Popup>
     )}
+    {menu && <TextMenu target={menu} onClose={() => setMenu(null)} />}
   </span>
 }
 
