@@ -89,7 +89,7 @@ fn settings(layout: Layout) -> Event {
         layout: Box::new(layout),
         notifications: Notifications {
             notify_keywords: vec![" FIX ".into()],
-            notify_sound_enabled: true,
+            message_sound: MessageSound::MenuTick,
             ..Default::default()
         },
         dots: true,
@@ -160,6 +160,33 @@ fn a_message_to_the_sign_in_name_is_a_mention_without_the_flag_of_the_relay() {
 }
 
 #[test]
+fn a_notification_interrupts_the_pause_after_a_message_but_never_the_reverse() {
+    let mut c = account();
+    c.handle(now(0), settings(Layout::default()));
+    c.handle(now(0), connect(1, vec![]));
+    for (t, channel, text, wanted) in [
+        (10, Global, "hello", Some(Cue::Message)),
+        (11, Global, "again", None),
+        (12, Global, "fix", Some(Cue::Notification)),
+        (14, Global, "hello", None),
+        (15, Global, "hello", Some(Cue::Message)),
+        (16, Dm, "psst", Some(Cue::Notification)),
+    ] {
+        let effects = c.handle(now(t), live(msg(channel, text)));
+        let cue = effects.iter().find_map(|e| match e {
+            Effect::Update(body) => match **body {
+                UpdateBody::Action {
+                    value: UiAction::Sound { cue },
+                } => Some(cue),
+                _ => None,
+            },
+            _ => None,
+        });
+        assert_eq!(cue, wanted, "{t} {text}");
+    }
+}
+
+#[test]
 fn attention_is_live_only_and_combined_preserves_dots() {
     let mut c = account();
     c.handle(now(0), settings(Layout::default()));
@@ -176,7 +203,7 @@ fn attention_is_live_only_and_combined_preserves_dots() {
         assert_eq!(
             effects
                 .iter()
-                .any(|e| matches!(e, Effect::Update(body) if matches!(**body,UpdateBody::Action{value:UiAction::Ping}))),
+                .any(|e| matches!(e, Effect::Update(body) if matches!(**body,UpdateBody::Action{value:UiAction::Sound{cue:Cue::Notification}}))),
             ping
         );
     }

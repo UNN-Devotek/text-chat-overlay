@@ -350,19 +350,22 @@ test('whispers show an Alert even when the feed update removes all previous rows
   expect(document.querySelector('.notice-toast')?.textContent).toBe('A new alert')
 })
 
-test('muted pings do not initialize the audio player', async () => {
+test('a sound that is muted or none does not load a player, and each cue has its own', async () => {
   const play = vi.fn().mockResolvedValue(undefined)
   const audio = vi.fn(function () { return { play, pause: vi.fn(), volume: 1, currentTime: 0 } })
   vi.stubGlobal('Audio', audio)
-  const volume = (notifySoundVolume: number) => act(async () => {
-    fake.set('preferences', { notifications: { ...state.preferences.notifications, notifySoundVolume } })
-    fake.act({ kind: 'ping' })
+  const cue = (kind: 'message' | 'notification', change: Partial<State['preferences']['notifications']>) => act(async () => {
+    fake.set('preferences', { notifications: { ...state.preferences.notifications, ...change } })
+    fake.act({ kind: 'sound', cue: kind })
   })
-  await volume(0)
+  await cue('notification', { notificationVolume: 0 })
+  await cue('message', { messageSound: 'none' })
   expect(audio).not.toHaveBeenCalled()
-  await volume(0.25)
-  expect(audio).toHaveBeenCalledOnce()
-  expect(play).toHaveBeenCalledOnce()
+  await cue('notification', { notificationVolume: 0.25 })
+  await cue('notification', { notificationVolume: 0.25 })
+  await cue('message', { messageSound: 'bottle-cap' })
+  expect(audio.mock.calls.flat()).toEqual([expect.stringContaining('terminal-confirm'), expect.stringContaining('bottle-cap')])
+  expect(play).toHaveBeenCalledTimes(3)
 })
 
 test('the relay colors a name before the player does, who tells own from other names', async () => {

@@ -3,6 +3,7 @@ use Channel::{Alert, Dm, Server};
 
 const MAX_ROWS: usize = 2000;
 const MAX_BYTES: usize = 16 * 1024 * 1024;
+const CUE_PAUSE: Duration = Duration::from_secs(3);
 
 pub(super) fn keyword(words: &[String], text: &str) -> bool {
     if words.is_empty() {
@@ -206,6 +207,9 @@ impl Chat {
             entry.unread = peer == &row.sender
                 && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
                 && !own;
+            if entry.unread {
+                self.play(Cue::Notification, time, effects);
+            }
             return;
         }
         if own {
@@ -218,14 +222,24 @@ impl Chat {
                 effects.push(action(UiAction::Activity));
             }
             effects.push(Effect::AutoAppear);
-            if self.sound
-                && self
-                    .last_ping
-                    .is_none_or(|last| time.saturating_sub(last) >= Duration::from_secs(3))
-            {
-                self.last_ping = Some(time);
-                effects.push(action(UiAction::Ping));
-            }
+            self.play(Cue::Notification, time, effects);
+        } else {
+            self.play(Cue::Message, time, effects);
+        }
+    }
+
+    /// A notification interrupts the pause after the sound of a message, never the reverse.
+    fn play(&mut self, cue: Cue, time: Duration, effects: &mut Vec<Effect>) {
+        let is_on = match cue {
+            Cue::Message => self.message_sound,
+            Cue::Notification => self.notification_sound,
+        };
+        let is_paused = self.last_cue.is_some_and(|(last, at)| {
+            time.saturating_sub(at) < CUE_PAUSE && (last == Cue::Notification || last == cue)
+        });
+        if is_on && !is_paused {
+            self.last_cue = Some((cue, time));
+            effects.push(action(UiAction::Sound { cue }));
         }
     }
 }

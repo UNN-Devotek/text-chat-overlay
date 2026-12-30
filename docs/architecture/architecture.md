@@ -23,7 +23,7 @@ The coordinator `app::App` runs on the main thread and owns all state and native
 | `lifecycle` | Phases, committed presence and focus, debounce counts, visibility intent, manual hide, socket demand, grace deadline. |
 | `window` | Presentation, geometry, input, gestures, layout and collapse generations. |
 | `bridge` | Files, held values and snapshot. It passes the [sendable channels](../bridge/server-bridge.md#overlay-state-and-send-rule) by value to chat, for sending only. |
-| React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus, audio. It plays every `ping`. |
+| React | DOM edits, caret, selection, scroll anchors, mounted projection, idle timer, transitions, menus, audio. It plays every `sound`. |
 
 A completion carries its account, socket, game or operation generation. Stale completions are discarded. Deadlines follow the [activation contract](../overlay/window-and-rendering.md#platform-boundary).
 
@@ -140,7 +140,12 @@ type Appearance = {
   showHints: boolean, showUnreadDots: boolean, showTimestamps: boolean, timestampFormat: "12h" | "24h"
   mentionColor: string | null, colors: Partial<Record<ColorPart, Paint>>
 }
-type Notifications = {notifyKeywords: string[], notifySoundEnabled: boolean, notifySoundVolume: number}
+type MessageSound = "none" | "terminal-key" | "terminal-scroll" | "typewriter-key" | "menu-tick" | "relay-switch" | "bottle-cap" | "geiger-ticks"
+type NotificationSound = "none" | "terminal-confirm" | "terminal-alert" | "teletype" | "bottle-caps" | "geiger-burst" | "radio-tune" | "brass-bell"
+type Notifications = {
+  notifyKeywords: string[], messageSound: MessageSound, messageVolume: number
+  notificationSound: NotificationSound, notificationVolume: number
+}
 type LayoutEdit = {order: number[], hidden: number[],
   defaultKey: number | null, colors: Record<string, string>}
 type Layout = LayoutEdit & {ignoredSenders: string[], alwaysShowServerStats: boolean, stayOpen: boolean, recentEmoji: string[]}
@@ -218,7 +223,8 @@ type TextStyle = {bold: boolean, italic: boolean, underline: boolean,
 type Row = {key: Id, timestamp: Id, channel: number, sender: string, tag: string | null,
   tagColor: string | null, color: string | null, msgColor: string | null, peer: string | null, spans: ChatSpan[],
   mention: boolean, keyword: boolean, playback: boolean}
-type UiAction = {kind: "focus" | "blur" | "wake" | "remeasure" | "ping" | "activity"}
+type UiAction = {kind: "focus" | "blur" | "wake" | "remeasure" | "activity"}
+  | {kind: "sound", cue: "message" | "notification"}
   | {kind: "center", key: Id} | {kind: "notice", code: Code, verb: string | null}
 type Update = {accountGeneration: Id} & (
   | {kind: "snapshot", state: State, rows: Row[], drafts: Draft[]}

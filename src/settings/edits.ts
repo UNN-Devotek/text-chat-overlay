@@ -7,7 +7,7 @@ import { formatFault, type OnError } from './faults'
 const DEBOUNCE_MS = 400
 
 type SliderValues = Pick<Appearance, 'windowOpacity' | 'textOpacity' | 'scanlineIntensity' | 'fontSize'>
-  & Pick<Idle, 'idleCollapseSeconds'> & Pick<Notifications, 'notifySoundVolume'>
+  & Pick<Idle, 'idleCollapseSeconds'> & Pick<Notifications, 'messageVolume' | 'notificationVolume'>
 type SliderKind = keyof SliderValues
 
 const acceptedValues = ({ appearance, notifications, idleCollapseSeconds }: State['preferences']): SliderValues =>

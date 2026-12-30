@@ -45,6 +45,7 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 | `logo/text-chat-overlay-banner.svg`, `logo/text-chat-overlay-square.svg` | The full name, for the README and web pages |
 | `logo/text-chat-banner.svg`, `logo/text-chat-square.svg` | The logo of the Text Chat mod |
 | `logo/draw.py` | Draws all of these files. It needs Python 3 and fontTools |
+| `sounds/` | The sounds of the overlay as mono WAV files with 44.1 kHz and 16 bit. `synth.py` draws all of them. It needs Python 3 and NumPy |
 | `font/` | Fontdiner Swanky, the font of the letters, with its license |
 
 Change `draw.py`, never a single SVG file. The SVG files hold the letters as outlines, so they do not need the font. No package contains the font.

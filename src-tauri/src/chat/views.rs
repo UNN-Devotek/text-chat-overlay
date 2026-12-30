@@ -120,7 +120,8 @@ impl Chat {
         }
         self.layout = layout;
         self.dots = dots;
-        self.sound = notifications.notify_sound_enabled;
+        self.message_sound = notifications.message_sound != MessageSound::None;
+        self.notification_sound = notifications.notification_sound != NotificationSound::None;
         self.keywords = keywords;
         if self.startup || !self.valid(&self.public) {
             self.public = self.initial();

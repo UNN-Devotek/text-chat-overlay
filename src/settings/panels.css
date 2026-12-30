@@ -357,8 +357,23 @@
   background: var(--tco-panel-bg);
   border: 1px solid color-mix(in srgb, var(--tco-accent) 55%, transparent);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.8);
-  max-height: 200px;
-  overflow-y: auto;
+}
+
+.tco-select-row {
+  display: flex;
+}
+
+.tco-select-play {
+  flex: none;
+  width: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--tco-accent);
+  cursor: pointer;
+}
+
+.tco-select-play:hover {
+  background: color-mix(in srgb, var(--tco-accent) 18%, transparent);
 }
 
 .tco-select-item {

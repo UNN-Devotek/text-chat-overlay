@@ -224,21 +224,51 @@ pub enum ClockFormat {
     H24,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MessageSound {
+    None,
+    TerminalKey,
+    TerminalScroll,
+    TypewriterKey,
+    MenuTick,
+    RelaySwitch,
+    BottleCap,
+    GeigerTicks,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NotificationSound {
+    None,
+    TerminalConfirm,
+    TerminalAlert,
+    Teletype,
+    BottleCaps,
+    GeigerBurst,
+    RadioTune,
+    BrassBell,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct Notifications {
     pub notify_keywords: Vec<String>,
-    pub notify_sound_enabled: bool,
-    pub notify_sound_volume: f32,
+    pub message_sound: MessageSound,
+    pub message_volume: f32,
+    pub notification_sound: NotificationSound,
+    pub notification_volume: f32,
 }
 
 impl Default for Notifications {
     fn default() -> Self {
         Self {
             notify_keywords: Vec::new(),
-            notify_sound_enabled: false,
-            notify_sound_volume: 0.5,
+            message_sound: MessageSound::None,
+            message_volume: 0.5,
+            notification_sound: NotificationSound::TerminalConfirm,
+            notification_volume: 0.2,
         }
     }
 }

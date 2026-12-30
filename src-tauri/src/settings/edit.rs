@@ -83,7 +83,8 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
             | Change::WindowOpacity(_)
             | Change::TextOpacity(_)
             | Change::ScanlineIntensity(_)
-            | Change::NotifySoundVolume(_)
+            | Change::MessageVolume(_)
+            | Change::NotificationVolume(_)
             | Change::IdleCollapseSeconds(_)
             | Change::MentionColor(_)
             // A color picker sends each step.
@@ -107,8 +108,10 @@ pub(super) fn change(s: &mut Settings, change: Change) -> Result<bool, Code> {
         Change::MentionColor(v) => a.mention_color = v,
         Change::Colors(v) => a.colors = v,
         Change::NotifyKeywords(v) => n.notify_keywords = keywords(v),
-        Change::NotifySoundEnabled(v) => n.notify_sound_enabled = v,
-        Change::NotifySoundVolume(v) if step(v, 0.) => n.notify_sound_volume = v,
+        Change::MessageSound(v) => n.message_sound = v,
+        Change::MessageVolume(v) if step(v, 0.) => n.message_volume = v,
+        Change::NotificationSound(v) => n.notification_sound = v,
+        Change::NotificationVolume(v) if step(v, 0.) => n.notification_volume = v,
         Change::FadeWhenIdle(v) => idle.fade_when_idle = v,
         Change::AutoHideMode(v) => idle.auto_hide_mode = v,
         Change::IdleCollapseSeconds(v @ 5..=120) => idle.idle_collapse_seconds = v,
