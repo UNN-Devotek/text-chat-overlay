@@ -31,5 +31,7 @@ export async function announce(settings: Settings, local?: string) {
 }
 
 if (import.meta.main) await run(async () => {
-  console.log('Discord message ID:', await announce(config('discord')))
+  const settings = config('discord')
+  if (settings.webhook) console.log('Discord message ID:', await announce(settings))
+  else console.log('No webhook, no announcement')
 })
