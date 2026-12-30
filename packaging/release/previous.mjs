@@ -1,4 +1,4 @@
-// Downloads the archives of the newest published releases of a channel, for the update tests.
+// Downloads the packages of the newest published releases of a channel, for the update tests.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import process from 'node:process'
@@ -16,6 +16,7 @@ const releases = JSON.parse(gh('api', 'repos/{owner}/{repo}/releases?per_page=10
   .slice(0, NEWEST)
 mkdirSync(folder, { recursive: true })
 for (const { tag_name: tag } of releases) {
-  gh('release', 'download', tag, '--pattern', `*${system}*.zip`, '--dir', `${folder}/${tag}`)
+  // Releases up to 1.0.0-dev.4 have archives, later ones the packages.
+  gh('release', 'download', tag, '--pattern', `*${system}*`, '--dir', `${folder}/${tag}`)
 }
 process.stdout.write(`Published ${channel} releases for ${platform}: ${releases.map(({ tag_name: tag }) => tag).join(', ') || 'none'}\n`)

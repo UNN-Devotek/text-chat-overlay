@@ -65,12 +65,18 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
           DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+      - name: Pack the archives for Nexus Mods
+        if: ${{ !inputs.dry_run }}
+        run: |
+          npm ci --ignore-scripts
+          node packaging/notices.mjs
+          node packaging/archives/build.mjs
       - id: stage
         if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: verified-${{ github.run_attempt }}
-          path: verified/*.zip
+          path: archives/*.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -89,7 +95,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.check.outputs.artifact }}
           merge-multiple: true
-          path: verified
+          path: archives
       - id: plan
         run: node packaging/publish/nexus.ts
         env:
@@ -105,7 +111,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
-          filename: verified/zip-windows-setup.zip
+          filename: archives/windows-setup.zip
           display_name: TextChatOverlay-${{ inputs.version }}-Windows-Setup
           category: main
           version: ${{ inputs.version }}
@@ -117,7 +123,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
-          filename: verified/zip-windows-portable.zip
+          filename: archives/windows-portable.zip
           display_name: TextChatOverlay-${{ inputs.version }}-Windows-Portable
           category: main
           version: ${{ inputs.version }}
@@ -129,7 +135,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
-          filename: verified/zip-linux-appimage.zip
+          filename: archives/linux-appimage.zip
           display_name: TextChatOverlay-${{ inputs.version }}-Linux-AppImage
           category: main
           version: ${{ inputs.version }}
@@ -141,7 +147,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
-          filename: verified/zip-linux-deb.zip
+          filename: archives/linux-deb.zip
           display_name: TextChatOverlay-${{ inputs.version }}-Linux-deb
           category: main
           version: ${{ inputs.version }}

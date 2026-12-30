@@ -3,8 +3,9 @@ import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { inspect } from '../../../packaging/release/inspect.mjs'
-import { packages } from '../../../packaging/release/files.mjs'
+import { asset, packages } from '../../../packaging/release/files.mjs'
 import { index, receipt, receipts, verifyAsset } from '../../../packaging/release/metadata.mjs'
+import { downloads } from '../../../packaging/release/notes.mjs'
 import { passed, request } from '../../../packaging/release/scan.mjs'
 
 const sha256 = 'a'.repeat(64)
@@ -25,8 +26,9 @@ test('a release of one platform needs only the receipts of its packages', () => 
   const records = names => Object.fromEntries(Object.keys(names).map(kind => [kind, { sha256 }]))
   const hashes = names => Object.fromEntries(Object.keys(names).map(kind => [kind, sha256]))
   const [windows, linux] = [packages('windows'), packages('linux')]
-  const launched = { signing: {}, launch: hashes(linux), scan: {} }
-  assert.deepEqual(Object.keys(receipts('linux', records(linux), launched)), ['receipt-launch.json'])
+  const launched = { signing: {}, launch: hashes(linux), scan: hashes(linux) }
+  assert.deepEqual(Object.keys(receipts('linux', records(linux), launched)), ['receipt-launch.json', 'receipt-scan.json'])
+  assert.throws(() => receipts('linux', records(linux), { ...launched, scan: {} }), /evidence/)
   assert.throws(() => receipts('windows', records(windows), { ...launched, launch: hashes(windows) }), /evidence/)
 })
 
@@ -41,6 +43,21 @@ test('scan requires completed results for the exact file', () => {
     report.data.attributes.stats = { ...stats, ...change }
     assert.throws(() => passed(report, sha256))
   }
+  report.data.attributes.stats = { ...stats, malicious: 1 }
+  assert(passed(report, sha256, false))
+})
+
+test('the notes link every download to its scan and hold its installation steps', () => {
+  const names = packages('all', 'dev')
+  const records = Object.fromEntries(Object.keys(names).map(kind => [kind, { name: asset(kind, '1.0.0-dev.9'), sha256 }]))
+  const scans = Object.fromEntries(Object.keys(names).map(kind => [kind, { sha256, flagged: 1, engines: 70 }]))
+  const notes = downloads(records, scans, '1.0.0-dev.9', 'dev')
+  for (const { name } of Object.values(records)) assert(notes.includes(`/releases/download/v1.0.0-dev.9/${name})`))
+  assert.equal(notes.split(`[1 of 70 scanners report it](https://www.virustotal.com/gui/file/${sha256})`).length, 5)
+  for (const step of ['Run the Setup EXE', 'its own folder', '--appimage-extract-and-run', 'sudo apt install']) assert(notes.includes(step), step)
+  assert(notes.includes('/blob/v1.0.0-dev.9/docs/build/installation.md'))
+  scans['linux-deb'] = { ...scans['linux-deb'], sha256: 'b'.repeat(64) }
+  assert.throws(() => downloads(records, scans, '1.0.0-dev.9', 'dev'), /stale scan/)
 })
 
 test('reject embedded test trust and probe registration', () => {

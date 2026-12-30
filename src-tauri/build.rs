@@ -2,7 +2,40 @@ fn main() {
     check_dev_url("TCO_DEV_RELAY_URL", "wss://", false);
     check_dev_url("TCO_DEV_SIGN_IN_URL", "https://", true);
     #[cfg(feature = "desktop")]
-    desktop();
+    {
+        documents();
+        desktop();
+    }
+}
+
+/// Lists the guide and the licenses that `packaging/build.mjs` prepared. Without it only the license is there.
+#[cfg(feature = "desktop")]
+fn documents() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let folder = root.join("packaging/generated/documents");
+    println!("cargo:rerun-if-changed={}", folder.display());
+    let mut files = vec![("LICENSE.txt".to_owned(), root.join("LICENSE"))];
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        files.push((
+            entry.file_name().to_string_lossy().into_owned(),
+            entry.path(),
+        ));
+    }
+    let list: String = files
+        .iter()
+        .map(|(name, path)| {
+            format!(
+                "({name:?}, include_str!({:?})),",
+                path.display().to_string()
+            )
+        })
+        .collect();
+    let out = std::env::var("OUT_DIR").expect("OUT_DIR");
+    std::fs::write(
+        std::path::Path::new(&out).join("documents.rs"),
+        format!("&[{list}]"),
+    )
+    .expect("documents.rs");
 }
 
 fn check_dev_url(name: &str, scheme: &str, path_allowed: bool) {

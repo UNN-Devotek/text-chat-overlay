@@ -161,29 +161,32 @@ jobs:
           echo "hashes=$before" >> "$GITHUB_OUTPUT"
 
   scan:
-    needs: windows-smoke
+    needs: [windows-smoke, linux-smoke]
+    # The jobs of a platform that is not part of the release are skipped.
+    if: >-
+      !failure() && !cancelled() &&
+      (inputs.platform == 'linux' || needs.windows-smoke.result == 'success') &&
+      (inputs.platform == 'windows' || needs.linux-smoke.result == 'success')
     runs-on: ubuntu-22.04
-    timeout-minutes: 35
+    timeout-minutes: 75
     outputs:
-      hashes: ${{ steps.scan.outputs.hashes }}
+      results: ${{ steps.scan.outputs.results }}
     steps:
       - *checkout
       - *node
       - *windows
+      - *linux
       - id: scan
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
-          hashes=$(node packaging/release/scan.mjs)
-          echo "hashes=$hashes" >> "$GITHUB_OUTPUT"
+          results=$(node packaging/release/scan.mjs "$PLATFORM")
+          echo "results=$results" >> "$GITHUB_OUTPUT"
 
   package:
     needs: [windows-smoke, linux-smoke, scan]
-    # The jobs of a platform that is not part of the release are skipped.
-    if: >-
-      !failure() && !cancelled() &&
-      (inputs.platform == 'linux' || needs.scan.result == 'success') &&
-      (inputs.platform == 'windows' || needs.linux-smoke.result == 'success')
+    if: ${{ !failure() && !cancelled() && needs.scan.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions:
@@ -193,12 +196,6 @@ jobs:
       - *node
       - *windows
       - *linux
-      - run: |
-          npm ci --ignore-scripts
-          node packaging/notices.mjs
-          node packaging/archives/build.mjs "$(jq -r .version src-tauri/tauri.prod.conf.json)" "$PLATFORM"
-        env:
-          PLATFORM: ${{ inputs.platform }}
       - name: Create and verify draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -206,5 +203,5 @@ jobs:
           SIGNING: ${{ needs.windows-smoke.outputs.hashes }}
           WINDOWS_LAUNCH: ${{ needs.windows-smoke.outputs.hashes }}
           LINUX_LAUNCH: ${{ needs.linux-smoke.outputs.hashes }}
-          SCAN: ${{ needs.scan.outputs.hashes }}
+          SCAN: ${{ needs.scan.outputs.results }}
         run: node packaging/release/draft.mjs

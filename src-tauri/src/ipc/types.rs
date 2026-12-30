@@ -246,6 +246,7 @@ pub enum Target {
 pub enum LinkOp {
     Chat { key: Id, span: u32 },
     App { target: Target },
+    Documents,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

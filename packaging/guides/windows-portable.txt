@@ -1,10 +1,9 @@
 <product> for Windows, portable
 
 INSTALL
-Drag the <product> Portable folder to a place where you can write, such as
-your desktop. Open the folder and run the EXE. If Microsoft Edge WebView2 is
-missing, select Yes to open this page, install the Evergreen Runtime from it
-and then run the EXE again.
+Put the EXE into its own folder in a place where you can write, such as your
+desktop, and run it. If Microsoft Edge WebView2 is missing, select Yes to open
+this page, install the Evergreen Runtime from it and then run the EXE again.
 https://developer.microsoft.com/microsoft-edge/webview2/
 
 If Windows SmartScreen warns, open Properties of the EXE, then Digital

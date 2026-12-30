@@ -4,13 +4,14 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { hashes, packages } from './files.mjs'
 
-export function passed(report, sha256) {
+/** Whether the scan is complete. A Prod release also needs a clean result. */
+export function passed(report, sha256, strict = true) {
   const { status, stats } = report.data.attributes
   if (status === 'queued' || status === 'in-progress') return false
   assert.equal(status, 'completed')
   assert.equal(report.meta.file_info.sha256, sha256)
-  assert.equal(stats.malicious, 0)
-  assert(Number.isInteger(stats.suspicious) && stats.suspicious >= 0 && stats.suspicious <= 3)
+  if (strict) assert.equal(stats.malicious, 0)
+  if (strict) assert(Number.isInteger(stats.suspicious) && stats.suspicious >= 0 && stats.suspicious <= 3)
   assert([stats.harmless, stats.undetected].some(count => Number.isInteger(count) && count > 0),
     'Missing engine results')
   return true
@@ -37,25 +38,31 @@ async function poll(address, signal) {
   }
 }
 
-async function scan(name, digest) {
+async function scan(name, sha256, strict) {
   const api = 'https://www.virustotal.com/api/v3'
   const body = new globalThis.FormData()
   body.append('file', await openAsBlob('artifacts/' + name), name)
-  const upload = globalThis.AbortSignal.timeout(120000)
+  const upload = globalThis.AbortSignal.timeout(300000)
   const { data: url } = await poll(api + '/files/upload_url', upload)
   const { data: { id } } = await request(url, upload, body)
   assert(id)
   const signal = globalThis.AbortSignal.timeout(720000)
   for (;;) {
     await sleep(15000, undefined, { signal })
-    if (passed(await poll(api + '/analyses/' + encodeURIComponent(id), signal), digest)) return
+    const report = await poll(api + '/analyses/' + encodeURIComponent(id), signal)
+    if (!passed(report, sha256, strict)) continue
+    const { malicious, suspicious, harmless, undetected } = report.data.attributes.stats
+    const flagged = malicious + suspicious
+    return { sha256, flagged, engines: flagged + harmless + undetected }
   }
 }
 
 if (import.meta.main) {
   assert(process.env.VT_API_KEY?.trim(), 'Missing VT_API_KEY')
-  const windows = packages('windows')
-  const digests = hashes(windows)
-  for (const [kind, name] of Object.entries(windows)) await scan(name, digests[kind])
-  process.stdout.write(JSON.stringify(digests))
+  const [platform, channel = 'prod'] = process.argv.slice(2)
+  const names = packages(platform, channel)
+  const digests = hashes(names)
+  const results = {}
+  for (const [kind, name] of Object.entries(names)) results[kind] = await scan(name, digests[kind], channel === 'prod')
+  process.stdout.write(JSON.stringify(results))
 }

@@ -54,5 +54,5 @@ export async function plan(settings: Settings, released: readonly Package[], bas
 }
 
 if (import.meta.main) await run(async () => {
-  output('uploads', await plan(config('nexus'), packages.filter(kind => existsSync('verified/zip-' + kind + '.zip'))))
+  output('uploads', await plan(config('nexus'), packages.filter(kind => existsSync('archives/' + kind + '.zip'))))
 })

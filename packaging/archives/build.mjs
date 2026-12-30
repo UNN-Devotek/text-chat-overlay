@@ -1,40 +1,33 @@
-import assert from 'node:assert/strict'
+// Packs the published files for Nexus Mods, which takes only archives.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import process from 'node:process'
 import { writeGuide } from '../guides.mjs'
-import { archive, packages, products, version } from '../release/files.mjs'
-
-const [, , build, platform] = process.argv
-const channel = build === version ? 'prod' : 'dev'
-if (channel === 'dev') assert(build.startsWith(version + '-dev.'), `Unexpected version: ${build}`)
+import { asset, packages, products } from '../release/files.mjs'
 
 const root = join(import.meta.dirname, '../..')
 const rule = 'text-chat-overlay-keepabove.kwinrule'
-const portable = `${products[channel]} Portable/`
+const portable = `${products.prod} Portable/`
 const extras = {
   'windows-portable': {
-    [`${portable}TCOData/${channel}/KEEP-TCOData-WITH-THE-EXE.txt`]:
-      join(root, 'packaging/guides/KEEP-TCOData-WITH-THE-EXE.txt'),
+    [`${portable}TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt`]: join(root, 'packaging/guides/KEEP-TCOData-WITH-THE-EXE.txt'),
   },
   'linux-appimage': { [rule]: join(root, 'packaging/linux', rule) },
 }
-const common = {
-  'LICENSE.txt': join(root, 'LICENSE'),
-  'THIRD-PARTY-NOTICES.txt': 'packaging/generated/THIRD-PARTY-NOTICES.txt',
-  ...(channel === 'dev' && { 'DEV-BUILD.txt': join(root, 'packaging/guides/DEV-BUILD.txt') }),
-}
 
 mkdirSync('archives', { recursive: true })
-for (const [kind, name] of Object.entries(packages(platform, channel))) {
+for (const kind of Object.keys(packages('all'))) {
+  const name = asset(kind)
+  const path = join('verified', name)
+  if (!existsSync(path)) continue
   const payload = {
-    [(kind === 'windows-portable' ? portable : '') + name]: join('artifacts', name),
-    'INSTALL.txt': writeGuide(kind, channel),
+    [(kind === 'windows-portable' ? portable : '') + name]: path,
+    'INSTALL.txt': writeGuide(kind, 'prod'),
+    'LICENSE.txt': join(root, 'LICENSE'),
+    'THIRD-PARTY-NOTICES.txt': 'packaging/generated/THIRD-PARTY-NOTICES.txt',
     ...extras[kind],
-    ...common,
   }
-  execFileSync('python3', [join(import.meta.dirname, 'write_zip.py'), join('archives', archive(kind, build))], {
+  execFileSync('python3', [join(import.meta.dirname, 'write_zip.py'), join('archives', kind + '.zip')], {
     input: JSON.stringify(payload),
   })
 }

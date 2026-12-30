@@ -219,9 +219,14 @@ def updates(names, image, deb, previous):
         next_image, next_deb = next_builds(image, deb, binary, folder)
         cases = [('this build', image, deb, next_image, next_deb, True)]
         for release in sorted(Path(previous).iterdir()):
-            for archive in release.glob('*.zip'):
-                with zipfile.ZipFile(archive) as packed:
-                    packed.extractall(folder / release.name)
+            unpacked = folder / release.name
+            unpacked.mkdir()
+            for file in release.iterdir():
+                if file.suffix == '.zip':
+                    with zipfile.ZipFile(file) as packed:
+                        packed.extractall(unpacked)
+                else:
+                    shutil.copy(file, unpacked)
             (old_image,) = (folder / release.name).rglob('*.AppImage')
             (old_deb,) = (folder / release.name).rglob('*.deb')
             cases.append((release.name, old_image, old_deb, image, deb, False))

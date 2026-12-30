@@ -165,7 +165,7 @@ Menu order, with separators where shown:
 | 2 | Fallout 76 cursor lock | "Select Fix FO76 cursor lock (Wayland) in the tray menu to fix mouse capture." | Repair |
 | 3 | Game required | "Launch Fallout 76 to open the overlay." | none |
 | 4 | Fallout 76 cursor lock | Repair result: "The cursor lock fix is applied. Start Fallout 76 again.", "Close Fallout 76 first, then try again.", "Install protontricks first, then try again.", "Start Fallout 76 once through Steam, then try again.", "Only a part of the fix is applied. Try again." or "The fix failed. Your game files are unchanged." | none |
-| 5 | Chat behind the game | "The game can cover the chat. Add a window rule to your desktop that keeps the chat above other windows. The Linux ZIP file contains one for KDE." | none |
+| 5 | Chat behind the game | "The game can cover the chat. Add a window rule to your desktop that keeps the chat above other windows. Guide and licenses in the settings has one for KDE." | none |
 
 Notice 2 appears once, after a game exit on Wayland, when the inspection finds the fix missing ([Proton cursor lock](window-and-rendering.md#proton-cursor-lock)). Notice 5 appears once per process, when the desktop refuses to keep the chat above the game.
 
