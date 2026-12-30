@@ -58,12 +58,13 @@ function Test-Launch($Path, $Root) {
     }
 }
 
-$wanted = [ordered]@{ x = 120; y = 90; width = 640; height = 480 }
+# Builds up to 1.0.0-dev.4 open their setup without an account and enlarge the window to a height of
+# 720. At the top of the small screen of the runner that does not move it.
+$wanted = [ordered]@{ x = 120; y = 0; width = 640; height = 480 }
 
 function Set-Profile($Root) {
     New-Item -Type Directory -Path $Root -Force | Out-Null
-    # The setup panel of older builds enlarges the window.
-    @{ schemaVersion = 1; setup = @{ onboarded = $true }; appearance = @{ themeId = 'amber' }; window = @{ bounds = $wanted } } |
+    @{ schemaVersion = 1; appearance = @{ themeId = 'amber' }; window = @{ bounds = $wanted } } |
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$Root\settings.json"
 }
 
