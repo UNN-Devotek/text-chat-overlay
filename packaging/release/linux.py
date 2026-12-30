@@ -167,6 +167,8 @@ def next_builds(image, deb, binary, folder):
 
     subprocess.run(['dpkg-deb', '-R', deb, 'next'], cwd=folder, check=True)
     change(folder / 'next/usr/bin' / binary)
+    control = folder / 'next/DEBIAN/control'
+    control.write_text(re.sub('(?m)^(Version: .*)$', r'\1+next', control.read_text()))
     next_deb = folder / 'next.deb'
     subprocess.run(['dpkg-deb', '--root-owner-group', '-b', 'next', next_deb], cwd=folder, check=True,
                    stdout=subprocess.DEVNULL)

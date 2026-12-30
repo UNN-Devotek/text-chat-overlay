@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import dev from '../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../src-tauri/tauri.prod.conf.json' with { type: 'json' }
 import { writeGuide } from './guides.mjs'
@@ -54,6 +55,18 @@ function build(...options) {
   ], { stdio: 'inherit' })
 }
 
+/** apt skips a package with the installed version, and all Dev builds share theirs. */
+function numberDeb(file) {
+  const built = execFileSync('git', ['log', '-1', '--format=%cd', '--date=format-local:%Y%m%d%H%M%S'],
+    { encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } }).trim()
+  const folder = mkdtempSync(`${tmpdir()}/tco-deb-`)
+  execFileSync('dpkg-deb', ['-R', file, folder])
+  const control = `${folder}/DEBIAN/control`
+  writeFileSync(control, readFileSync(control, 'utf8').replace(/^Version: .*$/m, `Version: ${version}+${built}`))
+  execFileSync('dpkg-deb', ['--root-owner-group', '-b', folder, file], { stdio: 'inherit' })
+  rmSync(folder, { recursive: true })
+}
+
 build('--bundles', windows ? 'nsis' : 'appimage,deb')
 if (windows) {
   stage('nsis', '.exe', ` Setup ${version}.exe`)
@@ -62,4 +75,5 @@ if (windows) {
 } else {
   stage('appimage', '.AppImage', `-${version}.AppImage`)
   stage('deb', '.deb', `-${version}.deb`)
+  if (!production) numberDeb(`artifacts/${productName}-${version}.deb`)
 }

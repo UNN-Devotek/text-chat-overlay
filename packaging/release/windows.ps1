@@ -162,7 +162,9 @@ if (!(Test-Path "$folder\TCOData\$Channel\Session")) { throw 'Missing portable s
 $portableHash = (Get-FileHash -LiteralPath $portable).Hash
 foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
     $folder = "$env:RUNNER_TEMP\$($release.Name)"
-    Get-ChildItem $release.FullName -Filter *.zip | ForEach-Object { Expand-Archive -LiteralPath $_.FullName -DestinationPath $folder }
+    Get-ChildItem $release.FullName -Filter *.zip | ForEach-Object {
+        Expand-Archive -LiteralPath $_.FullName -DestinationPath "$folder\$($_.BaseName)"
+    }
     $oldSetup = (Get-ChildItem $folder -Recurse -Filter '*Setup*.exe').FullName
     $oldPortable = (Get-ChildItem $folder -Recurse -Filter '*Portable*.exe').FullName
 
