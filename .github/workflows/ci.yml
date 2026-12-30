@@ -124,17 +124,16 @@ jobs:
           rejects 'loopback-relay is Dev only' --features prod,loopback-relay
           TCO_DEV_RELAY_URL=wss://relay.fo76.chat rejects 'must not name the Prod relay'
 
-  package:
-    name: Package (${{ matrix.os }})
-    if: github.event_name != 'pull_request'
-    strategy: *both-systems
-    runs-on: ${{ matrix.image }}
+  # Holds the signing identity, so it takes no cache and runs no install script and no built package.
+  sign:
+    name: Sign (Windows)
+    if: github.event_name == 'push' && github.ref_name == 'dev'
+    runs-on: windows-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
     env:
-      BUILD: ${{ inputs.build || (github.ref_name == 'main' && 'prod' || 'dev') }}
-      CHANNEL: ${{ (inputs.build == 'prod' || (!inputs.build && github.ref_name == 'main')) && 'prod' || 'dev' }}
-      # A Dev release publishes these packages. The Prod release builds and signs its own.
-      SIGN: ${{ matrix.os == 'Windows' && github.ref_name == 'dev' }}
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -143,35 +142,66 @@ jobs:
       SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
       SIGNING_TIMESTAMP_URL: ${{ vars.SIGNING_TIMESTAMP_URL }}
       SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
-    permissions:
-      contents: read
-      id-token: write
     steps:
       - *checkout
-      - *node
-      - *rust-cache
-      - *linux-packages
-      - run: npm ci
-      - name: Prepare the signing
-        if: env.SIGN == 'true'
-        run: ./packaging/release/prepare.ps1 -Channel $env:CHANNEL
-      - if: env.SIGN == 'true'
-        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: ./packaging/release/prepare.ps1 -Channel dev
+      - run: npm ci --ignore-scripts
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - if: env.SIGN == 'true'
-        run: az account get-access-token --scope https://codesigning.azure.net/.default --output none
-      - name: Build the packages
+      - run: az account get-access-token --scope https://codesigning.azure.net/.default --output none
+      - run: npm run package
+        env:
+          TCO_DEV_RELAY_URL: ${{ secrets.TCO_DEV_RELAY_URL }}
+      - run: ./packaging/release/sign.ps1 (Resolve-Path 'artifacts/*Portable*.exe').Path
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: signed-Windows
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    name: Package (${{ matrix.os }})
+    needs: sign
+    if: "!cancelled() && github.event_name != 'pull_request' && needs.sign.result != 'failure'"
+    strategy: *both-systems
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 60
+    env:
+      BUILD: ${{ inputs.build || (github.ref_name == 'main' && 'prod' || 'dev') }}
+      CHANNEL: ${{ (inputs.build == 'prod' || (!inputs.build && github.ref_name == 'main')) && 'prod' || 'dev' }}
+      SIGNED: ${{ matrix.os == 'Windows' && needs.sign.result == 'success' }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
+    steps:
+      - *checkout
+      - *node
+      - if: env.SIGNED == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: signed-Windows
+          path: artifacts
+      - if: env.SIGNED != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - *linux-packages
+      - if: env.SIGNED != 'true'
+        run: npm ci
+      - name: Build unsigned packages
+        if: env.SIGNED != 'true'
         run: npm run package -- ${{ env.CHANNEL == 'prod' && '--prod' || '' }}
         env:
           NO_STRIP: 'true'
           TCO_DEV_RELAY_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_RELAY_URL || env.BUILD == 'dev' && secrets.TCO_DEV_RELAY_URL || '' }}
           TCO_DEV_SIGN_IN_URL: ${{ env.BUILD == 'mock' && secrets.TCO_MOCK_SIGN_IN_URL || '' }}
-      - name: Sign the portable EXE
-        if: env.SIGN == 'true'
-        run: ./packaging/release/sign.ps1 (Resolve-Path 'artifacts/*Portable*.exe').Path
       - name: Download the published releases of the channel
         run: node packaging/release/previous.mjs "$CHANNEL" ${{ runner.os == 'Linux' && 'linux' || 'windows' }} previous
         shell: bash
@@ -183,7 +213,10 @@ jobs:
         timeout-minutes: 25
       - name: Install, start, update and remove the Windows packages
         if: runner.os == 'Windows'
-        run: ./packaging/release/windows.ps1 -Channel $env:CHANNEL -Previous previous -Unsigned:($env:SIGN -ne 'true')
+        run: |
+          $before = (Get-ChildItem artifacts -File | Get-FileHash).Hash -join ' '
+          ./packaging/release/windows.ps1 -Channel $env:CHANNEL -Previous previous -Unsigned:($env:SIGNED -ne 'true')
+          if (!$before -or $before -ne ((Get-ChildItem artifacts -File | Get-FileHash).Hash -join ' ')) { throw 'Windows files changed' }
         timeout-minutes: 25
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

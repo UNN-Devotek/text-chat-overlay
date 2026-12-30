@@ -160,7 +160,8 @@ Runs on every pull request, on pushes to `dev` and `main`, and on request. A man
 | `Unit tests (Windows)`, `Unit tests (Linux)` | Frontend and Rust tests. Linux also runs the packaging tests and checks that the build fails for `prod` with `loopback-relay` and for `TCO_DEV_RELAY_URL=wss://relay.fo76.chat`. |
 | `Mock relay` | Format, Clippy and tests of `tests/relay` |
 | `Bridge mod` | Haxe 4.3.7 (checked by SHA-256), the bridge tests, then `package.py`. The result is not packaged. |
-| `Package (Windows)`, `Package (Linux)` | After a push or a manual run: `npm run package` (Prod for `main` or `build=prod`), then the smoke test. On `dev` the Windows files are signed as in [release.yml](#releaseyml). On every other branch they are unsigned. Uploads `artifacts/` as `<build>-<OS>-x64` for 90 days. |
+| `Sign (Windows)` | After a push to `dev`: builds and signs the Windows packages as in [release.yml](#releaseyml). Only this job may request the signing identity. It uses no cache, runs no install script and starts no package. |
+| `Package (Windows)`, `Package (Linux)` | After a push or a manual run: `npm run package` (Prod for `main` or `build=prod`), then the smoke test. After a push to `dev` the Windows files come signed from `Sign (Windows)`. All others are unsigned. Uploads `artifacts/` as `<build>-<OS>-x64` for 90 days. |
 
 Anyone signed in to GitHub can download CI artifacts, so they hold no credentials.
 
