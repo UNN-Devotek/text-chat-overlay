@@ -1,8 +1,26 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useProjection } from '../ipc/store'
+import { visualRect } from '../shell/geometry'
 import { focusComposer } from '../shell/useComposerFocus'
+import { scaleZoomValue } from '../styles/themes'
 import { keyOf } from './shortcuts'
 
 const FOCUSABLE = 'button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex]'
+
+/** Scales the panel with the chat. The focused control stays in place, because it can be the slider of the scale. */
+function useScale(panel: RefObject<HTMLDivElement | null>) {
+  const zoom = useProjection(({ state }) => Number(scaleZoomValue(state.preferences.appearance.fontSize)) || 1)
+  const applied = useRef(1)
+  useLayoutEffect(() => {
+    const element = panel.current!
+    const control = element.contains(document.activeElement) ? document.activeElement! : element
+    const { top } = visualRect(control, applied.current)
+    element.style.setProperty('--tco-panel-zoom', String(zoom))
+    applied.current = zoom
+    const body = control.closest('.tco-body')
+    if (body) body.scrollTop += (visualRect(control, zoom).top - top) / zoom
+  }, [panel, zoom])
+}
 
 /**
  * Takes the focus when it opens and gives it back to the element that had it before, else to the composer.
@@ -16,6 +34,7 @@ export function Dialog({ title, detail, closeLabel, onClose, children }: {
   children: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
+  useScale(panel)
   const [previous] = useState(() => document.activeElement)
   const titleId = useId()
   const close = useRef(onClose)
@@ -51,7 +70,7 @@ export function Dialog({ title, detail, closeLabel, onClose, children }: {
 
   return (
     <div className="tco-layer">
-      <div ref={panel} className="tco-panel" role="dialog" aria-labelledby={titleId} tabIndex={-1}>
+      <div ref={panel} className="tco-panel" data-zoomed="" role="dialog" aria-labelledby={titleId} tabIndex={-1}>
         <div className="tco-head" data-drag="">
           <h2 id={titleId} className="tco-title">{title}</h2>
           {detail && <span className="tco-ver">{detail}</span>}

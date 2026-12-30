@@ -20,7 +20,9 @@
 
 .tco-panel {
   pointer-events: auto;
-  width: min(520px, 100%);
+  /* The width on the screen stays, so that the slider of the scale does not move away from the pointer. */
+  zoom: var(--tco-panel-zoom, 1);
+  width: min(520px / var(--tco-panel-zoom, 1), 100%);
   max-height: 100%;
   display: flex;
   flex-direction: column;

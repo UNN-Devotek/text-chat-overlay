@@ -87,7 +87,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 - Mention color applies to `@name` tokens, to marked rows and to text that the relay sends in the [mention color](../chat/chat-functionality.md#safe-text-and-media). Reset returns to the theme accent.
 - Background Opacity sets the alpha of the chrome, independent of text. Popovers keep at least 0.96. Scanline Intensity 0 turns the [scanlines](../overlay/window-and-rendering.md#appearance) off.
 - Every slider changes the overlay while it moves. The change shows in the part of the chat that the [panel](../overlay/window-and-rendering.md#moving-and-resizing) leaves visible.
-- Scale zooms only the chat root by `fontSize / 14`, clamped to 0.5 to 2.5. A factor within 0.005 of 1 clears the zoom. Settings and setup keep native scale.
+- Scale zooms the chat root and the panels of settings and setup by `fontSize / 14`, clamped to 0.5 to 2.5. A factor within 0.005 of 1 clears the zoom. A panel keeps its width on the screen, and its focused control keeps its place, so that the slider stays under the pointer.
 - Turning off auto-hide expands at once. `tabs` keeps the channel row, `full` hides all. Activity or an incoming message restores the window but never overrides a manual hide.
 - The time format shows only while timestamps are on, and its value is kept while they are off.
 
