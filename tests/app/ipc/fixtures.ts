@@ -64,7 +64,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
   ],
   navigate: [
     ...views.map(view => ({ kind: 'select', view }) as const),
-    { kind: 'jump', key: '18446744073709551615' }, { kind: 'dismiss', key: '7' },
+    { kind: 'jump', key: '18446744073709551615' },
     { kind: 'ignore', sender: 'Player B' }, { kind: 'unignore', sender: 'Player B' },
     { kind: 'recent', emoji: '\u{1F44D}' },
   ],

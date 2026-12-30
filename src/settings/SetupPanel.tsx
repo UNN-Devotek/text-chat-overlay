@@ -8,6 +8,7 @@ import { ShortcutButton } from './controls'
 import { Dialog } from './Dialog'
 import { useEdits } from './edits'
 import { ACTION_META, bindingTargetLabel, formatFault } from './faults'
+import { useRun } from './run'
 import { TabBar, type Tab } from './TabBar'
 import { needsRegistration } from '../shell/messages'
 
@@ -59,6 +60,7 @@ export function SetupPanel() {
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const run = useRun(setError)
   const edits = useEdits(setError)
 
   function goTo(next: Step) {
@@ -68,12 +70,7 @@ export function SetupPanel() {
 
   async function close() {
     setError(null)
-    try {
-      if (!await edits.flush()) return
-      await store.call('panel', { kind: 'close' })
-    } catch (err) {
-      setError(formatFault(err))
-    }
+    if (await edits.flush()) await run('panel', { kind: 'close' })
   }
 
   const hasUsableAccount = account.selected !== null && account.status === 'ready'

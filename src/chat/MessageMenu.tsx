@@ -4,7 +4,7 @@ import { Menu } from '../shell/Popup'
 import { selectedText } from '../shell/TextMenu'
 import { ALERT } from './channels'
 import { useCopy } from './copy'
-import { useModeratorItems } from './moderation'
+import { useModeratorItems, useOwnName } from './moderation'
 import { plainText } from './text'
 import { isOwnWhisper, visibleName } from './whispers'
 
@@ -21,7 +21,8 @@ export function MessageMenu({ target: { row, x, y }, onClose, onReply, onWhisper
   const own = isOwnWhisper(row)
   const name = own ? visibleName(row.peer!) : row.sender
   const player = row.channel !== ALERT && name !== ''
-  const others = player && !own
+  const ownName = useOwnName()
+  const others = player && !own && name.toLowerCase() !== ownName
   const moderatorItems = useModeratorItems(others ? name : null)
   const copyItem = (label: string, text: string) =>
     ({ label: copied === label ? '✓ COPIED' : label, keepOpen: true, run: () => void copy(label, text) })

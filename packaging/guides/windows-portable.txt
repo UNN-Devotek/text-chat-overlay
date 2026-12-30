@@ -12,7 +12,8 @@ it beside the EXE and never share it.
 
 UPDATE
 Put the new EXE beside the old one and run it. It closes the old version. Then
-delete the old EXE. Your settings, the position and the size stay.
+delete the old EXE. If both have the same name, quit the overlay from the tray
+first and replace the EXE. Your settings, the position and the size stay.
 
 REMOVE
 Quit the overlay from the tray and delete the folder.

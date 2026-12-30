@@ -10,64 +10,15 @@ Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda S
 
 - Reads and sends on Global, Trade, Event and Clan, and in private messages. With the bridge mode of the Text Chat mod also on Server, Party and Local.
 - Uses the account of the in-game mod. The setup helps to link it, to turn on bridge mode and to choose looks and keys.
-- Four themes, with an own color for names, text, tabs, frame, background and more, picked inside the overlay.
+- Seven themes, with an own color for names, text, tabs, frame, background and more, picked inside the overlay.
 - Moves by its header, resizes at the edges and stores eight positions. It can fold to its tabs or hide while idle, and the mouse brings it back.
 - Global keys for every action, also beside a controller. Clicks go through to the game while you play.
 - Mentions, keywords, unread marks, emoji, message search in private messages, and copying of any text.
 
 ## Installation
 
-Only [test builds](https://github.com/UNN-Devotek/text-chat-overlay/releases) exist so far. They are named Text Chat Overlay Dev,
-use the Dev chat service and need the sign-in that `DEV-BUILD.txt` in the ZIP describes.
-The commands below work once the first release is public.
-
-Choose one format, extract its ZIP and follow `INSTALL.txt` in it.
-
-| System and format | Installation |
-| --- | --- |
-| Windows x64 setup | Run the setup EXE. Let it download WebView2 Evergreen if needed. |
-| Windows x64 portable | Install WebView2 Evergreen. Drag the folder with the EXE to a place where you can write. Keep `TCOData` beside the EXE when you move or update the app. |
-| Linux x64 AppImage | Make the file executable and open it. Without FUSE, run it with `--appimage-extract-and-run`. |
-| Linux x64 Debian package | Run `sudo apt install ./*.deb` in the extracted folder. |
-
-Linux needs glibc 2.35 or newer and WebKitGTK 4.1. Ubuntu 22.04 and Debian 12 are the targets.
-See [Linux desktops](docs/overlay/window-and-rendering.md#linux-desktops) for session requirements.
-
-Set Fallout 76 to Borderless Windowed. No overlay can show over exclusive fullscreen.
-On Linux, do not run the game inside gamescope. Install `kdotool` on KDE Wayland or `xdotool` on X11.
-Without it the overlay does not hide with the game, and its keys stay active in other programs.
-
-These commands install or update the overlay:
-
-```powershell
-irm https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.ps1 | iex
-```
-
-```sh
-curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/download/install.sh && sh install.sh
-```
-
-### Removal
-
-Turn off bridge mode first if you want the in-game chat window back.
-
-| Installation | Removal |
-| --- | --- |
-| Windows setup | Installed apps in the Windows settings |
-| Windows portable | Delete the folder. It holds the settings and the sign-in |
-| AppImage from `install.sh` | Run `uninstall.sh` from the same address. `--purge` also deletes the settings and the sign-in |
-| AppImage from a download | Turn off **Start at login** in the tray menu, quit and delete the file |
-| Debian package | Turn off **Start at login** in the tray menu, quit and run `sudo apt remove text-chat-overlay` |
-
-## First start
-
-The overlay uses the account of the in-game Text Chat mod. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later
-and xScal 0.7.45 or later, enter a world and link your account with the code from the in-game chat on
-[fo76.chat](https://www.fo76.chat/#reg). The overlay then finds the account and renews its sign-in by itself.
-
-Local, Party and Server need the bridge mode of the Text Chat mod. It tells the overlay your name and the players around you.
-Close the game and tick **Use bridge mode** in the setup or under **Settings**, **General**. The overlay changes one line
-of `chatmod.ini`. While bridge mode is on, the in-game chat window is disabled and you chat in the overlay. The same place turns it off.
+Only [Dev builds](docs/build/installation.md#dev-builds) for testing are on the [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) so far.
+The [installation guide](docs/build/installation.md) covers requirements, installation, first start, update and removal on Windows and Linux.
 
 ## Building from source
 

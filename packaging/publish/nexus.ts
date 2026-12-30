@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { config, groupVariables, request, output, PublishError, run, type Settings } from './config.ts'
 
-export type Package = keyof typeof groupVariables
+type Package = keyof typeof groupVariables
 export const packages = Object.keys(groupVariables) as Package[]
 
 type Version = {

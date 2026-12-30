@@ -41,7 +41,7 @@ test('updates of another account and of a replaced stream are ignored', async ()
   expect(action).not.toHaveBeenCalled()
 
   call.mockRejectedValueOnce({ code: 'stale', owner: null })
-  await expect(store.call('navigate', { kind: 'dismiss', key: '2' })).rejects.toMatchObject({ code: 'stale' })
+  await expect(store.call('navigate', { kind: 'jump', key: '2' })).rejects.toMatchObject({ code: 'stale' })
   expect(streams).toHaveLength(2)
   send({ kind: 'feed', remove: ['1'], append: [] })
   expect(store.get()!.rows).toHaveLength(3)

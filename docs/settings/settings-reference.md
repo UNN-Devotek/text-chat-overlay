@@ -218,7 +218,7 @@ The [lifecycle](../overlay/game-lifecycle.md) supplies foreground and game prese
 
 ## Setup gates
 
-Setup works without the game. Back keeps unsaved choices. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true. Only the first setup needs every step. Later a usable account is enough, and chat requires authentication.
+Setup works without the game. Back keeps unsaved choices. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true, and at a start without a stored credential. Only the first setup needs every step. Later a usable account is enough, and chat requires authentication.
 
 1. **Account.** Shows the selected account, or the steps to link one with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only.
    - Next stays disabled without a usable account, beside “Waiting for your account…”. A network outage alone does not erase setup.
@@ -255,10 +255,10 @@ An account map key is a canonical decimal player ID. A token, [credential file](
 - `schemaVersion` is 1. A file without it is version 0: missing keys take their defaults and Rust writes the file back stamped. Unknown fields are ignored on load and kept on write. Unknown or invalid entries of a color map are dropped, and the other entries stay.
 - A version above 1 blocks the profile for this run. Changes are refused, nothing is overwritten, and the panel shows "Saved settings use a newer format and cannot be overwritten."
 - The file is read up to 8 MiB, and a byte order mark is skipped. A symbolic link or an unreadable file blocks the profile. Only a missing file is a fresh profile. A read error is never taken for one.
-- On malformed JSON, a root that is not an object or a `schemaVersion` that is not an integer, Rust first copies the original to `settings.corrupt-<unix milliseconds>.json` in the same folder, then writes the defaults and shows "Saved settings were corrupted and reset to defaults." If the copy fails, the defaults stay in memory and the profile is blocked. While the profile is blocked, setup does not open, because its choices cannot be saved.
+- On malformed JSON, a root that is not an object or a `schemaVersion` that is not an integer, Rust first copies the original to `settings.corrupt-<unix milliseconds>.json` in the same folder, then writes the defaults and shows "Saved settings were corrupted and reset to defaults." If the copy fails, the defaults stay in memory and the profile is blocked. While the profile is blocked, setup opens only at a start without a stored credential, because its choices cannot be saved.
 
 **Write**
 
-- Continuous edits (scale, background and text opacity, scanline intensity, notification volume, auto-hide delay, colors, mention color, channel layout and window bounds) coalesce for 400 ms after the latest change. The panel sends sliders after 400 ms or on release. Discrete changes write at once and cancel stale timers. Pending changes flush when the panel closes and on an orderly exit. An identical state is not written again.
+- Continuous edits (scale, background and text opacity, scanline intensity, both volumes, auto-hide delay, colors, mention color, channel layout and window bounds) coalesce for 400 ms after the latest change. The panel sends sliders after 400 ms or on release. Discrete changes write at once and cancel stale timers. Pending changes flush when the panel closes and on an orderly exit. An identical state is not written again.
 - Rust writes a private temporary file beside the target, flushes and syncs it, then replaces the target atomically on the same filesystem. It syncs the folder where the system supports that. It never truncates the file first. A file is at most 8 MiB.
 - On failure the previous file stays, the temporary file is removed and the state stays dirty. A newer pending edit keeps its write deadline. The panel shows "Could not save changes. Check permissions and retry." or "File is read-only. Check file permissions and retry." with Retry save.

@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+$publisher = 'CN=Lance Strickland, O=Lance Strickland, L=Chattanooga, S=tn, C=US'
 $base = 'https://github.com/UNN-Devotek/text-chat-overlay/releases'
 $index = Invoke-RestMethod "$base/latest/download/index.json"
 $file = @($index.files | Where-Object kind -eq 'windows-setup')
@@ -21,9 +22,10 @@ if (Test-Path -LiteralPath $key) {
 $setup = Join-Path ([IO.Path]::GetTempPath()) ("tco-" + [guid]::NewGuid() + ".exe")
 try {
     Invoke-WebRequest -UseBasicParsing -Uri $file[0].url -OutFile $setup
+    $signature = Get-AuthenticodeSignature -LiteralPath $setup
     if ((Get-Item -LiteralPath $setup).Length -ne $file[0].size -or
         (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ne $file[0].sha256 -or
-        (Get-AuthenticodeSignature -LiteralPath $setup).Status -ne 'Valid') {
+        $signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -cne $publisher) {
         throw 'Setup verification failed.'
     }
     $result = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru

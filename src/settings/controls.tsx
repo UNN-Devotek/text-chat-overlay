@@ -43,6 +43,8 @@ export function Toggle({
   )
 }
 
+export const percent = (value: number) => `${Math.round(value * 100)}%`
+
 export function Slider({
   label,
   min,
@@ -399,14 +401,12 @@ export function ChipInput({
   placeholder,
   values,
   minLength,
-  caseInsensitive,
   onChange,
 }: {
   label: string
   placeholder: string
   values: string[]
   minLength: number
-  caseInsensitive?: boolean
   onChange: (next: string[]) => void
 }) {
   const [draft, setDraft] = useState('')
@@ -424,9 +424,7 @@ export function ChipInput({
       setTooShort(true)
       return false
     }
-    const exists = values.some(item =>
-      caseInsensitive ? item.toLowerCase() === trimmed.toLowerCase() : item === trimmed,
-    )
+    const exists = values.some(item => item.toLowerCase() === trimmed.toLowerCase())
     setDraft('')
     if (exists) return false
     onChange([...values, trimmed])

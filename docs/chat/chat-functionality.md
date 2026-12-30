@@ -148,7 +148,7 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 - The time is local, 12-hour or 24-hour, hours and minutes, at 0.82 em. An invalid timestamp shows nothing. [Settings](../settings/settings-reference.md) owns the switches.
 - Flair grants no permission.
 - All text outside of buttons and drag areas can be selected and copied with the keys of the system. A right click outside of fields and rows offers Copy for the selection, Copy {name} on a name of the player list, and Select all for the popup, panel or feed. Fields keep the menu of the system. The player list stays open while part of it is selected. The click that ends a selection on a sender inserts no mention.
-- The row menu (right click) offers what applies: Copy for a selection, Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. For them a [moderator](../api/backend-api-spec.md#connected) also gets Mute, Unmute, Ban, Unban, Add note, Send mod notice and Bonk, here and on a name of the player list. Each writes its command with the name into the composer, where the moderator completes and sends it. Alert has Copy Message only. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
+- The row menu (right click) offers what applies: Copy for a selection, Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. For them a [moderator](../api/backend-api-spec.md#connected) also gets, unless the name contains `"`, Mute, Unmute, Ban, Unban, Add note, Send mod notice and Bonk, here and on a name of the player list. Each writes its command with the name into the composer, where the moderator completes and sends it. Alert has Copy Message only. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
 - An empty feed says “No Radio Signals Detected...”, or “No Private Messages Yet...” in a thread.
 
 ### Feed bounds
@@ -203,7 +203,7 @@ The row shows the tag before the sender in `tagColor`. If the entire tag is one 
 | 8 | `¸` (U+00B8) |
 | 9 | `º` (U+00BA) |
 
-A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whitespace, backslash, control or directional character. The label is the host without a leading `www.`, plus `/…` for a path, query or fragment, capped at 32 characters including the ellipsis. The full address shows on hover. A click, Enter or Space opens it in the browser after Rust revalidates it against a retained row that is not ignored. The chat window never navigates.
+A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whitespace, backslash, control or directional character. The label is the host without a leading `www.`, plus `/…` for a path, query or fragment, capped at 32 characters. A longer host loses its start, so that the end that names the site always shows. The full address shows on hover. A click, Enter or Space opens it in the browser after Rust revalidates it against a retained row that is not ignored. The chat window never navigates.
 
 `color`, `tagColor`, `msgColor` and font colors take six hexadecimal digits with an optional leading `#`. `color` applies to the sender, `tagColor` to a nonempty tag and `msgColor` to the message text, where a font color wins. Each falls back to the local default. Arbitrary CSS is never accepted.
 

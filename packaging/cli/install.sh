@@ -126,7 +126,7 @@ reopen_overlay() {
 
 if [ "$format" = deb ]; then
     stop_overlay
-    sudo apt-get install --reinstall "$file"
+    sudo apt-get install --reinstall "$file" || { reopen_overlay; exit 1; }
     reopen_overlay
     exit 0
 fi

@@ -262,10 +262,6 @@
   margin-left: 6px;
 }
 
-.tco-line > .tco-lbl {
-  margin-bottom: 0;
-}
-
 .tco-line > .tco-input {
   flex: 1;
   width: auto;

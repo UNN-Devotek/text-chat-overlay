@@ -369,10 +369,6 @@
     "key": "18446744073709551615"
    },
    {
-    "kind": "dismiss",
-    "key": "7"
-   },
-   {
     "kind": "ignore",
     "sender": "Player B"
    },

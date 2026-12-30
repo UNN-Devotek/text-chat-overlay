@@ -7,11 +7,12 @@ sudo apt install "./<product>-<version>.deb"
 Then start <product> from the applications menu.
 
 UPDATE
-Do the same with the newer package. If the old version still runs, start
-<product> from the applications menu. It closes the old one. Your settings,
-the position and the size stay.
+Do the same with the newer package. A running overlay then opens the new
+version by itself. If it does not, start <product> from the
+applications menu. Your settings, the position and the size stay.
 
 REMOVE
-Turn off Start at login in the tray and quit. Remove <package> in your
-software installer or run
+Turn off Start at login in the tray and quit. Then run
 sudo apt remove <package>
+Your settings stay. To delete them too, run
+rm -r ~/.config/<profile> ~/.local/share/<profile> ~/.cache/<profile>

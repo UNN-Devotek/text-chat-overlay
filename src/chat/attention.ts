@@ -1,6 +1,6 @@
 import type { Id, Row } from '../ipc/types'
 
-export type Counts = Map<number, { count: number, oldest: Id }>
+type Counts = Map<number, { count: number, oldest: Id }>
 
 /** Unseen mentions of every channel, with the oldest row as the target of a badge. */
 export function mentionCounts(rows: Row[], mentions: Id[]): Counts {

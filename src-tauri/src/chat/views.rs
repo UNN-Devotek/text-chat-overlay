@@ -224,12 +224,6 @@ impl Chat {
                     effects.push(Effect::InvalidNavigation);
                 }
             }
-            Navigation::Dismiss { key } => {
-                if let Some(entry) = self.rows.iter_mut().find(|e| e.row.key == key) {
-                    entry.mention = false;
-                    entry.jumpable = false;
-                }
-            }
             Navigation::Ignore { ref sender } | Navigation::Unignore { ref sender }
                 if !sender.trim().is_empty() =>
             {

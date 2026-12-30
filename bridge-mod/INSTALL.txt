@@ -9,9 +9,7 @@ wanted and player names from the HUD to a file on your computer.
 The overlay sends the game server ID, the wanted state and the player names
 to the chat service, which uses them to choose who receives a message.
 
-The overlay can install, update and remove the mod for you in its setup and
-under Settings, Identity. It does nothing while the game runs. You still need
-HUDModLoader and a script extender. The steps below do the same by hand.
+You need HUDModLoader and a script extender.
 
 Install
 Close Fallout 76. Install HUDModLoader 72 or later from
@@ -21,7 +19,7 @@ Older versions crash when a world loads. Install one script extender, xScal
 The mod works with and without the in-game Text Chat mod. You need that mod
 once to register your account.
 
-1. Extract the ZIP. In an overlay ZIP, open the Server Bridge folder. Drag
+1. Extract the ZIP. Drag
    the folder Data beside this text into the game folder, where Fallout76.exe
    or Project76_GamePass.exe is. If asked, merge the folders.
 2. Add this line once to Data/hudmodloader.ini

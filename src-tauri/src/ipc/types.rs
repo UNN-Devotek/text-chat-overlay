@@ -216,7 +216,6 @@ fn channel_with_tab<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Channe
 pub enum Navigation {
     Select { view: View },
     Jump { key: Id },
-    Dismiss { key: Id },
     Ignore { sender: String },
     Unignore { sender: String },
     Recent { emoji: String },
