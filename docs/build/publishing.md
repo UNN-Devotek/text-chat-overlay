@@ -61,7 +61,7 @@ Secrets of the environment `release`, except that `VT_API_KEY` is a repository s
 | Name | Value | Used by |
 | --- | --- | --- |
 | `NEXUS_API_KEY` | Personal API key of the account that owns the Nexus page | `check`, `nexus` |
-| `DISCORD_RELEASE_WEBHOOK_URL` | `https://discord.com/api/webhooks/<id>/<token>` of the updates channel | `check`, `discord` |
+| `DISCORD_RELEASE_WEBHOOK_URL` | `https://discord.com/api/webhooks/<id>/<token>` of the updates channel. Optional: without it nothing is announced | `check`, `discord` |
 | `VT_API_KEY` | VirusTotal API key | Scan in the [release gates](build-and-packaging.md#ci-and-release-gates) |
 | `GITHUB_TOKEN` | Supplied by GitHub Actions | `check`, snapshot comparison in `nexus`, `github`, `discord` |
 
@@ -133,6 +133,7 @@ A file group exists only after a manual upload. To set up a page:
 | Field Download | The packages of the release for Windows setup, Windows portable, AppImage and Debian package, from the `browser_download_url` of the assets. Over 1,024 characters fails the check |
 | Field Nexus Mods | Address of the Nexus page. It asks for no endorsement, because the [guidelines](https://help.nexusmods.com/article/28-file-submission-guidelines) prohibit it |
 
+- Without a webhook the check and the job `discord` skip it and pass. A person announces the release.
 - The check validates the webhook with `GET`, which posts nothing. A draft release or a dry run never announces.
 - Post once with `wait=true` and require a message ID. Retry up to five times after 429 or a 5xx status. Wait `retry_after` seconds for 429, otherwise 2 to the power of the attempt number in seconds. Fail if the delay is invalid or over 30 seconds. Fail at once on any other status.
 - Do not retry when the connection fails after sending, because the message may exist. A person checks the channel.

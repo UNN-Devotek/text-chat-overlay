@@ -36,7 +36,7 @@ export function config(job: Job, env = process.env) {
     domain: read('NEXUS_GAME_DOMAIN', /^fallout76$/, nexus || discord),
     mod: read('NEXUS_MOD_ID', /^(?!4082$)[1-9]\d*$/, nexus || discord),
     role: read('DISCORD_RELEASE_ROLE_ID', /^\d{17,20}$/, false),
-    webhook: read('DISCORD_RELEASE_WEBHOOK_URL', /^https:\/\/discord\.com\/api\/webhooks\/[1-9]\d*\/[\w-]+$/, discord),
+    webhook: read('DISCORD_RELEASE_WEBHOOK_URL', /^https:\/\/discord\.com\/api\/webhooks\/[1-9]\d*\/[\w-]+$/, false),
     repository: read('GITHUB_REPOSITORY', /^[\w-]+\/[\w.-]+$/, github),
     token: read('GITHUB_TOKEN', key, github),
     apiKey: read('NEXUS_API_KEY', key, nexus),

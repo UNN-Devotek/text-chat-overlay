@@ -145,6 +145,17 @@ async function fixture(t: TestContext, released: readonly string[] = packages) {
   return { base, state, release, files, assets, content, replace, log }
 }
 
+test('a release without a webhook passes and announces nothing', async t => {
+  const { base, log } = await fixture(t)
+  await check(config('check', { ...env, DISCORD_RELEASE_WEBHOOK_URL: '' }), base)
+  assert.equal(log.mock.calls.at(-1)?.arguments[0], 'Publish without an announcement')
+  const job = spawnSync(process.execPath, [fileURLToPath(new URL('../../../packaging/publish/discord.ts', import.meta.url))], {
+    env: { ...env, DISCORD_RELEASE_WEBHOOK_URL: '' }, encoding: 'utf8', timeout: 5000,
+  })
+  assert.equal(job.status, 0)
+  assert.equal(job.stdout.trim(), 'No webhook, no announcement')
+})
+
 test('dry run verifies every byte and receipt, publication skips a public release', async t => {
   const { base, release, state, content, log } = await fixture(t)
   const notes = release.body
