@@ -1,10 +1,19 @@
-<img src="assets/icon/text-chat-overlay-wordmark.svg" width="360" alt="Text Chat Overlay">
+<img src="assets/logo/text-chat-overlay-banner.svg" width="480" alt="Text Chat Overlay">
 
 # Text Chat Overlay
 
 A chat overlay for Fallout 76 on Windows and Linux. It connects to the Text Chat service and is built with Tauri 2, Rust, React and TypeScript.
 
 Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.
+
+## Features
+
+- Reads and sends on Global, Trade, Event and Clan, and in private messages. With the bridge mode of the Text Chat mod also on Server, Party and Local.
+- Uses the account of the in-game mod. The setup helps to link it, to turn on bridge mode and to choose looks and keys.
+- Four themes, with an own color for names, text, tabs, frame, background and more, picked inside the overlay.
+- Moves by its header, resizes at the edges and stores eight positions. It can fold to its tabs or hide while idle, and the mouse brings it back.
+- Global keys for every action, also beside a controller. Clicks go through to the game while you play.
+- Mentions, keywords, unread marks, emoji, message search in private messages, and copying of any text.
 
 ## Installation
 
@@ -118,3 +127,7 @@ It collects nothing else. Logs and crash records stay on the computer.
 ## License
 
 [MIT](LICENSE). Each overlay ZIP has THIRD-PARTY-NOTICES.txt with the dependency licenses.
+
+The logo is based on the one of the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod, by its author.
+It uses the font [Fontdiner Swanky](https://fonts.google.com/specimen/Fontdiner+Swanky) by Font Diner,
+under the [Apache License 2.0](assets/font/LICENSE.txt).
