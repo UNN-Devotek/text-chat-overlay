@@ -54,12 +54,12 @@ impl Chat {
         format::web_url(url)?;
         Some(url)
     }
-    fn covers(&self, row: &Row) -> bool {
+    pub(super) fn covers(&self, channel: Channel, peer: Option<&String>) -> bool {
         match &self.view {
-            View::Combined => row.channel != Dm,
-            View::Channel { id } => matches!(row.channel, Alert) || *id == row.channel,
-            View::Whisper { peer } => row.peer.as_ref() == Some(peer),
-            View::Inbox => row.channel == Dm,
+            View::Combined => channel != Dm,
+            View::Channel { id } => channel == Alert || *id == channel,
+            View::Whisper { peer: shown } => peer == Some(shown),
+            View::Inbox => channel == Dm,
         }
     }
     pub(super) fn purge_server(&mut self, effects: &mut Vec<Effect>) {
@@ -192,7 +192,7 @@ impl Chat {
         if self.ignored(row) || !self.visible(row.channel) {
             return;
         }
-        let covered = self.covers(row);
+        let covered = self.covers(row.channel, row.peer.as_ref());
         if covered {
             effects.push(action(UiAction::Activity));
         }
@@ -208,28 +208,29 @@ impl Chat {
                 && !matches!(&self.view,View::Whisper{peer:p} if p==peer)
                 && !own;
             if entry.unread {
-                self.play(Cue::Notification, time, effects);
+                self.play(Cue::Notification, row, time, effects);
             }
             return;
         }
         if own {
             return;
         }
-        entry.dot = self.dots && self.view != (View::Channel { id: row.channel });
+        entry.dot = self.dots && !covered;
         if row.mention || row.keyword {
             entry.mention = !covered;
             if !covered {
                 effects.push(action(UiAction::Activity));
             }
             effects.push(Effect::AutoAppear);
-            self.play(Cue::Notification, time, effects);
+            self.play(Cue::Notification, row, time, effects);
         } else {
-            self.play(Cue::Message, time, effects);
+            self.play(Cue::Message, row, time, effects);
         }
     }
 
-    /// A notification interrupts the pause after the sound of a message, never the reverse.
-    fn play(&mut self, cue: Cue, time: Duration, effects: &mut Vec<Effect>) {
+    /// A channel or conversation that is not on screen plays each cue once, until the player opens
+    /// it. A notification interrupts the pause after the sound of a message, never the reverse.
+    fn play(&mut self, cue: Cue, row: &Row, time: Duration, effects: &mut Vec<Effect>) {
         let is_on = match cue {
             Cue::Message => self.message_sound,
             Cue::Notification => self.notification_sound,
@@ -237,7 +238,11 @@ impl Chat {
         let is_paused = self.last_cue.is_some_and(|(last, at)| {
             time.saturating_sub(at) < CUE_PAUSE && (last == Cue::Notification || last == cue)
         });
-        if is_on && !is_paused {
+        let source = (row.channel, row.peer.clone(), cue);
+        if is_on && !is_paused && !self.cued.contains(&source) {
+            if !self.covers(row.channel, row.peer.as_ref()) {
+                self.cued.insert(source);
+            }
             self.last_cue = Some((cue, time));
             effects.push(action(UiAction::Sound { cue }));
         }

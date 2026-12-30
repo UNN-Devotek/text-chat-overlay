@@ -164,6 +164,7 @@ fn a_notification_interrupts_the_pause_after_a_message_but_never_the_reverse() {
     let mut c = account();
     c.handle(now(0), settings(Layout::default()));
     c.handle(now(0), connect(1, vec![]));
+    c.handle(now(0), select(View::Combined));
     for (t, channel, text, wanted) in [
         (10, Global, "hello", Some(Cue::Message)),
         (11, Global, "again", None),
@@ -187,7 +188,39 @@ fn a_notification_interrupts_the_pause_after_a_message_but_never_the_reverse() {
 }
 
 #[test]
-fn attention_is_live_only_and_combined_preserves_dots() {
+fn a_channel_off_screen_plays_each_cue_once_until_the_player_opens_it() {
+    let mut c = account();
+    c.handle(now(0), settings(Layout::default()));
+    c.handle(now(0), connect(1, vec![]));
+    c.handle(now(0), select(View::Channel { id: Global }));
+    let mut sounds = |t, channel, text| {
+        let effects = c.handle(now(t), live(msg(channel, text)));
+        if t == 40 {
+            c.handle(now(t), select(View::Channel { id: Trade }));
+            c.handle(now(t), select(View::Channel { id: Global }));
+        }
+        effects.iter().any(|e| {
+            matches!(e, Effect::Update(body) if matches!(**body, UpdateBody::Action { value: UiAction::Sound { .. } }))
+        })
+    };
+    for (t, channel, text, wanted) in [
+        (10, Trade, "hello", true),
+        (20, Trade, "hello", false),
+        (21, Clan, "hello", true),
+        (30, Trade, "fix", true),
+        (40, Trade, "fix", false),
+        (50, Trade, "fix", true),
+        (60, Global, "hello", true),
+        (70, Global, "hello", true),
+        (80, Dm, "psst", true),
+        (90, Dm, "psst", false),
+    ] {
+        assert_eq!(sounds(t, channel, text), wanted, "{t} {text}");
+    }
+}
+
+#[test]
+fn attention_is_live_only_and_all_clears_dots() {
     let mut c = account();
     c.handle(now(0), settings(Layout::default()));
     c.handle(now(0), select(View::Inbox));
@@ -196,7 +229,7 @@ fn attention_is_live_only_and_combined_preserves_dots() {
     assert_eq!(effects.len(), 1);
     assert!(c.section().mentions.is_empty());
     assert!(c.rows[0].row.keyword);
-    for (t, ping) in [(1, true), (2, false), (4, true)] {
+    for (t, ping) in [(1, true), (2, false), (5, false)] {
         let effects = c.handle(now(t), live(row.clone()));
         assert!(effects.iter().any(|e| matches!(e, Effect::AutoAppear)));
         assert!(effects.iter().any(|e| matches!(e, Effect::Update(body) if matches!(**body,UpdateBody::Action{value:UiAction::Activity}))));
@@ -225,6 +258,10 @@ fn attention_is_live_only_and_combined_preserves_dots() {
     c.handle(now(6), Event::Global);
     assert!(c.section().mentions.is_empty());
     assert_eq!(c.section().dots, [Clan]);
+    c.handle(now(6), select(View::Combined));
+    assert!(c.section().dots.is_empty());
+    c.handle(now(6), live(msg(Clan, "hello")));
+    assert!(c.section().dots.is_empty());
     let mut layout = Layout::default();
     layout.ignored_senders.insert("Peer".into());
     assert!(matches!(

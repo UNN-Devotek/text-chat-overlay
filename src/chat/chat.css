@@ -125,13 +125,13 @@
     display: none;
   }
 }
-/* The height of the capitals beside a badge. */
+/* The height of the capitals beside a badge or a tag. */
 @property --cap {
   syntax: "<length>";
   inherits: true;
   initial-value: 9px;
 }
-.tab, .menu-item, .thread-top {
+.tab, .menu-item, .thread-top, .row {
   --cap: 1cap;
 }
 .badge {
@@ -204,6 +204,11 @@
 .row > .time {
   margin-right: 0.6em;
 }
+/* Smaller text shares the middle of the capitals beside it, not their baseline. */
+.row > .time, .tag {
+  position: relative;
+  top: calc((1cap - var(--cap)) / 2);
+}
 .chip, .conversation button {
   display: inline;
   padding: 0;
@@ -232,7 +237,7 @@ button.chip:hover {
   mask: url('./donors.svg?no-inline') 0 0 / auto 100% no-repeat;
   width: var(--tco-chat-size);
   height: var(--tco-chat-size);
-  vertical-align: -0.2em;
+  vertical-align: calc((1cap - var(--tco-chat-size)) / 2);
 }
 .name {
   border-radius: 2px;

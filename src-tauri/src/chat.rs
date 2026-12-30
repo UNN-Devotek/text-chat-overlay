@@ -128,6 +128,8 @@ pub struct Chat {
     notification_sound: bool,
     dots: bool,
     last_cue: Option<(Cue, Duration)>,
+    /// Played since the player last saw the channel or conversation.
+    cued: BTreeSet<(Channel, Option<String>, Cue)>,
     view: View,
     public: View,
     startup: bool,
@@ -163,6 +165,7 @@ impl Default for Chat {
             notification_sound: false,
             dots: true,
             last_cue: None,
+            cued: BTreeSet::new(),
             view: View::Combined,
             public: View::Combined,
             startup: true,
