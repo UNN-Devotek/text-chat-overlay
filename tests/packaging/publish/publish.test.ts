@@ -126,9 +126,12 @@ async function fixture(t: TestContext, released: readonly string[] = packages) {
       if (state.patch === 'failed') return void res.writeHead(500).end()
       release.draft = false
       files.forEach((file, i) => { assets[i].browser_download_url = file.url })
-      if (state.patch === 'lost') return void req.socket.destroy()
-      req.on('data', body => { state.latest = JSON.parse(body).make_latest })
-      req.on('end', () => res.end(JSON.stringify(release)))
+      req.on('data', body => {
+        const change = JSON.parse(body)
+        state.latest = change.make_latest
+        release.tag_name = change.tag_name ?? 'untagged-1'
+      })
+      req.on('end', () => state.patch === 'lost' ? void req.socket.destroy() : res.end(JSON.stringify(release)))
       return
     }
     if (req.method === 'POST') return void res.end('{"id":"42"}')
