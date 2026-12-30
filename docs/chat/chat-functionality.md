@@ -99,7 +99,7 @@ Rust processes `connected.oldMsgs` in the supplied order before live arrivals. I
 
 Live rows append in socket order. Rows from a stale socket are rejected. One increasing sequence per account numbers the rows, and one stored row serves every view. Playback never pings, restores the window, raises badges or sets the quick-reply peer.
 
-Alert rows show as system rows even when `sender` is empty. They have no ignore and no reply.
+Alert rows show as system rows even when `sender` is empty. The sender `SYSTEM` shows as “System”. They have no ignore and no reply.
 
 After a sleep of the computer or more than 30 seconds offline, a reconnect shows “Reconnected. Some messages may be missing.”
 

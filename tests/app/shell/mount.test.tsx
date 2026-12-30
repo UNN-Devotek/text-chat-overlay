@@ -297,8 +297,9 @@ test('a moderator sees the tag on own messages that came without one', async () 
 })
 
 test('an Alert with a named sender only offers Copy Message', async () => {
-  await act(async () => fake.arrive(1, { channel: 2, sender: 'System', peer: null }))
+  await act(async () => fake.arrive(1, { channel: 2, sender: 'SYSTEM', peer: null }))
   const row = [...document.querySelectorAll('.row')].at(-1)!
+  expect(row.querySelector('.sender')?.textContent).toBe('System:')
   fireEvent.contextMenu(row)
   expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Copy Message'])
 })
