@@ -187,7 +187,7 @@ Tag names match case-insensitively. Decoded text is never parsed again. Literal 
 
 The relay may wrap `tag` in a `font` element in live messages. It sends plain text in `oldMsgs`. Rust strips markup and control characters. It ignores the font color and omits blank tags.
 
-The row shows the tag before the sender in `tagColor`. If the entire tag is one character from this table, the row shows the corresponding donor icon. Otherwise it shows the text or emoji as sent. `[MOD]` keeps its brackets.
+The row shows the tag before the sender in `tagColor`. If the entire tag is one character from this table, the row shows the corresponding donor icon. Otherwise it shows the text or emoji as sent. `[MOD]` keeps its brackets. Own messages without a tag, except whispers, show `[MOD]` in `#2973d4` while the relay names the account a [moderator](../api/backend-api-spec.md#connected). Only this overlay adds it, so it does not show what other players see.
 
 | Donor level | Character |
 | --- | --- |

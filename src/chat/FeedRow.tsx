@@ -16,6 +16,8 @@ export type RowActions = {
 }
 type Props = {
   row: Row, chip: string, palette: Palette, timestamps: '12h' | '24h' | null, actions: RowActions
+  /** Shows the moderator tag if the relay sent none. */
+  moderator: boolean
 }
 
 export const tint = (color: string) => ({ '--tint': color }) as CSSProperties
@@ -26,6 +28,8 @@ const onKeys = (run: () => void) => (event: KeyboardEvent) => {
   run()
 }
 
+/** As the relay sends it for other moderators. */
+const MODERATOR = { tag: '[MOD]', tagColor: '#2973d4' }
 const MARKS = ['bold', 'italic', 'underline'] as const
 const DONOR_TAGS = [...'¬»¹´«µ·¸º']
 
@@ -51,8 +55,9 @@ function Span({ span, palette, open }: { span: ChatSpan, palette: Palette, open:
   return <span className={className} style={style}>{text}</span>
 }
 
-export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions }: Props) {
-  const { key, channel, sender, tag, tagColor, color, msgColor, spans } = row
+export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, actions, moderator }: Props) {
+  const { key, channel, sender, color, msgColor, spans } = row
+  const { tag, tagColor } = !row.tag && moderator && !isOwnWhisper(row) ? MODERATOR : row
   const time = timestamps && timeText(row.timestamp, timestamps)
   const name = speaker(row)
   const insert = () => actions.mention(isOwnWhisper(row) ? visibleName(row.peer!) : sender)

@@ -2,7 +2,7 @@ import { RangeProbe } from '../ipc/Probes'
 import { useMemo, useRef } from 'react'
 import { useProjection } from '../ipc/store'
 import type { Id, View } from '../ipc/types'
-import { channelColor, layoutOf, rowsOf } from './channels'
+import { ALERT, channelColor, layoutOf, rowsOf } from './channels'
 import { readable, usePalette } from './contrast'
 import { FeedRow, type RowActions } from './FeedRow'
 import { useFeedScroll } from './useFeedScroll'
@@ -16,6 +16,8 @@ export function Feed({ view, actions, center, onCentered }: Props) {
   const layout = useProjection(({ state }) => layoutOf(state))
   const revealed = useProjection(({ state }) => state.chat.revealed)
   const { showTimestamps, timestampFormat } = useProjection(({ state }) => state.preferences.appearance)
+  // The relay names a moderator in `connected`, but sends the echo of their messages without a tag.
+  const moderator = useProjection(({ state }) => state.session.moderator ? state.account.name?.toLowerCase() : undefined)
   const palette = usePalette()
   const rows = useMemo(() => rowsOf(all, view, layout, revealed), [all, view, layout, revealed])
   const colors = useMemo(() => Array.from({ length: 9 }, (_, id) =>
@@ -31,6 +33,7 @@ export function Feed({ view, actions, center, onCentered }: Props) {
         <div style={{ height: heights.sum(rows, 0, start) }} />
         {rows.slice(start, end).map(row => (
           <FeedRow key={row.key} row={row} chip={colors[row.channel]} palette={palette} actions={actions}
+            moderator={row.channel !== ALERT && row.sender.toLowerCase() === moderator}
             timestamps={showTimestamps ? timestampFormat : null} />
         ))}
         <div style={{ height: heights.sum(rows, end, rows.length) }} />

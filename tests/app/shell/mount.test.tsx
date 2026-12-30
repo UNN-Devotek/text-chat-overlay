@@ -276,6 +276,21 @@ test('only whole donor tags become icons and other flair keeps its brackets', as
   expect(screen.getByText('[MOD]')).toBeTruthy()
 })
 
+test('a moderator sees the tag on own messages that came without one', async () => {
+  await act(async () => {
+    fake.feed([], fake.rows().map(row => row.key))
+    for (const [sender, tag] of [['PlayerA', null], ['PlayerA', 'Overseer'], ['Peer', null]] as const) {
+      fake.arrive(1, { channel: 1, sender, tag })
+    }
+    fake.set('account', { name: 'PlayerA' })
+    fake.set('session', { phase: 'connected', moderator: false })
+  })
+  const tags = () => [...document.querySelectorAll('.row')].map(row => row.querySelector('.tag')?.textContent)
+  expect(tags()).toEqual([undefined, 'Overseer', undefined])
+  await act(async () => fake.set('session', { moderator: true }))
+  expect(tags()).toEqual(['[MOD]', 'Overseer', undefined])
+})
+
 test('an Alert with a named sender only offers Copy Message', async () => {
   await act(async () => fake.arrive(1, { channel: 2, sender: 'System', peer: null }))
   const row = [...document.querySelectorAll('.row')].at(-1)!
