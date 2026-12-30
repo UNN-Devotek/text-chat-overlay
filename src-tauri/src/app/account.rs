@@ -66,7 +66,9 @@ impl App {
             }
             Effect::Save { tag, job } => {
                 let credential = self.profile.credential();
+                let lock = self.credential_save.clone();
                 self.poster.work(move || {
+                    let _held = lock.lock();
                     let outcome = credentials::save(&credential, &job);
                     Event::Account(account::Event::Saved { tag, outcome })
                 });

@@ -6,6 +6,7 @@ import { visualRect } from './geometry'
 import { sessionText } from './messages'
 import { Menu, Popup, type Anchor } from './Popup'
 import { useShell } from './surface'
+import { useModeratorItems } from '../chat/moderation'
 import { TextMenu, selectedText, textAt } from './TextMenu'
 
 /** Time to cross the space between the button and its popup. */
@@ -25,6 +26,7 @@ function Status() {
   const button = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
   const [menu, setMenu] = useState<ReturnType<typeof textAt>>(null)
+  const moderatorItems = useModeratorItems(menu?.name ?? null)
   const list = useRef<HTMLDivElement>(null)
   const inside = useRef(false)
   const leaving = useRef(0)
@@ -69,7 +71,7 @@ function Status() {
         </div>
       </Popup>
     )}
-    {menu && <TextMenu target={menu} onClose={() => setMenu(null)} />}
+    {menu && <TextMenu target={menu} items={moderatorItems} onClose={() => setMenu(null)} />}
   </span>
 }
 
