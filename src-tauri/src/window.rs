@@ -2,7 +2,7 @@ use crate::{
     ids::{Id, Now},
     ipc::types::{self, Edge, Gesture, GestureMode, Measurement, Panel, PointerMode, WindowMode},
     platform::{InputSurface, Owner, PhysicalRect, Target, WindowError},
-    settings::model::Bounds,
+    settings::model::{Bounds, WindowPrefs},
 };
 use std::time::Duration;
 
@@ -295,6 +295,7 @@ impl Window {
             Gesture(g) => self.gesture(now, g, e),
             Dragged { x, y } => self.drag_to(x, y, e),
             Preset(b) => self.preset(now, b, e),
+            Reset => self.preset(now, self.monitor.center(WindowPrefs::default().bounds), e),
             Size { width, height } => self.size(now, width, height, e),
             Observed {
                 rect,

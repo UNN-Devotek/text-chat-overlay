@@ -134,17 +134,18 @@ Menu order, with separators where shown:
 2. separator
 3. Show
 4. Hide
-5. separator
-6. `Focus to chat (<key>)`, with the current binding and `CommandOrControl` shown as `Ctrl`, or `Focus to chat` without a binding
-7. Click-through (always) (check)
-8. Auto click-through (interactive on hover) (check)
-9. Start at login (check), then for moderators `Stay open without the game (moderators)` (check)
-10. Linux only: separator, `Linux fixes` (disabled), `Fix FO76 cursor lock (Wayland)`, `Hide taskbar while in-game (KDE)` (check)
-11. separator
-12. Debug logging (verbose) (check)
-13. Open log folder
-14. separator
-15. Quit
+5. Reset position and size
+6. separator
+7. `Focus to chat (<key>)`, with the current binding and `CommandOrControl` shown as `Ctrl`, or `Focus to chat` without a binding
+8. Click-through (always) (check)
+9. Auto click-through (interactive on hover) (check)
+10. Start at login (check), then for moderators `Stay open without the game (moderators)` (check)
+11. Linux only: separator, `Linux fixes` (disabled), `Fix FO76 cursor lock (Wayland)`, `Hide taskbar while in-game (KDE)` (check)
+12. separator
+13. Debug logging (verbose) (check)
+14. Open log folder
+15. separator
+16. Quit
 
 - The two click-through items are exclusive pointer modes. Selecting the active one returns to normal.
 - Hide taskbar saves `kdePanelHideInGame` (default off). It hides Plasma panels only while the game runs and the window is visible and not minimized ([Plasma panels](window-and-rendering.md#plasma-panels)).

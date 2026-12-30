@@ -334,6 +334,28 @@ fn a_panel_never_changes_the_size_or_position() {
     assert_eq!(w.bounds.height, 400);
 }
 #[test]
+fn a_reset_centers_the_default_size_on_the_present_monitor() {
+    let mut w = window(Host::Linux);
+    w.handle(at(0), visible(true));
+    let odd = Bounds {
+        x: Some(-1900),
+        y: Some(5),
+        width: 900,
+        height: 300,
+    };
+    w.handle(at(1), Event::Preset(odd));
+    let effects = w.handle(at(2), Event::Reset);
+    let centered = Bounds {
+        x: Some(-1540),
+        y: Some(110),
+        width: 520,
+        height: 500,
+    };
+    assert_eq!((w.bounds, w.saved), (centered, centered));
+    assert!(effects.contains(&Effect::Place(w.placement())));
+    assert!(effects.contains(&Effect::Persist(centered)));
+}
+#[test]
 fn a_refused_size_answers_after_the_size_it_replaces() {
     let mut w = window(Host::Linux);
     let size = |width| Event::Size { width, height: 400 };

@@ -157,7 +157,7 @@ The panel lists All, every channel in order with visibility, move buttons, defau
 - Hide taskbar is Linux only. See [Plasma panels](../overlay/window-and-rendering.md#plasma-panels).
 - Redaction applies at every log level.
 - Rust sets the cursor lock flag once per profile, when the notice appears. See [Proton cursor lock](../overlay/window-and-rendering.md#proton-cursor-lock). The repair itself is an explicit tray action and not a setting.
-- The tray menu also holds Show, Hide, Focus to chat, Click-through (always), Auto click-through (interactive on hover), Fix FO76 cursor lock (Wayland, Linux), Open log folder and Quit.
+- The tray menu also holds Show, Hide, Reset position and size, Focus to chat, Click-through (always), Auto click-through (interactive on hover), Fix FO76 cursor lock (Wayland, Linux), Open log folder and Quit.
 
 ### Session-only state
 
