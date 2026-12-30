@@ -182,7 +182,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
       {blocked && <div className="blocked">{blocked}</div>}
       <div className="composer-line">
         <span className="prompt" aria-hidden="true">&gt;</span>
-        <textarea key={`${keyOf(view)} ${writes}`} ref={attach} data-composer="" className={redirected ? 'tint' : undefined} style={tint(color)} rows={1}
+        <textarea key={`${keyOf(view)} ${writes}`} ref={attach} data-composer="" rows={1}
           aria-label={`Message to ${view.kind === 'whisper' ? visibleName(view.peer) : NAMES[home]}`} disabled={!signedIn}
           placeholder={signedIn ? 'Type a message...' : canSignIn ? 'Sign in to chat.' : 'No account linked yet.'} defaultValue=""
           onInput={event => {

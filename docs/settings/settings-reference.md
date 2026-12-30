@@ -140,7 +140,7 @@ The panel lists All, every channel in order with visibility, move buttons, defau
 
 - Channels that `order` does not name follow in the [default order](../chat/chat-functionality.md#channel-model). Channels without a tab keep their slots.
 - A hidden channel leaves navigation and All but keeps receiving.
-- A color overrides channel labels and shortcut drafts. Reset removes it and restores the theme color. Sender and tag colors stay.
+- A color overrides channel labels. Typed text keeps the [input color](#colors). Reset removes it and restores the theme color. Sender and tag colors stay.
 - Recent emoji hold native selections and the emoji of sent messages. The [picker rules](../chat/chat-functionality.md#emoji-and-media) apply on load and change.
 - Reset layout clears `order`, `hidden` and `defaultKey` and keeps `colors`.
 

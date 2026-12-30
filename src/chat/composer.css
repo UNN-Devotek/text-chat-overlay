@@ -47,9 +47,6 @@
   overflow-x: hidden;
   resize: none;
 }
-.composer textarea.tint {
-  color: color-mix(in srgb, var(--tint) calc(var(--tco-text-alpha) * 100%), transparent);
-}
 .counter {
   flex: none;
   color: var(--accent);
