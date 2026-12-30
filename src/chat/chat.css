@@ -177,6 +177,9 @@
 .row > * {
   margin-right: 0.25em;
 }
+.row > .time {
+  margin-right: 0.6em;
+}
 .chip, .conversation button {
   display: inline;
   padding: 0;
