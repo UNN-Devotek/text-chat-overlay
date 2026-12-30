@@ -66,12 +66,15 @@ const PHASES: Record<State['session']['phase'], string> = {
   unconfigured: 'Dev backend not configured.',
 }
 
+/** The ID stands in until the name is known. */
+export const playerOf = ({ name, selected }: State['account']) => name ?? selected?.id ?? ''
+
 export function sessionText({ session, account }: Pick<State, 'session' | 'account'>): string {
   const problem = session.problem && messageOf(session.problem)
   if (problem) return problem
-  const id = account.selected?.id
-  if (id && session.phase === 'authenticating') return `Signing in as ${id}…`
-  if (id && session.phase === 'connected') return `Connected as ${id}.`
+  const player = playerOf(account)
+  if (player && session.phase === 'authenticating') return `Signing in as ${player}…`
+  if (player && session.phase === 'connected') return `Connected as ${player}.`
   return PHASES[session.phase]
 }
 

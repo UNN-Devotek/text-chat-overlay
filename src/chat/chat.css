@@ -41,7 +41,7 @@
 }
 /* The space around a tab moves the window. */
 .tab-slot {
-  --space: 2.5px;
+  --space: 2px;
   flex: none;
   padding: 0 var(--space);
   background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat;
@@ -57,7 +57,7 @@
   gap: 4px;
   align-items: center;
   height: 24px;
-  padding: 3px 3px 1px;
+  padding: 3px 7px 1px;
   border: 0;
   background: none;
   color: color-mix(in srgb, var(--tco-accent) calc(var(--tco-text-alpha) * 72%), transparent);
@@ -90,6 +90,8 @@
 }
 @container (max-width: 380px) {
   .tab {
+    padding-right: 4px;
+    padding-left: 4px;
     letter-spacing: 0;
   }
   .server-count {

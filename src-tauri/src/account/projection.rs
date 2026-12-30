@@ -24,6 +24,7 @@ impl Account {
             selected: self
                 .selected
                 .filter(|_| self.held.is_some() || status == AccountStatus::Unreadable),
+            name: self.named().and_then(|held| held.name),
             status,
             expiry_ms: self.held.as_ref().map(|held| Millis(held.expires_ms)),
             name_entry: self.name_entry(status),

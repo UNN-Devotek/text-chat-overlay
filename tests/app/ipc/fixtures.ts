@@ -131,7 +131,7 @@ export const state: State = {
   },
   account: {
     roots: ['Fallout 76 (Steam)'], selectedRoot: 'Fallout 76 (Steam)',
-    selected: { source: 'service', id: '42' }, status: 'ready', expiryMs: '1900000000000', nameEntry: null,
+    selected: { source: 'service', id: '42' }, name: 'PlayerA', status: 'ready', expiryMs: '1900000000000', nameEntry: null,
     canSignIn: true, signInFailed: false, refreshUnsaved: false, onboarded: true,
   },
   session: { phase: 'connected', problem: null, moderator: false },

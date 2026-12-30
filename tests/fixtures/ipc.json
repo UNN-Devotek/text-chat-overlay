@@ -896,6 +896,7 @@
       "source": "service",
       "id": "42"
      },
+     "name": "PlayerA",
      "status": "ready",
      "expiryMs": "1900000000000",
      "nameEntry": null,
@@ -1212,6 +1213,7 @@
       "source": "service",
       "id": "42"
      },
+     "name": "PlayerA",
      "status": "ready",
      "expiryMs": "1900000000000",
      "nameEntry": null,
