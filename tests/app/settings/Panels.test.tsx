@@ -342,18 +342,20 @@ describe('Panels', () => {
     expect(finishCall).toBeDefined()
   })
 
-  test('bridge mode is turned on and off on request while the game is closed', async () => {
+  test('bridge mode is turned on and off on request, also while the game runs', async () => {
     vi.useFakeTimers()
     onTestFinished(() => void vi.useRealTimers())
     let mode: BridgeMode = 'needsMod'
+    let isBlocked = true
     const { host, calls } = renderPanels(s => {
       s.window.panel = 'settings'
-      s.window.running = false
+      s.window.running = true
     }, (command, input) => {
       if (command !== 'bridge_mode') return null as never
       const { kind } = input as Commands['bridge_mode'][0]
       if (kind === 'turnOn') mode = 'on'
-      if (kind === 'turnOff') throw { code: 'gameRunning', owner: null } satisfies Fault
+      if (kind === 'turnOff' && isBlocked) throw { code: 'storage', owner: null } satisfies Fault
+      if (kind === 'turnOff') mode = 'off'
       return mode as never
     })
     const press = (label: string) => act(async () => {
@@ -372,10 +374,14 @@ describe('Panels', () => {
     expect(host.textContent).toContain('Bridge mode is on.')
     expect(host.textContent).toContain('Players on the server, including you: 2.')
     await act(async () => { toggle().click() })
-    expect(host.textContent).toContain('Close Fallout 76 first.')
+    expect(host.querySelector('.tco-inline-err')).not.toBeNull()
     expect(toggle().checked).toBe(true)
+    isBlocked = false
+    await act(async () => { toggle().click() })
+    expect(toggle().checked).toBe(false)
+    expect(host.textContent).toContain('A change takes effect after you restart it.')
     const kinds = calls.filter(c => c.command === 'bridge_mode').map(c => (c.input as { kind: string }).kind)
-    expect(kinds).toEqual(['check', 'check', 'turnOn', 'turnOff'])
+    expect(kinds).toEqual(['check', 'check', 'turnOn', 'turnOff', 'turnOff'])
   })
 
   test('a player without an account sees bridge mode only to turn it off', async () => {
@@ -389,7 +395,7 @@ describe('Panels', () => {
     }
     const text = (await render('on')).textContent
     expect(text).toContain('can link your account only while it is off')
-    expect(text).toContain('Close Fallout 76 to change this.')
+    expect(text).toContain('A change takes effect after you restart it.')
     expect((await render('off')).textContent).not.toContain('Bridge mode is on.')
   })
 

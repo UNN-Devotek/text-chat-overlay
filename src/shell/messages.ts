@@ -23,7 +23,6 @@ const MESSAGES: Record<Code, string> = {
   noBridge: 'Not sent. No live data from the game. Check that bridge mode is on.',
   noGameRoute: 'Not sent. No other player found.',
   gameNotRunning: 'Not sent. Start Fallout 76 first.',
-  gameRunning: 'Close Fallout 76 first.',
   notQueueable: 'Not sent. Only plain Global, Trade and Event messages wait for a connection.',
   unconfigured: 'Dev backend not configured.',
   slowSignIn: 'Sign-in is taking longer than usual.',

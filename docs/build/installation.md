@@ -100,7 +100,7 @@ The setup of the overlay opens at the first start. You can go through it while t
    2. Start the game and enter a world. The in-game chat shows a verification code.
    3. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and select **Link Discord**. Stay in the game until you are registered.
    4. Return to the overlay. It finds the account by itself and goes on to the next step. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
-2. **Bridge mode.** Local, Party and Server need it. Close the game and turn on **Use bridge mode**. The in-game chat window is then disabled, and you chat in the overlay.
+2. **Bridge mode.** Local, Party and Server need it. Turn on **Use bridge mode**. If the game runs, restart it. The in-game chat window is then disabled, and you chat in the overlay.
 3. **Settings.** Change what you like under **General**, **Keybinds** and **Appearance**, then select **Finish**.
 
 Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later under **Settings**, **General**.
@@ -205,4 +205,4 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
 | No verification code in the game | Turn off bridge mode, start the game and enter a world |
 | "The chat service does not know this account." | Link the account as in [First start](#first-start), then select **Retry**. For a Dev build see `DEV-BUILD.txt` |
-| Bridge mode cannot be changed | Close the game. If the overlay offers **Get the Text Chat mod**, install it and start the game once. The overlay finds it by itself |
+| A change of bridge mode does nothing | Restart the game. If the overlay offers **Get the Text Chat mod**, install it and start the game once. The overlay finds it by itself |
