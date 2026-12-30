@@ -13,7 +13,7 @@ Text Chat Overlay is a small app for Windows and Linux that shows the chat of th
 - **Chat with everyone.** Global, Trade, Event, Clan and private messages. Server, Party and Local too, with the bridge mode of the Text Chat mod.
 - **Put it where you want.** Drag it by its header, resize it at the edges, or move it to another monitor.
 - **Move and recolor it with one key.** Save up to eight presets. Each one keeps a position and size, a look with theme, colors, font, scale and transparency, or both, and gets its own key.
-- **Make it yours.** Seven themes, your own colors and gradients for almost every part, fonts, scale, transparency and scanlines.
+- **Make it yours.** Seven default themes, your own colors and gradients for almost every part, fonts, scale, transparency and scanlines.
 - **Hear what matters.** Pick a sound for new messages and another one for mentions, keywords and private messages. Terminal beeps, typewriter, bottle caps, Geiger counter and more, each with its own volume, or no sound at all.
 - **Never miss your name.** Mentions, your own keywords, unread marks and a button that jumps to the mention.
 - **There when you play, gone when you do not.** It shows itself when Fallout 76 starts and hides when you quit. It can also fold to its tabs or fade out while the chat is quiet.
@@ -27,7 +27,8 @@ The Text Chat mod draws its chat inside the game. The overlay is a separate wind
 | | Text Chat mod | Text Chat Overlay |
 | --- | --- | --- |
 | Where the chat is | Inside the game | Its own window, on any monitor |
-| Script extender | Needs xScal | None for Global, Trade, Event, Clan and private messages, once your account is linked |
+| Script extender required | Yes, xScal | No for Global, Trade, Event, Clan and private messages, once your account is linked. Yes for Server, Party and Local, because the bridge mode of the mod needs xScal |
+| After a game update | Waits for the new Address Library of xScal, which usually comes fast | Global, Trade, Event, Clan and private messages work right away, once your account is linked |
 | Position and size | Settings, commands or the configuration file | Drag with the mouse, or eight saved presets that move and recolor the chat with one key each |
 | Look | Settings and the configuration file | Themes, color pickers and gradients, with every change shown at once |
 | Sounds | Chat sound on or off | A choice of sounds, each with a preview and its own volume |
@@ -61,5 +62,7 @@ The articles have the details: Installation, Usage and settings, Questions and a
 ## Thanks
 
 To the author of the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod and its service, which this overlay is built for. The rules and the terms of use of the Text Chat service apply here too.
+
+Also to the creator of xScal, which makes the mod and its bridge mode possible.
 
 Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda Softworks or ZeniMax Media.
