@@ -16,10 +16,10 @@ If Windows warns, open **Properties** of the file, then **Digital Signatures**. 
 
 ### Linux and Steam Deck
 
-The Linux files are on [GitHub](https://github.com/UNN-Devotek/text-chat-overlay/releases).
+Download the **Linux** ZIP and unpack it. It holds a .deb and an AppImage, and you need only one of them. Both are also on [GitHub](https://github.com/UNN-Devotek/text-chat-overlay/releases).
 
-- **Debian, Ubuntu and their relatives:** download the .deb and run `sudo apt install ./TextChatOverlay-*.deb` in its folder.
-- **Every other Linux and Steam Deck:** download the AppImage, allow it to run in its properties and open it. On Steam Deck use Desktop Mode.
+- **Debian, Ubuntu and their relatives:** take the .deb and run `sudo apt install ./TextChatOverlay-*.deb` in its folder.
+- **Every other Linux and Steam Deck:** take the AppImage, allow it to run in its properties and open it. On Steam Deck use Desktop Mode.
 - Install `kdotool` on KDE Wayland or `xdotool` on X11, so that the overlay hides together with the game.
 - Do not run the game inside gamescope.
 
@@ -53,7 +53,7 @@ Good to know:
 
 ## Update
 
-Download the new file and run it. The setup replaces the old version, keeps your settings and opens the overlay again.
+Download the new file and run it. On Linux unpack the ZIP first. The setup replaces the old version, keeps your settings and opens the overlay again.
 
 ## Remove
 
