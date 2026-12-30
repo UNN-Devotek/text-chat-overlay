@@ -205,11 +205,11 @@ A link must be an absolute HTTP or HTTPS URL with a host and no credentials, whi
 
 `color`, `tagColor`, `msgColor` and font colors take six hexadecimal digits with an optional leading `#`. `color` applies to the sender, `tagColor` to a nonempty tag and `msgColor` to the message text, where a font color wins. Each falls back to the local default. Arbitrary CSS is never accepted.
 
-The [colors of the player](../settings/settings-reference.md#colors) and those of the relay apply in this order:
+Styles of the relay always win over the [colors of the player](../settings/settings-reference.md#colors), so that a donor looks the same for everyone:
 
-- The own name takes the color for the own name, then `color`, then the accent. A row counts as own when its sender equals the account name, ignoring case.
-- Any other name takes the color for other names, then `color`, then the accent. An own whisper shows “to {peer}”, which names the other player.
-- `tagColor`, `msgColor` and font colors win over the colors of the player.
+- The own name takes `color`, then the color for the own name, then the accent. A row counts as own when its sender equals the account name, ignoring case.
+- Any other name takes `color`, then the color for other names, then the accent. An own whisper shows “to {peer}”, which names the other player.
+- `tagColor`, `msgColor` and font colors apply before the color for message text. The player cannot change icons, tags and their colors.
 
 Every foreground, channel colors included, needs a contrast of at least 4.5 to 1 against the nominal opaque chat background, also when the player chose it. The page blends a color below that with white, or with black on a light background, in steps of 5 % until it reaches the contrast. Text keeps a dark outline on transparent backgrounds, or a white one if the player chose a light background. Contrast over arbitrary game pixels cannot be guaranteed.
 

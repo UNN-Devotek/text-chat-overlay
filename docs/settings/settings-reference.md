@@ -100,9 +100,9 @@ A part without an entry in `appearance.colors` follows the theme. Each part has 
 
 | Part | Key | Applies to | Without an entry |
 | --- | --- | --- | --- |
-| Your name | `ownName` | Own name in the feed | Relay color, then accent |
-| Other names | `otherNames` | Names of other players in the feed, the inbox and the conversation header | Relay color in the feed, then accent |
-| Message text | `messageText` | Message text and inbox previews | Theme text |
+| Your name | `ownName` | Own name in the feed, if the relay sends no color | Accent |
+| Other names | `otherNames` | Names of other players in the feed, if the relay sends no color, in the inbox and in the conversation header | Accent |
+| Message text | `messageText` | Message text without a color of the relay, and inbox previews | Theme text |
 | Timestamps | `timestamps` | Times in the feed and the inbox | Theme text at 45% |
 | Input text | `inputText` | Typed text and placeholder of the composer and the inbox search | Theme text, placeholder in the accent |
 | Tabs | `tabs` | Tabs that are not selected | Accent at 72% |
