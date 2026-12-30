@@ -54,12 +54,12 @@ A message is a command when it starts with `/` after Rust trims it. The first to
 
 | Trigger | Action |
 | --- | --- |
-| `/help`, `/keybinds` | Popup with the local commands or the current bindings, headed “Only you can see this.” No argument |
+| `/help`, `/keybinds` | Popup with the commands or the current bindings, headed “Only you can see this.” `/help` with a group, such as `/help style`, goes to the relay |
 | `/hide` | Hide under the [window rules](../overlay/window-and-rendering.md). No argument |
 | `/g`, `/t`, `/e`, `/c`, `/s`, `/p`, `/l` | Send the body to Global, Trade, Event, Clan, Server, Party or Local. The composer shows the destination and the selected view stays. `/s`, `/p` and `/l` follow the [bridge send rule](../bridge/server-bridge.md#overlay-state-and-send-rule) and never redirect |
 | `/w`, `/pm`, `/msg`, `/whisper` | One name or a double-quoted name, a space, a body. The composer shows the peer. A malformed command is never forwarded |
 | `/re`, `/reply` | Whisper to the last live whisper peer. Without one: “Not sent. No one has whispered to you yet.” The draft stays |
-| `/wiki [term]`, `/camp`, `/serverstatus` (`/server-status`), `/nukecodes` (`/codes`), `/minerva` | Open a public page in the browser. No cards, no share action. Send a link as an ordinary message |
+| `/wiki [term]`, `/camp`, `/serverstatus` (`/server-status`), `/nukecodes` | Open a public page in the browser. No cards, no share action. Send a link as an ordinary message |
 
 | Page | Address |
 | --- | --- |
@@ -68,9 +68,10 @@ A message is a command when it starts with `/` after Rust trims it. The first to
 | CAMP database | `https://mrsblobby.github.io/76-CAMPDatabase/Live/` |
 | Server status | `https://bethesda.net/en/status` |
 | Silo codes | `https://nukacrypt.com` |
-| Minerva | `https://www.falloutbuilds.com/fo76/minerva` |
 
-Only `/wiki` takes an argument. An event call expands to `<event> event on this server.` and goes to Event (6). It takes no argument and never adds a player count. Other triggers, relay-owned ones included, go out unchanged.
+Only `/wiki` takes an argument. An event call expands to `<event> event on this server.` and goes to Event (6). It takes no argument and never adds a player count. Other triggers go out unchanged.
+
+The list `relay` of `src/shared/commands.json` names the commands of the relay with their arguments, as its `/help` shows them. It serves only the suggestions and the help popup. Its entries with `moderator` show only while the [account is a moderator](../api/backend-api-spec.md#connected). The relay decides who may run a command.
 
 The 34 event shortcuts (`/acp` A Colossal Problem, `/bob` Beasts of Burden and so on) are the `events` map of `src/shared/commands.json`, which owns the names.
 
@@ -138,7 +139,7 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 - The placeholder is “Type a message...”. Without an account the box is disabled and says “Sign in to chat.” or “No account linked yet.”.
 - When the route leads elsewhere than the selected view, a line “To {channel or peer}” or “Command to {channel or peer}” shows the destination, and the input takes its color.
 - The page keeps one draft per channel and per whisper peer, in memory. Edits reach Rust one at a time, newest only, and Rust returns route and count. A change from Rust never replaces text that Rust has not seen. A send clears only the submitted text. There is no input log and no arrow recall.
-- After `@` and 1 to 32 name characters, the box suggests up to four recent public senders whose name starts with them. A `/` at the start suggests commands and event calls by case-insensitive prefix. The list opens upward, with the last entry or the exact match selected. Arrows wrap. Enter or Tab inserts the choice and a space. Escape dismisses.
+- After `@` and 1 to 32 name characters, the box suggests up to four recent public senders whose name starts with them. A `/` at the start suggests commands and event calls by case-insensitive prefix. A space may follow, so that `/style ` lists its subcommands. The list opens upward, with the last entry or the exact match selected. Arrows wrap. Enter or Tab inserts the choice and a space. Escape dismisses.
 - A click on a sender name inserts `@name ` at the caret. Reply in the row menu puts `@name ` once at the start of the draft.
 
 ### Feed rows
@@ -147,7 +148,7 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 - The time is local, 12-hour or 24-hour, hours and minutes, at 0.82 em. An invalid timestamp shows nothing. [Settings](../settings/settings-reference.md) owns the switches.
 - Flair grants no permission.
 - All text outside of buttons and drag areas can be selected and copied with the keys of the system. A right click outside of fields and rows offers Copy for the selection, Copy {name} on a name of the player list, and Select all for the popup, panel or feed. Fields keep the menu of the system. The player list stays open while part of it is selected. The click that ends a selection on a sender inserts no mention.
-- The row menu (right click) offers what applies: Copy for a selection, Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. Alert has Copy Message only. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
+- The row menu (right click) offers what applies: Copy for a selection, Reply, Message, Copy Message, Copy Username, Ignore. Message and Ignore are for other players. For them a [moderator](../api/backend-api-spec.md#connected) also gets Mute, Unmute, Ban, Unban, Add note, Send mod notice and Bonk, here and on a name of the player list. Each writes its command with the name into the composer, where the moderator completes and sends it. Alert has Copy Message only. A click outside or Escape closes it. A copy shows “✓ COPIED” for 1,200 ms. A clipboard failure shows “Could not copy to the clipboard.”
 - An empty feed says “No Radio Signals Detected...”, or “No Private Messages Yet...” in a thread.
 
 ### Feed bounds

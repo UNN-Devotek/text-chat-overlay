@@ -2,6 +2,7 @@ import { useProjection } from '../ipc/store'
 import type { BindingTarget } from '../ipc/types'
 import catalog from '../shared/commands.json'
 import { CloseButton, Popup } from '../shell/Popup'
+import { relayCommands } from './relayCommands'
 
 const ACTIONS: Partial<Record<BindingTarget, string>> = {
   focus: 'Chat', toggle: 'Show or hide', settings: 'Settings', nextChannel: 'Next channel', prevChannel: 'Previous channel',
@@ -10,10 +11,12 @@ const ACTIONS: Partial<Record<BindingTarget, string>> = {
 
 export function LocalHelp({ topic, onClose }: { topic: 'help' | 'keybinds', onClose: () => void }) {
   const keys = useProjection(({ state }) => state.preferences.keys)
+  const moderator = useProjection(({ state }) => state.session.moderator)
   const lines = topic === 'help'
     ? [
       ...catalog.commands.map(({ usage, names, description }) =>
         [usage, names.length > 1 ? `${description} (${names.slice(1).join(', ')})` : description]),
+      ...relayCommands(moderator).map(({ usage, description }) => [usage, description]),
       ...Object.entries(catalog.events).map(([name, event]) => [name, `Call ${event}`]),
     ]
     : keys.map(({ action, keybind }) => [

@@ -304,6 +304,20 @@ test('an Alert with a named sender only offers Copy Message', async () => {
   expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Copy Message'])
 })
 
+test('a moderator action writes its command into the composer and sends nothing', async () => {
+  const items = () => screen.getAllByRole('menuitem').map(item => item.textContent)
+  const open = () => fireEvent.contextMenu([...document.querySelectorAll('.row')].at(-1)!)
+  await act(async () => fake.arrive(1, { channel: 1, sender: 'Player B', peer: null }))
+  open()
+  expect(items()).not.toContain('Mute…')
+  await userEvent.keyboard('{Escape}')
+  await act(async () => fake.set('session', { moderator: true }))
+  open()
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Mute…' }))
+  expect(document.querySelector<HTMLTextAreaElement>('[data-composer]')!.value).toBe('/mute "Player B" ')
+  expect(calls('submit')).toEqual([])
+})
+
 test('Message opens the exact whisper peer even when its display name has no directional marks', async () => {
   const peer = 'Player\u200e B'
   await act(async () => fake.set('chat', { view: { kind: 'whisper', peer } }))

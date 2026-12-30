@@ -50,7 +50,6 @@ pub fn page(target: &Target) -> Option<String> {
         Target::Wiki { .. } => "wiki",
         Target::Camp => "camp",
         Target::NukeCodes => "nukecodes",
-        Target::Minerva => "minerva",
         Target::ServerStatus => "serverstatus",
         Target::HudModLoader => "hudmodloader",
         Target::TextChat => "textchat",
@@ -100,7 +99,6 @@ fn lookup(target: &str, args: &str) -> Result<Route, Code> {
         },
         _ if !args.is_empty() => return Err(Code::Usage),
         "camp" => Target::Camp,
-        "minerva" => Target::Minerva,
         "serverstatus" => Target::ServerStatus,
         "nukecodes" => Target::NukeCodes,
         _ => return Err(Code::Usage),
@@ -138,10 +136,8 @@ fn resolve(view: &View, text: &str, last: Option<&str>) -> Result<(Route, String
         .map(|cmd| &cmd.action);
     let (channel, peer, body) = match action {
         Some(Action::Lookup { target }) => return Ok((lookup(target, args)?, String::new())),
-        Some(Action::Help | Action::Keybinds | Action::Hide) if !args.is_empty() => {
-            return Err(Code::Usage);
-        }
-        Some(Action::Help) => return Ok((Route::Help, String::new())),
+        Some(Action::Keybinds | Action::Hide) if !args.is_empty() => return Err(Code::Usage),
+        Some(Action::Help) if args.is_empty() => return Ok((Route::Help, String::new())),
         Some(Action::Keybinds) => return Ok((Route::Keybinds, String::new())),
         Some(Action::Hide) => return Ok((Route::Hide, String::new())),
         Some(Action::Channel { channel }) => (*channel, None, args.to_owned()),
@@ -154,7 +150,8 @@ fn resolve(view: &View, text: &str, last: Option<&str>) -> Result<(Route, String
             Some(last.ok_or(Code::NoReplyPeer)?.to_owned()),
             args.to_owned(),
         ),
-        None => {
+        // With a group `/help` is a command of the relay.
+        Some(Action::Help) | None => {
             let Some(event) = catalog.events.get(&verb) else {
                 return Ok((
                     Route::Command {

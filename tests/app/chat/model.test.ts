@@ -91,11 +91,22 @@ test('the mounted window never exceeds 300 rows and always covers the viewport',
 })
 
 test('suggestions complete a command at the start and a public name at the caret', () => {
-  const all = [row(1, { sender: 'Vault Trader' }), row(2, { sender: 'Vaultless', channel: 8, peer: 'Vaultless' })]
+  const rows = [row(1, { sender: 'Vault Trader' }), row(2, { sender: 'Vaultless', channel: 8, peer: 'Vaultless' })]
+  const all = { rows, state }
   expect(suggest('/w', 2, all)).toMatchObject({ start: 0, end: 2 })
   expect(suggest('say /w', 6, all)).toBeNull()
   expect(suggest('hi @va there', 6, all)).toMatchObject({ start: 3, end: 6, choices: [{ value: '@Vault Trader' }] })
   expect(suggest('mail@va', 7, all)).toBeNull()
+})
+
+test('only a moderator sees the commands of moderators', () => {
+  const found = (text: string, moderator: boolean) =>
+    suggest(text, text.length, { rows: [], state: { ...state, session: { ...state.session, moderator } } })
+      ?.choices.map(({ value }) => value)
+  expect(found('/mut', false)).toBeUndefined()
+  expect(found('/mut', true)).toEqual(['/mute'])
+  expect(found('/style set-c', false)).toEqual(['/style set-color'])
+  expect(found('/online', false)).toEqual(['/online'])
 })
 
 test('whispers form one thread per name, and a search reads every message', () => {
