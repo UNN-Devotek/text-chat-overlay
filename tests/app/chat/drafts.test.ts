@@ -93,6 +93,25 @@ test('text typed during a submission stays, and a failure keeps everything', asy
   expect(text()).toBe(' next')
 })
 
+test('a text set aside for a command returns when the command is sent or cleared', async () => {
+  const { drafts, answer, settle, text } = await setup()
+  drafts.edit(view, 'half')
+  await settle()
+  await answer()
+  drafts.setAside(view)
+  drafts.edit(view, '/mute A ')
+  drafts.setAside(view)
+  drafts.edit(view, '')
+  expect(text()).toBe('half')
+
+  drafts.setAside(view)
+  drafts.edit(view, '/ban A ')
+  const sent = drafts.submit(view)
+  for (let i = 0; i < 4; i++) { await settle(); await answer() }
+  expect(await sent).toBe('written')
+  expect(text()).toBe('half')
+})
+
 test('work of the previous account never reaches Rust as work of the next one', async () => {
   const { drafts, sent, submitted, settle, answer, signIn, text } = await setup()
   drafts.edit(view, 'old account')

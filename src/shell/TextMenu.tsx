@@ -1,6 +1,5 @@
 import { useCopy } from '../chat/copy'
-import { useModeratorItems } from '../chat/moderation'
-import { Menu } from './Popup'
+import { Menu, type MenuItem } from './Popup'
 
 type Target = { x: number, y: number, text: string, name: string | null, scope: Element }
 
@@ -18,15 +17,16 @@ export function textAt(event: { target: EventTarget | null, clientX: number, cli
   }
 }
 
-export function TextMenu({ target: { x, y, text, name, scope }, onClose }: { target: Target, onClose: () => void }) {
+type Props = { target: Target, items?: MenuItem[], onClose: () => void }
+
+export function TextMenu({ target: { x, y, text, name, scope }, items = [], onClose }: Props) {
   const { copied, copy } = useCopy(onClose)
-  const moderatorItems = useModeratorItems(name)
   const label = name ? `Copy ${name}` : 'Copy'
   return (
     <Menu at={{ x, y }} label="Text" onClose={onClose} items={[
       ...(text ? [{ label: copied ? '✓ COPIED' : label, keepOpen: true, run: () => void copy(label, text) }] : []),
       { label: 'Select all', run: () => getSelection()?.selectAllChildren(scope) },
-      ...moderatorItems,
+      ...items,
     ]} />
   )
 }

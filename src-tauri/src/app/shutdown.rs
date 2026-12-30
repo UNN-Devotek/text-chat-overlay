@@ -52,6 +52,8 @@ impl App {
         {
             log::warn!("settings not saved");
         }
+        // The old token can be invalid after a renewal, so a running save must end first.
+        drop(self.credential_save.lock());
     }
 
     pub(super) fn stop_workers(&mut self) {

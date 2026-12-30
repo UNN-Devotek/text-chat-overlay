@@ -18,7 +18,7 @@ mod surface;
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet, VecDeque},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -193,6 +193,8 @@ struct App {
     stream: Stream,
     link: relay::Link,
     surface: Surface,
+    /// Held while a renewed token is written.
+    credential_save: Arc<Mutex<()>>,
     /// None once the shutdown restores it.
     desktop: Option<Desktop>,
     presentation: surface::Presentation,

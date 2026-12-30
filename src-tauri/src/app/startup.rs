@@ -150,6 +150,7 @@ fn install(
         serial: Id(0),
         host_session: session,
         account,
+        credential_save: Default::default(),
         session: Default::default(),
         chat: crate::chat::Chat::default(),
         settings,

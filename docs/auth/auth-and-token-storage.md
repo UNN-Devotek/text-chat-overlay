@@ -135,7 +135,7 @@ For a service account Rust adopts a valid renewal immediately, replaces `credent
 5. Rust checks that the installation, account generation and pending renewal are still current. A socket change does not cancel the save. It calls `std::fs::rename(temp, resolved_target)` without unlinking the target.
    - On Windows it retries only sharing violations or access denial, after 50, 150 and 300 ms, rechecking the same three values before each attempt.
    - For the token file it checks the resolved path and compares the file bytes with those of step 2 before each attempt. If either differs, it restarts from step 2, at most twice. A write between this check and the rename can still be lost, because the game takes no lock.
-   - An account switch, sign-out or Quit waits for the save worker before it changes the account generation. The main thread never blocks on it.
+   - An account switch, sign-out or Quit waits for the save worker before it changes the account generation. The main thread blocks on it only when Windows ends the session.
    - After the rename the saved pair becomes the baseline. On Linux Rust syncs the containing directory. If that fails, it logs a warning without the path and keeps the save.
 6. Rust removes the temporary file on cancellation or failure. At startup it removes stale temporary files of other processes beside `credential.dat` and the settings file, and after each discovery beside the token file. On failure it shows **Refresh unsaved**, keeps the renewal in Rust and retries from step 2 on request. Unchanged disk data never rolls back an unsaved renewal.
 
