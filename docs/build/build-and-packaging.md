@@ -60,14 +60,14 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 2. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
 3. Copy each output to the name below. The version inside a Dev Debian package is `V+<UTC time of the commit>`, because apt skips a package with the installed version.
 
-`P` is the product name and `V` the version.
+`P` is the product name and `V` the version. The [installation guide](installation.md) describes how a player installs, updates and removes each package.
 
-| Package | File name | Contents | Install, update, remove |
-| --- | --- | --- | --- |
-| Windows setup | `P Setup V.exe` | NSIS installer with app, icon, guide, notices and the WebView2 bootstrapper | Run it. Run a newer setup to [update](#windows-installation-and-portability). Remove in Settings > Apps > Installed apps. Settings stay. |
-| Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own | Run it from a writable folder. Put the new EXE beside the old one and run it to update. It closes the old one, which can then be deleted. Delete the folder to remove the app and its data. |
-| Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins | Save, allow execution, run. Replace the file to update. The running overlay opens the new one. Turn off Start at login, quit and delete the file to remove it. Settings stay. |
-| Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices | `sudo apt install ./<file>`, repeat to update, and the running overlay opens the new one, `sudo apt remove text-chat-overlay` (`text-chat-overlay-dev` for Dev). Settings stay. |
+| Package | File name | Contents |
+| --- | --- | --- |
+| Windows setup | `P Setup V.exe` | NSIS installer with app, icon, guide, notices and the WebView2 bootstrapper |
+| Windows portable | `P Portable V.exe` | Standalone EXE built with `portable`, signed on its own |
+| Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins |
+| Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices |
 
 ### Release archives
 
@@ -103,7 +103,7 @@ The setup uses the built-in Tauri NSIS template with `bundle.windows.nsis.instal
 
 A setup that finds its installation updates it without a question: it starts itself again with `/P /UPDATE /R`, closes the overlay, replaces the files, keeps shortcuts and start at login, and opens the new version. It never runs the old uninstaller.
 
-Replacement and removal keep the settings, with the position, size and theme. Uninstall removes the shortcuts and the start-at-login entry. An installation of the Electron overlay stays as it is.
+An update keeps the settings, with the position, size and theme. Uninstall removes the shortcuts and the start-at-login entry. It keeps the settings unless the player selects "Delete the application data" in the uninstaller of the template, which deletes the folders of the identifier in `%APPDATA%` and `%LOCALAPPDATA%`. An installation of the Electron overlay stays as it is.
 
 The portable EXE registers no startup entry, shortcut or uninstaller and writes nothing outside its folder. At startup it:
 
