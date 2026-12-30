@@ -37,15 +37,19 @@ The overlay builds for Windows x64 and Linux x64 with Tauri 2, the Rust toolchai
 
 ### Icon
 
-| File in `assets/icon/` | Use |
+| File in `assets/` | Use |
 | --- | --- |
-| `text-chat-overlay.svg` | Prod at 48 pixels and above |
-| `text-chat-overlay-small.svg` | Prod below 48 pixels, including the tray |
-| `text-chat-overlay-dev.svg`, `text-chat-overlay-dev-small.svg` | The same sizes for Dev, with a DEV plate at large sizes and amber letters at small ones |
-| `text-chat-overlay-wordmark.svg` | The full name, for the README and web pages |
-| `text-chat-overlay.png`, `text-chat-overlay-dev.png`, `text-chat-overlay-wordmark.png` | 1024-pixel renders for web pages |
+| `icon/text-chat-overlay.svg` | Prod at 48 pixels and above |
+| `icon/text-chat-overlay-small.svg` | Prod below 48 pixels, including the tray |
+| `icon/text-chat-overlay-dev.svg`, `icon/text-chat-overlay-dev-small.svg` | The same sizes for Dev, with a DEV plate at large sizes and amber letters at small ones |
+| `logo/text-chat-overlay-banner.svg`, `logo/text-chat-overlay-square.svg` | The full name, for the README and web pages |
+| `logo/text-chat-banner.svg`, `logo/text-chat-square.svg` | The logo of the Text Chat mod |
+| `logo/draw.py` | Draws all of these files. It needs Python 3 and fontTools |
+| `font/` | Fontdiner Swanky, the font of the letters, with its license |
 
-The SVG files are the source of every application, installer, tray and package icon. `npm run icons` renders them to `src-tauri/icons/<channel>/` as PNG files, a `tray.png` with 128 pixels and one `icon.ico` with 16, 24, 32, 48, 64 and 256 pixels. That folder is not committed, so run the command before Cargo. The design follows the logo of the Text Chat mod. The letters are outlines of the font Fontdiner Swanky (Apache License 2.0), so the font is not needed. The corners are transparent.
+Change `draw.py`, never a single SVG file. The SVG files hold the letters as outlines, so they do not need the font. No package contains the font.
+
+`npm run icons` renders the icons to `src-tauri/icons/<channel>/` as PNG files, a `tray.png` with 128 pixels and one `icon.ico` with 16, 24, 32, 48, 64 and 256 pixels. They are the source of every application, installer, tray and package icon. That folder is not committed, so run the command before Cargo.
 
 ## Packages
 
