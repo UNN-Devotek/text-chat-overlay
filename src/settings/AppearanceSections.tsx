@@ -185,6 +185,7 @@ export function Colors({ edits: { send } }: Props) {
         <ColorRow label="Mention" value={mentionColor} fallback={palette.accent}
           onChange={value => send({ kind: 'mentionColor', value })} />
       </div>
+      <p className="tco-note">Colors that the server sends, such as those of donors, always come first.</p>
       <div className="tco-row">
         <button type="button" className="tco-btn" disabled={!mentionColor && !Object.keys(colors).length} onClick={resetAll}>
           Reset all colors

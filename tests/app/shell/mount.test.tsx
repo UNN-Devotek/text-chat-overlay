@@ -364,13 +364,13 @@ test('muted pings do not initialize the audio player', async () => {
   expect(play).toHaveBeenCalledOnce()
 })
 
-test('a name color of the player wins over the relay and tells own from other names', async () => {
+test('the relay colors a name before the player does, who tells own from other names', async () => {
   const names = () => [...document.querySelectorAll<HTMLElement>('.feed .sender')].slice(-4)
     .map(name => [name.textContent, name.style.getPropertyValue('--tint')])
   const colors = (value: State['preferences']['appearance']['colors']) => act(async () =>
     fake.set('preferences', { appearance: { ...state.preferences.appearance, colors: value } }))
   await act(async () => fake.set('chat', { view: { kind: 'whisper', peer: 'PlayerB' } }))
-  const row = { channel: 8, peer: 'PlayerB', color: '#50C878' }
+  const row = { channel: 8, peer: 'PlayerB', color: null }
   await act(async () => {
     fake.arrive(1, { ...row, sender: 'PlayerB' })
     fake.arrive(1, { ...row, sender: 'PlayerA' })
@@ -380,14 +380,15 @@ test('a name color of the player wins over the relay and tells own from other na
 
   await act(async () => fake.set('chat', { view: { kind: 'channel', id: 1 } }))
   await act(async () => {
-    fake.arrive(1, { channel: 1, sender: 'PlayerB', color: '#50C878' })
-    fake.arrive(1, { channel: 1, sender: 'playera', color: '#50C878' })
+    for (const color of [null, '#50C878']) {
+      fake.arrive(1, { channel: 1, sender: 'PlayerB', color })
+      fake.arrive(1, { channel: 1, sender: 'playera', color })
+    }
   })
-  expect(names().slice(-2)).toEqual([['PlayerB:', 'rgb(74 159 224)'], ['playera:', 'rgb(255 102 68)']])
-  await colors({ ownName: '#FF6644' })
-  expect(names().slice(-2)).toEqual([['PlayerB:', 'rgb(80 200 120)'], ['playera:', 'rgb(255 102 68)']])
+  const sent = [['PlayerB:', 'rgb(80 200 120)'], ['playera:', 'rgb(80 200 120)']]
+  expect(names()).toEqual([['PlayerB:', 'rgb(74 159 224)'], ['playera:', 'rgb(255 102 68)'], ...sent])
   await colors({ ownName: '#000000', background: '#FFFFFF' })
-  expect(names().slice(-2)).toEqual([['PlayerB:', 'rgb(52 130 78)'], ['playera:', 'rgb(0 0 0)']])
+  expect(names().slice(1)).toEqual([['playera:', 'rgb(0 0 0)'], ['PlayerB:', 'rgb(52 130 78)'], ['playera:', 'rgb(52 130 78)']])
   await colors({})
 })
 
