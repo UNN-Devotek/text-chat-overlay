@@ -15,6 +15,7 @@ pub use geometry::{Display, Placement, ShowState};
 pub use overlay::{OverlayEvent, WindowsOverlay};
 pub use process::WindowsGameDetector;
 pub use update::replace_other_build;
+pub use webview::spare_memory;
 
 use windows::core::Error;
 

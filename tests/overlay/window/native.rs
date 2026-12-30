@@ -375,6 +375,30 @@ fn a_page_that_keeps_crashing_loads_again_after_the_pause() {
     assert!(reloads(w.handle(at(20_000), Event::RendererExited)));
 }
 #[test]
+fn a_hidden_page_without_a_game_unloads_until_it_is_needed() {
+    let hidden = || Event::Confirm(Status::default());
+    let mut w = window(Host::Linux);
+    w.ready = true;
+    w.handle(at(0), Event::Running(true));
+    w.handle(at(0), hidden());
+    assert_eq!(w.unload, None);
+    w.handle(at(1000), Event::Running(false));
+    w.handle(at(30_000), hidden());
+    assert_eq!(w.next_deadline(), Some(at(61_000).mono));
+    let effects = w.handle(at(61_000), Event::Deadline);
+    assert!(effects.contains(&Effect::Unload));
+    assert!(w.is_unloaded());
+    assert!(!w.handle(at(200_000), hidden()).contains(&Effect::Reload));
+    let effects = w.handle(at(300_000), Event::Running(true));
+    assert!(effects.contains(&Effect::Reload));
+    assert!(!w.is_unloaded());
+
+    w.ready = true;
+    w.handle(at(300_000), Event::Running(false));
+    w.handle(at(300_001), visible(false));
+    assert_eq!(w.unload, None);
+}
+#[test]
 fn a_captured_drag_follows_the_pointer_to_a_scaled_display() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(true));

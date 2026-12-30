@@ -116,4 +116,6 @@ pub enum Effect {
     SharedOutput(Option<bool>),
     Reconcile(bool),
     Reload,
+    /// Frees the memory of the page until `Reload`.
+    Unload,
 }

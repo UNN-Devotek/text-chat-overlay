@@ -252,7 +252,12 @@ impl App {
             }
             Effect::Begin(mode) => self.begin_gesture(mode),
             Effect::Track => self.track_pointer(),
-            Effect::Reload => report(self.surface.window.reload()),
+            Effect::Reload => report(self.surface.load_page()),
+            Effect::Unload => {
+                log::info!("page unloaded");
+                self.shortcuts(shortcuts::Event::PageExited);
+                report(self.surface.unload_page());
+            }
             Effect::Persist(bounds) => {
                 self.store_bounds(bounds);
             }
@@ -400,6 +405,7 @@ impl App {
             }
             native::Event::StackingFailed => self.show_notice(Notice::Stacking),
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
+            native::Event::RendererExited if self.window.is_unloaded() => {}
             native::Event::RendererExited => {
                 log::error!("webview_failure");
                 self.shortcuts(shortcuts::Event::PageExited);

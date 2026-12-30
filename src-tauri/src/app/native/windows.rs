@@ -1,6 +1,6 @@
-use std::{path::PathBuf, time::Duration};
+use std::{cell::RefCell, path::PathBuf, time::Duration};
 
-use tauri::WebviewWindow;
+use tauri::{Url, WebviewWindow};
 use windows::{
     Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONERROR, MB_OK, MB_YESNO, MessageBoxW},
     core::{HSTRING, w},
@@ -15,6 +15,7 @@ use crate::{
         ForegroundSampler, GameDetector, OverlayWindow, Owner, PhysicalRect, WindowError,
         windows::{
             OverlayEvent, ShowState, WindowsForeground, WindowsGameDetector, WindowsOverlay,
+            spare_memory,
         },
     },
     window::{Host, Monitor},
@@ -71,6 +72,8 @@ pub(in crate::app) struct Surface {
     pub(in crate::app) window: WebviewWindow,
     overlay: WindowsOverlay,
     foreground: WindowsForeground,
+    /// The address of the page while it is unloaded.
+    unloaded: RefCell<Option<Url>>,
 }
 
 impl Surface {
@@ -99,6 +102,7 @@ impl Surface {
             window,
             overlay,
             foreground: WindowsForeground::default(),
+            unloaded: RefCell::default(),
         })
     }
 
@@ -107,6 +111,22 @@ impl Surface {
         change: impl FnOnce(&WebviewWindow) -> tauri::Result<()>,
     ) -> Result<(), WindowError> {
         self.overlay.change(change)
+    }
+
+    pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
+        let Some(page) = self.unloaded.take() else {
+            return self.window.reload();
+        };
+        spare_memory(&self.window, false)?;
+        self.window.navigate(page)
+    }
+
+    /// WebView2 cannot end the process of a page, so an empty page replaces it.
+    pub(in crate::app) fn unload_page(&self) -> tauri::Result<()> {
+        let page = self.window.url()?;
+        self.window.navigate(Url::parse("about:blank")?)?;
+        self.unloaded.replace(Some(page));
+        spare_memory(&self.window, true)
     }
 
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {
