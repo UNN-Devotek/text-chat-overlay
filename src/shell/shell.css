@@ -99,11 +99,16 @@ body {
   color: var(--tco-danger);
 }
 .status {
-  display: contents;
+  display: flex;
+  align-items: baseline;
 }
 .status-dot {
   display: inline-flex;
   color: var(--tco-danger);
+}
+/* From the baseline to the middle of the capitals. */
+.status-dot svg {
+  transform: translateY(calc(4px - 0.5cap));
 }
 .status-dot.live {
   color: var(--tco-live);
