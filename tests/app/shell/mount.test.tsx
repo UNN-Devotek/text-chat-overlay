@@ -620,6 +620,29 @@ test('the player list stays while the pointer is on it', async () => {
   }
 })
 
+test('text is copied from the player list and from a selection in the feed', async () => {
+  const user = userEvent.setup()
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  await act(async () => {
+    fake.set('bridge', { status: 'live', count: 2, names: ['Self', 'Peer'], sendable: [] })
+    fake.set('chat', { revealed: [7] })
+  })
+  await user.hover(screen.getByRole('button', { name: /^Connection status/ }))
+  fireEvent.contextMenu(screen.getByText('Peer'))
+  await user.click(screen.getByRole('menuitem', { name: 'Copy Peer' }))
+  expect(write).toHaveBeenLastCalledWith('Peer')
+  expect(screen.getByRole('tooltip')).toBeTruthy()
+
+  const sender = document.querySelector('.sender.name')!
+  getSelection()!.selectAllChildren(sender)
+  fireEvent.click(sender)
+  expect(composer()).toHaveProperty('value', '')
+  fireEvent.contextMenu(sender)
+  await user.click(screen.getByRole('menuitem', { name: 'Copy' }))
+  expect(write).toHaveBeenLastCalledWith(sender.textContent)
+  getSelection()!.removeAllRanges()
+})
+
 test('the menu refreshes an open connection', async () => {
   const user = userEvent.setup()
   await act(async () => fake.set('session', { phase: 'connected' }))

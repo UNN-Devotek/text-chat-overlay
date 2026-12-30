@@ -1,5 +1,6 @@
 import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import type { ChatSpan, Row } from '../ipc/types'
+import { selectedText } from '../shell/TextMenu'
 import { NAMES } from './channels'
 import { readable, type Palette } from './contrast'
 import { splitMentions } from './text'
@@ -55,6 +56,8 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
   const time = timestamps && timeText(row.timestamp, timestamps)
   const name = speaker(row)
   const insert = () => actions.mention(isOwnWhisper(row) ? visibleName(row.peer!) : sender)
+  // The click that ends a selection does not count.
+  const press = () => { if (!selectedText()) insert() }
   const openMenu = (event: MouseEvent) => {
     event.preventDefault()
     actions.menu(row, event.clientX, event.clientY)
@@ -70,7 +73,7 @@ export const FeedRow = memo(function FeedRow({ row, chip, palette, timestamps, a
       {sender && (channel === 2
         ? <b className="sender tint" style={tint(readable(color, palette))}>{name}:</b>
         : <b role="button" tabIndex={0} className="sender name tint" style={tint(readable(color, palette))}
-          onClick={insert} onKeyDown={onKeys(insert)}>{name}:</b>)}
+          onClick={press} onKeyDown={onKeys(insert)}>{name}:</b>)}
       <span className={msgColor ? 'body tint' : 'body'} style={msgColor ? tint(readable(msgColor, palette)) : undefined}>
         {spans.map((span, i) => <Span key={i} span={span} palette={palette} open={() => actions.openLink(key, i)} />)}
       </span>
