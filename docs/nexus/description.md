@@ -40,7 +40,7 @@ The Text Chat mod draws its chat inside the game. The overlay is a separate wind
 
 - Windows 10 or 11, or a 64-bit Linux desktop. Steam Deck works in Desktop Mode.
 - Fallout 76 in Borderless Windowed. Steam and Game Pass are supported.
-- A Text Chat account. Link it once with the Text Chat mod, which needs xScal. The overlay guides you through it.
+- A Text Chat account. Link it once with the Text Chat mod, which needs xScal. The overlay guides you through it. After that the chat service renews your sign-in while you are connected. If you stay away so long that it expires, start the game once more with the mod to sign in again.
 - For Server, Party and Local: the Text Chat mod 7.0 or later with xScal 0.7.45 or later, in bridge mode.
 
 ## Open and honest
