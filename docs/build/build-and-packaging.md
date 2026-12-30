@@ -56,7 +56,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 `npm run package` builds Dev, `npm run package -- --prod` builds Prod, into `artifacts/`. The steps:
 
-1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. It also covers NSIS, its Tauri plugin, the AppImage runtime and the libraries in the AppImage, with the texts in `packaging/archives/licenses/`. A component without a license fails the build. The AppImage carries the copyright file of each Ubuntu library and the texts of the GNU licenses, and the package check fails if one is missing.
+1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. It also covers NSIS, its Tauri plugin, the AppImage runtime and the libraries in the AppImage, with the texts in `packaging/licenses/`. A component without a license fails the build. The AppImage carries the copyright file of each Ubuntu library and the texts of the GNU licenses, and the package check fails if one is missing.
 2. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
 3. Copy each output to the name below. The version inside a Dev Debian package is `V+<UTC time of the commit>`, because apt skips a package with the installed version.
 
@@ -71,7 +71,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 ### Downloads
 
-A release on GitHub offers the packages themselves and no archives, because a browser sees the signature of an EXE, but not of an EXE in a ZIP.
+GitHub and Nexus Mods get the packages themselves and no archives, because a browser sees the signature of an EXE, but not of an EXE in a ZIP.
 
 | Download | Package |
 | --- | --- |
@@ -87,14 +87,6 @@ The release version is `X.Y.Z` for Prod and `X.Y.Z-dev.N` for Dev. `packaging/re
 Every build carries `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, the guide of its package and in Dev `DEV-BUILD.txt` inside the program, because the packages come without other files. The Linux builds also carry the KWin rule. `packaging/build.mjs` prepares the files in `packaging/generated/documents/`, and `src-tauri/build.rs` embeds that folder. **Guide and licenses** at the end of the settings writes them to `documents/` in the profile and opens the folder. A build without the packaging script holds only the license.
 
 `packaging/guides.mjs` joins a guide from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. It uses the product and package names of the build channel.
-
-### Archives for Nexus Mods
-
-Nexus Mods takes only archives. `node packaging/archives/build.mjs` packs each checked Prod package in `verified/` into `archives/<kind>.zip` with `INSTALL.txt`, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt`. The portable EXE lies in the folder `P Portable` with `TCOData/prod/KEEP-TCOData-WITH-THE-EXE.txt`. The archive of the AppImage also holds `text-chat-overlay-keepabove.kwinrule`.
-
-No archive may hold a script, because Nexus Mods can flag it. The guides give the commands for a removal instead.
-
-Entries have the timestamp 1980-01-01 and no extra fields.
 
 - Linux has no portable edition. The AppImage keeps its profile in the standard user folders.
 - An installer or package never writes to the game. Only the running overlay does, and only the files that [AGENTS.md](../../AGENTS.md#security-rules) names. The project's own [bridge mod](../bridge/server-bridge.md#bridge-mod) is not part of any package.

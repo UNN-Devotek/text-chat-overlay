@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { config, groupVariables, request, output, PublishError, run, type Settings } from './config.ts'
 
 type Package = keyof typeof groupVariables
@@ -13,7 +13,8 @@ type Version = {
 }
 
 export async function plan(settings: Settings, released: readonly Package[], base = 'https://api.nexusmods.com') {
-  const selected = released.filter(kind => !settings.skip || !kind.startsWith('windows'))
+  // Nexus Mods may refuse the file types of Linux. Then no group exists for them.
+  const selected = released.filter(kind => kind.startsWith('windows') ? !settings.skip : settings.groups[kind])
   const missing = selected.filter(kind => !settings.groups[kind]).map(kind => groupVariables[kind])
   if (missing.length) throw new PublishError('Missing variables: ' + missing.join(', '))
   if (new Set(selected.map(kind => settings.groups[kind])).size !== selected.length) {
@@ -54,5 +55,7 @@ export async function plan(settings: Settings, released: readonly Package[], bas
 }
 
 if (import.meta.main) await run(async () => {
-  output('uploads', await plan(config('nexus'), packages.filter(kind => existsSync('archives/' + kind + '.zip'))))
+  const endings = { 'windows-setup': 'Setup.exe', 'windows-portable': 'Portable.exe', 'linux-appimage': '.AppImage', 'linux-deb': '.deb' }
+  const files = readdirSync('verified')
+  output('uploads', await plan(config('nexus'), packages.filter(kind => files.some(name => name.endsWith(endings[kind])))))
 })

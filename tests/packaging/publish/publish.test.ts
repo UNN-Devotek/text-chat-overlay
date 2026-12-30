@@ -89,6 +89,13 @@ test('Nexus validates all selected groups before making requests', async t => {
   assert.equal(requests, 0)
 })
 
+test('Nexus skips the Linux packages without a file group', async t => {
+  const base = await serve(t, (_, res) => res.end(JSON.stringify({ data: { versions: [current] } })))
+  const windows = config('check', { ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_LINUX: '', NEXUS_MOD_FILE_ID_LINUX_DEB: '',
+    NEXUS_MOD_FILE_ID_WINDOWS: '19', NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: '20' })
+  assert.deepEqual(Object.keys(await plan(windows, packages, base)), ['windows-setup', 'windows-portable'])
+})
+
 async function fixture(t: TestContext, released: readonly string[] = packages) {
   const version = settings.version
   const kinds = [...released, 'install-sh', 'uninstall-sh']

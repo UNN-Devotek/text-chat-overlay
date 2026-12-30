@@ -7,7 +7,7 @@ Three workflows publish the [downloads](build-and-packaging.md#downloads). A per
 | Dev | `dev` | `dev-release.yml` | `vX.Y.Z-dev.N` | GitHub prerelease |
 | Prod | `main` | `release.yml`, then `publish.yml` | `vX.Y.Z` | Nexus Mods, GitHub release, Discord |
 
-`dev-release.yml` and `release.yml` take the input `platform`: `all` (default), `windows` or `linux`. A release has only the files of the selected platforms. Both Windows archives or both Linux archives always go together.
+`dev-release.yml` and `release.yml` take the input `platform`: `all` (default), `windows` or `linux`. A release has only the files of the selected platforms. Both Windows packages or both Linux packages always go together.
 
 ## Dev release
 
@@ -36,8 +36,8 @@ Start `publish.yml` from `main` with the release version. It publishes the platf
 
 | Job | Work | Result |
 | --- | --- | --- |
-| `check` | Validate variables. Match every draft file's size and SHA-256 to the index and `SHA256SUMS.txt`. Reject unexpected assets. Require the signing, launch and scan receipts. Read the Nexus file groups and the webhook without changing them. Unless the run is a dry run, pack the [archives for Nexus Mods](build-and-packaging.md#archives-for-nexus-mods) and store them as a workflow artifact. | Release snapshot and missing Nexus uploads. A dry run prints the plan and stops. |
-| `nexus` | Compare the snapshot again. Upload each missing archive in turn. | New file versions |
+| `check` | Validate variables. Match every draft file's size and SHA-256 to the index and `SHA256SUMS.txt`. Reject unexpected assets. Require the signing, launch and scan receipts. Read the Nexus file groups and the webhook without changing them. Unless the run is a dry run, store the packages as a workflow artifact. | Release snapshot and missing Nexus uploads. A dry run prints the plan and stops. |
+| `nexus` | Compare the snapshot again. Upload each missing package in turn. | New file versions |
 | `github` | Publish the draft. It becomes the latest release only if it holds both platforms, because the command-line installers of both read the latest release. Skip if it is already public. | `published=true` only if this run published it |
 | `discord` | Post the announcement if this run published the release. | Message ID in the job log |
 
@@ -70,10 +70,10 @@ Repository variables. The Prod build also reads the first two to compile the add
 | --- | --- | --- |
 | `NEXUS_GAME_DOMAIN` | Yes | `fallout76` |
 | `NEXUS_MOD_ID` | Yes | Number in the address of the Nexus page. Never 4082, the page of the Electron overlay, which can be installed beside this one |
-| `NEXUS_MOD_FILE_ID_WINDOWS` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the setup archive |
-| `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the portable archive |
-| `NEXUS_MOD_FILE_ID_LINUX` | Linux in draft | File group of the AppImage archive |
-| `NEXUS_MOD_FILE_ID_LINUX_DEB` | Linux in draft | File group of the Debian archive |
+| `NEXUS_MOD_FILE_ID_WINDOWS` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the setup |
+| `NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE` | Windows in draft and `NEXUS_SKIP_WINDOWS=false` | File group of the portable EXE |
+| `NEXUS_MOD_FILE_ID_LINUX` | No | File group of the AppImage |
+| `NEXUS_MOD_FILE_ID_LINUX_DEB` | No | File group of the Debian package |
 | `DISCORD_RELEASE_ROLE_ID` | No | Role to notify, 17 to 20 digits. Without it nobody is notified |
 
 ### Run inputs
@@ -82,7 +82,7 @@ Repository variables. The Prod build also reads the first two to compile the add
 | --- | --- | --- |
 | `RELEASE_VERSION` | None | `X.Y.Z` without a leading v or a suffix |
 | `PUBLISH_DRY_RUN` | `true` | `false` publishes |
-| `NEXUS_SKIP_WINDOWS` | `false` | `true` uploads no Windows archive to Nexus Mods. GitHub still publishes both |
+| `NEXUS_SKIP_WINDOWS` | `false` | `true` uploads no Windows package to Nexus Mods. GitHub still publishes both |
 | `DISCORD_SILENT` | `false` | `true` posts without a sound or badge |
 
 The flags accept only `true` or `false`. `GITHUB_REPOSITORY` from GitHub Actions selects the repository.
@@ -93,18 +93,17 @@ The flags accept only `true` or `false`. `GITHUB_REPOSITORY` from GitHub Actions
 
 ## Nexus Mods
 
-Nexus Mods gets the packages of the release in [archives](build-and-packaging.md#archives-for-nexus-mods). The page has no HUD archive. Windows keeps the previous version. Linux archives it.
+Nexus Mods gets the [packages](build-and-packaging.md#downloads) of the release without an archive. It accepts an EXE. Whether it accepts an AppImage and a Debian package is open. A Linux package without a group ID is not uploaded, and the page then names GitHub as its source. The page has no HUD archive. Windows keeps the previous version. Linux archives it.
 
 1. Read `GET https://api.nexusmods.com/v3/mod-files/{id}/versions` for every group before the first upload. Stop if a group has an `old_version` entry, because the API cannot recategorize it.
 2. Skip a group that already has `RELEASE_VERSION` outside the categories `archived` and `removed`.
 3. For a missing upload, copy the description of the newest version. Prefer current versions to archived ones and ignore removed ones. If v3 omits the description, match `game_scoped_id` to `file_id` in `GET /v1/games/{domain}/mods/{mod_id}/files.json`. Stop if none has a description or if it exceeds 255 characters.
 4. Upload with [Nexus-Mods/upload-action](https://github.com/Nexus-Mods/upload-action), pinned to a full commit hash. Set the category `main` and `TextChatOverlay-X.Y.Z-<system>-<package>` as display name, because Nexus Mods appends the extension.
 5. Nexus Mods can hold a Windows file for review. Keep every approved Windows version. A person archives old ones after the review.
-6. Build ZIP files without Unix extra fields, as `zip -X` does, because other ZIP layouts from Linux failed the Nexus malware scan.
 
 A file group exists only after a manual upload. To set up a page:
 
-1. Create a hidden page. Upload one placeholder archive at version `0.0.1` with a description per group.
+1. Create a hidden page. Upload one placeholder file at version `0.0.1` with a description per group.
 2. Copy the group IDs from Advanced on the Files tab into the variables before the final Prod build, because the build embeds the page address.
 3. Write to the support of Nexus Mods before the first upload, because the guidelines ask for it for a program with a network connection. Give the reason and the address of the source code.
 4. Fill in the disclosure of the [AI policy](https://help.nexusmods.com/article/180-ai-policy-changes-2026) accurately, for the files and for the images and texts of the page. The project owner decides on the classification.

@@ -50,7 +50,7 @@ function* noticesIn(dir) {
   }
 }
 
-const mit = read('packaging/archives/licenses/MIT.txt')
+const mit = read('packaging/licenses/MIT.txt')
 for (const { name, version, license, dir, license_file, authors, repository } of components.values()) {
   if (!license?.trim()) throw new Error(`Missing license for ${name} ${version}`)
   const label = `${name} ${version} (${license})`
@@ -65,7 +65,7 @@ for (const { name, version, license, dir, license_file, authors, repository } of
   }
   if (!licensed) {
     const text = ['MIT', 'Apache-2.0 OR MIT'].includes(license) ? mit
-      : read(`packaging/archives/licenses/${license}.txt`)
+      : read(`packaging/licenses/${license}.txt`)
     include(`${label}\nAuthors: ${authors?.join(', ') || 'unspecified'}\nRepository: ${repository || 'unspecified'}`, text)
   }
 }
@@ -78,7 +78,7 @@ for (const [label, file] of [
   ['AppImage runtime, the start of the AppImage (MIT)', 'AppImage-runtime'],
   ['linuxdeploy-plugin-gtk, start script in the AppImage (MIT)', 'linuxdeploy-plugin-gtk'],
   ['Libraries in the AppImage', 'AppImage-libraries'],
-]) include(label, read(`packaging/archives/licenses/${file}.txt`))
+]) include(label, read(`packaging/licenses/${file}.txt`))
 const separator = '\n\n=== END OF THIRD-PARTY NOTICE ===\n\n'
 for (const text of groups.keys()) {
   if (text.includes(separator.trim())) throw new Error('Ambiguous notice separator')

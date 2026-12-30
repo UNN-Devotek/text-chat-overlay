@@ -1,1 +1,0 @@
-Keep TCOData beside the portable EXE when you move or update it.

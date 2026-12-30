@@ -29,7 +29,7 @@ Each release has one file per package. `<version>` is `X.Y.Z` for a release and 
 | `TextChatOverlay-<version>-Linux-x64.deb` | Debian, Ubuntu and distributions based on them |
 | `TextChatOverlay-<version>-Linux-x64.AppImage` | Every other Linux distribution, and Steam Deck |
 
-The notes of the release link the VirusTotal scan of each file. On Nexus Mods the same files come in a ZIP, which you extract first.
+The notes of the release link the VirusTotal scan of each file.
 
 The overlay carries a short offline version of this guide and all licenses. **Guide and licenses** at the end of the settings opens them.
 
