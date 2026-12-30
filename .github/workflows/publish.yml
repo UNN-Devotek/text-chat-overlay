@@ -70,7 +70,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: verified-${{ github.run_attempt }}
-          path: verified/*.zip
+          path: verified/
           if-no-files-found: error
           compression-level: 0
 
@@ -105,7 +105,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-setup'].file_id }}
-          filename: verified/zip-windows-setup.zip
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Windows-Setup.exe
           display_name: TextChatOverlay-${{ inputs.version }}-Windows-Setup
           category: main
           version: ${{ inputs.version }}
@@ -117,7 +117,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['windows-portable'].file_id }}
-          filename: verified/zip-windows-portable.zip
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Windows-Portable.exe
           display_name: TextChatOverlay-${{ inputs.version }}-Windows-Portable
           category: main
           version: ${{ inputs.version }}
@@ -129,7 +129,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-appimage'].file_id }}
-          filename: verified/zip-linux-appimage.zip
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Linux-x64.AppImage
           display_name: TextChatOverlay-${{ inputs.version }}-Linux-AppImage
           category: main
           version: ${{ inputs.version }}
@@ -141,7 +141,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUS_API_KEY }}
           file_id: ${{ fromJSON(steps.plan.outputs.uploads)['linux-deb'].file_id }}
-          filename: verified/zip-linux-deb.zip
+          filename: verified/TextChatOverlay-${{ inputs.version }}-Linux-x64.deb
           display_name: TextChatOverlay-${{ inputs.version }}-Linux-deb
           category: main
           version: ${{ inputs.version }}

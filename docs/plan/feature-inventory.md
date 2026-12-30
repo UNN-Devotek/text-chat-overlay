@@ -541,7 +541,7 @@ Owner: [build-and-packaging.md](../build/build-and-packaging.md).
 
 `P` means `Fallout Chat Mod` in source names and `Text Chat Overlay` in output names. `V` is the packaged version without a leading v. Distribution must normalize filenames after bundling. Website means the GitHub Releases of the source repository, including raw files for scripts.
 
-Each ZIP inherits the enclosed artifact's installation, replacement and removal rules. Extract before running. Each source overlay ZIP also contains the optional bridge described in BLD-020.
+The rows describe the ZIPs of the reference overlay. This overlay offers its packages without a ZIP.
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -549,13 +549,13 @@ Each ZIP inherits the enclosed artifact's installation, replacement and removal 
 | BLD-002 | Windows portable | `P Portable V.exe` with adjacent data. | Sign standalone EXE. Close and replace to update. Delete folder to remove local data. | Adapted | `.github/workflows/build-windows.yml` build-windows, fcmPortable |
 | BLD-003 | Linux AppImage | Website and CI `P-V.AppImage` for direct launch includes the guide and KWin rule. | Build `appimage`. Save anywhere executable, set execute permission, replace or delete the file. Normal builds retain installed profile data. | Parity | `cross-platform-overlay/package.json` build.linux |
 | BLD-004 | Debian package | `P-V.deb` system install with desktop entry, icon, guide and rule. | Build amd64 `deb`. Install or upgrade local file with apt. Remove `text-chat-overlay` via apt. Package manager owns `/usr` files. Retain settings. | Adapted | `cross-platform-overlay/package.json` build.deb, build.linux |
-| BLD-005 | Website setup ZIP | `P Setup V (Windows).zip` with INSTALL-WINDOWS.txt. | Pack BLD-001 with its guide. The [release archives](../build/build-and-packaging.md#release-archives) are the same on GitHub and Nexus Mods. | Adapted | `Packaging/package-downloads.ps1` $winStaging |
-| BLD-006 | Standard portable ZIP | `P Portable V.zip` with one folder. | Pack BLD-002 and `TCOData/<channel>/KEEP-TCOData-WITH-THE-EXE.txt` in one folder to drag, beside the guide. Hash all payload files. Exclude live profiles. | Adapted | `Packaging/package-portable.ps1` $folder, $stage |
-| BLD-007 | Website Linux ZIP | `P-V.AppImage (Linux).zip` with INSTALL-LINUX.txt and fallout-chatmod-keepabove.kwinrule. | Pack BLD-003 with the retargeted rule, and BLD-004 in its own archive. Each has the guide of its format. | Adapted | `Packaging/package-downloads.ps1` $linuxStaging |
-| BLD-008 | Nexus Windows setup | `P Setup V (Windows)-Nexus.zip` with INSTALL-WINDOWS-NEXUS.txt. | The archive of BLD-005, uploaded for manual review. | Adapted | `Packaging/package-nexus-downloads.ps1` Build-Zip Windows |
-| BLD-009 | Configured Nexus portable | `P Portable V (Windows)-Nexus.zip`. | The archive of BLD-006, uploaded for [Windows review](../build/publishing.md#nexus-mods). | Adapted | `Packaging/publish-nexus-release.ps1` $portableGroup, `Packaging/package-nexus-downloads.ps1` $artifacts.Portable |
-| BLD-010 | Nexus AppImage | `P V (Linux AppImage)-Nexus.zip` with INSTALL-LINUX-APPIMAGE-NEXUS.txt. | The AppImage archive of BLD-007. | Adapted | `Packaging/package-nexus-downloads.ps1` $artifacts.AppImage |
-| BLD-011 | Nexus Debian | `P V (Linux .deb)-Nexus.zip` with INSTALL-LINUX-DEB-NEXUS.txt. | The Debian archive of BLD-007. | Adapted | `Packaging/package-nexus-downloads.ps1` $artifacts.Deb |
+| BLD-005 | Website setup ZIP | `P Setup V (Windows).zip` with INSTALL-WINDOWS.txt. | None. GitHub and Nexus Mods get the [packages](../build/build-and-packaging.md#downloads) themselves. | Dropped | `Packaging/package-downloads.ps1` $winStaging |
+| BLD-006 | Standard portable ZIP | `P Portable V.zip` with one folder. | None. GitHub and Nexus Mods get the [packages](../build/build-and-packaging.md#downloads) themselves. | Dropped | `Packaging/package-portable.ps1` $folder, $stage |
+| BLD-007 | Website Linux ZIP | `P-V.AppImage (Linux).zip` with INSTALL-LINUX.txt and fallout-chatmod-keepabove.kwinrule. | None. GitHub and Nexus Mods get the [packages](../build/build-and-packaging.md#downloads) themselves. | Dropped | `Packaging/package-downloads.ps1` $linuxStaging |
+| BLD-008 | Nexus Windows setup | `P Setup V (Windows)-Nexus.zip` with INSTALL-WINDOWS-NEXUS.txt. | None. GitHub and Nexus Mods get the [packages](../build/build-and-packaging.md#downloads) themselves. | Dropped | `Packaging/package-nexus-downloads.ps1` Build-Zip Windows |
+| BLD-009 | Configured Nexus portable | `P Portable V (Windows)-Nexus.zip`. | None. GitHub and Nexus Mods get the [packages](../build/build-and-packaging.md#downloads) themselves. | Dropped | `Packaging/publish-nexus-release.ps1` $portableGroup, `Packaging/package-nexus-downloads.ps1` $artifacts.Portable |
+| BLD-010 | Nexus AppImage | `P V (Linux AppImage)-Nexus.zip` with INSTALL-LINUX-APPIMAGE-NEXUS.txt. | None. GitHub and Nexus Mods get the [packages](../build/build-and-packaging.md#downloads) themselves. | Dropped | `Packaging/package-nexus-downloads.ps1` $artifacts.AppImage |
+| BLD-011 | Nexus Debian | `P V (Linux .deb)-Nexus.zip` with INSTALL-LINUX-DEB-NEXUS.txt. | None. GitHub and Nexus Mods get the [packages](../build/build-and-packaging.md#downloads) themselves. | Dropped | `Packaging/package-nexus-downloads.ps1` $artifacts.Deb |
 | BLD-012 | Windows CLI | `install.ps1` installs latest setup. | None. Scanners flag a script that downloads and starts a program. Use the setup. | Dropped | `Packaging/windows/install.ps1` $isCurrent, $proc |
 | BLD-013 | Linux CLI | `install.sh` offers AppImage or deb. | Manage Prod only. Leave login registration for both formats to the [app](../overlay/game-lifecycle.md). | Adapted | `Packaging/linux/install.sh` INSTALL_FORMAT, APP_PATH |
 | BLD-014 | Linux CLI removal | `uninstall.sh` removes managed AppImage integration and accepts `--purge`. | Publish alongside install.sh. Remove only managed Prod files and rules. Purge local profile only on request. Direct deb users to apt. | Parity | `Packaging/linux/uninstall.sh` DATA_HOME |
@@ -568,7 +568,7 @@ Each ZIP inherits the enclosed artifact's installation, replacement and removal 
 | BLD-021 | Update notice | Electron receives app:update-available over chat and offers manual download. | Needs release metadata from the backend. See LIFE-043 in [game lifecycle](../overlay/game-lifecycle.md). Until then omit the notice and keep manual replacement and CLI upgrades. | Follow-up | `docs/overlay/auto-update.md` app:update-available |
 | BLD-022 | Signed releases | Both Windows outputs signed. | Require signature, hash, launch and scan evidence for the exact distributed files. | Adapted | `.github/workflows/build-windows.yml` build-windows, `Packaging/release.ps1` $portableVtExit |
 
-Every archive includes a root `SHA256SUMS.txt` covering all staged files with relative paths, as in `Packaging/package-nexus-downloads.ps1` Write-Checksums. Preserve this manifest.
+Every release has one `SHA256SUMS.txt` for its files.
 
 Exact source filenames for nonproduction EXEs are **Unverified**.
 
@@ -578,6 +578,6 @@ Source paths refer to the [reference repository](https://github.com/UNN-Devotek/
 
 | ID | Feature | Existing behavior | New behavior | Disposition | Source |
 | --- | --- | --- | --- | --- | --- |
-| BLD-023 | Nexus Mods publishing | Linux replaces previous files. Windows adds files for review. | CI follows [Nexus rules](../build/publishing.md#nexus-mods) for four overlay archives. No HUD archive. | Adapted | `Packaging/publish-nexus-release.ps1` $platforms, `Packaging/publish-nexus.ps1` Invoke-Nexus, `Packaging/nexus-file-metadata.ps1` Get-NexusExistingDescription |
+| BLD-023 | Nexus Mods publishing | Linux replaces previous files. Windows adds files for review. | CI follows [Nexus rules](../build/publishing.md#nexus-mods) for the packages. No HUD archive. | Adapted | `Packaging/publish-nexus-release.ps1` $platforms, `Packaging/publish-nexus.ps1` Invoke-Nexus, `Packaging/nexus-file-metadata.ps1` Get-NexusExistingDescription |
 | BLD-024 | Discord announcement | Bot posts an embed and notifies an opt-in role. | CI sends equivalent [webhook content](../build/publishing.md#discord) without backend or bot. | Adapted | `backend/src/services/discordService.ts` postReleaseAnnouncement, `backend/src/utils/releaseAnnouncement.ts` releaseAnnouncementMessage |
 | BLD-025 | Release configuration | Mixed configuration sources. | Validate environment variables before uploading. | Adapted | `Packaging/release.ps1` Import-DotEnv, `backend/src/utils/releaseAnnouncement.ts` nexusModUrl |

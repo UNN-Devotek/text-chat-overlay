@@ -168,12 +168,18 @@ $folder = (New-Item -Type Directory "$env:RUNNER_TEMP\portable").FullName
 Copy-Item $portable "$folder\overlay.exe"
 Test-Launch "$folder\overlay.exe" "$folder\TCOData\$Channel"
 if (!(Test-Path "$folder\TCOData\$Channel\Session")) { throw 'Missing portable session' }
+$text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($portable))
+foreach ($part in 'NSIS, the program of the Windows setup', "$product for Windows, portable") {
+    if (!$text.Contains($part)) { throw "The portable EXE lacks the document with: $part" }
+}
 
 $portableHash = (Get-FileHash -LiteralPath $portable).Hash
 foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
     $folder = "$env:RUNNER_TEMP\$($release.Name)"
-    Get-ChildItem $release.FullName -Filter *.zip | ForEach-Object {
-        Expand-Archive -LiteralPath $_.FullName -DestinationPath "$folder\$($_.BaseName)"
+    Get-ChildItem $release.FullName | ForEach-Object {
+        $target = "$folder\$($_.BaseName)"
+        if ($_.Extension -eq '.zip') { Expand-Archive -LiteralPath $_.FullName -DestinationPath $target }
+        else { Copy-Item $_.FullName (New-Item -Type Directory $target -Force).FullName }
     }
     $oldSetup = (Get-ChildItem $folder -Recurse -Filter '*Setup*.exe').FullName
     $oldPortable = (Get-ChildItem $folder -Recurse -Filter '*Portable*.exe').FullName

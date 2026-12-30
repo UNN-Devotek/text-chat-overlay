@@ -56,7 +56,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 `npm run package` builds Dev, `npm run package -- --prod` builds Prod, into `artifacts/`. The steps:
 
-1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. It also covers NSIS, its Tauri plugin, the AppImage runtime and the libraries in the AppImage, with the texts in `packaging/archives/licenses/`. A component without a license fails the build. The AppImage carries the copyright file of each Ubuntu library and the texts of the GNU licenses, and the package check fails if one is missing.
+1. Generate `THIRD-PARTY-NOTICES.txt` from the locked Rust and npm dependencies. It also covers NSIS, its Tauri plugin, the AppImage runtime and the libraries in the AppImage, with the texts in `packaging/licenses/`. A component without a license fails the build. The AppImage carries the copyright file of each Ubuntu library and the texts of the GNU licenses, and the package check fails if one is missing.
 2. Stage the guide, the notices and, on Linux, the KWin rule as resources, then run `tauri build --locked`: `nsis` on Windows, `appimage` and `deb` on Linux. On Windows run it again with `--no-bundle --features portable`. The AppImage sets `bundleMediaFramework`. The deb recommends `kdotool` and `xdotool`.
 3. Copy each output to the name below. The version inside a Dev Debian package is `V+<UTC time of the commit>`, because apt skips a package with the installed version.
 
@@ -69,27 +69,24 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 | Linux AppImage | `P-V.AppImage` | App, guide, KWin rule, notices, GStreamer plugins |
 | Debian package | `P-V.deb` | App, desktop entry, icon, guide, KWin rule, notices |
 
-### Release archives
+### Downloads
 
-`node packaging/archives/build.mjs <release version> <platform>` packs each package in `artifacts/` into one ZIP in `archives/`. The release version is `X.Y.Z` for Prod and `X.Y.Z-dev.N` for Dev. The platform is `all`, `windows` or `linux`. Prod and Dev releases, GitHub and Nexus Mods use the same four archives. The user extracts one first and then follows its `INSTALL.txt`.
+GitHub and Nexus Mods get the packages themselves and no archives, because a browser sees the signature of an EXE, but not of an EXE in a ZIP.
 
-| Archive | Package |
+| Download | Package |
 | --- | --- |
-| `TextChatOverlay-<release version>-Windows-Setup.zip` | Windows setup |
-| `TextChatOverlay-<release version>-Windows-Portable.zip` | Folder `P Portable` with the portable EXE and `TCOData/<channel>/KEEP-TCOData-WITH-THE-EXE.txt`. The user drags the folder to its place |
-| `TextChatOverlay-<release version>-Linux-AppImage.zip` | AppImage and `text-chat-overlay-keepabove.kwinrule` |
-| `TextChatOverlay-<release version>-Linux-deb.zip` | Debian package |
+| `TextChatOverlay-<release version>-Windows-Setup.exe` | Windows setup |
+| `TextChatOverlay-<release version>-Windows-Portable.exe` | Portable EXE |
+| `TextChatOverlay-<release version>-Linux-x64.AppImage` | AppImage |
+| `TextChatOverlay-<release version>-Linux-x64.deb` | Debian package |
 
-No archive may hold a script, because Nexus Mods can flag it. The guides give the commands for a removal instead.
+The release version is `X.Y.Z` for Prod and `X.Y.Z-dev.N` for Dev. `packaging/release/files.mjs` owns the names. Every release also has `SHA256SUMS.txt` with one line `<sha256>  <name>` per file.
 
-Every archive also holds:
+`packaging/release/notes.mjs` writes the notes of every release: a table with each file, its use and its VirusTotal scan, the installation steps of each package from its guide, and a link to the [installation guide](installation.md) at the tag of the release.
 
-- `INSTALL.txt`, the guide of its package. `packaging/guides.mjs` joins it from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. It uses the product and package names of the build channel. The installer and Linux packages carry the same guide.
-- `DEV-BUILD.txt`, only in Dev, with the limits of a test build and its sign-in.
-- `LICENSE.txt`, the MIT license of the overlay. The packages carry it too.
-- `THIRD-PARTY-NOTICES.txt` and `SHA256SUMS.txt` (one line `<sha256>  <relative path>` per other file).
+Every build carries `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, the guide of its package and in Dev `DEV-BUILD.txt` inside the program, because the packages come without other files. The Linux builds also carry the KWin rule. `packaging/build.mjs` prepares the files in `packaging/generated/documents/`, and `src-tauri/build.rs` embeds that folder. **Guide and licenses** at the end of the settings writes them to `documents/` in the profile and opens the folder. A build without the packaging script holds only the license.
 
-Entries have the timestamp 1980-01-01 and no extra fields.
+`packaging/guides.mjs` joins a guide from the part for the package, the part for Linux and the part for the game in `packaging/guides/`. It uses the product and package names of the build channel.
 
 - Linux has no portable edition. The AppImage keeps its profile in the standard user folders.
 - An installer or package never writes to the game. Only the running overlay does, and only the files that [AGENTS.md](../../AGENTS.md#security-rules) names. The project's own [bridge mod](../bridge/server-bridge.md#bridge-mod) is not part of any package.
@@ -110,7 +107,7 @@ An update keeps the settings, with the position, size and theme. Uninstall remov
 
 The portable EXE registers no startup entry, shortcut or uninstaller and writes nothing outside its folder. At startup it:
 
-- Creates `TCOData/<channel>/` beside the real EXE with `settings.json`, `credential.dat`, `panel-recovery.json`, `Session/` (webview storage) and `logs/`.
+- Creates `TCOData/<channel>/` beside the real EXE with `settings.json`, `credential.dat`, `panel-recovery.json`, `Session/` (webview storage), `logs/` and, on request, `documents/`.
 - Fails before the webview exists with "The folder of the app must be writable and hold its own TCOData folder." if the folder is missing, read-only, or if one of these paths resolves outside it.
 - Appends `.` and the first 16 hex digits of the SHA-256 of the canonical folder path to the Tauri identifier, so copies in different folders have separate identities.
 
@@ -167,7 +164,7 @@ Runs on every pull request, on pushes to `dev` and `main`, and on request. A man
 
 Anyone signed in to GitHub can download CI artifacts, so they hold no credentials.
 
-`packaging/release/previous.mjs` downloads the archives of the five newest published releases of the channel first. The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.py`. It runs in a disposable profile on a clean runner. It rejects a package that contains the `loopback-relay` test certificate or the `probe` command. The overlay must log ` started <version> <system>` and ` page ready <version> <system>` in `logs/main.log` within 60 seconds, stay alive, and log no ` ERROR `, `panic` or `fatal`.
+`packaging/release/previous.mjs` downloads the packages of the five newest published releases of the channel first. The smoke test is `packaging/release/windows.ps1` and `packaging/release/linux.py`. It runs in a disposable profile on a clean runner. It rejects a package that contains the `loopback-relay` test certificate or the `probe` command. The overlay must log ` started <version> <system>` and ` page ready <version> <system>` in `logs/main.log` within 60 seconds, stay alive, and log no ` ERROR `, `panic` or `fatal`.
 
 - Windows: setup, portable EXE, installed app and uninstaller have a `Valid` signature with a timestamp and the publisher `SIGNING_PUBLISHER` (not checked for unsigned packages). A setup over a running overlay closes it and keeps the profile. A login entry that is turned off in Task Manager stays off. A setup over a locked EXE fails. The uninstaller removes app, uninstaller and start entry and keeps the profile. A sentinel Electron installation survives. The portable EXE starts from an otherwise empty folder.
 - Update: each downloaded release is installed and started with a saved position, size and theme, then updated to the new package as a player does it: the setup, the portable EXE, the AppImage and the Debian package. The old program must end, exactly one new program must run, and the settings must be unchanged. This build is also updated to a changed copy of itself. A failure blocks the release, because both release workflows need this test.
@@ -175,7 +172,7 @@ Anyone signed in to GitHub can download CI artifacts, so they hold no credential
 
 ### dev-release.yml
 
-Publishes the Dev packages of a commit. See [Dev release](publishing.md#dev-release).
+Scans and publishes the Dev packages of a commit. See [Dev release](publishing.md#dev-release).
 
 ### release.yml
 
@@ -185,13 +182,13 @@ Publishes the Dev packages of a commit. See [Dev release](publishing.md#dev-rele
 2. `sign` (Windows) and `linux` build the Prod packages.
 3. `sign`: log in to Azure with OIDC and run `npm run package -- --prod`. `bundle.windows.signCommand` runs `packaging/release/sign.ps1` with `%1`, which calls `signtool` from the Microsoft signing client with SHA-256 and a timestamp. The same script signs the portable EXE. The signing client is downloaded by NuGet version and SHA-256.
 4. `windows-smoke`, `linux-smoke`: the smoke test. The job fails if a file hash changes during it.
-5. `scan`: VirusTotal scan of both Windows EXEs. It polls every 15 seconds for up to 720 seconds per file and retries a read after HTTP 429 or a server error. Any other error or a timeout fails. A file passes if the analysis is complete, the SHA-256 matches, no verdict is malicious and at most 3 are suspicious.
-6. `package`: build the notices and [archives](#release-archives), then run `packaging/release/draft.mjs`. It refuses an existing release `vX.Y.Z`, uploads every file, reads back the final asset names (GitHub renames files with spaces), uploads the metadata and checks state, size and SHA-256 of every asset.
+5. `scan`: VirusTotal scan of every package. It polls every 15 seconds for up to 720 seconds per file and retries a read after HTTP 429 or a server error. Any other error or a timeout fails. A file passes if the analysis is complete, the SHA-256 matches, no verdict is malicious and at most 3 are suspicious.
+6. `package`: run `packaging/release/draft.mjs`. It refuses an existing release `vX.Y.Z`, creates the draft with the [notes of the downloads](#downloads), uploads every file, uploads the metadata and checks state, size and SHA-256 of every asset.
 
-The draft holds each package and its archive, the two scripts and the metadata below. A person can delete the draft and start again. [Publishing](publishing.md#prod-release) covers everything after the draft. The owner reviews the draft and adds notes. GitHub may reject the workflow token if the target commit changes a workflow file relative to the default branch. Start the run with the workflow files on `main` and `dev` in sync.
+The draft holds each package, the two scripts and the metadata below. A person can delete the draft and start again. [Publishing](publishing.md#prod-release) covers everything after the draft. The owner reviews the draft and adds notes. GitHub may reject the workflow token if the target commit changes a workflow file relative to the default branch. Start the run with the workflow files on `main` and `dev` in sync.
 
-`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. It holds one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, the same four with the prefix `zip-` for the archives, `install-sh` and `uninstall-sh`.
+`index.json` starts with `{"version":"X.Y.Z","files":[` and ends with `]}`. It holds one object per line in key order `kind`, `name` (final GitHub name), `url` (tag download), `size` (bytes), `sha256` (lowercase hex). Kinds are `windows-setup`, `windows-portable`, `linux-appimage`, `linux-deb`, `install-sh` and `uninstall-sh`.
 
-`receipt-signing.json` and `receipt-scan.json` cover both Windows EXEs. A release without Windows has neither. `receipt-launch.json` covers every package. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file. A receipt hash must equal the hash of the uploaded file. `SHA256SUMS.txt` lists the assets in `index.json`.
+`receipt-signing.json` covers both Windows EXEs. A release without Windows does not have it. `receipt-launch.json` and `receipt-scan.json` cover every package. Each uses `{"version":"X.Y.Z","files":[{"kind":"windows-setup","sha256":"…","result":"passed"}]}` with one record per required file. A receipt hash must equal the hash of the uploaded file. `SHA256SUMS.txt` lists the assets in `index.json`.
 
 Repository variables: `NEXUS_GAME_DOMAIN`, `NEXUS_MOD_ID` as in [publishing](publishing.md#settings), `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `SIGNING_ACCOUNT`, `SIGNING_PROFILE`, `SIGNING_ENDPOINT` (regional URL), `SIGNING_TIMESTAMP_URL` (Microsoft timestamp URL) and `SIGNING_PUBLISHER` (exact certificate subject). `sign` stops if a variable of Azure or signing is empty. Repository secret: `VT_API_KEY`. The Azure identity is federated with GitHub OIDC for the branches `main` and `dev` of this repository and holds the role Artifact Signing Certificate Profile Signer on the profile. GitHub supplies `GITHUB_TOKEN` as `GH_TOKEN`, `GITHUB_REPOSITORY` and `GITHUB_SHA`. Release artifacts between jobs live one day. No signing material is cached.

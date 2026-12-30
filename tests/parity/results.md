@@ -427,13 +427,13 @@
 | BLD-002 | Done | `packaging/build.mjs` | Trial |
 | BLD-003 | Done | `packaging/build.mjs` | Trial |
 | BLD-004 | Done | `packaging/build.mjs` | Trial |
-| BLD-005 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-006 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-007 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-008 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-009 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-010 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
-| BLD-011 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
+| BLD-005 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-006 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-007 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-008 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-009 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-010 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
+| BLD-011 | Dropped | No ZIPs, see [build and packaging](../../docs/build/build-and-packaging.md#downloads) | None |
 | BLD-012 | Dropped | No Windows script, see [build and packaging](../../docs/build/build-and-packaging.md#command-line-installers) | None |
 | BLD-013 | Done | `packaging/cli/install.sh` | `managed AppImage plan, verification, upgrade and removal` |
 | BLD-014 | Done | `packaging/cli/uninstall.sh` | `managed AppImage plan, verification, upgrade and removal` |
@@ -442,7 +442,7 @@
 | BLD-017 | Done | `packaging/build.mjs` | Trial |
 | BLD-018 | Done | `packaging/build.mjs` | Trial |
 | BLD-019 | Done | `packaging/windows/hooks.nsh` | Trial |
-| BLD-020 | Done | `packaging/archives/build.mjs` | `release ZIPs contain only the expected payload and reproducible checksums` |
+| BLD-020 | Dropped | No package holds the bridge mod | None |
 | BLD-021 | Absent | — | — |
 | BLD-022 | Done | `packaging/release/sign.ps1` | `scan requires completed results for the exact file` |
 | BLD-023 | Done | `packaging/publish/nexus.ts` | `Nexus prefers current descriptions, skips existing versions and blocks Old files` |

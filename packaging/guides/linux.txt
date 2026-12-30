@@ -10,6 +10,6 @@ Do not run the game inside gamescope.
 
 On KWin before 6.5 the overlay can stay behind the game. Then open System
 Settings > Window Management > Window Rules > Import and choose
-text-chat-overlay-keepabove.kwinrule. It is beside the AppImage. The Debian
-package installs it in /usr/share/<package>/. Remove the imported rule in
+text-chat-overlay-keepabove.kwinrule. Guide and licenses at the end of the
+settings of the overlay opens a folder that holds it. Remove the imported rule in
 System Settings > Window Management > Window Rules.

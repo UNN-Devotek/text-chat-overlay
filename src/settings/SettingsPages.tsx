@@ -77,6 +77,11 @@ export function SettingsPages({ edits, error, onError, end }: Props) {
         <p className="tco-disclaimer">
           Unofficial fan project — not affiliated with, endorsed, or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.
         </p>
+        <p className="tco-note">
+          <button type="button" className="tco-link" onClick={() => void run('open_link', { kind: 'documents' })}>
+            Guide and licenses
+          </button>
+        </p>
       </div>
 
       {error && <div className="tco-inline-err" role="alert">{error}</div>}

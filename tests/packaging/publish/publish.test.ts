@@ -89,10 +89,16 @@ test('Nexus validates all selected groups before making requests', async t => {
   assert.equal(requests, 0)
 })
 
+test('Nexus skips the Linux packages without a file group', async t => {
+  const base = await serve(t, (_, res) => res.end(JSON.stringify({ data: { versions: [current] } })))
+  const windows = config('check', { ...env, NEXUS_SKIP_WINDOWS: 'false', NEXUS_MOD_FILE_ID_LINUX: '', NEXUS_MOD_FILE_ID_LINUX_DEB: '',
+    NEXUS_MOD_FILE_ID_WINDOWS: '19', NEXUS_MOD_FILE_ID_WINDOWS_PORTABLE: '20' })
+  assert.deepEqual(Object.keys(await plan(windows, packages, base)), ['windows-setup', 'windows-portable'])
+})
+
 async function fixture(t: TestContext, released: readonly string[] = packages) {
   const version = settings.version
-  const kinds = [...released, ...released.map(kind => 'zip-' + kind),
-    'install-sh', 'uninstall-sh']
+  const kinds = [...released, 'install-sh', 'uninstall-sh']
   const files = kinds.map(kind => ({
     kind, name: kind, size: kind.length, sha256: createHash('sha256').update(kind).digest('hex'),
     url: 'https://github.com/owner/repo/releases/download/v1.0.0/' + kind,
@@ -101,8 +107,8 @@ async function fixture(t: TestContext, released: readonly string[] = packages) {
   content['index.json'] = JSON.stringify({ version, files })
   content['SHA256SUMS.txt'] = files.map(f => f.sha256 + '  ' + f.name).join('\n')
   const signed = released.filter(kind => kind.startsWith('windows'))
-  for (const gate of signed.length ? ['signing', 'launch', 'scan'] : ['launch']) {
-    const required = gate === 'launch' ? released : signed
+  for (const gate of signed.length ? ['signing', 'launch', 'scan'] : ['launch', 'scan']) {
+    const required = gate === 'signing' ? signed : released
     content['receipt-' + gate + '.json'] = JSON.stringify({
       version, files: files.filter(f => required.includes(f.kind)).map(f => ({ ...f, result: 'passed' })),
     })
@@ -159,6 +165,8 @@ test('dry run verifies every byte and receipt, publication skips a public releas
   const notes = release.body
   release.body = '  '
   await assert.rejects(check(settings, base), /empty release notes/)
+  release.body = 'Write the release notes here.\n\n## Download'
+  await assert.rejects(check(settings, base), /empty release notes/)
   release.body = notes
   const snapshot = await check(settings, base)
   assert.doesNotMatch(JSON.stringify(log.mock.calls.map(c => c.arguments)), /fixture/)
@@ -205,15 +213,16 @@ for (const platform of ['windows', 'linux']) {
 }
 
 test('Discord cuts at a full line, restricts mentions and retries only known failures', async t => {
-  const links = Object.fromEntries(packages.map(k => ['zip-' + k, 'https://example.org/' + k]))
+  const links = Object.fromEntries(packages.map(k => [k, 'https://example.org/' + k]))
   const payload = message(settings, '@everyone\n' + 'x'.repeat(3991), 'release', links)
   assert.equal(payload.embeds[0].description, '@everyone')
+  assert.equal(message(settings, 'notes\n\n## Download\n\nfiles', 'release', links).embeds[0].description, 'notes')
   assert.deepEqual(payload.allowed_mentions, { parse: [], roles: [] })
   const role = '12345678901234567'
   const silent = message({ ...settings, role, silent: true }, 'notes', 'release', links)
   assert.equal(silent.flags, 4096)
   assert.deepEqual(silent.allowed_mentions, { parse: [], roles: [role] })
-  assert.throws(() => message(settings, 'notes', 'release', { ...links, 'zip-linux-deb': 'x'.repeat(1024) }))
+  assert.throws(() => message(settings, 'notes', 'release', { ...links, 'linux-deb': 'x'.repeat(1024) }))
   let attempts = 0
   const base = await serve(t, (req, res) => {
     assert.equal(req.url, '/?wait=true')

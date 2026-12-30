@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import process from 'node:process'
 import dev from '../../src-tauri/tauri.conf.json' with { type: 'json' }
 import prod from '../../src-tauri/tauri.prod.conf.json' with { type: 'json' }
@@ -28,15 +28,23 @@ export function packages(platform, channel = 'prod') {
 }
 
 const suffixes = {
-  'windows-setup': 'Windows-Setup',
-  'windows-portable': 'Windows-Portable',
-  'linux-appimage': 'Linux-AppImage',
-  'linux-deb': 'Linux-deb',
+  'windows-setup': 'Windows-Setup.exe',
+  'windows-portable': 'Windows-Portable.exe',
+  'linux-appimage': 'Linux-x64.AppImage',
+  'linux-deb': 'Linux-x64.deb',
 }
 
-/** GitHub renames an asset with a space, so the name has none. */
-export function archive(kind, build = version) {
-  return `TextChatOverlay-${build}-${suffixes[kind]}.zip`
+/** The name of a download. GitHub renames an asset with a space, so it has none. */
+export const asset = (kind, build = version) => `TextChatOverlay-${build}-${suffixes[kind]}`
+
+/** Copies the packages under their download names to `release/` and returns their records. */
+export function stage(build, platform, channel = 'prod') {
+  mkdirSync('release', { recursive: true })
+  return Object.fromEntries(Object.entries(packages(platform, channel)).map(([kind, file]) => {
+    const name = asset(kind, build)
+    copyFileSync('artifacts/' + file, 'release/' + name)
+    return [kind, { path: 'release/' + name, name, ...measure('release/' + name) }]
+  }))
 }
 
 export function measure(path) {

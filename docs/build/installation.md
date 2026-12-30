@@ -20,16 +20,18 @@ The [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) h
 
 ## Choose a file
 
-Each release has one ZIP per package. On Windows you can also download the setup EXE itself, whose name ends with `Setup` and the version, or for a Dev build with `Windows-Setup.exe`. Browsers warn less often about it, because they see its signature. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
+Each release has one file per package. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
 
 | File | Choose it for |
 | --- | --- |
-| `TextChatOverlay-<version>-Windows-Setup.zip` | Windows. It adds a Start menu entry and can start at login |
-| `TextChatOverlay-<version>-Windows-Portable.zip` | Windows without an installation. Everything stays in one folder. It cannot start at login |
-| `TextChatOverlay-<version>-Linux-deb.zip` | Debian, Ubuntu and distributions based on them |
-| `TextChatOverlay-<version>-Linux-AppImage.zip` | Every other Linux distribution, and Steam Deck |
+| `TextChatOverlay-<version>-Windows-Setup.exe` | Windows. It adds a Start menu entry and can start at login |
+| `TextChatOverlay-<version>-Windows-Portable.exe` | Windows without an installation. Everything stays in one folder. It cannot start at login |
+| `TextChatOverlay-<version>-Linux-x64.deb` | Debian, Ubuntu and distributions based on them |
+| `TextChatOverlay-<version>-Linux-x64.AppImage` | Every other Linux distribution, and Steam Deck |
 
-Extract the ZIP before you open a file in it. `INSTALL.txt` in the ZIP holds the short offline version of this guide.
+The notes of the release link the VirusTotal scan of each file.
+
+The overlay carries a short offline version of this guide and all licenses. **Guide and licenses** at the end of the settings opens them.
 
 ## Install
 
@@ -43,8 +45,8 @@ The overlay then starts at login. **Start at login** in the tray menu turns this
 
 ### Windows portable
 
-1. Drag the folder `Text Chat Overlay Portable` to a place where you can write, such as the desktop.
-2. Run the EXE in it. Windows 11 and most Windows 10 systems have WebView2. If a message says that it is not installed, select **Yes** to open the page of Microsoft, install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and run the EXE again.
+1. Put the EXE into its own folder in a place where you can write, such as the desktop.
+2. Run it. Windows 11 and most Windows 10 systems have WebView2. If a message says that it is not installed, select **Yes** to open the page of Microsoft, install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and run the EXE again.
 
 The folder `TCOData` beside the EXE holds your settings and your sign-in. Keep it beside the EXE and never share it.
 
@@ -58,7 +60,7 @@ The folder `TCOData` beside the EXE holds your settings and your sign-in. Keep i
 
 ### Debian package
 
-1. Open a terminal in the extracted folder and run `sudo apt install ./*.deb`.
+1. Open a terminal in the folder of the download and run `sudo apt install ./TextChatOverlay-*.deb`.
 2. Start **Text Chat Overlay** from the applications menu.
 
 apt also installs the recommended helper programs that your distribution has. The overlay then starts at login. **Start at login** in the tray menu turns this off.
@@ -109,7 +111,7 @@ More details: [account states](../auth/auth-and-token-storage.md#account-and-ses
 
 ## Update
 
-The overlay does not look for updates. Download the new ZIP of the same package, or run the [command](#install-with-a-command) again. You do not need to remove the old version. Settings, sign-in, position and size stay.
+The overlay does not look for updates. Download the new file of the same package, or run the [command](#install-with-a-command) again. You do not need to remove the old version. Settings, sign-in, position and size stay.
 
 | Package | Update |
 | --- | --- |
@@ -185,7 +187,7 @@ A Dev build is a test build. It installs beside a release and shares nothing wit
 | Chat service | Release service | Dev service. Players of one do not see messages of the other |
 | Account file of the mod | `textchat.json` | `textchat-dev.json` |
 
-Use the names of the Dev build in the steps above. The sign-in needs more steps, which [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt) in the ZIP describes. The [commands](#install-with-a-command) and `uninstall.sh` manage releases only. For the settings of a Dev build use `text-chat-overlay.dev` in the folder names. The game has one bridge mode setting for both.
+Use the names of the Dev build in the steps above. The sign-in needs more steps, which [DEV-BUILD.txt](../../packaging/guides/DEV-BUILD.txt) describes. The [commands](#install-with-a-command) and `uninstall.sh` manage releases only. For the settings of a Dev build use `text-chat-overlay.dev` in the folder names. The game has one bridge mode setting for both.
 
 ## Troubleshooting
 
@@ -198,7 +200,7 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | "An X11 or XWayland display is required." | Turn on XWayland in your desktop or use an X11 session |
 | The AppImage does not open | Allow execution. Without FUSE use `--appimage-extract-and-run` |
 | No window shows | The overlay shows itself when the game runs. To see it without the game or after you hid it, start it again |
-| The game covers the overlay | Set the game to Borderless Windowed. On KWin before 6.5 import `text-chat-overlay-keepabove.kwinrule` in System Settings, Window Management, Window Rules. It is beside the AppImage, or in `/usr/share/text-chat-overlay/` |
+| The game covers the overlay | Set the game to Borderless Windowed. On KWin before 6.5 import `text-chat-overlay-keepabove.kwinrule` in System Settings, Window Management, Window Rules. **Guide and licenses** at the end of the settings opens its folder |
 | No tray icon on GNOME | Install support for AppIndicator |
 | The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
 | No verification code in the game | Turn off bridge mode, start the game and enter a world |

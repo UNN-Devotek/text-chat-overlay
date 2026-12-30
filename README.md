@@ -2,6 +2,8 @@
 
 # Text Chat Overlay
 
+**Website: [www.fo76.chat](https://www.fo76.chat)** | [Download](https://github.com/UNN-Devotek/text-chat-overlay/releases) | [Installation guide](docs/build/installation.md)
+
 A chat window over Fallout 76 for Windows and Linux. It connects to the Text Chat service, so you chat with players in the game and in other overlays. It is built with Tauri 2, Rust, React and TypeScript.
 
 Unofficial fan project. Not affiliated with, endorsed or sponsored by Bethesda Softworks or ZeniMax Media. Fallout® is a trademark of ZeniMax Media, Inc.
@@ -80,8 +82,8 @@ It collects nothing else. Logs and crash records stay on the computer.
 
 ## License
 
-[MIT](LICENSE). Each overlay ZIP and package has this license as `LICENSE.txt` and the licenses of its components as
-`THIRD-PARTY-NOTICES.txt`. The emoji data in `src/chat/emoji.json` has its [own license](src/chat/emoji.LICENSE).
+[MIT](LICENSE). Every build carries this license and those of its components. **Guide and licenses** at the end of the
+settings opens them. The emoji data in `src/chat/emoji.json` has its [own license](src/chat/emoji.LICENSE).
 
 The logo is based on the one of the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod, by its author.
 It uses the font [Fontdiner Swanky](https://fonts.google.com/specimen/Fontdiner+Swanky) by Font Diner,

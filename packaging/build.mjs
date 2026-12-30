@@ -21,6 +21,7 @@ const license = 'LICENSE.txt'
 const rule = 'text-chat-overlay-keepabove.kwinrule'
 if (windows) {
   config.bundle.resources = {
+    ...(!production && { '../packaging/guides/DEV-BUILD.txt': 'DEV-BUILD.txt' }),
     [`../${writeGuide('windows-setup', channel)}`]: 'INSTALL.txt',
     [`../packaging/generated/${notices}`]: notices,
     '../LICENSE': license,
@@ -51,6 +52,17 @@ function libraryLicenses() {
   const paths = [...packages.map(name => `/usr/share/doc/${name}/copyright`),
     ...texts.map(name => `/usr/share/common-licenses/${name}`)]
   return Object.fromEntries(paths.filter(path => existsSync(path)).map(path => [path, path]))
+}
+
+/** The overlay carries these files itself, because the portable EXE has nothing beside it. */
+function embedDocuments(guides) {
+  const folder = 'packaging/generated/documents'
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder)
+  for (const [name, kind] of Object.entries(guides)) copyFileSync(writeGuide(kind, channel), `${folder}/${name}`)
+  copyFileSync(`packaging/generated/${notices}`, `${folder}/${notices}`)
+  if (!windows) copyFileSync(`packaging/linux/${rule}`, `${folder}/${rule}`)
+  if (!production) copyFileSync('packaging/guides/DEV-BUILD.txt', `${folder}/DEV-BUILD.txt`)
 }
 
 const args = ['build', '--config', JSON.stringify(config)]
@@ -84,9 +96,12 @@ function numberDeb(file) {
   rmSync(folder, { recursive: true })
 }
 
+embedDocuments(windows ? { 'INSTALL.txt': 'windows-setup' }
+  : { 'INSTALL-AppImage.txt': 'linux-appimage', 'INSTALL-Debian.txt': 'linux-deb' })
 build('--bundles', windows ? 'nsis' : 'appimage,deb')
 if (windows) {
   stage('nsis', '.exe', ` Setup ${version}.exe`)
+  embedDocuments({ 'INSTALL.txt': 'windows-portable' })
   build('--no-bundle', '--features', 'portable')
   copyFileSync(`${release}/${mainBinaryName}.exe`, `artifacts/${productName} Portable ${version}.exe`)
 } else {

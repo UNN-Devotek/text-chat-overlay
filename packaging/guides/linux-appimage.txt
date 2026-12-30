@@ -4,7 +4,7 @@ INSTALL
 Move the AppImage to a permanent folder. Allow execution in its properties
 under Permissions, then open it. If it fails because FUSE is unavailable,
 open a terminal in the folder that holds the AppImage and run
-"./<product>-<version>.AppImage" --appimage-extract-and-run
+./TextChatOverlay-*.AppImage --appimage-extract-and-run
 On Steam Deck use Desktop Mode.
 
 UPDATE

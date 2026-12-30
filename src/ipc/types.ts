@@ -65,7 +65,7 @@ export type Navigation = {kind: "select", view: View} | {kind: "jump", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 export type Target = {kind: "wiki", term: string | null}
   | {kind: "camp" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat" | "register"}
-export type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target}
+export type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target} | {kind: "documents"}
 export type Route = {kind: "message" | "command", channel: number, peer: string | null}
   | {kind: "help" | "keybinds" | "hide"} | {kind: "lookup", target: Target}
   | {kind: "unavailable", reason: Code}

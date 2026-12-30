@@ -2,8 +2,8 @@
 
 INSTALL
 Open the .deb with your software installer if available. Otherwise use
-Open in Terminal from the extracted folder and run
-sudo apt install "./<product>-<version>.deb"
+Open in Terminal in the folder of the download and run
+sudo apt install ./TextChatOverlay-*.deb
 Then start <product> from the applications menu.
 
 UPDATE

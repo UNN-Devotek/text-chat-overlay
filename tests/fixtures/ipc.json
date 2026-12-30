@@ -621,6 +621,9 @@
   ],
   "open_link": [
    {
+    "kind": "documents"
+   },
+   {
     "kind": "chat",
     "key": "7",
     "span": 1

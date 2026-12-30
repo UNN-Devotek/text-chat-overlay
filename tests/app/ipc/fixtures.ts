@@ -93,6 +93,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
     { kind: 'move' }, { kind: 'end' }, { kind: 'cancel' },
   ],
   open_link: [
+    { kind: 'documents' },
     { kind: 'chat', key: '7', span: 1 },
     { kind: 'app', target: { kind: 'wiki', term: 'Mothman' } },
     ...(['camp', 'nukecodes', 'serverstatus', 'updates', 'hudmodloader', 'textchat', 'register'] as const)

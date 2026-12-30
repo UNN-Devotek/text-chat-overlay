@@ -12,13 +12,11 @@ export function receipt(records, names, evidence) {
 }
 
 export function receipts(platform, records, { signing, launch, scan }) {
-  const windows = packages('windows')
+  const released = packages(platform)
   return {
-    'receipt-launch.json': receipt(records, packages(platform), launch),
-    ...(platform !== 'linux' && {
-      'receipt-signing.json': receipt(records, windows, signing),
-      'receipt-scan.json': receipt(records, windows, scan),
-    }),
+    'receipt-launch.json': receipt(records, released, launch),
+    'receipt-scan.json': receipt(records, released, scan),
+    ...(platform !== 'linux' && { 'receipt-signing.json': receipt(records, packages('windows'), signing) }),
   }
 }
 

@@ -3,7 +3,7 @@ use tauri::async_runtime;
 use super::{App, Event, settings::Saved};
 use crate::{
     account, chat,
-    desktop::opener::Destination,
+    desktop::{documents, opener::Destination},
     ids::Id,
     ipc::{
         request::{Outcome, Reply, Request},
@@ -140,6 +140,7 @@ impl App {
         let address = match op {
             LinkOp::Chat { key, span } => self.chat.link(key, span).map(str::to_owned),
             LinkOp::App { target } => chat::page(&target),
+            LinkOp::Documents => return self.open_documents(reply),
         };
         let Some(address) = address else {
             reply.send(Err(Code::Invalid.into()));
@@ -148,6 +149,14 @@ impl App {
         let link = Opened::Command(self.next_id());
         self.waiting.links.insert(link, reply);
         self.open(address, link);
+    }
+
+    fn open_documents(&mut self, reply: Reply<()>) {
+        let link = Opened::Command(self.next_id());
+        self.waiting.links.insert(link, reply);
+        let profile = self.profile.root().to_owned();
+        self.poster
+            .work(move || Event::LinkOpened(link, documents::open(&profile)));
     }
 
     pub(super) fn open(&self, address: String, link: Opened) {

@@ -19,7 +19,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 75
     permissions:
       actions: read
       contents: write
@@ -54,10 +54,12 @@ jobs:
           run-id: ${{ steps.ci.outputs.run }}
           github-token: ${{ github.token }}
           path: artifacts
-      - run: |
-          npm ci --ignore-scripts
-          node packaging/notices.mjs
-      - name: Build the archives and publish them
+      - name: Scan the packages
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: node packaging/release/scan.mjs "$PLATFORM" dev > scan.json
+      - name: Publish the packages
         env:
           PLATFORM: ${{ inputs.platform }}
         run: |
@@ -68,11 +70,6 @@ jobs:
           last=$(jq -Rn --arg prefix "$prefix" '[inputs | select(startswith($prefix)) |
             ltrimstr($prefix) | select(test("^[1-9][0-9]*$")) | tonumber] | max // 0' <<< "$tags"$'\n'"$releases")
           build=$((last + 1))
-          node packaging/archives/build.mjs "$version-dev.$build" "$PLATFORM"
-          # Browsers see the signature of an EXE, but not of an EXE in a ZIP.
-          if [ "$PLATFORM" != linux ]; then
-            cp "artifacts/Text Chat Overlay Dev Setup $version.exe" "archives/TextChatOverlay-$version-dev.$build-Windows-Setup.exe"
-          fi
-          (cd archives && sha256sum -- * > SHA256SUMS.txt.new && mv SHA256SUMS.txt.new SHA256SUMS.txt)
-          gh release create "$prefix$build" archives/* --target "$GITHUB_SHA" --prerelease \
-            --title "Text Chat Overlay Dev $version, build $build" --notes-file packaging/release/dev-notes.md --generate-notes
+          node packaging/release/notes.mjs "$version-dev.$build" "$PLATFORM" scan.json
+          gh release create "$prefix$build" release/* --target "$GITHUB_SHA" --prerelease \
+            --title "Text Chat Overlay Dev $version, build $build" --notes-file notes.md --generate-notes

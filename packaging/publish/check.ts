@@ -35,7 +35,7 @@ export async function releaseData(settings: Settings, base = 'https://api.github
     return matches[0]
   }
   const release = await findRelease()
-  if (release.prerelease || !release.body?.trim()) throw new PublishError('Prerelease or empty release notes')
+  if (release.prerelease || !release.body?.trim() || release.body.startsWith('Write the release notes here.')) throw new PublishError('Prerelease or empty release notes')
   if (release.draft) {
     const ref = 'tags/' + release.tag_name
     const tag = await request(repository + '/git/ref/' + ref, { headers })
@@ -68,7 +68,7 @@ export async function releaseData(settings: Settings, base = 'https://api.github
   const index: Index = JSON.parse((await download('index.json')).toString())
   const files = new Map(index.files.map(file => [file.kind, file]))
   const released = [windows, linux].filter(kinds => kinds.some(kind => files.has(kind))).flat()
-  const kinds = [...released, ...released.map(kind => 'zip-' + kind), ...extras]
+  const kinds = [...released, ...extras]
   if (index.version !== settings.version || !released.length || index.files.length !== kinds.length ||
       kinds.some(kind => !files.has(kind)) || new Set(index.files.map(f => f.name)).size !== kinds.length) {
     throw new PublishError('Invalid release index')
@@ -95,12 +95,12 @@ type Data = Awaited<ReturnType<typeof releaseData>>
 
 async function receipts(data: Data, version: string) {
   const signed = data.released.filter(kind => windows.includes(kind))
-  const gates = signed.length ? ['launch', 'signing', 'scan'] : ['launch']
+  const gates = signed.length ? ['launch', 'scan', 'signing'] : ['launch', 'scan']
   for (const gate of gates) {
     const bytes = await data.download('receipt-' + gate + '.json')
     const receipt: { version: string, files: { kind: string, sha256: string, result: string }[] } =
       JSON.parse(bytes.toString())
-    const required = gate === 'launch' ? data.released : signed
+    const required = gate === 'signing' ? signed : data.released
     if (receipt.version !== version ||
         required.some(kind => !receipt.files.some(f => f.kind === kind)) ||
         receipt.files.some(f => f.result !== 'passed' || !data.files.has(f.kind) ||
@@ -120,7 +120,7 @@ async function verify(data: Data, settings: Settings, stage = false) {
     if (hash(bytes) !== file.sha256) throw new PublishError('SHA-256 mismatch for ' + file.kind)
     names.add(file.name)
     sums.set(file.name, file.sha256)
-    if (stage && file.kind.startsWith('zip-')) await writeFile('verified/' + file.kind + '.zip', bytes)
+    if (stage && data.released.some(kind => kind === file.kind)) await writeFile('verified/' + file.name, bytes)
   }
   const lines = (await data.download('SHA256SUMS.txt')).toString().trim().split(/\r?\n/)
   for (const line of lines) {
