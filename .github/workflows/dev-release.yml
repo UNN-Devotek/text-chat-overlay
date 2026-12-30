@@ -69,6 +69,10 @@ jobs:
             ltrimstr($prefix) | select(test("^[1-9][0-9]*$")) | tonumber] | max // 0' <<< "$tags"$'\n'"$releases")
           build=$((last + 1))
           node packaging/archives/build.mjs "$version-dev.$build" "$PLATFORM"
-          (cd archives && sha256sum -- *.zip > SHA256SUMS.txt)
+          # Browsers see the signature of an EXE, but not of an EXE in a ZIP.
+          if [ "$PLATFORM" != linux ]; then
+            cp "artifacts/Text Chat Overlay Dev Setup $version.exe" "archives/TextChatOverlay-$version-dev.$build-Windows-Setup.exe"
+          fi
+          (cd archives && sha256sum -- * > SHA256SUMS.txt.new && mv SHA256SUMS.txt.new SHA256SUMS.txt)
           gh release create "$prefix$build" archives/* --target "$GITHUB_SHA" --prerelease \
             --title "Text Chat Overlay Dev $version, build $build" --notes-file packaging/release/dev-notes.md --generate-notes

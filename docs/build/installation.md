@@ -20,7 +20,7 @@ The [releases page](https://github.com/UNN-Devotek/text-chat-overlay/releases) h
 
 ## Choose a file
 
-Each release has one ZIP per package. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
+Each release has one ZIP per package. On Windows you can also download the setup EXE itself, whose name ends with `Setup` and the version, or for a Dev build with `Windows-Setup.exe`. Browsers warn less often about it, because they see its signature. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
 
 | File | Choose it for |
 | --- | --- |
@@ -80,9 +80,9 @@ curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/dow
 
 If the installed version is the latest or newer, the script asks before it installs it again.
 
-### Windows SmartScreen
+### Warnings of the browser and of Windows
 
-The Windows files of releases and of the `dev` branch are signed. Dev builds up to `1.0.0-dev.4` are not. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new.
+The Windows files of releases and of the `dev` branch are signed. Dev builds up to `1.0.0-dev.4` are not. SmartScreen also uses the reputation of a file, so it can warn about a signed file that is new. For the same reason a browser can say that a file is not commonly downloaded. Then keep the file, and check its signature before you open it.
 
 1. Open **Properties** of the EXE, then **Digital Signatures**.
 2. The signer must be **Lance Strickland**, who signs for Devotek.
