@@ -124,7 +124,8 @@ impl Surface {
     /// WebView2 cannot end the process of a page, so an empty page replaces it.
     pub(in crate::app) fn unload_page(&self) -> tauri::Result<()> {
         let page = self.window.url()?;
-        self.window.navigate(Url::parse("about:blank")?)?;
+        let empty = Url::parse("about:blank").map_err(std::io::Error::other)?;
+        self.window.navigate(empty)?;
         self.unloaded.replace(Some(page));
         spare_memory(&self.window, true)
     }
