@@ -12,20 +12,20 @@ The player can edit the file, so the names prove neither identity nor membership
 
 [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 and later writes the [bridge file](#bridge-file) in its bridge mode. It needs xScal 0.7.45 or later. While bridge mode is on, the mod disables its in-game chat window and opens no relay connection. The setting is the line `bridgeMode = true` before the first section of `Data/configuration/chatmod.ini`. The mod reads it when the game starts and writes the line itself if it is missing.
 
-Setup and the General tab of the settings show the mode in the selected game folder. The overlay writes only when the player selects a button there.
+Setup and the General tab of the settings show the mode in the selected game folder. The overlay writes only when the player uses the toggle there.
 
 | State | Condition | Actions |
 | --- | --- | --- |
 | Needs the mod | `Data/ChatMod.ba2` or `chatmod.ini` is missing, or `chatmod.ini` has no line `bridgeMode` | Open the page of the Text Chat mod, check again |
-| Off | The value is not `true` | Turn on bridge mode |
-| On | The value is `true` | Turn off bridge mode |
+| Off | The value is not `true` | Toggle “Use bridge mode”, off |
+| On | The value is `true` | Toggle “Use bridge mode”, on |
 
 - Change only the value. Keep all other bytes of the file. Never add the line, because a version without it has no bridge mode.
 - Turning bridge mode on first removes the line `TextChatServerBridge` from `Data/hudmodloader.ini`. Only one mod may write the bridge file, and early test builds installed that one.
-- Refuse both changes while the game runs. The buttons are disabled then, beside “Close Fallout 76 to change this.”
+- Refuse both changes while the game runs. The toggle is disabled then, above “Close Fallout 76 to change this.”
 - Replace each file in one step. A read-only file stops the operation.
 - Without a linked account the overlay offers only to [turn it off](../auth/auth-and-token-storage.md#account-and-session-states).
-- Say beside the buttons that the in-game chat window is disabled while bridge mode is on.
+- Say below the toggle that the in-game chat window is disabled while bridge mode is on.
 - While it is on, also show whether data arrives and the number of players on the server, including this one.
 
 ## Bridge mod

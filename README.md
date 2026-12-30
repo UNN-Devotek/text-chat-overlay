@@ -66,7 +66,7 @@ and xScal 0.7.45 or later, enter a world and link your account with the code fro
 [fo76.chat](https://www.fo76.chat/#reg). The overlay then finds the account and renews its sign-in by itself.
 
 Local, Party and Server need the bridge mode of the Text Chat mod. It tells the overlay your name and the players around you.
-Close the game and select **Turn on bridge mode** in the setup or under **Settings**, **Identity**. The overlay changes one line
+Close the game and tick **Use bridge mode** in the setup or under **Settings**, **General**. The overlay changes one line
 of `chatmod.ini`. While bridge mode is on, the in-game chat window is disabled and you chat in the overlay. The same place turns it off.
 
 ## Building from source
