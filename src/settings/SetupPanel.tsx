@@ -21,6 +21,20 @@ const TABS: readonly Tab<TabId>[] = [
   { id: 'keys', label: 'Keys' },
 ]
 
+function InGameSteps() {
+  return (
+    <>
+      <h3 className="tco-sec">Turn it on in the game instead</h3>
+      <ol className="tco-note tco-guide">
+        <li>Install xScal and the Text Chat mod from Nexus Mods, if you do not have them yet.</li>
+        <li>Start Fallout 76. In the main menu select <b>XSCAL PLUGINS</b>, right below Settings.</li>
+        <li>Select <b>Text Chat</b> and set <b>Bridge mode</b> to ON.</li>
+        <li>Restart the game.</li>
+      </ol>
+    </>
+  )
+}
+
 export function SetupPanel() {
   const store = useStore()
   const account = useProjection(({ state }) => state.account)
@@ -141,6 +155,7 @@ export function SetupPanel() {
           <>
             {account.selectedRoot === null && <FolderControls onError={setError} />}
             <BridgeModeSection onError={setError} />
+            <InGameSteps />
             {needsRootChoice && (
               <div className="tco-inline-warn" role="alert">
                 Multiple Fallout 76 installations were found. Select the one you play.

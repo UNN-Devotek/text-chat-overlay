@@ -7,6 +7,7 @@ import { visualRect } from '../shell/geometry'
 import type { Anchor } from '../shell/Popup'
 import { useShell } from '../shell/surface'
 import { GLOBAL, NAMES, PM, blockedReason, channelColor, layoutOf, limitOf } from './channels'
+import { replaceSelection } from './compose'
 import { readable, usePalette } from './contrast'
 import { keyOf, useDraft, useDrafts } from './drafts'
 import { emojisIn } from './emoji'
@@ -24,14 +25,6 @@ type Props = {
   ref: Ref<ComposerHandle>
   onResult: (result: Submission) => void
   onEmoji: (emoji: string) => void
-}
-
-/** Edits through the browser keep the undo history. */
-function replaceSelection(input: HTMLTextAreaElement, text: string) {
-  input.focus({ preventScroll: true })
-  if (document.execCommand?.('insertText', false, text)) return
-  input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end')
-  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 /** The line keeps its height while it is measured, because a taller feed would lose its scroll position. */
@@ -112,7 +105,7 @@ export function Composer({ view, ref, onResult, onEmoji }: Props) {
 
   function refreshSuggestion(element: HTMLTextAreaElement) {
     const caret = element.selectionStart
-    const next = caret === element.selectionEnd ? suggest(element.value, caret, store.get()!.rows) : null
+    const next = caret === element.selectionEnd ? suggest(element.value, caret, store.get()!) : null
     setSuggestion(next)
     setSelected(next?.initial ?? 0)
   }

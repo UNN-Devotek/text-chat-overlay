@@ -168,7 +168,7 @@ type View = {kind: "combined" | "inbox"} | {kind: "channel", id: 0 | 1 | 3 | 4 |
 type Navigation = {kind: "select", view: View} | {kind: "jump" | "dismiss", key: Id}
   | {kind: "ignore" | "unignore", sender: string} | {kind: "recent", emoji: string}
 type Target = {kind: "wiki", term: string | null}
-  | {kind: "camp" | "minerva" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat" | "register"}
+  | {kind: "camp" | "nukecodes" | "serverstatus" | "updates" | "hudmodloader" | "textchat" | "register"}
 type LinkOp = {kind: "chat", key: Id, span: number} | {kind: "app", target: Target}
 type Route = {kind: "message" | "command", channel: number, peer: string | null}
   | {kind: "help" | "keybinds" | "hide"} | {kind: "lookup", target: Target}

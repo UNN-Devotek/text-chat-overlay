@@ -276,6 +276,19 @@ fn attention_is_live_only_and_all_clears_dots() {
 }
 
 #[test]
+fn help_opens_here_alone_and_goes_to_the_relay_with_a_group() {
+    let c = account();
+    let route = |text: &str| c.resolve(c.view.clone(), text.into()).0.route;
+    assert_eq!(route("/help"), Route::Help);
+    for text in ["/help style", "/codes", "/mute Peer 1h spam"] {
+        assert!(
+            matches!(route(text), Route::Command { peer: None, .. }),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn whisper_route_is_fenced_by_preview_and_private_audience() {
     let mut c = account();
     c.handle(now(0), connect(1, vec![msg(Dm, "history")]));

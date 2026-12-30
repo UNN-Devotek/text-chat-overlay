@@ -15,7 +15,7 @@ function resolve(view: View, text: string): { route: Route, body: string } {
   const body = text.trim().slice(first.length).trim()
   const event = (catalog.events as Record<string, string>)[first.toLowerCase()]
   if (event) return { route: { kind: 'message', channel: 6, peer: null }, body: `${event} event on this server.` }
-  if (!command) {
+  if (!command || (command.kind === 'help' && body)) {
     const route = plain(view)
     return { route: first.startsWith('/') && route.kind === 'message' ? { ...route, kind: 'command' } : route, body: text }
   }

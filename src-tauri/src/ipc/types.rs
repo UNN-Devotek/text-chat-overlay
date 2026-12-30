@@ -230,7 +230,6 @@ pub enum Target {
         term: Option<String>,
     },
     Camp,
-    Minerva,
     #[serde(rename = "nukecodes")]
     NukeCodes,
     #[serde(rename = "serverstatus")]
