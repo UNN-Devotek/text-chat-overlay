@@ -251,6 +251,7 @@ describe('Panels', () => {
     const steps = [...unknown.host.querySelectorAll('ol li')].map(step => step.textContent)
     expect(steps).toHaveLength(3)
     expect(steps[1]).toContain('verification code')
+    expect(steps[1]).toContain('quit the overlay')
     expect(steps[2]).toContain('If it does not, select Retry.')
     expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
     clickButton(unknown.host, 'fo76.chat')

@@ -2,6 +2,8 @@
 
 This article has two parts. Part 1 installs the overlay. Part 2 installs the Text Chat mod, which you need once to link your account, and for Server, Party and Local.
 
+**Never linked an account? Do part 2 first, and keep the overlay closed until the game says that you are registered.**
+
 ## Part 1: The overlay
 
 ### Windows
@@ -25,7 +27,7 @@ Download the **Linux** ZIP and unpack it. It holds a .deb and an AppImage, and y
 
 ### The setup of the overlay
 
-1. **Account.** The overlay looks for your game and your account. If you have none yet, go through part 2 and come back. You can also finish the setup first and link later.
+1. **Account.** The overlay looks for your game and your account. If you have none yet, quit the overlay in its tray menu, go through part 2 and start the overlay again.
 2. **Bridge mode.** Turn it on if you want Server, Party and Local in the overlay.
 3. **Settings.** Pick a theme, colors, sounds and keys, then select **Finish**.
 
@@ -35,6 +37,8 @@ A notification tells you that the overlay opens together with the game.
 
 The [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod is by another author, who has a full [installation article](https://www.nexusmods.com/fallout76/articles/230). These are the steps in short.
 
+If the overlay runs, quit it in its tray menu first. Keep it closed until step 8.
+
 1. Install [xScal](https://www.nexusmods.com/fallout76/mods/4183).
 2. Download Text Chat and extract it into the `Data` folder of Fallout 76. With Steam that is usually `C:\Program Files (x86)\Steam\steamapps\common\Fallout76\Data`.
 3. Check the files: `ChatMod.ba2` must be in `Data`. `TextChat.dll` and `TextChat.dll.sig` must be in `Data\XSCAL\Plugins`.
@@ -42,7 +46,7 @@ The [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod is by another 
 5. If the file exists, open it and find the line that starts with `sResourceArchive2List`. Add `ChatMod.ba2` at its end, after a comma. There may be only one such line. Save the file.
 6. Start the game and enter a world. The chat shows a verification code.
 7. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and link your Discord account. Stay in the game until it says that you are registered.
-8. Go back to the overlay. It finds your account by itself.
+8. Start the overlay. It finds your account by itself.
 
 Good to know:
 

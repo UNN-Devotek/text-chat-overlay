@@ -3,7 +3,9 @@ Set the display mode to Borderless Windowed. No overlay can show over
 exclusive fullscreen.
 
 LINK YOUR ACCOUNT
-The overlay uses the account of the in-game Text Chat mod.
+The overlay uses the account of the in-game Text Chat mod. Keep the overlay
+closed while you install the mod and link your account. If it runs, quit it in
+its tray menu.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later from Nexus Mods.
 2. Start the game and enter a world. The in-game chat shows a verification
