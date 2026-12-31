@@ -409,7 +409,8 @@ impl App {
             }
             native::Event::StackingFailed => self.show_notice(Notice::Stacking),
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
-            native::Event::RendererExited if self.window.is_unloaded() => {}
+            native::Event::RendererExited
+                if self.window.is_unloaded() || self.closing.is_some() => {}
             native::Event::RendererExited => {
                 log::error!("webview_failure");
                 self.shortcuts(shortcuts::Event::PageExited);

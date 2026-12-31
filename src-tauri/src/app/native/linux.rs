@@ -112,6 +112,11 @@ impl Surface {
             .with_webview(|webview| WebViewExt::terminate_web_process(&webview.inner()))
     }
 
+    /// The regular exit of the render process can crash in the NVIDIA driver.
+    pub(in crate::app) fn end_page(&self) -> tauri::Result<()> {
+        self.unload_page()
+    }
+
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {
         &self.overlay
     }

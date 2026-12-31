@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
 import { rows, state } from './fixtures'
 import { createStore } from '../../../src/ipc/store'
@@ -56,4 +56,22 @@ test('a rejected subscription is visible and can start again', async () => {
   expect(store.failed()).toBe(true)
   await store.start()
   expect(store.failed()).toBe(false)
+})
+
+test('a lost snapshot is requested again, but not after it arrived', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+  const streams: ((update: Update) => void)[] = []
+  const store = createStore({ call: vi.fn(), subscribe: async listener => void streams.push(listener) })
+  void store.start()
+  vi.advanceTimersByTime(2999)
+  expect(streams).toHaveLength(1)
+  vi.advanceTimersByTime(1)
+  expect(streams).toHaveLength(2)
+  vi.advanceTimersByTime(5999)
+  expect(streams).toHaveLength(2)
+  streams[1]({ accountGeneration: '1', kind: 'snapshot', state, rows, drafts: [] })
+  vi.advanceTimersByTime(60_000)
+  expect(streams).toHaveLength(2)
+  expect(store.get()).not.toBeNull()
 })
