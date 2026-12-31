@@ -24,6 +24,8 @@ When the render process ends, the window ends gestures, keeps their result, ends
 
 To free memory, the overlay unloads the page 60 s after the window is hidden while no game runs. The game start or a shown window loads it again. On Linux this ends the render process. On Windows an empty page replaces it and WebView2 gets the low memory target. Until the page loads again, the overlay ignores its measurements. The relay connection and the state stay in the Rust process.
 
+A page is ready with its first valid measurement. If it is not ready 20 s after a load, it loads again, because a busy computer can need more than 12 s. Each further attempt waits twice as long, up to 80 s. On Windows each load opens the address of the page, because a reload would repeat the empty page or an error page.
+
 Under XWayland the webview's GDK window uses discrete scroll events, because the first smooth step can read zero.
 
 The full hide fades through the body opacity, so portals and pseudo-elements fade with the page.

@@ -74,6 +74,8 @@ impl Window {
         self.context(context, e);
         if !self.ready {
             self.ready = true;
+            self.reload = None;
+            self.page_limit = PAGE_LIMIT;
             e.push(Effect::Ready)
         }
     }
