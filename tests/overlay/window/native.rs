@@ -399,6 +399,34 @@ fn a_hidden_page_without_a_game_unloads_until_it_is_needed() {
     assert_eq!(w.unload, None);
 }
 #[test]
+fn a_late_measurement_does_not_make_an_unloaded_page_ready() {
+    let layout = |w: &Window| {
+        Event::Layout(Measurement {
+            generation: w.generation,
+            width: 0.,
+            height: 0.,
+            regions: vec![],
+            context: types::InputContext::Normal,
+        })
+    };
+    let mut w = window(Host::Windows);
+    w.ready = true;
+    w.handle(at(0), Event::Confirm(Status::default()));
+    assert!(
+        w.handle(at(60_000), Event::Deadline)
+            .contains(&Effect::Unload)
+    );
+    let late = w.handle(at(60_015), layout(&w));
+    assert!(!late.contains(&Effect::Ready));
+    assert_eq!(w.next_deadline(), None);
+    assert!(
+        w.handle(at(300_000), Event::Running(true))
+            .contains(&Effect::Reload)
+    );
+    let loaded = w.handle(at(300_100), layout(&w));
+    assert!(loaded.contains(&Effect::Ready));
+}
+#[test]
 fn a_captured_drag_follows_the_pointer_to_a_scaled_display() {
     let mut w = window(Host::Linux);
     w.handle(at(0), visible(true));

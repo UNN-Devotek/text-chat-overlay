@@ -22,7 +22,7 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 
 When the render process ends, the window ends gestures, keeps their result, ends size requests, expands, restores the normal size limits and discards the input regions. It reloads the page, but not within 5 s of the previous reload. On Windows the exit of the WebView2 browser process quits the overlay. The exit of the GPU process only raises the window.
 
-To free memory, the overlay unloads the page 60 s after the window is hidden while no game runs. The game start or a shown window loads it again. On Linux this ends the render process. On Windows an empty page replaces it and WebView2 gets the low memory target. The relay connection and the state stay in the Rust process.
+To free memory, the overlay unloads the page 60 s after the window is hidden while no game runs. The game start or a shown window loads it again. On Linux this ends the render process. On Windows an empty page replaces it and WebView2 gets the low memory target. Until the page loads again, the overlay ignores its measurements. The relay connection and the state stay in the Rust process.
 
 Under XWayland the webview's GDK window uses discrete scroll events, because the first smooth step can read zero.
 

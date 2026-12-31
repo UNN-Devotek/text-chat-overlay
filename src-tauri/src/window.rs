@@ -283,6 +283,8 @@ impl Window {
                 },
                 e,
             ),
+            // The page can still answer the last measurement request until the empty page replaces it.
+            Layout(_) if self.unloaded => {}
             Layout(layout) => self.layout(layout, e),
             Applied {
                 generation,
