@@ -25,7 +25,7 @@ const SETTLE: Duration = Duration::from_millis(500);
 const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
 /// How long a page may take to report its layout. Each further attempt doubles it up to the maximum.
-const PAGE_LIMIT: Duration = Duration::from_secs(10);
+const PAGE_LIMIT: Duration = Duration::from_secs(20);
 const MAX_PAGE_LIMIT: Duration = Duration::from_secs(80);
 /// How long the page stays loaded in a hidden window without a game.
 const UNLOAD_PAUSE: Duration = Duration::from_secs(60);

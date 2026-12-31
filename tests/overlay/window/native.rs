@@ -388,17 +388,17 @@ fn measured(w: &Window) -> Event {
 fn a_page_that_does_not_answer_loads_again_until_it_does() {
     let reloads = |effects: Vec<Effect>| effects.contains(&Effect::Reload);
     let mut w = window(Host::Windows);
-    assert!(!reloads(w.handle(at(9_999), Event::Deadline)));
-    assert!(reloads(w.handle(at(10_000), Event::Deadline)));
-    assert_eq!(w.next_deadline(), Some(at(30_000).mono));
-    assert!(reloads(w.handle(at(30_000), Event::Deadline)));
-    w.handle(at(31_000), measured(&w));
+    assert!(!reloads(w.handle(at(19_999), Event::Deadline)));
+    assert!(reloads(w.handle(at(20_000), Event::Deadline)));
+    assert_eq!(w.next_deadline(), Some(at(60_000).mono));
+    assert!(reloads(w.handle(at(60_000), Event::Deadline)));
+    w.handle(at(61_000), measured(&w));
     assert!(!reloads(w.handle(at(300_000), Event::Deadline)));
     assert!(w.is_unloaded());
 
     assert!(reloads(w.handle(at(400_000), Event::Running(true))));
-    assert!(reloads(w.handle(at(410_000), Event::Deadline)));
-    w.handle(at(411_000), measured(&w));
+    assert!(reloads(w.handle(at(420_000), Event::Deadline)));
+    w.handle(at(421_000), measured(&w));
     assert!(!reloads(w.handle(at(900_000), Event::Deadline)));
 }
 #[test]
