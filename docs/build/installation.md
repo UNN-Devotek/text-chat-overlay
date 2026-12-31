@@ -93,7 +93,7 @@ The Windows files of releases and of the `dev` branch are signed. SmartScreen al
 
 ## First start
 
-The setup of the overlay opens at the first start. You can go through it while the game is closed, also before you link an account. While you install the Text Chat mod and link the account, the overlay must be closed. Quit it in its tray menu. At the end a notification says that the overlay opens with the game.
+The setup of the overlay opens at the first start. You can go through it while the game is closed, also before you link an account. While you install the Text Chat mod and link the account, the overlay must be closed. Select **Quit** in the setup or in the menu of the down arrow in the header. At the end a notification says that the overlay opens with the game.
 
 1. **Account.** The overlay uses the account of the in-game Text Chat mod.
    1. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later and xScal 0.7.45 or later from Nexus Mods. Follow the instructions on their pages.

@@ -30,7 +30,7 @@ They need bridge mode. Turn it on in one of two places:
 Behind the arrow **^** beside the clock, where Windows 11 puts new icons. You can also quit in the overlay: down arrow at the top right, **Quit**.
 
 **It says that the chat service does not know my account.**
-Quit the overlay in its tray menu and link your account with the Text Chat mod. Then start the overlay again. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
+Quit the overlay (down arrow at the top right, **Quit**) and link your account with the Text Chat mod. Then start the overlay again. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
 
 **It says that my sign-in expired.**
 The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, the overlay cannot renew it alone. Start the game once with the Text Chat mod and xScal, then select **Retry**.

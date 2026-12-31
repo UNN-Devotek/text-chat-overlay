@@ -8,9 +8,10 @@ export function RegisterSteps({ canRetry, onRegister }: { canRetry: boolean, onR
         </li>
         <li>
           <b>Link your account.</b> Open <button type="button" className="tco-link"
-            onClick={onRegister}>fo76.chat</button>, then quit the overlay in its tray menu and keep it closed. Start
-          Fallout 76 and enter a world. The in-game chat shows a verification code. On the page agree to the rules,
-          enter the code and select Link Discord. Stay in the game until you are registered.
+            onClick={onRegister}>fo76.chat</button>, then quit the overlay with <b>Quit</b> in the setup or in the
+          menu of the down arrow, and keep it closed. Start Fallout 76 and enter a world. The in-game chat shows a
+          verification code. On the page agree to the rules, enter the code and select Link Discord. Stay in the game
+          until you are registered.
         </li>
         <li>
           <b>Start the overlay again.</b> It finds your account by itself.
