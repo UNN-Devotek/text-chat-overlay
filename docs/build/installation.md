@@ -103,7 +103,7 @@ The setup of the overlay opens at the first start. You can go through it while t
 2. **Bridge mode.** Local, Party and Server need it. Turn on **Use bridge mode**. If the game runs, restart it. The in-game chat window is then disabled, and you chat in the overlay.
 3. **Settings.** Change what you like under **General**, **Keybinds** and **Appearance**, then select **Finish**.
 
-Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later under **Settings**, **General**.
+Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later in the overlay, with the down arrow in the header, **Settings**, **General**, or in the main menu of the game under **XSCAL PLUGINS**, **Text Chat**. If you were already in a world, restart the game.
 
 After the setup the overlay waits in the tray and shows itself when the game runs. Insert opens the chat input, Delete hides or shows the overlay and Home opens the settings.
 

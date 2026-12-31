@@ -19,11 +19,15 @@ BRIDGE MODE
 In bridge mode the Text Chat mod tells the overlay your name and the players
 around you. Local, Party and Server need it.
 
-Link your account first, because the mod cannot do it in bridge mode. Turn on
-bridge mode in the overlay setup or under Settings, General with the switch
-Use bridge mode. If the game runs, restart it. The overlay changes one line in
-chatmod.ini for you and removes an old bridge mod of this project from
-hudmodloader.ini.
+Link your account first, because the mod cannot do it in bridge mode. Then
+turn it on in one of two places:
+
+- In the overlay: select the down arrow in the header, then Settings. Under
+  General turn on Use bridge mode. The setup shows the same switch. If the
+  game runs, restart it. The overlay changes one line in chatmod.ini for you
+  and removes an old bridge mod of this project from hudmodloader.ini.
+- In the game: select XSCAL PLUGINS in the main menu, then Text Chat, and set
+  Bridge mode to ON. If you were already in a world, restart the game.
 
 While bridge mode is on, the in-game chat window of the Text Chat mod is
 disabled. You chat in the overlay instead. Turn it off in the same place to

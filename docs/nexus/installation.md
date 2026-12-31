@@ -47,6 +47,7 @@ If the overlay runs, quit it in its tray menu first. Keep it closed until step 8
 6. Start the game and enter a world. The chat shows a verification code.
 7. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and link your Discord account. Stay in the game until it says that you are registered.
 8. Start the overlay. It finds your account by itself.
+9. For Server, Party and Local turn on bridge mode, either in the overlay (down arrow at the top right, **Settings**, **General**, **Use bridge mode**) or in the main menu of the game (**XSCAL PLUGINS**, **Text Chat**, **Bridge mode**). Then restart the game.
 
 Good to know:
 
