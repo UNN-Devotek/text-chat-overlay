@@ -27,7 +27,7 @@ Download the **Linux** ZIP and unpack it. It holds a .deb and an AppImage, and y
 
 ### The setup of the overlay
 
-1. **Account.** The overlay looks for your game and your account. If you have none yet, quit the overlay in its tray menu, go through part 2 and start the overlay again.
+1. **Account.** The overlay looks for your game and your account. If you have none yet, select **Quit**, go through part 2 and start the overlay again.
 2. **Bridge mode.** Turn it on if you want Server, Party and Local in the overlay.
 3. **Settings.** Pick a theme, colors, sounds and keys, then select **Finish**.
 
@@ -37,7 +37,7 @@ A notification tells you that the overlay opens together with the game.
 
 The [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod is by another author, who has a full [installation article](https://www.nexusmods.com/fallout76/articles/230). These are the steps in short.
 
-If the overlay runs, quit it in its tray menu first. Keep it closed until step 9.
+If the overlay runs, quit it first: down arrow at the top right, **Quit**. Keep it closed until step 9.
 
 1. Download **XScal**, not XScal SDK, from [its page](https://www.nexusmods.com/fallout76/mods/4183). Extract it into the folder of Fallout 76, beside `Fallout76.exe`.
 2. Download Text Chat and extract it into the `Data` folder of Fallout 76. With Steam that is usually `C:\Program Files (x86)\Steam\steamapps\common\Fallout76\Data`.
