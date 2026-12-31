@@ -564,6 +564,18 @@ test('a row that arrives in the frame of a drag does not take the player back to
   fireEvent.pointerUp(feed)
 })
 
+test('a press without a release does not end following', async () => {
+  let content = 2000
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { get: () => content } })
+  fireEvent.pointerDown(feed.firstElementChild!)
+  await act(async () => fake.arrive(1))
+  content = 2500
+  await act(async () => { fireEvent.scroll(feed) })
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(2500)
+})
+
 test('a scrollbar jump all the way to the top leaves bottom following', async () => {
   const feed = screen.getByRole('log')
   Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })

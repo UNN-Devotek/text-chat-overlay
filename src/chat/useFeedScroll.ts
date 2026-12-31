@@ -152,8 +152,9 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
         if (place !== undefined) scrollTo(feed, place)
         return
       }
-      // A row can arrive in the same frame as a scroll by the scrollbar or by a text selection.
-      if (input || pressed || !(own || resized)) {
+      // A row can arrive in the same frame as a scroll by the scrollbar or by a text selection. The
+      // release of a press can get lost, for example when the game takes the focus in between.
+      if (!own && (input || pressed || !resized)) {
         if (returning && follow(input ? NEAR_BOTTOM : AT_END)) return
         if ((pressed || !resized) && belowView(feed) > AT_END) reading()
       }
