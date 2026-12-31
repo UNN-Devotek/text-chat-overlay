@@ -343,6 +343,14 @@ describe('Panels', () => {
     expect(finishCall).toBeDefined()
   })
 
+  test('the setup, which covers the actions menu, offers Quit', async () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'setup'
+    })
+    await act(async () => clickButton(host, 'Quit'))
+    expect(calls).toContainEqual(expect.objectContaining({ command: 'surface', input: { kind: 'quit' } }))
+  })
+
   test('bridge mode is turned on and off on request, also while the game runs', async () => {
     vi.useFakeTimers()
     onTestFinished(() => void vi.useRealTimers())

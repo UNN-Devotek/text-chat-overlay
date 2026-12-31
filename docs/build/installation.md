@@ -201,6 +201,7 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | The AppImage does not open | Allow execution. Without FUSE use `--appimage-extract-and-run` |
 | No window shows | The overlay shows itself when the game runs. To see it without the game or after you hid it, start it again |
 | The game covers the overlay | Set the game to Borderless Windowed. On KWin before 6.5 import `text-chat-overlay-keepabove.kwinrule` in System Settings, Window Management, Window Rules. **Guide and licenses** at the end of the settings opens its folder |
+| No tray icon on Windows | Select the arrow **^** beside the clock. Windows 11 puts new icons there. To quit without the icon, select the down arrow at the top right of the overlay, then **Quit** |
 | No tray icon on GNOME | Install support for AppIndicator |
 | The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
 | No verification code in the game | Turn off bridge mode, start the game and enter a world. After a new installation of xScal answer its dialog as in [First start](#first-start) |

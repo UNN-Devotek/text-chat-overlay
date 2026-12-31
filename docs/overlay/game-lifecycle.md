@@ -153,7 +153,9 @@ Menu order, with separators where shown:
 - Open log folder opens the resolved log directory with the desktop opener.
 - On Windows a left click toggles the window, and the second click of a double click is ignored.
 - On Linux only menu actions count. Tray click events and tooltips are unreliable or unsupported. GNOME needs AppIndicator support. A successful construction does not prove that a host shows the icon.
-- If the tray cannot be created, a warning is logged. Focus to chat and Toggle stay available as shortcuts, and a second launch still recovers the window.
+- On Windows the icon counts as shown only while the taskbar holds it. The overlay checks this at its start and, with each presence sample, after a new taskbar appears. It adds a missing icon again until the taskbar accepts it. A taskbar that does not answer counts as missing.
+- Windows 11 decides whether a shown icon is on the taskbar or behind its arrow **^**. The overlay does not change that.
+- Without a tray icon a warning is logged. Focus to chat and Toggle stay available as shortcuts, and a second launch still recovers the window.
 
 ### Notifications
 

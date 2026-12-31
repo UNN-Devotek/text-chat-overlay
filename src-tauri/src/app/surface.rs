@@ -117,6 +117,7 @@ impl App {
         self.lifecycle(lifecycle::Event::Game(sample));
         self.warn_input_grab();
         self.follow_game_window();
+        self.check_tray();
         // The shell can minimize or restore the window without an event.
         self.confirm_status();
     }

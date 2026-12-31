@@ -23,6 +23,7 @@ use crate::{
 #[derive(Default)]
 pub(super) struct Integration {
     tray: Option<Tray>,
+    tray_shown: bool,
     /// None when the menu can differ from the state.
     shown: Option<State>,
     /// None where the package cannot start at login.
@@ -38,14 +39,23 @@ impl Integration {
         if notifications::listen(app, dispatch()).is_err() {
             log::warn!("notification clicks unavailable");
         }
-        Self {
+        let mut integration = Self {
             tray,
             ..Self::default()
+        };
+        if !integration.check_tray() {
+            log::warn!("tray unavailable");
         }
+        integration
     }
 
     pub(super) fn has_tray(&self) -> bool {
-        self.tray.is_some()
+        self.tray_shown
+    }
+
+    fn check_tray(&mut self) -> bool {
+        self.tray_shown = self.tray.as_mut().is_some_and(Tray::check);
+        self.tray_shown
     }
 
     pub(super) fn dispose(&mut self) {
@@ -111,6 +121,18 @@ impl App {
         }
         // The system changes the check mark of a selected entry itself.
         self.integration.shown = None;
+    }
+
+    pub(super) fn check_tray(&mut self) {
+        let shown = self.integration.has_tray();
+        if self.integration.check_tray() == shown {
+            return;
+        }
+        match shown {
+            true => log::warn!("tray unavailable"),
+            false => log::info!("tray available"),
+        }
+        self.lifecycle(lifecycle::Event::Tray(!shown));
     }
 
     fn stay_open(&self) -> bool {

@@ -224,7 +224,7 @@ The [lifecycle](../overlay/game-lifecycle.md) supplies foreground and game prese
 
 ## Setup gates
 
-Setup works without the game. The head shows the name of the page between two arrows that turn the pages. Next in the footer goes on too. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true, and at a start where an account of an earlier session has no stored credential. The player can turn every page and finish without an account, for example while the game is closed. The chat then shows how to link one. When the setup opens again later, a usable account closes it.
+Setup works without the game. The head shows the name of the page between two arrows that turn the pages. Next in the footer goes on too. On the first two pages the footer also offers Quit, because the setup covers the actions menu. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true, and at a start where an account of an earlier session has no stored credential. The player can turn every page and finish without an account, for example while the game is closed. The chat then shows how to link one. When the setup opens again later, a usable account closes it.
 
 1. **Account.** Shows the selected account, or the steps to link one with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only.
    - Without an account the footer says “Waiting for your account…”. When the account becomes usable, the setup goes on to step 2 by itself. A network outage alone does not erase setup.
