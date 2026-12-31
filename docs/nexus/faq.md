@@ -63,6 +63,12 @@ They use the Text Chat mod too. The purple text below a name is the clan.
 **After a game update I see "Lookup Failed" everywhere.**
 That comes from another mod that changes the texts of the game, for example for sorting or a translation. Update or remove that mod.
 
+**The chat does not appear in the game.**
+After a new installation of xScal the first start only asks "Do you want to install it now?". The question can hide behind the game, so press Alt+Tab, select **Yes** and restart the game. If that is not it, check that `TextChat.dll` and `TextChat.dll.sig` are in `Data\XSCAL\Plugins`, and that `ChatMod.ba2` is in `Data`. In bridge mode the window in the game is off on purpose.
+
+**Which key opens the chat in the game?**
+The backslash key in a new installation, Insert in some older ones. `openChatKey` in `Data\configuration\chatmod.ini` sets it.
+
 **How do I hide the chat in the game for a while?**
 Open it and press Home. It stays hidden until you open it again.
 

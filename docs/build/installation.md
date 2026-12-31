@@ -97,7 +97,7 @@ The setup of the overlay opens at the first start. You can go through it while t
 
 1. **Account.** The overlay uses the account of the in-game Text Chat mod.
    1. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later and xScal 0.7.45 or later from Nexus Mods. Follow the instructions on their pages.
-   2. Start the game and enter a world. The in-game chat shows a verification code.
+   2. Start the game. If the dialog “xScal Address Library” asks to install a file, select **Yes** and restart the game. The game window can cover the dialog, and Alt+Tab shows it. Then enter a world. The in-game chat shows a verification code.
    3. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and select **Link Discord**. Stay in the game until you are registered.
    4. Start the overlay again. It finds the account by itself and goes on to the next step. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
 2. **Bridge mode.** Local, Party and Server need it. Turn on **Use bridge mode**. If the game runs, restart it. The in-game chat window is then disabled, and you chat in the overlay.
@@ -203,6 +203,6 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | The game covers the overlay | Set the game to Borderless Windowed. On KWin before 6.5 import `text-chat-overlay-keepabove.kwinrule` in System Settings, Window Management, Window Rules. **Guide and licenses** at the end of the settings opens its folder |
 | No tray icon on GNOME | Install support for AppIndicator |
 | The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
-| No verification code in the game | Turn off bridge mode, start the game and enter a world |
+| No verification code in the game | Turn off bridge mode, start the game and enter a world. After a new installation of xScal answer its dialog as in [First start](#first-start) |
 | "The chat service does not know this account." | Link the account as in [First start](#first-start), then start the overlay again. For a Dev build see `DEV-BUILD.txt` |
 | A change of bridge mode does nothing | Restart the game. If the overlay offers **Get the Text Chat mod**, install it and start the game once. The overlay finds it by itself |
