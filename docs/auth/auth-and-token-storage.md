@@ -105,8 +105,8 @@ A cancelled sign-in returns to the previous state. A failed or expired one also 
 In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps**.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later.
-2. Enter a world. The in-game chat shows a verification code. The player enters it on the [registration page](https://www.fo76.chat/#reg), which the step opens, and links a Discord account. The relay then sends the token to the mod.
-3. Return to the overlay. It finds the account by itself. Retry reads the file again.
+2. Open the [registration page](https://www.fo76.chat/#reg) from the step and quit the overlay. It stays closed until the account is linked. Enter a world. The in-game chat shows a verification code. The player enters it on the page and links a Discord account. The relay then sends the token to the mod.
+3. Start the overlay again. It finds the account by itself. Retry reads the file again.
 
 In [bridge mode](../bridge/server-bridge.md#bridge-mode) the mod opens no relay connection, so it cannot link an account. In these states the overlay does not offer to turn bridge mode on. If it is on, the panel says so and offers to turn it off.
 

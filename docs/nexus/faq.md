@@ -21,10 +21,13 @@ Yes. Drag it there. It remembers its place.
 Set Fallout 76 to Borderless Windowed.
 
 **Where are Server, Party and Local?**
-Turn on bridge mode and enter a world. If the game was already running, restart it.
+They need bridge mode. Turn it on in one of two places:
+
+- In the overlay: down arrow at the top right, **Settings**, **General**, **Use bridge mode**. Then restart the game.
+- In the main menu of the game: **XSCAL PLUGINS**, **Text Chat**, **Bridge mode** to ON. Then enter a world. If you were already in one, restart the game.
 
 **It says that the chat service does not know my account.**
-Link your account with the Text Chat mod, then select **Retry**. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
+Quit the overlay in its tray menu and link your account with the Text Chat mod. Then start the overlay again. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
 
 **It says that my sign-in expired.**
 The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, the overlay cannot renew it alone. Start the game once with the Text Chat mod and xScal, then select **Retry**.

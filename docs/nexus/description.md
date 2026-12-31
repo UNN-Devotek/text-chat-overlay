@@ -54,9 +54,10 @@ The Text Chat mod draws its chat inside the game. The overlay is a separate wind
 
 ## Get started
 
-1. Download the setup and run it.
-2. Follow the setup of the overlay. It finds your game, helps you to link your account and lets you choose your look.
-3. Start Fallout 76. The chat is there.
+1. New to Text Chat? Install the [Text Chat](https://www.nexusmods.com/fallout76/mods/151) mod and link your account first. Keep the overlay closed until you are registered.
+2. Download the setup of the overlay and run it.
+3. Follow its setup. It finds your game and your account and lets you choose your look.
+4. Start Fallout 76. The chat is there.
 
 The articles have the details: Installation, Usage and settings, Questions and answers.
 

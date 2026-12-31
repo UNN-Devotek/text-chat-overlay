@@ -93,17 +93,17 @@ The Windows files of releases and of the `dev` branch are signed. SmartScreen al
 
 ## First start
 
-The setup of the overlay opens at the first start. You can go through it while the game is closed, also before you link an account. At the end a notification says that the overlay opens with the game.
+The setup of the overlay opens at the first start. You can go through it while the game is closed, also before you link an account. While you install the Text Chat mod and link the account, the overlay must be closed. Quit it in its tray menu. At the end a notification says that the overlay opens with the game.
 
 1. **Account.** The overlay uses the account of the in-game Text Chat mod.
    1. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later and xScal 0.7.45 or later from Nexus Mods. Follow the instructions on their pages.
    2. Start the game and enter a world. The in-game chat shows a verification code.
    3. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and select **Link Discord**. Stay in the game until you are registered.
-   4. Return to the overlay. It finds the account by itself and goes on to the next step. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
+   4. Start the overlay again. It finds the account by itself and goes on to the next step. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
 2. **Bridge mode.** Local, Party and Server need it. Turn on **Use bridge mode**. If the game runs, restart it. The in-game chat window is then disabled, and you chat in the overlay.
 3. **Settings.** Change what you like under **General**, **Keybinds** and **Appearance**, then select **Finish**.
 
-Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later under **Settings**, **General**.
+Link the account before you turn on bridge mode. The mod cannot link an account while bridge mode is on. You can change bridge mode later in the overlay, with the down arrow in the header, **Settings**, **General**, or in the main menu of the game under **XSCAL PLUGINS**, **Text Chat**. If you were already in a world, restart the game.
 
 After the setup the overlay waits in the tray and shows itself when the game runs. Insert opens the chat input, Delete hides or shows the overlay and Home opens the settings.
 
@@ -204,5 +204,5 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | No tray icon on GNOME | Install support for AppIndicator |
 | The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
 | No verification code in the game | Turn off bridge mode, start the game and enter a world |
-| "The chat service does not know this account." | Link the account as in [First start](#first-start), then select **Retry**. For a Dev build see `DEV-BUILD.txt` |
+| "The chat service does not know this account." | Link the account as in [First start](#first-start), then start the overlay again. For a Dev build see `DEV-BUILD.txt` |
 | A change of bridge mode does nothing | Restart the game. If the overlay offers **Get the Text Chat mod**, install it and start the game once. The overlay finds it by itself |
