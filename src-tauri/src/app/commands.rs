@@ -111,6 +111,7 @@ impl App {
             ToggleMaximize => self.window(window::Event::ToggleMaximize),
             ReturnFocus => self.window(window::Event::ReturnFocus),
             Expand => self.window(window::Event::Expand),
+            StartWithSystem { enabled } => self.start_with_system(enabled),
             Settled { generation } => self.window(window::Event::Settled(generation)),
             Collapse { height } => match collapsed_height(height) {
                 Some(height) => self.window(window::Event::Collapse(height)),

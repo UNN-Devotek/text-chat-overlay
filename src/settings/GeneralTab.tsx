@@ -4,7 +4,7 @@ import { useProjection } from '../ipc/store'
 import { AccountSection } from './AccountSection'
 import { IdleBehavior, LiveStatus, Timestamps } from './AppearanceSections'
 import { BridgeModeSection } from './BridgeModeSection'
-import { ChipInput, SelectPopover, Slider, percent } from './controls'
+import { ChipInput, SelectPopover, Slider, Toggle, percent } from './controls'
 import type { Edits } from './edits'
 import type { OnError } from './faults'
 import { ModeratorSection } from './ModeratorSection'
@@ -16,6 +16,7 @@ export function GeneralTab({ edits, onError }: Props) {
   return (
     <div className="tco-section">
       <AccountSection showFolder onError={onError} />
+      <StartWithSystem onError={onError} />
       <ModeratorSection edits={edits} />
       <BridgeModeSection onError={onError} />
       <LiveStatus edits={edits} />
@@ -23,6 +24,25 @@ export function GeneralTab({ edits, onError }: Props) {
       <IgnoredPlayers onError={onError} />
       <IdleBehavior edits={edits} />
       <Timestamps edits={edits} />
+    </div>
+  )
+}
+
+function StartWithSystem({ onError }: Pick<Props, 'onError'>) {
+  const run = useRun(onError)
+  const isWindows = useProjection(({ state }) => state.build.platform === 'windows')
+  const enabled = useProjection(({ state }) => state.window.startWithSystem)
+  if (enabled === null) return null
+
+  return (
+    <div className="tco-section">
+      <h3 className="tco-sec">Startup</h3>
+      <Toggle
+        label={isWindows ? 'Start with Windows' : 'Start with Linux'}
+        checked={enabled}
+        onChange={value => void run('surface', { kind: 'startWithSystem', enabled: value })}
+      />
+      <p className="tco-note">The overlay waits in the tray and shows itself when Fallout 76 runs.</p>
     </div>
   )
 }

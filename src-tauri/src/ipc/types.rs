@@ -332,6 +332,7 @@ pub enum SurfaceOp {
     Collapse { height: f64 },
     Settled { generation: Id },
     Size { width: u32, height: u32 },
+    StartWithSystem { enabled: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -533,6 +534,8 @@ pub struct Window {
     pub generation: Id,
     pub collapse_generation: Id,
     pub tray: bool,
+    /// None where the package cannot start with the system.
+    pub start_with_system: Option<bool>,
     pub bounds: Bounds,
 }
 

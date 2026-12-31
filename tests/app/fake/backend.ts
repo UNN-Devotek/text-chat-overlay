@@ -134,6 +134,7 @@ export function createFake(rowCount = 120) {
       if (input.kind === 'settled' && mode === 'collapsing' && input.generation === collapseGeneration) {
         set('window', { mode: 'collapsed' })
       }
+      if (input.kind === 'startWithSystem') set('window', { startWithSystem: input.enabled })
       if (input.kind === 'expand') set('window', { mode: 'expanded' })
       if (input.kind === 'returnFocus') act({ kind: 'blur' })
       return input.kind === 'size' ? { ...bounds, width: input.width, height: input.height } : null

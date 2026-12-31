@@ -180,7 +180,7 @@ type Measurement = {generation: Id, width: number, height: number, regions: Rect
   context: "normal" | "editor" | "menu" | "picker" | "capture"}
 type SurfaceOp = {kind: "hide" | "minimize" | "toggleMaximize" | "returnFocus" | "expand" | "quit"}
   | {kind: "collapse", height: number} | {kind: "settled", generation: Id}
-  | {kind: "size", width: number, height: number}
+  | {kind: "size", width: number, height: number} | {kind: "startWithSystem", enabled: boolean}
 type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"}
   | {kind: "move" | "end" | "cancel"}
 type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",
@@ -209,7 +209,7 @@ type State = {
   window: {running: boolean, visible: boolean, focused: boolean,
     mode: "expanded" | "collapsing" | "collapsed",
     pointer: "normal" | "manual" | "automatic", panel: "none" | "setup" | "account" | "settings",
-    generation: Id, collapseGeneration: Id, tray: boolean, bounds: Bounds}
+    generation: Id, collapseGeneration: Id, tray: boolean, startWithSystem: boolean | null, bounds: Bounds}
   preferences: Idle & {appearance: Appearance, notifications: Notifications,
     layout: Layout | null, presets: Preset[], keys: Key[], dirty: boolean, problem: Code | null}
   chat: {view: View, dots: number[], mentions: Id[], jump: Id | null, unread: Id[], queued: number, revealed: number[]}
@@ -238,7 +238,7 @@ type Update = {accountGeneration: Id} & (
 - `canSignIn` is false in a build without a sign-in page (`config::SIGN_IN_URL`), which includes every Prod build.
 - `roots` and `selectedRoot` are display labels, not paths.
 - React derives expiry warnings from the selected choice's decimal Unix milliseconds. A saved renewal emits a `renewed` notice. Only `sentCommand` carries a verb, without arguments.
-- `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
+- `startWithSystem` is null where the package cannot register. `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
 - `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule). `count` is their number. Both are empty and 0 without live data.
 - The page subscribes only on load or after `stale`, replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
 - Nothing is sent before the snapshot. After it, each changed section is sent once.

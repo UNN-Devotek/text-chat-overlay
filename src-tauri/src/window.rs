@@ -175,7 +175,10 @@ impl Window {
     pub fn expanded_bounds(&self) -> Bounds {
         self.home.map_or(self.saved, |(bounds, _)| bounds)
     }
-    pub fn projection(&self, tray: bool) -> types::Window {
+    pub fn pointer_mode(&self) -> PointerMode {
+        self.pointer
+    }
+    pub fn projection(&self, tray: bool, start_with_system: Option<bool>) -> types::Window {
         types::Window {
             running: self.running,
             visible: self.status.visible,
@@ -186,6 +189,7 @@ impl Window {
             generation: self.generation,
             collapse_generation: self.collapse,
             tray,
+            start_with_system,
             bounds: self.saved,
         }
     }

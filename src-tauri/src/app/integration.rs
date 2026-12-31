@@ -19,14 +19,14 @@ use crate::{
     window,
 };
 
-/// Tray, notifications and start at login.
+/// Tray, notifications and the start with the system.
 #[derive(Default)]
 pub(super) struct Integration {
     tray: Option<Tray>,
     tray_shown: bool,
     /// None when the menu can differ from the state.
     shown: Option<State>,
-    /// None where the package cannot start at login.
+    /// None where the package cannot start with the system.
     login: Option<bool>,
     login_pending: bool,
     #[cfg(target_os = "linux")]
@@ -53,6 +53,10 @@ impl Integration {
         self.tray_shown
     }
 
+    pub(super) fn login(&self) -> Option<bool> {
+        self.login
+    }
+
     fn check_tray(&mut self) -> bool {
         self.tray_shown = self.tray.as_mut().is_some_and(Tray::check);
         self.tray_shown
@@ -69,7 +73,7 @@ pub(super) fn dispatch() -> crate::desktop::tray::Dispatch {
 
 impl App {
     pub(super) fn tray(&mut self, action: Action) {
-        let pointer = self.window.projection(true).pointer;
+        let pointer = self.window.pointer_mode();
         let toggled = |mode| match pointer == mode {
             true => PointerMode::Normal,
             false => mode,
@@ -92,11 +96,8 @@ impl App {
                 self.window(window::Event::Pointer(toggled(PointerMode::Automatic)));
             }
             Action::Login => {
-                if let Some(enabled) = self.integration.login
-                    && !self.integration.login_pending
-                {
-                    self.integration.login_pending = true;
-                    self.apply_login(Some(!enabled));
+                if let Some(enabled) = self.integration.login {
+                    self.start_with_system(!enabled);
                 }
             }
             Action::StayOpen => {
@@ -121,6 +122,13 @@ impl App {
         }
         // The system changes the check mark of a selected entry itself.
         self.integration.shown = None;
+    }
+
+    pub(super) fn start_with_system(&mut self, enabled: bool) {
+        if self.integration.login.is_some() && !self.integration.login_pending {
+            self.integration.login_pending = true;
+            self.apply_login(Some(enabled));
+        }
     }
 
     pub(super) fn check_tray(&mut self) {
@@ -152,7 +160,7 @@ impl App {
         let settings = self.settings.settings();
         let desktop = settings.desktop;
         let focus = BindingTarget::Action(Shortcut::Focus);
-        let pointer = self.window.projection(true).pointer;
+        let pointer = self.window.pointer_mode();
         let state = State {
             click_through: pointer == PointerMode::Manual,
             automatic: pointer == PointerMode::Automatic,
@@ -197,7 +205,7 @@ impl App {
                 }
             }
             Err(code) => {
-                log::warn!("start at login not changed");
+                log::warn!("start with the system not changed");
                 self.notice(code);
             }
         }

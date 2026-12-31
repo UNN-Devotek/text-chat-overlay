@@ -43,6 +43,7 @@ impl State {
 #[cfg(feature = "desktop")]
 mod native {
     use super::*;
+    use crate::desktop::autostart;
     #[cfg(windows)]
     use crate::platform::windows::taskbar;
     use std::sync::Arc;
@@ -169,7 +170,7 @@ mod native {
                 "Auto click-through (interactive on hover)",
                 Some(state.automatic),
             )?;
-            let login = check("login", "Start at login", state.login)?;
+            let login = check("login", autostart::LABEL, state.login)?;
             let stay_open_at = menu.items()?.len();
             let stay_open = CheckMenuItem::with_id(
                 app,

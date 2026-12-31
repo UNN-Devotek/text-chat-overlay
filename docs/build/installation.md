@@ -24,8 +24,8 @@ Each release has one file per package. `<version>` is `X.Y.Z` for a release and 
 
 | File | Choose it for |
 | --- | --- |
-| `TextChatOverlay-<version>-Windows-Setup.exe` | Windows. It adds a Start menu entry and can start at login |
-| `TextChatOverlay-<version>-Windows-Portable.exe` | Windows without an installation. Everything stays in one folder. It cannot start at login |
+| `TextChatOverlay-<version>-Windows-Setup.exe` | Windows. It adds a Start menu entry and starts with Windows |
+| `TextChatOverlay-<version>-Windows-Portable.exe` | Windows without an installation. Everything stays in one folder. It cannot start with Windows |
 | `TextChatOverlay-<version>-Linux-x64.deb` | Debian, Ubuntu and distributions based on them |
 | `TextChatOverlay-<version>-Linux-x64.AppImage` | Every other Linux distribution, and Steam Deck |
 
@@ -41,7 +41,7 @@ The overlay carries a short offline version of this guide and all licenses. **Gu
 2. Choose a folder. The default is `%LOCALAPPDATA%\Text Chat Overlay`.
 3. Start **Text Chat Overlay** on the last page or from the Start menu.
 
-The overlay then starts at login. **Start at login** in the tray menu turns this off.
+The overlay then starts with Windows. **Start with Windows** in the settings or the tray menu turns this off.
 
 ### Windows portable
 
@@ -56,14 +56,14 @@ The folder `TCOData` beside the EXE holds your settings and your sign-in. Keep i
 2. Allow execution in its properties, or run `chmod +x` on it.
 3. Open it. Without FUSE, run it in a terminal with the option `--appimage-extract-and-run`.
 
-**Start at login** in the tray menu is off for a downloaded AppImage.
+The overlay then starts with Linux. **Start with Linux** in the settings or the tray menu turns this off.
 
 ### Debian package
 
 1. Open a terminal in the folder of the download and run `sudo apt install ./TextChatOverlay-*.deb`.
 2. Start **Text Chat Overlay** from the applications menu.
 
-apt also installs the recommended helper programs that your distribution has. The overlay then starts at login. **Start at login** in the tray menu turns this off.
+apt also installs the recommended helper programs that your distribution has. The overlay then starts with Linux. **Start with Linux** in the settings or the tray menu turns this off.
 
 ### Install with a command
 
@@ -76,7 +76,7 @@ curl -fsSLO https://github.com/UNN-Devotek/text-chat-overlay/releases/latest/dow
 | Option of `install.sh` | Effect |
 | --- | --- |
 | `--format auto` | Default. On Debian and Ubuntu it asks whether to install the Debian package. Otherwise it installs the AppImage |
-| `--format appimage` | Installs the AppImage for your user in `~/.local/share/TextChatOverlay`, with an entry in the applications menu. It starts at login |
+| `--format appimage` | Installs the AppImage for your user in `~/.local/share/TextChatOverlay`, with an entry in the applications menu. It starts with Linux |
 | `--format deb` | Installs the Debian package. Needs `apt-get`, a terminal and `sudo` |
 | `--print-plan` | Shows what the script detects and chooses. Downloads and changes nothing |
 
@@ -115,7 +115,7 @@ The overlay does not look for updates. Download the new file of the same package
 
 | Package | Update |
 | --- | --- |
-| Windows setup | Run the new Setup EXE. It closes the overlay, replaces it and opens it again without questions. It keeps the folder, the shortcuts and the choice for start at login |
+| Windows setup | Run the new Setup EXE. It closes the overlay, replaces it and opens it again without questions. It keeps the folder, the shortcuts and the choice for the start with Windows |
 | Windows portable | Put the new EXE beside the old one and run it. It closes the old one. Then delete the old EXE. If both have the same name, quit the overlay from the tray first and replace the EXE |
 | AppImage | Replace the file and allow execution. If the new file has another name, open it, then delete the old one |
 | Debian package | Install the new package in the same way |
@@ -140,7 +140,7 @@ On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these pl
 
 | Place | Change |
 | --- | --- |
-| Login of the system | An installed version starts at login until you turn it off in the tray menu or in the system |
+| Login of the system | An installed version and an AppImage start with the system until you turn it off in the settings, the tray menu or the system |
 | `Data/configuration/chatmod.ini` in the game folder | One line, only when you switch bridge mode |
 | `Data/hudmodloader.ini` in the game folder | Turning bridge mode on removes the line of an old bridge mod of this project |
 | `Data/modsdata/textchat.json` in the game folder | The overlay reads your sign-in of the Text Chat mod and stores a renewed one there |
@@ -158,8 +158,8 @@ Turn off bridge mode first if you want the in-game chat window back. No removal 
 | --- | --- |
 | Windows setup | **Settings**, **Apps**, **Installed apps**, **Text Chat Overlay**, **Uninstall**, or run `uninstall.exe` in the folder of the app. **Delete the application data** also deletes the settings and the sign-in |
 | Windows portable | Quit from the tray and delete the folder. It holds the settings and the sign-in |
-| Downloaded AppImage | Turn off **Start at login** in the tray menu, quit and delete the file |
-| Debian package | Turn off **Start at login** in the tray menu, quit and run `sudo apt remove text-chat-overlay` |
+| Downloaded AppImage | Turn off **Start with Linux** in the tray menu, quit and delete the file |
+| Debian package | Turn off **Start with Linux** in the tray menu, quit and run `sudo apt remove text-chat-overlay` |
 | AppImage from the [install command](#install-with-a-command) | Quit from the tray and run the command below. `sh uninstall.sh --purge` also deletes the settings and the sign-in |
 
 ```sh
