@@ -107,6 +107,7 @@ export function SetupPanel() {
           </div>
           {error && <div className="tco-inline-err" role="alert">{error}</div>}
           <div className="tco-footer">
+            <button type="button" className="tco-btn" onClick={() => void run('surface', { kind: 'quit' })}>Quit</button>
             <span className="tco-spacer" />
             {page === 0 && needsRegistration(account) && <span className="tco-note" role="status">Waiting for your account…</span>}
             <button type="button" className="tco-btn tco-btn-primary" onClick={() => turn(1)}>

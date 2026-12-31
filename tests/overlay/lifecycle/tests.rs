@@ -233,8 +233,10 @@ fn stale_windows_foreground_releases_keys_without_hiding() {
     l.handle(at(4000), Event::Deadline);
     assert_eq!(l.shortcuts(), Shortcuts::Off);
     assert_eq!(l.intent(), Intent::Active);
-    l.tray = false;
-    assert_eq!(l.shortcuts(), Shortcuts::Summon);
+    let lost = l.handle(at(4001), Event::Tray(false));
+    assert_eq!(lost, [Effect::Shortcuts(Shortcuts::Summon)]);
+    let restored = l.handle(at(4002), Event::Tray(true));
+    assert_eq!(restored, [Effect::Shortcuts(Shortcuts::Off)]);
 }
 #[test]
 fn quit_during_grace_is_terminal() {

@@ -813,14 +813,10 @@ test('the menu refreshes an open connection', async () => {
   expect(calls('account')).toEqual([{ kind: 'retry' }])
 })
 
-test('the menu offers Quit only without a tray', async () => {
+test('the menu offers Quit beside a tray icon', async () => {
   const user = userEvent.setup()
-  const opener = screen.getByRole('button', { name: 'Overlay actions' })
-  await user.click(opener)
-  expect(screen.queryByRole('menuitem', { name: 'Quit' })).toBeNull()
-  await user.keyboard('{Escape}')
-  await act(async () => fake.set('window', { tray: false }))
-  await user.click(opener)
+  await act(async () => fake.set('window', { tray: true }))
+  await user.click(screen.getByRole('button', { name: 'Overlay actions' }))
   await user.click(screen.getByRole('menuitem', { name: 'Quit' }))
   expect(calls('surface')).toEqual([{ kind: 'quit' }])
 })

@@ -26,6 +26,9 @@ They need bridge mode. Turn it on in one of two places:
 - In the overlay: down arrow at the top right, **Settings**, **General**, **Use bridge mode**. Then restart the game.
 - In the main menu of the game: **XSCAL PLUGINS**, **Text Chat**, **Bridge mode** to ON. Then enter a world. If you were already in one, restart the game.
 
+**Where is the tray icon on Windows?**
+Behind the arrow **^** beside the clock, where Windows 11 puts new icons. You can also quit in the overlay: down arrow at the top right, **Quit**.
+
 **It says that the chat service does not know my account.**
 Quit the overlay in its tray menu and link your account with the Text Chat mod. Then start the overlay again. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
 

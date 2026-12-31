@@ -7,6 +7,7 @@ mod hover;
 mod overlay;
 mod process;
 mod subclass;
+pub mod taskbar;
 mod update;
 mod webview;
 

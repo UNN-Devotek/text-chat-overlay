@@ -42,6 +42,8 @@ pub enum Event {
     Game(Result<GameSample, DetectionError>),
     Foreground(Result<Owner, WindowError>),
     Detection(bool),
+    /// Whether the desktop shows the tray icon.
+    Tray(bool),
     SharedOutput(Option<bool>),
     /// The overlay may stay open and connected without the game.
     Resident(bool),
@@ -208,6 +210,7 @@ impl Lifecycle {
                 }
             }
             Event::Start { .. } => {}
+            Event::Tray(shown) => self.tray = shown,
             Event::SecondLaunch if phase == Phase::Starting => self.pending_second_launch = true,
             Event::Setup(_) if phase == Phase::Starting => {}
             Event::Setup(setup) if setup != (self.phase == Phase::Setup) => {

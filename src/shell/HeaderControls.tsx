@@ -81,7 +81,6 @@ export function HeaderControls() {
   const store = useStore()
   const { report } = useShell()
   const queued = useProjection(({ state }) => state.chat.queued)
-  const tray = useProjection(({ state }) => state.window.tray)
   const update = useProjection(({ state }) => state.build.update)
   const arrow = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
@@ -108,7 +107,7 @@ export function HeaderControls() {
         { label: 'Refresh', run: () => void store.call('account', { kind: 'retry' }).catch(report) },
         { label: 'Settings', run: () => void store.call('panel', { kind: 'openSettings' }).catch(report) },
         { label: 'Minimize', run: () => void surface('minimize')() },
-        ...(tray ? [] : [{ label: 'Quit', run: () => void surface('quit')() }]),
+        { label: 'Quit', run: () => void surface('quit')() },
       ]} />}
     </div>
   )
