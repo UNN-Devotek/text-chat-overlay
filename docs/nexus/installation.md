@@ -67,4 +67,4 @@ Turn off bridge mode first if you want the chat window of the Text Chat mod back
 
 - **Windows setup:** Settings, Apps, Installed apps, Text Chat Overlay, Uninstall.
 - **Portable:** quit it from the tray and delete its folder.
-- **Linux:** turn off **Start at login** in the tray menu and quit. Then run `sudo apt remove text-chat-overlay`, or delete the AppImage.
+- **Linux:** turn off **Start with Linux** in the tray menu and quit. Then run `sudo apt remove text-chat-overlay`, or delete the AppImage.

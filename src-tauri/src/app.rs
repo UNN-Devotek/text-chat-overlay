@@ -346,7 +346,9 @@ impl App {
                 .account
                 .projection(self.settings.settings().setup.onboarded),
             session: self.session.projection(),
-            window: self.window.projection(self.integration.has_tray()),
+            window: self
+                .window
+                .projection(self.integration.has_tray(), self.integration.login()),
             preferences: self.settings.projection(self.shortcuts.keys()),
             chat: self.chat.section(),
             bridge: self.bridge.projection(self.now()),

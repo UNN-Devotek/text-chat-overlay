@@ -94,6 +94,25 @@ describe('Panels', () => {
     expect(host.innerHTML).toBe('')
   })
 
+  test.each([['windows', 'Start with Windows'], ['linux', 'Start with Linux']] as const)('%s offers %s', (platform, label) => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.build.platform = platform
+    })
+    const toggle = within(host).getByLabelText<HTMLInputElement>(label)
+    expect(toggle.checked).toBe(true)
+    act(() => toggle.click())
+    expect(calls).toContainEqual({ command: 'surface', input: { kind: 'startWithSystem', enabled: false } })
+  })
+
+  test('a package that cannot start with the system does not offer it', () => {
+    const { host } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.window.startWithSystem = null
+    })
+    expect(within(host).queryByLabelText(/^Start with/)).toBeNull()
+  })
+
   test('shortcut capture handles commit, clear, game-reserved warning and conflict fault', async () => {
     let failConflict = false
     const { host, calls } = renderPanels(

@@ -114,15 +114,15 @@ A start-up failure prints its message to stderr and exits with code 1. Windows a
 
 `tauri-plugin-single-instance` registers first and ignores forwarded paths and arguments. A second launch becomes a second-launch event. Linux uses the session D-Bus.
 
-### Start at login
+### Start with the system
 
-Rust owns the registration. It is available for Windows MSI and NSIS installs and for Linux deb and AppImage. Portable, development and other packages cannot register, and the tray item is disabled.
+Rust owns the registration. It is available for Windows MSI and NSIS installs and for Linux deb and AppImage. Portable, development and other packages cannot register. Then the tray item is disabled and the settings do not show the choice.
 
 - Windows uses `auto-launch` for the current user only, also when the overlay runs elevated.
 - Linux writes one `<product name>.desktop` file in the `autostart` folder of the user configuration folder. An AppImage registers its own path, never its temporary mount.
-- Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray shows it as off. Selecting the tray item turns it on again.
-- `autoLaunch` stays null until the player chooses. A null value means on for Windows installs, Linux deb and an AppImage with an adjacent `.tco-version` file, and off for any other AppImage. A saved choice is never overridden.
-- The tray item and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
+- Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray and the settings show it as off. Selecting it there turns it on again.
+- `autoLaunch` stays null until the player chooses. A null value means on. A saved choice is never overridden.
+- The choice is `Start with Windows` or `Start with Linux` in the tray menu and on the General tab of the settings. It and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
 
 ### Tray
 
@@ -139,7 +139,7 @@ Menu order, with separators where shown:
 7. `Focus to chat (<key>)`, with the current binding and `CommandOrControl` shown as `Ctrl`, or `Focus to chat` without a binding
 8. Click-through (always) (check)
 9. Auto click-through (interactive on hover) (check)
-10. Start at login (check), then for moderators `Stay open without the game (moderators)` (check)
+10. `Start with Windows` or `Start with Linux` (check), then for moderators `Stay open without the game (moderators)` (check)
 11. Linux only: separator, `Linux fixes` (disabled), `Fix FO76 cursor lock (Wayland)`, `Hide taskbar while in-game (KDE)` (check)
 12. separator
 13. Debug logging (verbose) (check)
