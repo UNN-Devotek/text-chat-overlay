@@ -8,10 +8,12 @@ closed while you install the mod and link your account. If it runs, quit it in
 its tray menu.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later from Nexus Mods.
-2. Start the game and enter a world. The in-game chat shows a verification
-   code. Open https://www.fo76.chat/#reg, agree to the rules, enter the code
-   and select Link Discord. Stay in the game until you are registered.
-3. Start the overlay. It finds the account by itself. If this is a Dev build,
+2. Start the game. If xScal asks to install its Address Library, select Yes
+   and restart the game. The game can cover the question, so press Alt+Tab.
+3. Enter a world. The in-game chat shows a verification code. Open
+   https://www.fo76.chat/#reg, agree to the rules, enter the code and
+   select Link Discord. Stay in the game until you are registered.
+4. Start the overlay. It finds the account by itself. If this is a Dev build,
    follow the sign-in steps in DEV-BUILD.txt, which is in the overlay under
    Guide and licenses at the end of the settings.
 
