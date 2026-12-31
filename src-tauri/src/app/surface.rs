@@ -253,7 +253,10 @@ impl App {
             }
             Effect::Begin(mode) => self.begin_gesture(mode),
             Effect::Track => self.track_pointer(),
-            Effect::Reload => report(self.surface.load_page()),
+            Effect::Reload => {
+                log::info!("page loading");
+                report(self.surface.load_page());
+            }
             Effect::Unload => {
                 log::info!("page unloaded");
                 self.shortcuts(shortcuts::Event::PageExited);

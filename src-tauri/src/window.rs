@@ -24,6 +24,9 @@ const SETTLE: Duration = Duration::from_millis(500);
 /// A page that keeps crashing loads again only after this time.
 const RELOAD_PAUSE: Duration = Duration::from_secs(5);
 
+/// How long a page may take to report its layout. Each further attempt doubles it up to the maximum.
+const PAGE_LIMIT: Duration = Duration::from_secs(10);
+const MAX_PAGE_LIMIT: Duration = Duration::from_secs(80);
 /// How long the page stays loaded in a hidden window without a game.
 const UNLOAD_PAUSE: Duration = Duration::from_secs(60);
 
@@ -90,7 +93,9 @@ pub struct Window {
     page_width: Option<f64>,
     repair: Option<Duration>,
     transition_at: Duration,
+    /// When the page loads again unless it is ready.
     reload: Option<Duration>,
+    page_limit: Duration,
     reloaded: Option<Duration>,
     unload: Option<Duration>,
     unloaded: bool,
@@ -146,7 +151,8 @@ impl Window {
             page_width: None,
             repair: None,
             transition_at: Duration::ZERO,
-            reload: None,
+            reload: Some(PAGE_LIMIT),
+            page_limit: PAGE_LIMIT * 2,
             reloaded: None,
             unload: None,
             unloaded: false,
@@ -374,7 +380,7 @@ impl Window {
     fn plan_page(&mut self, now: Duration, e: &mut Vec<Effect>) {
         let used = self.running || self.status.visible;
         if used && std::mem::take(&mut self.unloaded) {
-            e.push(Effect::Reload)
+            self.load(now, e)
         }
         let unused = self.ready && !used;
         self.unload = unused.then(|| self.unload.unwrap_or(now + UNLOAD_PAUSE));
@@ -416,10 +422,14 @@ impl Window {
     }
     fn reload(&mut self, now: Duration, e: &mut Vec<Effect>) {
         if self.reload.is_some_and(|t| t <= now) {
-            self.reload = None;
-            self.reloaded = Some(now);
-            e.push(Effect::Reload)
+            self.load(now, e)
         }
+    }
+    fn load(&mut self, now: Duration, e: &mut Vec<Effect>) {
+        self.reload = Some(now + self.page_limit);
+        self.page_limit = MAX_PAGE_LIMIT.min(self.page_limit * 2);
+        self.reloaded = Some(now);
+        e.push(Effect::Reload)
     }
     fn set_shared(&mut self, value: Option<bool>, e: &mut Vec<Effect>) {
         if self.shared != value {

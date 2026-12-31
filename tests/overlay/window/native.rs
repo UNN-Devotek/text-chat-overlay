@@ -374,11 +374,38 @@ fn a_page_that_keeps_crashing_loads_again_after_the_pause() {
     assert!(reloads(w.handle(at(5000), Event::Deadline)));
     assert!(reloads(w.handle(at(20_000), Event::RendererExited)));
 }
+/// The page reports no size before the window is shown.
+fn measured(w: &Window) -> Event {
+    Event::Layout(Measurement {
+        generation: w.generation,
+        width: 0.,
+        height: 0.,
+        regions: vec![],
+        context: types::InputContext::Normal,
+    })
+}
+#[test]
+fn a_page_that_does_not_answer_loads_again_until_it_does() {
+    let reloads = |effects: Vec<Effect>| effects.contains(&Effect::Reload);
+    let mut w = window(Host::Windows);
+    assert!(!reloads(w.handle(at(9_999), Event::Deadline)));
+    assert!(reloads(w.handle(at(10_000), Event::Deadline)));
+    assert_eq!(w.next_deadline(), Some(at(30_000).mono));
+    assert!(reloads(w.handle(at(30_000), Event::Deadline)));
+    w.handle(at(31_000), measured(&w));
+    assert!(!reloads(w.handle(at(300_000), Event::Deadline)));
+    assert!(w.is_unloaded());
+
+    assert!(reloads(w.handle(at(400_000), Event::Running(true))));
+    assert!(reloads(w.handle(at(410_000), Event::Deadline)));
+    w.handle(at(411_000), measured(&w));
+    assert!(!reloads(w.handle(at(900_000), Event::Deadline)));
+}
 #[test]
 fn a_hidden_page_without_a_game_unloads_until_it_is_needed() {
     let hidden = || Event::Confirm(Status::default());
     let mut w = window(Host::Linux);
-    w.ready = true;
+    w.handle(at(0), measured(&w));
     w.handle(at(0), Event::Running(true));
     w.handle(at(0), hidden());
     assert_eq!(w.unload, None);
@@ -393,37 +420,28 @@ fn a_hidden_page_without_a_game_unloads_until_it_is_needed() {
     assert!(effects.contains(&Effect::Reload));
     assert!(!w.is_unloaded());
 
-    w.ready = true;
+    w.handle(at(300_000), measured(&w));
     w.handle(at(300_000), Event::Running(false));
     w.handle(at(300_001), visible(false));
     assert_eq!(w.unload, None);
 }
 #[test]
 fn a_late_measurement_does_not_make_an_unloaded_page_ready() {
-    let layout = |w: &Window| {
-        Event::Layout(Measurement {
-            generation: w.generation,
-            width: 0.,
-            height: 0.,
-            regions: vec![],
-            context: types::InputContext::Normal,
-        })
-    };
     let mut w = window(Host::Windows);
-    w.ready = true;
+    w.handle(at(0), measured(&w));
     w.handle(at(0), Event::Confirm(Status::default()));
     assert!(
         w.handle(at(60_000), Event::Deadline)
             .contains(&Effect::Unload)
     );
-    let late = w.handle(at(60_015), layout(&w));
+    let late = w.handle(at(60_015), measured(&w));
     assert!(!late.contains(&Effect::Ready));
     assert_eq!(w.next_deadline(), None);
     assert!(
         w.handle(at(300_000), Event::Running(true))
             .contains(&Effect::Reload)
     );
-    let loaded = w.handle(at(300_100), layout(&w));
+    let loaded = w.handle(at(300_100), measured(&w));
     assert!(loaded.contains(&Effect::Ready));
 }
 #[test]
