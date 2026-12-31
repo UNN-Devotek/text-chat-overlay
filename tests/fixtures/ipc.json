@@ -506,6 +506,10 @@
     "kind": "size",
     "width": 520,
     "height": 500
+   },
+   {
+    "kind": "startWithSystem",
+    "enabled": true
    }
   ],
   "layout": [
@@ -978,6 +982,7 @@
      "generation": "1",
      "collapseGeneration": "0",
      "tray": true,
+     "startWithSystem": true,
      "bounds": {
       "x": -1200,
       "y": 60,
@@ -1321,6 +1326,7 @@
      "generation": "1",
      "collapseGeneration": "0",
      "tray": true,
+     "startWithSystem": true,
      "bounds": {
       "x": -1200,
       "y": 60,

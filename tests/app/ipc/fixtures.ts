@@ -82,6 +82,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
     { kind: 'hide' }, { kind: 'minimize' }, { kind: 'toggleMaximize' }, { kind: 'returnFocus' },
     { kind: 'expand' }, { kind: 'quit' }, { kind: 'collapse', height: 62.5 },
     { kind: 'settled', generation: '3' }, { kind: 'size', width: 520, height: 500 },
+    { kind: 'startWithSystem', enabled: true },
   ],
   layout: (['normal', 'editor', 'menu', 'picker', 'capture'] as const).map(context => ({
     generation: '2', width: 520.5, height: 500.5,
@@ -144,7 +145,7 @@ export const state: State = {
   session: { phase: 'connected', problem: null, moderator: false },
   window: {
     running: true, visible: true, focused: true, mode: 'expanded', pointer: 'normal', panel: 'none',
-    generation: '1', collapseGeneration: '0', tray: true, bounds,
+    generation: '1', collapseGeneration: '0', tray: true, startWithSystem: true, bounds,
   },
   preferences: {
     fadeWhenIdle: false, autoHideMode: 'tabs', idleCollapseSeconds: 25,

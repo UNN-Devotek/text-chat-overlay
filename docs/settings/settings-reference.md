@@ -16,6 +16,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 | In-game name | `setup.names` | Map from player ID to a name of 1 to 64 UTF-16 units without control characters | empty |
 | Signed out | `setup.signedOut` | true or false | false |
 | Onboarded | `setup.onboarded` | true or false | false |
+| Start with Windows, or Start with Linux | `desktop.autoLaunch` | true, false or null | null |
 | Stay open without the game | `accounts.<id>.stayOpen` | true or false | false |
 | Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
 | Notify keywords | `notifications.notifyKeywords` | List of trimmed texts | empty |
@@ -31,6 +32,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 | Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - The [bridge](../bridge/server-bridge.md) and mod accounts use the game directory. After a choice Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes the accounts. The last game directory serves a start without the game.
+- For the start with the system, null means that the player has not chosen, and it is on. The panel shows it only where the [package can register](../overlay/game-lifecycle.md#start-with-the-system).
 - Switching the active account disconnects, clears account state and queue, then authenticates.
 - `names` holds the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of mod accounts.
 - Sign-out saves `signedOut` at once and stops automatic sign-in until the player signs in. Only Finish in the [setup gates](#setup-gates) sets `onboarded`.
@@ -156,12 +158,10 @@ The panel lists All, every channel in order with visibility, move buttons, defau
 
 | Setting | Key | Values | Default |
 | --- | --- | --- | --- |
-| Start at login | `desktop.autoLaunch` | true, false or null | null |
 | Hide taskbar while in-game (KDE) | `desktop.kdePanelHideInGame` | true or false | false |
 | Debug logging (verbose) | `desktop.debugLogging` | true or false | false |
 | Cursor lock notice shown | `desktop.cursorLockPrompted` | true or false | false |
 
-- Null means the player has not chosen. The package default then applies, per the [lifecycle](../overlay/game-lifecycle.md). The tray item is disabled where the package cannot register.
 - Hide taskbar is Linux only. See [Plasma panels](../overlay/window-and-rendering.md#plasma-panels).
 - Redaction applies at every log level.
 - Rust sets the cursor lock flag once per profile, when the notice appears. See [Proton cursor lock](../overlay/window-and-rendering.md#proton-cursor-lock). The repair itself is an explicit tray action and not a setting.
