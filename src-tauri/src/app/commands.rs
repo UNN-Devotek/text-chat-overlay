@@ -9,7 +9,7 @@ use crate::{
         request::{Outcome, Reply, Request},
         types::{
             AccountOp, Code, Gesture, GestureMode, LinkOp, Measurement, Panel, PanelOp,
-            PointerMode, PreferenceOp, SurfaceOp,
+            PreferenceOp, SurfaceOp,
         },
     },
     lifecycle, session,
@@ -113,14 +113,6 @@ impl App {
             ReturnFocus => self.window(window::Event::ReturnFocus),
             Expand => self.window(window::Event::Expand),
             StartWithSystem { enabled } => self.start_with_system(enabled),
-            ClickThrough { enabled } => {
-                let mode = if enabled {
-                    PointerMode::Manual
-                } else {
-                    PointerMode::Normal
-                };
-                self.window(window::Event::Pointer(mode));
-            }
             Settled { generation } => self.window(window::Event::Settled(generation)),
             Collapse { height } => match collapsed_height(height) {
                 Some(height) => self.window(window::Event::Collapse(height)),
