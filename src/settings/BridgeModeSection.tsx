@@ -21,9 +21,9 @@ function statusText({ status, count }: State['bridge']): string {
     case 'live':
       return `Receiving data. Players on the server, including you: ${count}.`
     case 'waiting':
-      return 'No data yet. Enter a world.'
+      return 'No data yet. Enter a world. If you already are in one, restart the game.'
     case 'expired':
-      return 'No recent data from the Text Chat mod.'
+      return 'No recent data from the Text Chat mod. If you are in a world, restart the game.'
   }
 }
 

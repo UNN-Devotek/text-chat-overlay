@@ -24,6 +24,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
   const store = useStore()
   const [heights] = useState(createHeights)
   const [first, setFirst] = useState<Id | null>(null)
+  /** The newest row when the player left the end. */
+  const [seen, setSeen] = useState<Id | null>(null)
   const [, refresh] = useReducer((count: number) => count + 1, 0)
   const range = mountedRange(rows, first)
   const anchor = useRef<RowAnchor | null>(null)
@@ -32,7 +34,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
   latest.current = { rows, range, first }
 
   const read = useCallback((start: number) => {
-    const { rows } = latest.current
+    const { rows, first } = latest.current
+    if (rows.length && first === null) setSeen(rows.at(-1)!.key)
     if (rows.length) setFirst(latest.current.first = rows[start].key)
   }, [])
 
@@ -221,5 +224,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     }
   }, [ref, store, heights, read, record, cover, scrollTo, hold, settle, measure])
 
-  return { range, heights }
+  const newest = rows.at(-1)?.key
+  const hasUnseen = first !== null && seen !== null && newest !== undefined && compareKeys(newest, seen) > 0
+  const showNewest = () => setFirst(latest.current.first = null)
+  return { range, heights, hasUnseen, showNewest }
 }
