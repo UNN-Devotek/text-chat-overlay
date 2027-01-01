@@ -17,7 +17,6 @@ export function GeneralTab({ edits, onError }: Props) {
     <div className="tco-section">
       <AccountSection showFolder onError={onError} />
       <StartWithSystem onError={onError} />
-      <ClickThrough onError={onError} />
       <ModeratorSection edits={edits} />
       <BridgeModeSection onError={onError} />
       <LiveStatus edits={edits} />
@@ -44,23 +43,6 @@ function StartWithSystem({ onError }: Pick<Props, 'onError'>) {
         onChange={value => void run('surface', { kind: 'startWithSystem', enabled: value })}
       />
       <p className="tco-note">The overlay waits in the tray and shows itself when Fallout 76 runs.</p>
-    </div>
-  )
-}
-
-function ClickThrough({ onError }: Pick<Props, 'onError'>) {
-  const run = useRun(onError)
-  const enabled = useProjection(({ state }) => state.window.pointer === 'manual')
-
-  return (
-    <div className="tco-section">
-      <h3 className="tco-sec">Mouse</h3>
-      <Toggle
-        label="Click-through (always)"
-        checked={enabled}
-        onChange={value => void run('surface', { kind: 'clickThrough', enabled: value })}
-      />
-      <p className="tco-note">Clicks on the chat go to the game. It is off again after a restart of the overlay.</p>
     </div>
   )
 }

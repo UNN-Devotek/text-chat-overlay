@@ -22,12 +22,12 @@ Setup and the General tab of the settings show the mode in the selected game fol
 
 - Change only the value. Keep all other bytes of the file. Never add the line, because a version without it has no bridge mode.
 - Turning bridge mode on first removes the line `TextChatServerBridge` from `Data/hudmodloader.ini`. Only one mod may write the bridge file, and early test builds installed that one.
-- Both changes are possible while the game runs, because the mod reads the file when the game starts. The section then says “Fallout 76 is running. A change takes effect after you restart it.”
+- Both changes are possible while the game runs, because the mod reads the file when the game starts. The section then says “Fallout 76 is running. A change takes effect after you restart it.” A change of the world is not enough: the in-game chat window then closes, but the mod writes no bridge file.
 - Replace each file in one step. A read-only file stops the operation.
 - The mod saves its whole settings file when the player changes a setting in the game. Read the file, wait 250 ms and replace it only if it is still the same. Otherwise start again from the new content, at most three times in total. Then report an error and leave the file as it is.
 - Without a linked account the overlay offers only to [turn it off](../auth/auth-and-token-storage.md#account-and-session-states).
 - Say below the toggle that the in-game chat window is disabled while bridge mode is on.
-- While it is on, also show whether data arrives and the number of players on the server, including this one.
+- While it is on, also show whether data arrives and the number of players on the server, including this one. Without data it tells the player to enter a world or, in a world, to restart the game.
 
 ## Bridge mod
 

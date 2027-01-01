@@ -13,6 +13,18 @@
   letter-spacing: 0.04em;
   line-height: 14px;
 }
+/* Covers the end of the feed, so that the rows keep their place. */
+.newest {
+  position: relative;
+  z-index: 1;
+  height: 0;
+}
+.newest > .jump {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
 .composer {
   position: relative;
   padding: 5px 0 6px;
