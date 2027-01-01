@@ -92,7 +92,7 @@ Rust binds each socket, pending write and callback to the installation, selected
 | --- | --- | --- |
 | none | “Sign in to chat.” Without a sign-in page “Link your Fallout 76 account to start chatting.” | Wait for a sign-in or a selected account. |
 | signingIn | “Finish signing in in your browser.” | Offer Cancel. |
-| registering | “Finish linking your Text Chat account.” | Show the verification code and registration page in the account panel. Wait for the matching token on disk. |
+| registering | “Verification code” | Show the code and registration link in chat and the account panel. Wait for the matching token on disk. |
 | unreadable | “Can’t read the Text Chat file. Check the game folder and permissions, then retry.” | Only for a selected mod account. Blocks authentication and writes. |
 | ready | None. `session` supplies the status. | Allow connection attempts. |
 | expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token and offer Retry. The local clock alone never ends a session or blocks an attempt. |
@@ -111,7 +111,7 @@ In the states none, expired, invalid and unregistered a build without a sign-in 
 
 ### Registration in bridge mode
 
-The Text Chat mod writes an optional `registration` object to the token file. The overlay prefers the account reported by the bridge. Without that ID it can follow a single pending registration. It shows only the active verification code in the account panel and opens the existing registration page on request.
+The Text Chat mod writes an optional `registration` object to the token file. The overlay prefers the account reported by the bridge. Without that ID it can follow a single pending registration. It shows the active verification code as soon as it is available and opens the existing registration page on request.
 
 The overlay waits for the registration entry to disappear and a valid token for the same account to appear. Tokens for other IDs do not complete registration. The overlay hides a removed or expired code and continues looking for that account's token. Signing out or changing the game folder ends the wait.
 

@@ -46,7 +46,7 @@ Quit the overlay before installing the mod. In the down arrow menu at the top ri
 4. Open `Documents\My Games\Fallout 76`. If there is no `Fallout76Custom.ini`, take the optional file "Fallout76Custom.ini For New Users" from the page of Text Chat, extract it there and go on with step 6.
 5. If the file exists, open it and find the line that starts with `sResourceArchive2List`. Add `ChatMod.ba2` at its end, after a comma. There may be only one such line. Save the file.
 6. Start the game. On the first start xScal asks "Do you want to install it now?". The question can hide behind the game, so press Alt+Tab. Select **Yes**, close the game and start it again. Without this step no chat appears.
-7. Enter a world. In bridge mode, open the overlay and select **Show code** if your mod version supports bridge registration. To get the code in the in-game chat, turn bridge mode off, keep the overlay closed and restart the game.
+7. Enter a world. In bridge mode, the overlay shows the code as soon as the mod provides it. To get the code in the in-game chat, turn bridge mode off, keep the overlay closed and restart the game.
 8. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and link your Discord account. Stay in the game until it says that you are registered.
 9. Start the overlay if it is closed. It finds your account by itself.
 10. For Server, Party and Local turn on bridge mode, either in the overlay (down arrow at the top right, **Settings**, **General**, **Use bridge mode**) or in the main menu of the game (**XSCAL PLUGINS**, **Text Chat**, **Bridge mode**). Then restart the game.

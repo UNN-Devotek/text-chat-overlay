@@ -9,8 +9,8 @@ before installing the mod. Select the down arrow in its header, then Quit.
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later from Nexus Mods.
 2. Start the game. If xScal asks to install its Address Library, select Yes
    and restart the game. The game can cover the question, so press Alt+Tab.
-3. Enter a world. In bridge mode, open the overlay and select Show code
-   if your mod supports bridge registration. To get a code in the in-game
+3. Enter a world. In bridge mode, the overlay displays the code
+   as soon as the mod provides it. To get a code in the in-game
    chat, turn bridge mode off, quit the overlay and restart Fallout 76.
    Open https://www.fo76.chat/#reg, agree to the rules, enter the code and
    select Link Discord. Stay in the game until you are registered.
