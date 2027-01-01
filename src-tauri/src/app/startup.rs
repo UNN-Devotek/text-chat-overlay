@@ -44,15 +44,12 @@ fn start() -> Result<(), Box<dyn Error>> {
         native::select_session().map_err(|_| "An X11 or XWayland display is required.")?;
     tauri::webview_version().map_err(|_| native::MISSING_WEBVIEW)?;
     let mut context = tauri::generate_context!();
-    let mut portable = None;
-    if config::PORTABLE {
-        let (profile, suffix) = Profile::portable().map_err(
-            |_| "The folder of the app must be writable and hold its own TCOData folder.",
-        )?;
+    let portable = config::PORTABLE.then(|| {
         let identifier = &mut context.config_mut().identifier;
-        *identifier = format!("{identifier}.{suffix}");
-        portable = Some(profile);
-    }
+        let legacy_identifier = identifier.clone();
+        identifier.push_str(".portable");
+        legacy_identifier
+    });
     native::replace_other_build(&context.config().identifier);
     tauri::Builder::default()
         .plugin(tray::single_instance(integration::dispatch()))
@@ -62,7 +59,7 @@ fn start() -> Result<(), Box<dyn Error>> {
         .on_window_event(|_, event| forward(event))
         .setup(move |app| {
             // Tauri panics on an error of this hook.
-            if let Err(error) = install(app.handle(), session, portable) {
+            if let Err(error) = install(app.handle(), session, portable.as_deref()) {
                 fail(error.as_ref());
             }
             post(Event::Started);
@@ -99,10 +96,11 @@ fn forward(event: &WindowEvent) {
 fn install(
     app: &AppHandle,
     session: Session,
-    portable: Option<Profile>,
+    portable: Option<&str>,
 ) -> Result<(), Box<dyn Error>> {
     let profile = match portable {
-        Some(profile) => profile,
+        Some(legacy_identifier) => Profile::portable(app.path(), legacy_identifier)
+            .map_err(|_| "The portable settings could not be opened or imported. Check the profile folder and close any older portable copies, then try again.")?,
         None => {
             Profile::installed(app.path()).map_err(|_| "The settings folder is not available.")?
         }

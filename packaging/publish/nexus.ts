@@ -7,7 +7,7 @@ type Upload = keyof typeof groupVariables
 
 const descriptions: Record<Upload, string> = {
   'windows-setup': 'Installer for Windows. Run it to install or to update. It needs no administrator rights.',
-  'windows-portable': 'One EXE for Windows without an installation. Put it into its own folder. It keeps its settings there.',
+  'windows-portable': 'One EXE for Windows without an installation. Run it from any folder on the same Windows account to keep your settings.',
   linux: 'For Linux and Steam Deck. Unpack the ZIP. Use the .deb on Debian and Ubuntu, and the AppImage on every other system.',
 }
 

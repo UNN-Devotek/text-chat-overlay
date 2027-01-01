@@ -232,7 +232,7 @@
 | --- | --- | --- | --- |
 | LIFE-001 | Done | `src-tauri/src/desktop/autostart.rs` | `packaging/release/windows.ps1`, `packaging/release/linux.py` |
 | LIFE-002 | Done | `src-tauri/src/desktop/autostart/linux.rs` | `writes_and_removes_one_quoted_entry` |
-| LIFE-003 | Done | `src-tauri/src/app/startup.rs` | `a_portable_profile_stays_beside_the_executable` |
+| LIFE-003 | Done | `src-tauri/src/app/startup.rs` | `portable_migration_preserves_the_shared_profile_and_the_original_files` |
 | LIFE-004 | Done | `src-tauri/src/app/surface.rs` | `startup_records_samples_without_showing_until_ready` |
 | LIFE-005 | Absent | — | — |
 | LIFE-006 | Done | `src-tauri/src/settings/load.rs` | `migrate_fields_independently_without_restoring_cleared_bindings` |

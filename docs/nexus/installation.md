@@ -12,7 +12,7 @@ This article has two parts. Part 1 installs the overlay. Part 2 installs the Tex
 2. Start **Text Chat Overlay** on the last page. Its setup opens by itself.
 3. Set Fallout 76 to **Borderless Windowed**. No overlay can show over exclusive fullscreen.
 
-If you do not want to install anything, take the **portable** EXE. Put it into its own folder and run it. It keeps its settings beside itself.
+If you do not want to install anything, take the **portable** EXE and run it from any local folder. It keeps settings in your Windows profile.
 
 If Windows warns, open **Properties** of the file, then **Digital Signatures**. The signer must be Lance Strickland, who signs for Devotek. If it is somebody else, delete the file.
 
@@ -63,7 +63,7 @@ Good to know:
 Download the new file of the same kind. Your settings stay.
 
 - **Windows setup:** run it. It replaces the old version and opens the overlay again.
-- **Windows portable:** put the new EXE into the folder of the old one, beside `TCOData`, and run it there. Then delete the old EXE. In another folder the overlay starts without your settings.
+- **Windows portable:** run the new EXE from any folder. On the first update from a version that uses `TCOData`, leave the old overlay running while you open the new EXE, or run the new EXE beside `TCOData` once to import your settings.
 - **Linux:** unpack the ZIP. Install the .deb as before, or put the new AppImage in the place of the old one and allow it to run.
 
 ## Remove
@@ -71,5 +71,5 @@ Download the new file of the same kind. Your settings stay.
 Turn off bridge mode first if you want the chat window of the Text Chat mod back.
 
 - **Windows setup:** Settings, Apps, Installed apps, Text Chat Overlay, Uninstall.
-- **Portable:** quit it from the tray and delete its folder.
+- **Portable:** quit it from the tray and delete the EXE. To remove its settings too, delete the `text-chat-overlay.portable` folder under `%LOCALAPPDATA%`.
 - **Linux:** turn off **Start with Linux** in the tray menu and quit. Then run `sudo apt remove text-chat-overlay`, or delete the AppImage.
