@@ -51,18 +51,15 @@ impl Account {
         if has_registration {
             return AccountStatus::Registering;
         }
+        if let Some(pending) = &self.registration {
+            return self
+                .named()
+                .filter(|held| held.id == pending.id)
+                .and_then(|held| self.obstacle(&held))
+                .unwrap_or(AccountStatus::None);
+        }
         match self.named() {
-            Some(held) => self.obstacle(&held).unwrap_or_else(|| {
-                if self
-                    .registration
-                    .as_ref()
-                    .is_some_and(|pending| pending.id == held.id)
-                {
-                    AccountStatus::None
-                } else {
-                    AccountStatus::Ready
-                }
-            }),
+            Some(held) => self.obstacle(&held).unwrap_or(AccountStatus::Ready),
             None if self.selects(Source::Mod) && self.disk.file == TokenFile::Unreadable => {
                 AccountStatus::Unreadable
             }

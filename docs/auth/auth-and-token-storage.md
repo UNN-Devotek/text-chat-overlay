@@ -113,7 +113,7 @@ In the states none, expired, invalid and unregistered a build without a sign-in 
 
 The Text Chat mod writes an optional `registration` object to the token file. The overlay prefers the account reported by the bridge. Without that ID it can follow a single pending registration. It shows the active verification code as soon as it is available and opens the existing registration page on request.
 
-The overlay waits for the registration entry to disappear and a valid token for the same account to appear. Tokens for other IDs do not complete registration. The overlay hides a removed or expired code and continues looking for that account's token. Signing out or changing the game folder ends the wait.
+The overlay waits for the registration entry to disappear and a valid token for the same account to appear. Tokens for other IDs do not complete registration. If the code disappears or expires first, the overlay shows the sign-in instructions again and continues looking for that account's token. Signing out or changing the game folder ends the wait.
 
 The mod handles its own resume after a reconnect or reload. The overlay informs the player and continues to use its own connection. An `authError` on that connection still requires reauthentication, including after a successful sign-in. For older mod versions that show the code only in the game, use the steps above with bridge mode off.
 

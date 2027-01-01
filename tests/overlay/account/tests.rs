@@ -193,6 +193,7 @@ fn bridge_registration_waits_for_the_matching_token_and_hides_an_expired_code() 
     let read = harness.send(Event::Tick);
     harness.finish_read(&read, None, Some(vec![other.clone(), pending.clone()]));
     assert_eq!(harness.account.projection(true).registration_code, None);
+    assert_eq!(harness.status(), AccountStatus::None);
 
     let read = harness.send(Event::Resumed);
     harness.finish_read(
@@ -207,6 +208,25 @@ fn bridge_registration_waits_for_the_matching_token_and_hides_an_expired_code() 
     harness.finish_read(&read, None, Some(vec![other, entry(42, "token-new")]));
     assert_eq!(harness.account.usable().unwrap().id, PlayerId(42));
     assert_eq!(harness.status(), AccountStatus::Ready);
+}
+
+#[test]
+fn missing_registration_code_shows_linking_guidance_even_with_another_account_connected() {
+    let mut harness = Harness::with_mod_account();
+    let mut pending = entry(7, "token-other");
+    pending.credential = None;
+    pending.registration = Some(Registration {
+        code: "code-1".into(),
+        expires_ms: 1000,
+    });
+    let read = harness.send(Event::Resumed);
+    harness.finish_read(&read, None, Some(vec![entry(42, "token-old"), pending]));
+    assert_eq!(harness.status(), AccountStatus::Registering);
+
+    let read = harness.send(Event::Resumed);
+    harness.finish_read(&read, None, Some(vec![entry(42, "token-old")]));
+    assert_eq!(harness.status(), AccountStatus::None);
+    assert_eq!(harness.account.usable().unwrap().id, PlayerId(42));
 }
 
 fn game(root: &str) -> Installation {
