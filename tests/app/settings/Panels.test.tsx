@@ -87,6 +87,13 @@ function enterColor(host: HTMLElement, label: string, value: string) {
 }
 
 describe('Panels', () => {
+  test('a panel without a chat surface does not queue a layout measurement', () => {
+    const frame = vi.spyOn(globalThis, 'requestAnimationFrame')
+    onTestFinished(() => frame.mockRestore())
+    renderPanels(s => { s.window.panel = 'settings' })
+    expect(frame).not.toHaveBeenCalled()
+  })
+
   test('renders nothing when panel is none', () => {
     const { host } = renderPanels(s => {
       s.window.panel = 'none'
