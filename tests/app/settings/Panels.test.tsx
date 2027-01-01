@@ -87,11 +87,37 @@ function enterColor(host: HTMLElement, label: string, value: string) {
 }
 
 describe('Panels', () => {
+  test('a panel without a chat surface does not queue a layout measurement', () => {
+    const frame = vi.spyOn(globalThis, 'requestAnimationFrame')
+    onTestFinished(() => frame.mockRestore())
+    renderPanels(s => { s.window.panel = 'settings' })
+    expect(frame).not.toHaveBeenCalled()
+  })
+
   test('renders nothing when panel is none', () => {
     const { host } = renderPanels(s => {
       s.window.panel = 'none'
     })
     expect(host.innerHTML).toBe('')
+  })
+
+  test.each([['windows', 'Start with Windows'], ['linux', 'Start with Linux']] as const)('%s offers %s', (platform, label) => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.build.platform = platform
+    })
+    const toggle = within(host).getByLabelText<HTMLInputElement>(label)
+    expect(toggle.checked).toBe(true)
+    act(() => toggle.click())
+    expect(calls).toContainEqual({ command: 'surface', input: { kind: 'startWithSystem', enabled: false } })
+  })
+
+  test('a package that cannot start with the system does not offer it', () => {
+    const { host } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.window.startWithSystem = null
+    })
+    expect(within(host).queryByLabelText(/^Start with/)).toBeNull()
   })
 
   test('shortcut capture handles commit, clear, game-reserved warning and conflict fault', async () => {
@@ -251,6 +277,7 @@ describe('Panels', () => {
     const steps = [...unknown.host.querySelectorAll('ol li')].map(step => step.textContent)
     expect(steps).toHaveLength(3)
     expect(steps[1]).toContain('verification code')
+    expect(steps[1]).toContain('quit the overlay')
     expect(steps[2]).toContain('If it does not, select Retry.')
     expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
     clickButton(unknown.host, 'fo76.chat')
@@ -322,7 +349,7 @@ describe('Panels', () => {
     })
     expect(blocked.host.textContent).toContain('Waiting for your account…')
     clickButton(blocked.host, 'Next')
-    expect(blocked.host.textContent).toContain('Link your account first.')
+    expect(blocked.host.textContent).toContain('You can finish linking your account later.')
     clickButton(blocked.host, 'Next')
     expect(blocked.host.textContent).toContain('FINISH')
 
@@ -340,6 +367,14 @@ describe('Panels', () => {
     })
     const finishCall = ready.calls.find(c => c.command === 'panel' && (c.input as { kind: string }).kind === 'finish')
     expect(finishCall).toBeDefined()
+  })
+
+  test('the setup, which covers the actions menu, offers Quit', async () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'setup'
+    })
+    await act(async () => clickButton(host, 'Quit'))
+    expect(calls).toContainEqual(expect.objectContaining({ command: 'surface', input: { kind: 'quit' } }))
   })
 
   test('bridge mode is turned on and off on request, also while the game runs', async () => {
@@ -394,7 +429,7 @@ describe('Panels', () => {
       return panel.host
     }
     const text = (await render('on')).textContent
-    expect(text).toContain('can link your account only while it is off')
+    expect(text).toContain('enter a world and check the overlay for a verification code')
     expect(text).toContain('A change takes effect after you restart it.')
     expect((await render('off')).textContent).not.toContain('Bridge mode is on.')
   })

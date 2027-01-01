@@ -506,6 +506,10 @@
     "kind": "size",
     "width": 520,
     "height": 500
+   },
+   {
+    "kind": "startWithSystem",
+    "enabled": true
    }
   ],
   "layout": [
@@ -958,6 +962,7 @@
      "status": "ready",
      "expiryMs": "1900000000000",
      "nameEntry": null,
+     "registrationCode": null,
      "canSignIn": true,
      "signInFailed": false,
      "refreshUnsaved": false,
@@ -978,6 +983,7 @@
      "generation": "1",
      "collapseGeneration": "0",
      "tray": true,
+     "startWithSystem": true,
      "bounds": {
       "x": -1200,
       "y": 60,
@@ -1287,6 +1293,7 @@
      "status": "ready",
      "expiryMs": "1900000000000",
      "nameEntry": null,
+     "registrationCode": null,
      "canSignIn": true,
      "signInFailed": false,
      "refreshUnsaved": false,
@@ -1321,6 +1328,7 @@
      "generation": "1",
      "collapseGeneration": "0",
      "tray": true,
+     "startWithSystem": true,
      "bounds": {
       "x": -1200,
       "y": 60,

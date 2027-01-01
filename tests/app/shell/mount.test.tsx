@@ -9,9 +9,15 @@ import { mount } from '../../../src/shell/mount'
 
 let fake: Fake
 let unmount: () => void
+const resizes = new Set<() => void>()
 
 beforeEach(async () => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  resizes.clear()
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private notify: () => void) { resizes.add(notify) }
+    observe() {}
+    disconnect() { resizes.delete(this.notify) }
+  })
   document.body.innerHTML = '<div id="root"></div>'
   fake = createFake(20)
   vi.spyOn(fake.backend, 'call')
@@ -362,6 +368,29 @@ test('the setup goes on by itself once the account of the mod appears', async ()
   await act(async () => fake.set('window', { panel: 'none' }))
 })
 
+test('the bridge registration code replaces the sign-in instructions while available', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('account', {
+    selected: null, status: 'none', canSignIn: false, registrationCode: null,
+  }))
+  const guidance = 'Link your Fallout 76 account to start chatting.'
+  expect(screen.getByText(guidance)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Show steps' })).toBeTruthy()
+
+  await act(async () => fake.set('account', {
+    selected: null, status: 'registering', canSignIn: false, registrationCode: '<sample>',
+  }))
+  expect(screen.getByText('<sample>')).toBeTruthy()
+  expect(screen.queryByText(guidance)).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Open registration page' }))
+  expect(calls('open_link')).toEqual([{ kind: 'app', target: { kind: 'register' } }])
+  await act(async () => fake.set('account', { status: 'none', registrationCode: null }))
+  expect(screen.queryByText('<sample>')).toBeNull()
+  expect(screen.getByText(guidance)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Show steps' })).toBeTruthy()
+})
+
 test('the player colors the help text and the line above the input', async () => {
   const { appearance } = state.preferences
   const paint = (colors: object) => act(async () => fake.set('preferences', { appearance: { ...appearance, colors } }))
@@ -510,6 +539,25 @@ test('a message shows only the styles that Rust read from its markup', async () 
   document.documentElement.style.removeProperty('--tco-mention')
 })
 
+test('a feed that fits again follows the newest rows', async () => {
+  const feed = screen.getByRole('log')
+  let height = 400
+  Object.defineProperties(feed, { clientHeight: { get: () => height }, scrollHeight: { value: 2000 } })
+  const resized = () => act(async () => resizes.forEach(notify => notify()))
+  await act(async () => {
+    fireEvent.wheel(feed, { deltaY: -62 })
+    fireEvent.scroll(feed)
+    fake.arrive(1, { channel: 1, peer: null })
+  })
+  const newest = () => screen.queryByRole('button', { name: /^New messages/ })
+  height = 1000
+  await resized()
+  expect(newest()).not.toBeNull()
+  height = 2000
+  await resized()
+  expect(newest()).toBeNull()
+})
+
 test('the wheel leaves the newest rows in small steps, and only a return follows them again', async () => {
   const feed = screen.getByRole('log')
   Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
@@ -518,10 +566,16 @@ test('the wheel leaves the newest rows in small steps, and only a return follows
     feed.scrollTop = scrollTop
     fireEvent.scroll(feed)
   })
+  const newest = () => screen.queryByRole('button', { name: /^New messages/ })
   await wheel(100, 1600)
   await wheel(-62, 1580)
-  await act(async () => fake.arrive(1))
+  expect(newest()).toBeNull()
+  await act(async () => fake.arrive(1, { channel: 1, peer: null }))
   expect(feed.scrollTop).toBe(1580)
+  await act(async () => newest()!.click())
+  expect(feed.scrollTop).toBe(2000)
+  expect(newest()).toBeNull()
+  await wheel(-62, 1580)
   await wheel(-62, 900)
   await wheel(62, 1590)
   await act(async () => fake.arrive(1))
@@ -562,6 +616,18 @@ test('a row that arrives in the frame of a drag does not take the player back to
   await act(async () => fake.arrive(1))
   expect(feed.scrollTop).toBe(1500)
   fireEvent.pointerUp(feed)
+})
+
+test('a press without a release does not end following', async () => {
+  let content = 2000
+  const feed = screen.getByRole('log')
+  Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { get: () => content } })
+  fireEvent.pointerDown(feed.firstElementChild!)
+  await act(async () => fake.arrive(1))
+  content = 2500
+  await act(async () => { fireEvent.scroll(feed) })
+  await act(async () => fake.arrive(1))
+  expect(feed.scrollTop).toBe(2500)
 })
 
 test('a scrollbar jump all the way to the top leaves bottom following', async () => {
@@ -813,28 +879,42 @@ test('the menu refreshes an open connection', async () => {
   expect(calls('account')).toEqual([{ kind: 'retry' }])
 })
 
-test('the menu offers Quit only without a tray', async () => {
+test('the menu offers Quit beside a tray icon', async () => {
   const user = userEvent.setup()
-  const opener = screen.getByRole('button', { name: 'Overlay actions' })
-  await user.click(opener)
-  expect(screen.queryByRole('menuitem', { name: 'Quit' })).toBeNull()
-  await user.keyboard('{Escape}')
-  await act(async () => fake.set('window', { tray: false }))
-  await user.click(opener)
+  await act(async () => fake.set('window', { tray: true }))
+  await user.click(screen.getByRole('button', { name: 'Overlay actions' }))
   await user.click(screen.getByRole('menuitem', { name: 'Quit' }))
   expect(calls('surface')).toEqual([{ kind: 'quit' }])
 })
 
 test('a change of manual click-through shows a notice', async () => {
   await act(async () => fake.set('window', { pointer: 'manual' }))
-  expect(screen.getByText('Click-through on.')).toBeTruthy()
+  expect(screen.getByText('Click-through on. Press End to turn it off.')).toBeTruthy()
+  const label = () => document.querySelector('.click-through')?.textContent
+  expect(label()).toBe('Click-through (End)')
   await act(async () => fake.set('window', { pointer: 'normal' }))
   expect(screen.getByText('Click-through off.')).toBeTruthy()
+  expect(label()).toBeUndefined()
+
+  const taken = state.preferences.keys.map(key => ({ ...key, status: 'conflicting' as const }))
+  await act(async () => fake.set('preferences', { keys: taken }))
+  await act(async () => fake.set('window', { pointer: 'manual' }))
+  expect(screen.getByText('Click-through on. Turn it off in the tray menu.')).toBeTruthy()
+  expect(label()).toBe('Click-through')
+})
+
+test('click-through names only a key that works outside the game', async () => {
+  const label = () => document.querySelector('.click-through')?.textContent
+  await act(async () => fake.set('window', { pointer: 'manual', running: false, tray: true }))
+  expect(screen.getByText('Click-through on. Turn it off in the tray menu.')).toBeTruthy()
+  expect(label()).toBe('Click-through')
+  await act(async () => fake.set('window', { tray: false }))
+  expect(label()).toBe('Click-through (Ins)')
 })
 
 test('a toast follows the composer when the window changes its size', async () => {
   await act(async () => fake.set('window', { pointer: 'manual' }))
-  const toast = screen.getByText('Click-through on.')
+  const toast = screen.getByText(/^Click-through on/)
   vi.spyOn(document.querySelector('.toast-place')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, innerHeight - 80, 0, 0))
   act(() => { dispatchEvent(new Event('resize')) })
   expect(toast.style.bottom).toBe('80px')

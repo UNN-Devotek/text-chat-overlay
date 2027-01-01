@@ -3,6 +3,7 @@ import { SERVER } from '../chat/channels'
 import { useProjection, useStore } from '../ipc/store'
 import type { SurfaceOp } from '../ipc/types'
 import { visualRect } from './geometry'
+import { releaseKey } from './Hints'
 import { sessionText } from './messages'
 import { Menu, Popup, type Anchor } from './Popup'
 import { useShell } from './surface'
@@ -81,14 +82,16 @@ export function HeaderControls() {
   const store = useStore()
   const { report } = useShell()
   const queued = useProjection(({ state }) => state.chat.queued)
-  const tray = useProjection(({ state }) => state.window.tray)
   const update = useProjection(({ state }) => state.build.update)
+  const clickThrough = useProjection(({ state }) => state.window.pointer === 'manual')
+  const key = useProjection(({ state }) => releaseKey(state))
   const arrow = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
   const surface = (kind: 'hide' | 'minimize' | 'quit') => () => store.call('surface', { kind } satisfies SurfaceOp).catch(report)
   return (
     <div className="header-controls" data-no-drag="">
       {queued > 0 && <span className="queued">{queued} queued</span>}
+      {clickThrough && <span className="click-through">Click-through{key && <span className="click-through-key"> ({key})</span>}</span>}
       <Status />
       <button ref={arrow} type="button" className="header-button header-icon" title="Overlay actions"
         aria-label="Overlay actions" aria-haspopup="menu" aria-expanded={at !== null}
@@ -108,7 +111,7 @@ export function HeaderControls() {
         { label: 'Refresh', run: () => void store.call('account', { kind: 'retry' }).catch(report) },
         { label: 'Settings', run: () => void store.call('panel', { kind: 'openSettings' }).catch(report) },
         { label: 'Minimize', run: () => void surface('minimize')() },
-        ...(tray ? [] : [{ label: 'Quit', run: () => void surface('quit')() }]),
+        { label: 'Quit', run: () => void surface('quit')() },
       ]} />}
     </div>
   )

@@ -7,8 +7,8 @@ use std::{
 };
 
 use super::{
-    Account, Credential, Effect, ModAccount, Reading, SaveJob, SaveOutcome, SavePlace, Ticket,
-    Transition,
+    Account, Credential, Effect, ModAccount, PendingRegistration, Reading, SaveJob, SaveOutcome,
+    SavePlace, Ticket, Transition,
 };
 use crate::{
     ids::{Id, Now},
@@ -155,7 +155,11 @@ impl Account {
             Some(accounts) => {
                 self.disk.accounts = accounts;
                 self.disk.file = TokenFile::Readable;
+                self.follow_registration(now);
                 self.follow_token_file();
+                if let Some(id) = self.game_account {
+                    self.follow_game(id);
+                }
             }
             None if self.root.is_some() => self.disk.file = TokenFile::Unreadable,
             None => {}
@@ -167,6 +171,55 @@ impl Account {
             self.held = self.stored(account);
         }
         self.select_automatically();
+    }
+
+    fn follow_registration(&mut self, now: Now) {
+        if self.signed_out || self.sign_in.is_some() || self.selects(Source::Service) {
+            return;
+        }
+        if self.registration.is_none() {
+            let mut pending = self
+                .disk
+                .accounts
+                .iter()
+                .filter(|entry| entry.registration.is_some());
+            let candidate = match self.game_account {
+                Some(id) => pending.find(|entry| entry.id == id),
+                None => pending.next().filter(|_| pending.next().is_none()),
+            };
+            // A file change alone must not disable an already usable sign-in.
+            if let Some(entry) = candidate
+                && (self.usable().is_none()
+                    || self.selected.is_some_and(|account| account.id != entry.id))
+            {
+                self.registration = Some(PendingRegistration {
+                    id: entry.id,
+                    previous: entry.credential.clone(),
+                });
+            }
+        }
+        if self.transition.is_none()
+            && let Some(pending) = self.registration.take_if(|pending| {
+                self.disk
+                    .accounts
+                    .iter()
+                    .any(|entry| completed_registration(entry, pending))
+            })
+        {
+            self.transition = Some(Transition::Select(AccountRef {
+                id: pending.id,
+                source: Source::Mod,
+            }));
+        }
+        for entry in &mut self.disk.accounts {
+            if entry
+                .registration
+                .as_ref()
+                .is_some_and(|reg| reg.expires_ms <= now.unix_ms)
+            {
+                entry.registration = None;
+            }
+        }
     }
 
     fn follow_token_file(&mut self) {
@@ -213,6 +266,7 @@ impl Account {
         let is_open = (self.selected.is_none() || is_gone)
             && !self.signed_out
             && self.sign_in.is_none()
+            && self.registration.is_none()
             && self.transition.is_none();
         if !is_open {
             return;
@@ -326,4 +380,15 @@ impl Account {
             });
         }
     }
+}
+
+fn completed_registration(entry: &ModAccount, pending: &PendingRegistration) -> bool {
+    entry.id == pending.id
+        && entry.registration.is_none()
+        && entry.credential.as_ref().is_some_and(|credential| {
+            !pending
+                .previous
+                .as_ref()
+                .is_some_and(|old| old.same_pair(credential))
+        })
 }

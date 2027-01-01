@@ -19,13 +19,14 @@ use crate::{
     window,
 };
 
-/// Tray, notifications and start at login.
+/// Tray, notifications and the start with the system.
 #[derive(Default)]
 pub(super) struct Integration {
     tray: Option<Tray>,
+    tray_shown: bool,
     /// None when the menu can differ from the state.
     shown: Option<State>,
-    /// None where the package cannot start at login.
+    /// None where the package cannot start with the system.
     login: Option<bool>,
     login_pending: bool,
     #[cfg(target_os = "linux")]
@@ -38,14 +39,27 @@ impl Integration {
         if notifications::listen(app, dispatch()).is_err() {
             log::warn!("notification clicks unavailable");
         }
-        Self {
+        let mut integration = Self {
             tray,
             ..Self::default()
+        };
+        if !integration.check_tray() {
+            log::warn!("tray unavailable");
         }
+        integration
     }
 
     pub(super) fn has_tray(&self) -> bool {
-        self.tray.is_some()
+        self.tray_shown
+    }
+
+    pub(super) fn login(&self) -> Option<bool> {
+        self.login
+    }
+
+    fn check_tray(&mut self) -> bool {
+        self.tray_shown = self.tray.as_mut().is_some_and(Tray::check);
+        self.tray_shown
     }
 
     pub(super) fn dispose(&mut self) {
@@ -59,7 +73,7 @@ pub(super) fn dispatch() -> crate::desktop::tray::Dispatch {
 
 impl App {
     pub(super) fn tray(&mut self, action: Action) {
-        let pointer = self.window.projection(true).pointer;
+        let pointer = self.window.pointer_mode();
         let toggled = |mode| match pointer == mode {
             true => PointerMode::Normal,
             false => mode,
@@ -82,11 +96,8 @@ impl App {
                 self.window(window::Event::Pointer(toggled(PointerMode::Automatic)));
             }
             Action::Login => {
-                if let Some(enabled) = self.integration.login
-                    && !self.integration.login_pending
-                {
-                    self.integration.login_pending = true;
-                    self.apply_login(Some(!enabled));
+                if let Some(enabled) = self.integration.login {
+                    self.start_with_system(!enabled);
                 }
             }
             Action::StayOpen => {
@@ -113,6 +124,25 @@ impl App {
         self.integration.shown = None;
     }
 
+    pub(super) fn start_with_system(&mut self, enabled: bool) {
+        if self.integration.login.is_some() && !self.integration.login_pending {
+            self.integration.login_pending = true;
+            self.apply_login(Some(enabled));
+        }
+    }
+
+    pub(super) fn check_tray(&mut self) {
+        let shown = self.integration.has_tray();
+        if self.integration.check_tray() == shown {
+            return;
+        }
+        match shown {
+            true => log::warn!("tray unavailable"),
+            false => log::info!("tray available"),
+        }
+        self.lifecycle(lifecycle::Event::Tray(!shown));
+    }
+
     fn stay_open(&self) -> bool {
         self.settings
             .settings()
@@ -130,7 +160,7 @@ impl App {
         let settings = self.settings.settings();
         let desktop = settings.desktop;
         let focus = BindingTarget::Action(Shortcut::Focus);
-        let pointer = self.window.projection(true).pointer;
+        let pointer = self.window.pointer_mode();
         let state = State {
             click_through: pointer == PointerMode::Manual,
             automatic: pointer == PointerMode::Automatic,
@@ -170,12 +200,14 @@ impl App {
         match result {
             Ok(login) => {
                 self.integration.login = login;
-                if changed && login.is_some() {
+                let is_first =
+                    login == Some(true) && self.settings.settings().desktop.auto_launch.is_none();
+                if changed && login.is_some() || is_first {
                     self.change_desktop(|desktop| desktop.auto_launch = login);
                 }
             }
             Err(code) => {
-                log::warn!("start at login not changed");
+                log::warn!("start with the system not changed");
                 self.notice(code);
             }
         }

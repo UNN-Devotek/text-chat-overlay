@@ -65,7 +65,7 @@ These rules apply to the token file of the mod. The [file schema](../api/backend
 - The JSON and `tokens` must be objects. Missing or empty `tokens` means no token.
 - The key is the account ID: two unsigned 32-bit numbers of the game, joined as decimal text without padding. It has up to 20 digits and can exceed 64 bits. Each selectable key must be a canonical decimal integer. The original key is kept and IDs reach the webview as strings, to avoid JavaScript rounding.
 - An entry must be an object with a nonempty opaque string `token` and a finite nonnegative numeric `expiresAt` in Unix milliseconds. Decimal timestamps such as `123.0` are accepted. The secret is never trimmed. A malformed account is unavailable and its siblings stay.
-- Rust reads the file at the start of every connection attempt, on manual Retry and on resume. While no account is usable and a game folder is set, it reads every 2 seconds. It retries unstable, incomplete or temporarily inaccessible reads after 100, 300 and 900 ms and never repairs a partial file. Overlapping reads coalesce and unchanged results are ignored.
+- Rust reads the file at the start of every connection attempt, on manual Retry and on resume. With a game folder selected, it polls every 2 seconds while waiting for a usable account or a registration token, or while the running game reports a different mod account. It retries unstable, incomplete or temporarily inaccessible reads after 100, 300 and 900 ms and never repairs a partial file. Overlapping reads coalesce and unchanged results are ignored.
 - A file change or file error never closes a healthy socket. Unrelated edits and unchanged credentials are ignored. A different token for the selected account becomes the next connection's credential. If the file is missing or invalid, the overlay reconnects with the token in memory and shows `unreadable` only when no token is held. When disconnected or awaiting reauthentication, a changed token starts a fresh attempt if sign-in is requested and retry limits allow.
 
 ## Name for the sign-in
@@ -92,6 +92,7 @@ Rust binds each socket, pending write and callback to the installation, selected
 | --- | --- | --- |
 | none | “Sign in to chat.” Without a sign-in page “Link your Fallout 76 account to start chatting.” | Wait for a sign-in or a selected account. |
 | signingIn | “Finish signing in in your browser.” | Offer Cancel. |
+| registering | “Verification code” | Show the code and registration link in chat and the account panel. Wait for the matching token on disk. |
 | unreadable | “Can’t read the Text Chat file. Check the game folder and permissions, then retry.” | Only for a selected mod account. Blocks authentication and writes. |
 | ready | None. `session` supplies the status. | Allow connection attempts. |
 | expired | “Sign-in expired. Sign in again.” | On `authError` code `expired`, stop using the token and offer Retry. The local clock alone never ends a session or blocks an attempt. |
@@ -105,10 +106,16 @@ A cancelled sign-in returns to the previous state. A failed or expired one also 
 In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps**.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later.
-2. Enter a world. The in-game chat shows a verification code. The player enters it on the [registration page](https://www.fo76.chat/#reg), which the step opens, and links a Discord account. The relay then sends the token to the mod.
-3. Return to the overlay. It finds the account by itself. Retry reads the file again.
+2. Open the [registration page](https://www.fo76.chat/#reg) from the step and quit the overlay. It stays closed until the account is linked. Enter a world. The in-game chat shows a verification code. The player enters it on the page and links a Discord account. The relay then sends the token to the mod.
+3. Start the overlay again. It finds the account by itself. Retry reads the file again.
 
-In [bridge mode](../bridge/server-bridge.md#bridge-mode) the mod opens no relay connection, so it cannot link an account. In these states the overlay does not offer to turn bridge mode on. If it is on, the panel says so and offers to turn it off.
+### Registration in bridge mode
+
+The Text Chat mod writes an optional `registration` object to the token file. The overlay prefers the account reported by the bridge. Without that ID it can follow a single pending registration. It shows the active verification code as soon as it is available and opens the existing registration page on request.
+
+The overlay waits for the registration entry to disappear and a valid token for the same account to appear. Tokens for other IDs do not complete registration. If the code disappears or expires first, the overlay shows the sign-in instructions again and continues looking for that account's token. Signing out or changing the game folder ends the wait.
+
+The mod handles its own resume after a reconnect or reload. The overlay informs the player and continues to use its own connection. An `authError` on that connection still requires reauthentication, including after a successful sign-in. For older mod versions that show the code only in the game, use the steps above with bridge mode off.
 
 `session` owns connection states. It shows “Signing in as {name}…” while authenticating and “Connected as {name}.” after `connected`, with the account ID until the name is known. Chat is enabled only then.
 
@@ -161,7 +168,7 @@ The single [overlay window](../overlay/window-and-rendering.md) and its webview 
 - `on_navigation` denies navigation outside bundled entry points. Popups, downloads and remote frames are rejected. No generic opener, shell, filesystem, HTTP or credential plugin permission is granted.
 - Only deliberate clicks invoke the Rust opener. App and help links must match the compiled list of exact HTTPS origins and paths without credentials, query or fragment. The only variable parts are the wiki search term, percent-encoded as one path segment, and the query of the sign-in page, which Rust builds. Chat links may use any absolute HTTP or HTTPS URL with a host. Credentials, control characters, whitespace and backslashes are rejected before opening.
 - Rust converts chat messages to the [chat spans](../chat/chat-functionality.md). React renders escaped text and known components only. Raw HTML and arbitrary CSS are never inserted.
-- Authentication, renewal and `secrecy` 0.10.3 `SecretString` values stay in Rust. Tokens, file contents, raw frames and parser excerpts never go to the webview, logs, telemetry, panic reports or errors. Payload tracing is disabled. Logs hold only operations, states and fixed error categories.
+- Authentication tokens and renewal values stay in Rust. The current bridge verification code reaches the account panel so the player can enter it on the registration page. Tokens, verification codes, file contents, raw frames and parser excerpts never go to logs, telemetry, panic reports or errors. Payload tracing is disabled. Logs hold only operations, states and fixed error categories.
 
 ## Threats
 

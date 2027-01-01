@@ -73,7 +73,7 @@ Change `draw.py`, never a single SVG file. The SVG files hold the letters as out
 
 ### Downloads
 
-GitHub and Nexus Mods get the packages themselves and no archives, because a browser sees the signature of an EXE, but not of an EXE in a ZIP.
+GitHub gets the packages themselves and no archives, because a browser sees the signature of an EXE, but not of an EXE in a ZIP. Nexus Mods gets the EXE files in the same way and the Linux packages in [one ZIP](publishing.md#nexus-mods).
 
 | Download | Package |
 | --- | --- |
@@ -107,13 +107,13 @@ A setup that finds its installation updates it without a question: it starts its
 
 An update keeps the settings, with the position, size and theme. Uninstall removes the shortcuts and the start-at-login entry. It keeps the settings unless the player selects "Delete the application data" in the uninstaller of the template, which deletes the folders of the identifier in `%APPDATA%` and `%LOCALAPPDATA%`. An installation of the Electron overlay stays as it is.
 
-The portable EXE registers no startup entry, shortcut or uninstaller and writes nothing outside its folder. At startup it:
+The portable EXE registers no startup entry, shortcut or uninstaller. It uses the channel's Tauri identifier with the suffix `.portable`. All portable EXEs for that channel share a profile and single-instance identity for the current Windows user.
 
-- Creates `TCOData/<channel>/` beside the real EXE with `settings.json`, `credential.dat`, `panel-recovery.json`, `Session/` (webview storage), `logs/` and, on request, `documents/`.
-- Fails before the webview exists with "The folder of the app must be writable and hold its own TCOData folder." if the folder is missing, read-only, or if one of these paths resolves outside it.
-- Appends `.` and the first 16 hex digits of the SHA-256 of the canonical folder path to the Tauri identifier, so copies in different folders have separate identities.
+- The identifier names the folder under the user's local application data directory. The folder holds `settings.json`, `credential.dat`, `panel-recovery.json`, `Session/` (webview storage), `logs/` and, on request, `documents/`. Startup fails if the folder is unwritable or if its directories resolve outside it.
+- When the shared profile has no settings, the app looks for legacy settings in `TCOData/<channel>/` beside the executable. Otherwise it can find the folder of one running legacy portable copy of the same channel. It waits for that copy to quit before reading its files. If more than one qualifies, run the new EXE beside the copy to import.
+- Import copies the settings and any sealed service credential without changing the old profile. It refuses linked files and does not replace files already in the shared profile.
 
-It never uses an installed profile. Replacing the EXE keeps `TCOData`. Credentials follow the [authentication contract](../auth/auth-and-token-storage.md). `TCO_PORTABLE_NO_DIALOG=1` suppresses the startup error dialog for scripts.
+Installed settings use a separate identifier. Credentials follow the [authentication contract](../auth/auth-and-token-storage.md). `TCO_PORTABLE_NO_DIALOG=1` suppresses the startup error dialog for scripts.
 
 ### WebView2
 

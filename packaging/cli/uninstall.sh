@@ -19,7 +19,9 @@ if [ ! -L "$dir" ] && [ -f "$dir/.tco-version" ] && [ ! -L "$dir/.tco-version" ]
         if [ "$(readlink "$link")" = "$dir/${link##*/}" ]; then rm "$link"; fi
     done
     login="$config/autostart/Text Chat Overlay.desktop"
-    if [ -f "$login" ] && grep -Fxq "Exec=\"$app\"" "$login"; then rm "$login"; fi
+    program=$(sed -n 's/^Exec="\(.*\)".*/\1/p' "$login" 2>/dev/null || :)
+    # An AppImage knows its path without links.
+    if [ -n "$program" ] && { [ "$program" = "$app" ] || [ "$program" = "$(readlink -f "$app")" ]; }; then rm "$login"; fi
     rm -f "$app" "$dir/INSTALL.txt" "$dir/text-chat-overlay-keepabove.kwinrule" \
         "$dir/text-chat-overlay.desktop" "$dir/text-chat-overlay.png" "$dir/.tco-version"
     rmdir "$dir" 2>/dev/null || :

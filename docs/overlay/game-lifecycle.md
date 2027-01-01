@@ -108,21 +108,23 @@ Use Tauri 2 stable and v2 plugins from Rust. Webviews have no direct lifecycle p
 
 ### Start-up failure
 
-A start-up failure prints its message to stderr and exits with code 1. Windows also shows a dialog titled "Text Chat Overlay". In the portable edition `TCO_PORTABLE_NO_DIALOG=1` suppresses only the dialog. Messages: "An X11 or XWayland display is required.", "WebKitGTK 4.1 is not installed.", "Microsoft Edge WebView2 is not installed. Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2", "The folder of the app must be writable and hold its own TCOData folder.", "The settings folder is not available.", "The log is not available.", "The overlay window is not available." and "No monitor is available.". The portable layout is in [build and packaging](../build/build-and-packaging.md).
+A start-up failure prints its message to stderr and exits with code 1. Windows also shows a dialog titled "Text Chat Overlay". In the portable edition `TCO_PORTABLE_NO_DIALOG=1` suppresses only the dialog. The message names the missing display or runtime, inaccessible settings or logs, failed portable settings import, or unavailable overlay window or monitor. The portable layout is in [build and packaging](../build/build-and-packaging.md#windows-installation-and-portability).
 
 ### Single instance
 
 `tauri-plugin-single-instance` registers first and ignores forwarded paths and arguments. A second launch becomes a second-launch event. Linux uses the session D-Bus.
 
-### Start at login
+### Start with the system
 
-Rust owns the registration. It is available for Windows MSI and NSIS installs and for Linux deb and AppImage. Portable, development and other packages cannot register, and the tray item is disabled.
+Rust owns the registration. It is available for Windows MSI and NSIS installs and for Linux deb and AppImage. Portable, development and other packages cannot register. Then the tray item is disabled and the settings do not show the choice.
 
 - Windows uses `auto-launch` for the current user only, also when the overlay runs elevated.
 - Linux writes one `<product name>.desktop` file in the `autostart` folder of the user configuration folder. An AppImage registers its own path, never its temporary mount.
-- Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray shows it as off. Selecting the tray item turns it on again.
-- `autoLaunch` stays null until the player chooses. A null value means on for Windows installs, Linux deb and an AppImage with an adjacent `.tco-version` file, and off for any other AppImage. A saved choice is never overridden.
-- The tray item and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
+- Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray and the settings show it as off. On Linux the same applies to an entry that the player removed after the overlay had saved the choice. Selecting it there turns it on again.
+- `autoLaunch` is null before the first registration and means on. The first successful registration saves it as on. A saved choice is never overridden.
+- If the registration fails at a start, the overlay logs it and shows the present state, so that the player can still choose.
+- With settings that it cannot read the overlay changes no registration.
+- The choice is `Start with Windows` or `Start with Linux` in the tray menu and on the General tab of the settings. It and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
 
 ### Tray
 
@@ -139,7 +141,7 @@ Menu order, with separators where shown:
 7. `Focus to chat (<key>)`, with the current binding and `CommandOrControl` shown as `Ctrl`, or `Focus to chat` without a binding
 8. Click-through (always) (check)
 9. Auto click-through (interactive on hover) (check)
-10. Start at login (check), then for moderators `Stay open without the game (moderators)` (check)
+10. `Start with Windows` or `Start with Linux` (check), then for moderators `Stay open without the game (moderators)` (check)
 11. Linux only: separator, `Linux fixes` (disabled), `Fix FO76 cursor lock (Wayland)`, `Hide taskbar while in-game (KDE)` (check)
 12. separator
 13. Debug logging (verbose) (check)
@@ -153,7 +155,9 @@ Menu order, with separators where shown:
 - Open log folder opens the resolved log directory with the desktop opener.
 - On Windows a left click toggles the window, and the second click of a double click is ignored.
 - On Linux only menu actions count. Tray click events and tooltips are unreliable or unsupported. GNOME needs AppIndicator support. A successful construction does not prove that a host shows the icon.
-- If the tray cannot be created, a warning is logged. Focus to chat and Toggle stay available as shortcuts, and a second launch still recovers the window.
+- On Windows the icon counts as shown only while the taskbar holds it. The overlay checks this at its start and, with each presence sample, after a taskbar announced itself. Windows 10 also announces it after a change of the scale. It adds a missing icon again until the taskbar accepts it. A taskbar that does not answer counts as missing.
+- Windows 11 decides whether a shown icon is on the taskbar or behind its arrow **^**. The overlay does not change that.
+- Without a tray icon a warning is logged. Focus to chat and Toggle stay available as shortcuts, and a second launch still recovers the window.
 
 ### Notifications
 
@@ -173,7 +177,7 @@ Notice 2 appears once, after a game exit on Wayland, when the inspection finds t
 
 One `log::Log` implementation in `diagnostics` writes the log. The `log` feature `release_max_level_debug` removes finer levels from release builds.
 
-- The file is `main.log` in the log folder of the profile, or `TCOData/<channel>/logs` in the portable edition. Linux mode is 0600. Every line also goes to stderr.
+- The file is `main.log` in the profile's log folder. Linux mode is 0600. Every line also goes to stderr.
 - A line is `<UTC time, milliseconds> <LEVEL> <component> <event>[ key=value...] <version> <platform>`.
 - The first write after start, then every 50th write, checks the size. A file strictly over 2097152 bytes is renamed to `main.log.1`, replacing the old one. If the rename fails, the file is truncated. Writes are serialized.
 - The default level is info. Debug applies when the `debugLogging` setting is on, when `TCO_DEBUG` or `TCO_VERBOSE` is `1`, `true`, `yes`, `on`, `verbose` or `debug` (trimmed, any case), or when an argument is `--tco-debug`, `--debug` or `--verbose`. The environment or argument wins over the setting.
@@ -196,7 +200,7 @@ Quit comes from the tray, the window, a Tauri exit request, a browser process ex
 2. Stop the presence and foreground workers, the bridge, timers and retries. Release shortcuts and input hooks. Close the socket.
 3. Restore owned panel changes and pinning. Unload the KWin script and remove only overlay-owned KWin rules, allowing 5000 ms in total for the KWin part.
 4. Close the account after the socket closed, so that a renewed credential is committed.
-5. Exit with code 0 once settings are saved, shortcuts are released, the account is closed and desktop cleanup ends. Log a failed desktop restoration, flush the log and dispose of the tray last.
+5. Exit with code 0 once settings are saved, shortcuts are released, the account is closed and desktop cleanup ends. Log a failed desktop restoration. On Linux end the render process, because its regular exit can crash in the NVIDIA driver. Flush the log and dispose of the tray last.
 
 After 12000 ms the process exits anyway and logs "closing before every step finished". When Windows ends the session, the overlay finishes any active gesture and saves bounds and settings before the exit event returns. It also waits for a running save of a renewed token.
 

@@ -1,16 +1,28 @@
 import { usePalette } from '../chat/contrast'
 import { Letters } from '../chat/Letters'
 import { useProjection } from '../ipc/store'
-import type { Action, Key } from '../ipc/types'
+import type { Action, Key, State } from '../ipc/types'
 
 const SHORT: [RegExp, string][] = [
   [/CommandOrControl/, 'Ctrl'], [/Numpad/, 'Num '], [/PageUp/, 'PgUp'], [/PageDown/, 'PgDn'], [/Insert/, 'Ins'], [/Delete/, 'Del'],
 ]
-const shortKey = (keybind: string) =>
-  SHORT.reduce((text, [pattern, short]) => text.replace(pattern, short), keybind)
+/** Another program or action holds the key, or the system refuses it. */
+const REFUSED: Key['status'][] = ['conflicting', 'unavailable']
+/** Empty without a key that works. */
+export const shortKey = (keys: Key[], action: Action) =>
+  SHORT.reduce((text, [pattern, short]) => text.replace(pattern, short),
+    keys.find(({ action: bound, status }) => bound === action && !REFUSED.includes(status))?.keybind ?? '')
+
+/**
+ * The key that ends click-through. Outside the game the overlay then holds no key, except without a tray, where the chat
+ * key still brings it back.
+ */
+export function releaseKey({ window: { running, tray }, preferences: { keys } }: State): string {
+  return running && shortKey(keys, 'clickThrough') || (running || !tray) && shortKey(keys, 'focus') || ''
+}
 
 function hintText(keys: Key[]): string {
-  const bound = (action: Action) => shortKey(keys.find(key => key.action === action)?.keybind ?? '')
+  const bound = (action: Action) => shortKey(keys, action)
   const [focus, toggle, prev, next, settings] =
     (['focus', 'toggle', 'prevChannel', 'nextChannel', 'settings'] as const).map(bound)
   const cycle = prev && next ? `${prev}/${next} cycle` : prev ? `${prev} prev ch` : next && `${next} next ch`

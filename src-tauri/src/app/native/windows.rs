@@ -1,4 +1,4 @@
-use std::{cell::RefCell, path::PathBuf, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use tauri::{Url, WebviewWindow};
 use windows::{
@@ -24,6 +24,8 @@ use crate::{
 pub(in crate::app) const HOST: Host = Host::Windows;
 pub(in crate::app) const FOREGROUND_INTERVAL: Duration = Duration::from_millis(100);
 
+/// A reload would repeat the empty page or an error page.
+const PAGE: &str = "http://tauri.localhost/";
 pub(in crate::app) const MISSING_WEBVIEW: &str = "Microsoft Edge WebView2 is not installed. \
     Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2";
 const WEBVIEW_PAGE: &str = "https://developer.microsoft.com/microsoft-edge/webview2";
@@ -72,8 +74,6 @@ pub(in crate::app) struct Surface {
     pub(in crate::app) window: WebviewWindow,
     overlay: WindowsOverlay,
     foreground: WindowsForeground,
-    /// The address of the page while it is unloaded.
-    unloaded: RefCell<Option<Url>>,
 }
 
 impl Surface {
@@ -102,7 +102,6 @@ impl Surface {
             window,
             overlay,
             foreground: WindowsForeground::default(),
-            unloaded: RefCell::default(),
         })
     }
 
@@ -113,21 +112,29 @@ impl Surface {
         self.overlay.change(change)
     }
 
+    pub(in crate::app) fn unsnap(&self) -> Result<(), WindowError> {
+        self.overlay.unsnap()
+    }
+
     pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
-        let Some(page) = self.unloaded.take() else {
-            return self.window.reload();
-        };
         spare_memory(&self.window, false)?;
-        self.window.navigate(page)
+        self.navigate(PAGE)
     }
 
     /// WebView2 cannot end the process of a page, so an empty page replaces it.
     pub(in crate::app) fn unload_page(&self) -> tauri::Result<()> {
-        let page = self.window.url()?;
-        let empty = Url::parse("about:blank").map_err(std::io::Error::other)?;
-        self.window.navigate(empty)?;
-        self.unloaded.replace(Some(page));
+        self.navigate("about:blank")?;
         spare_memory(&self.window, true)
+    }
+
+    /// WebView2 ends its processes with the window.
+    pub(in crate::app) fn end_page(&self) -> tauri::Result<()> {
+        Ok(())
+    }
+
+    fn navigate(&self, address: &str) -> tauri::Result<()> {
+        let address = Url::parse(address).map_err(std::io::Error::other)?;
+        self.window.navigate(address)
     }
 
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {

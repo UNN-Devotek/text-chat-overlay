@@ -3,13 +3,18 @@ Set the display mode to Borderless Windowed. No overlay can show over
 exclusive fullscreen.
 
 LINK YOUR ACCOUNT
-The overlay uses the account of the in-game Text Chat mod.
+The overlay uses the account of the in-game Text Chat mod. Quit the overlay
+before installing the mod. Select the down arrow in its header, then Quit.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later from Nexus Mods.
-2. Start the game and enter a world. The in-game chat shows a verification
-   code. Open https://www.fo76.chat/#reg, agree to the rules, enter the code
-   and select Link Discord. Stay in the game until you are registered.
-3. Start the overlay. It finds the account by itself. If this is a Dev build,
+2. Start the game. If xScal asks to install its Address Library, select Yes
+   and restart the game. The game can cover the question, so press Alt+Tab.
+3. Enter a world. In bridge mode, the overlay displays the code
+   as soon as the mod provides it. To get a code in the in-game
+   chat, turn bridge mode off, quit the overlay and restart Fallout 76.
+   Open https://www.fo76.chat/#reg, agree to the rules, enter the code and
+   select Link Discord. Stay in the game until you are registered.
+4. Start the overlay if it is closed. It finds the account by itself. In Dev,
    follow the sign-in steps in DEV-BUILD.txt, which is in the overlay under
    Guide and licenses at the end of the settings.
 
@@ -17,11 +22,14 @@ BRIDGE MODE
 In bridge mode the Text Chat mod tells the overlay your name and the players
 around you. Local, Party and Server need it.
 
-Link your account first, because the mod cannot do it in bridge mode. Turn on
-bridge mode in the overlay setup or under Settings, General with the switch
-Use bridge mode. If the game runs, restart it. The overlay changes one line in
-chatmod.ini for you and removes an old bridge mod of this project from
-hudmodloader.ini.
+Turn it on in one of two places:
+
+- In the overlay: select the down arrow in the header, then Settings. Under
+  General turn on Use bridge mode. The setup shows the same switch. If the
+  game runs, restart it. The overlay changes one line in chatmod.ini for you
+  and removes an old bridge mod of this project from hudmodloader.ini.
+- In the game: select XSCAL PLUGINS in the main menu, then Text Chat, and set
+  Bridge mode to ON. If you were already in a world, restart the game.
 
 While bridge mode is on, the in-game chat window of the Text Chat mod is
 disabled. You chat in the overlay instead. Turn it off in the same place to

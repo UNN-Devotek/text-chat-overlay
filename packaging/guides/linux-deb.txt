@@ -5,6 +5,8 @@ Open the .deb with your software installer if available. Otherwise use
 Open in Terminal in the folder of the download and run
 sudo apt install ./TextChatOverlay-*.deb
 Then start <product> from the applications menu.
+It then starts with Linux. Start with Linux in the settings or the tray
+turns this off.
 
 UPDATE
 Do the same with the newer package. A running overlay then opens the new
@@ -12,7 +14,7 @@ version by itself. If it does not, start <product> from the
 applications menu. Your settings, the position and the size stay.
 
 REMOVE
-Turn off Start at login in the tray and quit. Then run
+Turn off Start with Linux in the tray and quit. Then run
 sudo apt remove <package>
 Your settings stay. To delete them too, run
 rm -r ~/.config/<profile> ~/.local/share/<profile> ~/.cache/<profile>

@@ -21,13 +21,19 @@ Yes. Drag it there. It remembers its place.
 Set Fallout 76 to Borderless Windowed.
 
 **Where are Server, Party and Local?**
-Turn on bridge mode and enter a world. If the game was already running, restart it.
+They need bridge mode. Turn it on in one of two places:
+
+- In the overlay: down arrow at the top right, **Settings**, **General**, **Use bridge mode**. Then restart the game.
+- In the main menu of the game: **XSCAL PLUGINS**, **Text Chat**, **Bridge mode** to ON. Then enter a world. If you were already in one, restart the game.
+
+**Where is the tray icon on Windows?**
+Behind the arrow **^** beside the clock, where Windows 11 puts new icons. You can also quit in the overlay: down arrow at the top right, **Quit**.
 
 **It says that the chat service does not know my account.**
-Link your account with the Text Chat mod, then select **Retry**. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
+Enter a world and look for the verification code in the overlay. If your mod only shows the code in the in-game chat, turn off bridge mode, quit the overlay and restart Fallout 76 to link your account.
 
 **It says that my sign-in expired.**
-The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, the overlay cannot renew it alone. Start the game once with the Text Chat mod and xScal, then select **Retry**.
+The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, enter a world with the Text Chat mod and xScal. Follow the registration steps again if you receive a verification code.
 
 **Does it run on Steam Deck and Linux?**
 Yes, in a normal desktop session. Game Mode and gamescope are not supported.
@@ -59,6 +65,12 @@ They use the Text Chat mod too. The purple text below a name is the clan.
 
 **After a game update I see "Lookup Failed" everywhere.**
 That comes from another mod that changes the texts of the game, for example for sorting or a translation. Update or remove that mod.
+
+**The chat does not appear in the game.**
+After a new installation of xScal the first start only asks "Do you want to install it now?". The question can hide behind the game, so press Alt+Tab, select **Yes** and restart the game. If that is not it, check that `TextChat.dll` and `TextChat.dll.sig` are in `Data\XSCAL\Plugins`, and that `ChatMod.ba2` is in `Data`. In bridge mode the window in the game is off on purpose.
+
+**Which key opens the chat in the game?**
+The backslash key in a new installation, Insert in some older ones. `openChatKey` in `Data\configuration\chatmod.ini` sets it.
 
 **How do I hide the chat in the game for a while?**
 Open it and press Home. It stays hidden until you open it again.

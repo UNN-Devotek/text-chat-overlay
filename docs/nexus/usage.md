@@ -7,7 +7,7 @@
 - The overlay shows itself when Fallout 76 runs. Start it from its icon to see it without the game.
 - Press **Insert** to type, **Enter** to send and **Esc** to go back to the game.
 - **Page Up** and **Page Down** switch the tabs. **All** shows every channel together.
-- **Delete** hides and shows the overlay. **Home** opens the settings. **End** lets clicks go through to the game or stops that.
+- **Delete** hides and shows the overlay. **Home** opens the settings. **End** lets clicks go through to the game or stops that. The top of the overlay shows **Click-through** while it is on.
 - Drag the overlay by its header. Pull its edges to resize it.
 - Click a name to mention the player. Right-click a message to reply, whisper, copy or ignore.
 - Hold the mouse over the dot in the header to see your connection, and in bridge mode the players on your server.
@@ -43,9 +43,10 @@ Under **Settings**, **General** you choose a sound for new messages and one for 
 
 ### Bridge mode
 
-Turn on **Use bridge mode** in the setup or under **Settings**, **General**. The Text Chat mod then tells the overlay who is around you, and its own chat window in the game is off. If the game runs, restart it after a change.
+In bridge mode the Text Chat mod tells the overlay who is around you, and its own chat window in the game is off. Link your account first. There are two ways to turn it on, and you need only one:
 
-You can also switch it in the game. In the main menu select **XSCAL PLUGINS**, then **Text Chat**, and set **Bridge mode**. If you were already in a world, restart the game.
+- **In the overlay:** select the down arrow at the top right, then **Settings**. Under **General** turn on **Use bridge mode**. If the game runs, restart it.
+- **In the game:** in the main menu select **XSCAL PLUGINS**, then **Text Chat**, and set **Bridge mode** to ON. Then enter a world. If you were already in a world, restart the game.
 
 ## Part 2: Commands
 

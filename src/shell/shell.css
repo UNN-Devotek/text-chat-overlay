@@ -123,6 +123,10 @@ body {
     color: var(--tco-danger);
   }
 }
+.click-through {
+  margin-right: 4px;
+  color: var(--tco-caution);
+}
 .queued {
   margin-right: 4px;
   color: var(--tco-caution);
@@ -196,6 +200,10 @@ body {
   border-image: var(--lines) 1;
   color: var(--accent);
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.registration-code {
+  user-select: all;
   overflow-wrap: anywhere;
 }
 .toast-place {

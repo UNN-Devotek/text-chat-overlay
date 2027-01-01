@@ -145,11 +145,14 @@ export async function check(settings: Settings, local?: string, stage = false) {
   message(settings, data.release.body, data.release.html_url,
     Object.fromEntries([...data.files].map(([kind, file]) => [kind, file.url])))
   const uploads = await plan(settings, data.released, local)
-  const webhook = await request(local || settings.webhook, { redirect: 'error' })
-  if (!webhook.ok || !(await webhook.json()).id) throw new PublishError('Invalid Discord webhook')
+  if (settings.webhook) {
+    const webhook = await request(local || settings.webhook, { redirect: 'error' })
+    if (!webhook.ok || !(await webhook.json()).id) throw new PublishError('Invalid Discord webhook')
+  }
   console.log(settings.dry ? 'Dry run' : 'Verified', settings.version)
   console.log('Nexus uploads:', Object.keys(uploads).join(', ') || 'none')
-  console.log(data.release.draft ? 'Publish and announce on Discord' : 'Already public, skip publication and announcement')
+  if (!data.release.draft) console.log('Already public, skip publication and announcement')
+  else console.log(settings.webhook ? 'Publish and announce on Discord' : 'Publish without an announcement')
   return data.snapshot
 }
 

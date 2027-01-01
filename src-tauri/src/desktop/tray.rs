@@ -43,6 +43,9 @@ impl State {
 #[cfg(feature = "desktop")]
 mod native {
     use super::*;
+    use crate::desktop::autostart;
+    #[cfg(windows)]
+    use crate::platform::windows::taskbar;
     use std::sync::Arc;
     use tauri::{
         AppHandle, Wry,
@@ -73,6 +76,11 @@ mod native {
 
     pub struct Tray {
         icon: TrayIcon,
+        #[cfg(windows)]
+        heading: String,
+        /// The taskbar that shows the icon.
+        #[cfg(windows)]
+        taskbar: Option<taskbar::Taskbar>,
         menu: Menu<Wry>,
         focus: MenuItem<Wry>,
         always: CheckMenuItem<Wry>,
@@ -87,9 +95,40 @@ mod native {
 
     impl Tray {
         pub fn install(app: &AppHandle, state: &State, dispatch: Dispatch) -> Option<Self> {
-            Self::build(app, state, dispatch)
-                .map_err(|_| log::warn!("tray unavailable"))
-                .ok()
+            Self::build(app, state, dispatch).ok()
+        }
+
+        /// Adds a missing icon again and returns whether the taskbar holds it. `tray-icon` reports
+        /// no failed registration and tries again only when a new taskbar announces itself.
+        #[cfg(windows)]
+        pub fn check(&mut self) -> bool {
+            let current = taskbar::current();
+            if current.is_none() || current != self.taskbar {
+                self.taskbar = current.filter(|_| self.is_registered() || self.register());
+            }
+            self.taskbar.is_some()
+        }
+
+        #[cfg(not(windows))]
+        pub fn check(&mut self) -> bool {
+            true
+        }
+
+        /// The shell refuses to change an icon that it does not hold.
+        #[cfg(windows)]
+        fn is_registered(&self) -> bool {
+            self.icon.set_tooltip(Some(&self.heading)).is_ok()
+        }
+
+        #[cfg(windows)]
+        fn register(&self) -> bool {
+            let window = self
+                .icon
+                .with_inner_tray_icon(|icon| icon.window_handle() as isize);
+            window.is_ok_and(|window| {
+                taskbar::announce(window);
+                self.is_registered()
+            })
         }
 
         fn build(app: &AppHandle, state: &State, dispatch: Dispatch) -> tauri::Result<Self> {
@@ -131,7 +170,7 @@ mod native {
                 "Auto click-through (interactive on hover)",
                 Some(state.automatic),
             )?;
-            let login = check("login", "Start at login", state.login)?;
+            let login = check("login", autostart::LABEL, state.login)?;
             let stay_open_at = menu.items()?.len();
             let stay_open = CheckMenuItem::with_id(
                 app,
@@ -168,7 +207,7 @@ mod native {
             let builder = TrayIconBuilder::new()
                 .menu(&menu)
                 .icon(image)
-                .tooltip(heading);
+                .tooltip(&heading);
             #[cfg(windows)]
             let builder = {
                 use std::sync::atomic::{AtomicBool, Ordering};
@@ -223,6 +262,10 @@ mod native {
                 .build(app)?;
             Ok(Self {
                 icon,
+                #[cfg(windows)]
+                heading,
+                #[cfg(windows)]
+                taskbar: None,
                 menu,
                 focus,
                 always,

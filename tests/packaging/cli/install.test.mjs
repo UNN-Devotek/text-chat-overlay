@@ -92,7 +92,12 @@ touch "$dir/text-chat-overlay/text-chat-overlay-keepabove.kwinrule" "$dir/icons/
   writeFileSync(home + '/bin/kreadconfig6', '#!/bin/sh\necho user,text-chat-overlay-keepabove\n', { mode: 0o755 })
   writeFileSync(home + '/bin/kwriteconfig6', '#!/bin/sh\necho "$6=$7" >> "$HOME/changes"\n', { mode: 0o755 })
   writeFileSync(rules, '[text-chat-overlay-keepabove]\nabove=true\n[user]\nabove=false\n')
+  const login = home + '/.config/autostart/Text Chat Overlay.desktop'
+  mkdirSync(home + '/.config/autostart')
+  writeFileSync(login, `[Desktop Entry]\nExec="${image}" --appimage-extract-and-run\n`)
   await uninstall()
+  assert.ok(!existsSync(login))
+  assert.ok(!existsSync(dir))
   assert.equal(readFileSync(rules, 'utf8'), '[user]\nabove=false\n')
   assert.equal(readFileSync(home + '/changes', 'utf8'), 'rules=user\ncount=1\n')
   assert.ok(!existsSync(image) && !existsSync(marker) && existsSync(settings))

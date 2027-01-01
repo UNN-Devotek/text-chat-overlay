@@ -6,24 +6,23 @@ import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
 import { useExpiryWarning } from './expiry'
 import { chatZoom, visualRect } from './geometry'
+import { releaseKey } from './Hints'
 import { accountText, messageOf, needsRegistration } from './messages'
 import { useShell } from './surface'
 
 const TOAST_MS = 3500
-const CLICK_THROUGH_MS = 1500
 
-type Toast = { text: string, duration: number }
-type Notify = (text: string, duration?: number) => void
+type Notify = (text: string) => void
 
 /** One replaceable toast. The newest text wins. */
 export function useToast() {
-  const [toast, setToast] = useState<Toast | null>(null)
+  const [toast, setToast] = useState<{ text: string } | null>(null)
   useEffect(() => {
     if (!toast) return
-    const timer = setTimeout(() => setToast(null), toast.duration)
+    const timer = setTimeout(() => setToast(null), TOAST_MS)
     return () => clearTimeout(timer)
   }, [toast])
-  const [notify] = useState((): Notify => (text, duration = TOAST_MS) => setToast({ text, duration }))
+  const [notify] = useState((): Notify => text => setToast({ text }))
   return { toast, notify }
 }
 
@@ -54,18 +53,28 @@ export function useClickThroughNotice(notify: Notify) {
     let last = manual()
     return store.watch(() => {
       const next = manual()
-      if (next !== last) notify(next ? 'Click-through on.' : 'Click-through off.', CLICK_THROUGH_MS)
+      const key = releaseKey(store.get()!.state)
+      const way = key ? `Press ${key} to turn it off.` : 'Turn it off in the tray menu.'
+      if (next !== last) notify(next ? `Click-through on. ${way}` : 'Click-through off.')
       last = next
     })
   }, [store, notify])
 }
 
-function usePersistent(): { text: string, action?: string, run?: () => Promise<null> } | null {
+function usePersistent(): { text: string, action?: string, run?: () => Promise<null>, registrationCode?: string } | null {
   const store = useStore()
-  const { status, canSignIn, refreshUnsaved } = useProjection(({ state }) => state.account)
+  const { status, canSignIn, refreshUnsaved, registrationCode } = useProjection(({ state }) => state.account)
   const { phase, problem } = useProjection(({ state }) => state.session)
   const expiry = useExpiryWarning()
   const account = (kind: 'retry' | 'retrySave' | 'cancelSignIn') => () => store.call('account', { kind } satisfies AccountOp)
+  if (status === 'registering' && registrationCode !== null) {
+    return {
+      text: 'Verification code',
+      registrationCode,
+      action: 'Open registration page',
+      run: () => store.call('open_link', { kind: 'app', target: { kind: 'register' } }),
+    }
+  }
   if (phase === 'unconfigured') return { text: messageOf('unconfigured')! }
   const text = accountText({ status, canSignIn })
   if (text) {
@@ -110,15 +119,15 @@ function ToastBox({ text }: { text: string }) {
   </>
 }
 
-export function Notice({ toast }: { toast: Toast | null }) {
+export function Notice({ toast }: { toast: { text: string } | null }) {
   const { report } = useShell()
   const persistent = usePersistent()
   if (toast) return <ToastBox text={toast.text} />
   if (!persistent) return null
-  const { text, action, run } = persistent
+  const { text, action, run, registrationCode } = persistent
   return (
     <div className="notice" role="status">
-      <span>{text}</span>
+      <span>{text}{registrationCode && <> <code className="registration-code">{registrationCode}</code></>}</span>
       {run && <button type="button" className="button" onClick={() => run().catch(report)}>{action}</button>}
     </div>
   )

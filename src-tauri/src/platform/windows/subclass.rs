@@ -6,10 +6,10 @@ use windows::Win32::{
         Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent},
         Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
         WindowsAndMessaging::{
-            EVENT_SYSTEM_FOREGROUND, SPI_SETWORKAREA, SWP_NOACTIVATE, SetTimer, WA_INACTIVE,
-            WINDOWPOS, WINEVENT_OUTOFCONTEXT, WM_ACTIVATE, WM_DISPLAYCHANGE, WM_DPICHANGED,
-            WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_NCDESTROY, WM_SETTINGCHANGE, WM_TIMER,
-            WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING,
+            ChangeWindowMessageFilterEx, EVENT_SYSTEM_FOREGROUND, MSGFLT_ALLOW, SPI_SETWORKAREA,
+            SWP_NOACTIVATE, SetTimer, WA_INACTIVE, WINDOWPOS, WINEVENT_OUTOFCONTEXT, WM_ACTIVATE,
+            WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_NCDESTROY,
+            WM_SETTINGCHANGE, WM_TIMER, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING,
         },
     },
 };
@@ -17,12 +17,17 @@ use windows::Win32::{
 use super::{
     hover, last_error,
     overlay::{OverlayEvent, RAISE_DELAY_MS, RAISE_TIMER, State},
+    taskbar,
 };
 use crate::platform::WindowError;
 
 const SUBCLASS: usize = 0x7601;
 
 pub(super) fn install(state: &Rc<State>) -> Result<(), WindowError> {
+    // Windows keeps messages of Explorer from an elevated window. Without the permission only a new taskbar counts.
+    // SAFETY: The call takes no pointers.
+    let _ =
+        unsafe { ChangeWindowMessageFilterEx(state.hwnd, *taskbar::CREATED, MSGFLT_ALLOW, None) };
     let reference = Rc::into_raw(Rc::clone(state));
     // SAFETY: `reference` stays valid until the procedure releases it on WM_NCDESTROY.
     let installed =
@@ -84,6 +89,7 @@ unsafe extern "system" fn procedure(
         WM_SETTINGCHANGE if wparam.0 == SPI_SETWORKAREA.0 as usize => {
             state.emit(OverlayEvent::DisplaysChanged);
         }
+        created if created == *taskbar::CREATED => taskbar::on_created(),
         _ => {}
     }
     result

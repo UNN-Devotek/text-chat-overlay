@@ -22,7 +22,9 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 
 When the render process ends, the window ends gestures, keeps their result, ends size requests, expands, restores the normal size limits and discards the input regions. It reloads the page, but not within 5 s of the previous reload. On Windows the exit of the WebView2 browser process quits the overlay. The exit of the GPU process only raises the window.
 
-To free memory, the overlay unloads the page 60 s after the window is hidden while no game runs. The game start or a shown window loads it again. On Linux this ends the render process. On Windows an empty page replaces it and WebView2 gets the low memory target. The relay connection and the state stay in the Rust process.
+To free memory, the overlay unloads the page 60 s after the window is hidden while no game runs. The game start or a shown window loads it again. On Linux this ends the render process. On Windows an empty page replaces it and WebView2 gets the low memory target. After an unload and after each load the overlay ignores measurements until the new page subscribes, because the old page can still answer. The relay connection and the state stay in the Rust process.
+
+A page is ready with its first valid measurement. If it is not ready 20 s after a load, it loads again, because a busy computer can need more than 12 s. Each further attempt waits twice as long, up to 80 s. Each load opens the address of the page. A reload would repeat the empty page or an error page on Windows, and do nothing on Linux for a page that ended before it was there.
 
 Under XWayland the webview's GDK window uses discrete scroll events, because the first smooth step can read zero.
 
@@ -55,7 +57,7 @@ Rust owns one policy per window. The first matching state applies. Only successf
 - On Linux without foreground detection, a running game counts as having the foreground.
 - On Linux a window without a class is not the game. KWin shows X11 programs such a window while a Wayland window is active.
 - On Linux a game on another output never makes the overlay click-through. On an unknown output it counts as on the same one. On Windows only the foreground decides.
-- Manual click-through also makes the window not focusable, so a click or Alt+Tab cannot focus it. Manual click-through and automatic hover replace each other. Both are off by default. Toggling manual click-through shows "Click-through on." or "Click-through off." for 1500 ms.
+- Manual click-through also makes the window not focusable, so a click or Alt+Tab cannot focus it. Manual click-through and automatic hover replace each other. Both are off by default. Turning manual click-through on shows a notice with the key that turns it off, or points to the tray menu when no key works. Without the game no key works while a tray icon exists, and only the chat key without one. Turning it off shows "Click-through off.". While it is on, the header shows "Click-through" with that key, also in the collapsed strip. A narrow window leaves out the key.
 - Turning manual click-through off while the game has the foreground activates the overlay. Turning it on while the overlay is focused starts the return to the game.
 
 The page reports the chat root and each open popup, menu and picker, clipped to the viewport and, while collapsed, to the strip height.
@@ -228,7 +230,7 @@ Settings keep desktop logical bounds. The overlay selects monitors by physical r
 - A collapsed strip expands before a gesture anchors. During the gesture the logical size is fixed and the destination scale converts it. Idle collapse is off until the release.
 - A drag of a maximized or snapped window restores its ordinary size after 4 logical pixels of travel.
 - In a captured gesture the page captures the primary pointer and reports a move at most once per animation frame. Rust then reads the pointer position from the system and places the window. The page sends no position, because WebKitGTK reports wrong screen positions while the window moves.
-- A resize is captured on both systems. The page draws eight handles above the chat and the panels: edges of 6 px, 4 px at the top, bottom corners of 18 px and top corners of 8 px. The bottom right corner shows a grip. The handles are off while the window is collapsed. A resize holds the opposite edges fixed. The moved edges stop at the work area of the monitor. A resize of a maximized or snapped window starts at its current size. A snapped window stays snapped after it.
+- A resize is captured on both systems. The page draws eight handles above the chat and the panels: edges of 6 px, 4 px at the top, bottom corners of 18 px and top corners of 8 px. The bottom right corner shows a grip. The handles are off while the window is collapsed. A resize holds the opposite edges fixed. The moved edges stop at the work area of the monitor. A resize of a maximized or snapped window starts at its current size. Its first step ends the maximized or snapped state, so the new size is saved. Windows keeps a window snapped through every `SetWindowPos`, so each placement of a visible snapped window first calls `SetWindowPlacement` with its present rectangle.
 - The 4 to 5 px resize borders of Tauri hide the pointer from the page. The overlay disconnects their handlers on Linux and destroys their child window on Windows. A native resize under KWin 6.8 also ends after its first step.
 - A captured gesture ends at release, cancellation, lost pointer capture, blur, Hide, minimize or Quit. Rust also ends it 500 ms after it sees no pressed button. Once the gesture ends, Rust stops polling for the release.
 - After a gesture the window reasserts topmost, updates its output and debounces the save.

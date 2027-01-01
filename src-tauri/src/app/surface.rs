@@ -117,6 +117,7 @@ impl App {
         self.lifecycle(lifecycle::Event::Game(sample));
         self.warn_input_grab();
         self.follow_game_window();
+        self.check_tray();
         // The shell can minimize or restore the window without an event.
         self.confirm_status();
     }
@@ -241,6 +242,7 @@ impl App {
                 }));
             }
             Effect::Place(rect) => {
+                report(self.surface.unsnap());
                 report(self.surface.arrange(|window| {
                     if window.is_maximized()? {
                         window.unmaximize()?;
@@ -252,10 +254,14 @@ impl App {
             }
             Effect::Begin(mode) => self.begin_gesture(mode),
             Effect::Track => self.track_pointer(),
-            Effect::Reload => report(self.surface.load_page()),
+            Effect::Reload => {
+                log::info!("page loading");
+                report(self.surface.load_page());
+            }
             Effect::Unload => {
                 log::info!("page unloaded");
                 self.shortcuts(shortcuts::Event::PageExited);
+                self.stream.detach();
                 report(self.surface.unload_page());
             }
             Effect::Persist(bounds) => {
@@ -405,10 +411,12 @@ impl App {
             }
             native::Event::StackingFailed => self.show_notice(Notice::Stacking),
             native::Event::RegionEntered => self.lifecycle(lifecycle::Event::Activity),
-            native::Event::RendererExited if self.window.is_unloaded() => {}
+            native::Event::RendererExited
+                if self.window.is_unloaded() || self.closing.is_some() => {}
             native::Event::RendererExited => {
                 log::error!("webview_failure");
                 self.shortcuts(shortcuts::Event::PageExited);
+                self.stream.detach();
                 self.window(window::Event::RendererExited);
             }
             native::Event::BrowserExited => {

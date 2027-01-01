@@ -16,6 +16,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 | In-game name | `setup.names` | Map from player ID to a name of 1 to 64 UTF-16 units without control characters | empty |
 | Signed out | `setup.signedOut` | true or false | false |
 | Onboarded | `setup.onboarded` | true or false | false |
+| Start with Windows, or Start with Linux | `desktop.autoLaunch` | true, false or null | null |
 | Stay open without the game | `accounts.<id>.stayOpen` | true or false | false |
 | Always show observed server players | `accounts.<id>.alwaysShowServerStats` | true or false | true |
 | Notify keywords | `notifications.notifyKeywords` | List of trimmed texts | empty |
@@ -31,6 +32,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 | Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - The [bridge](../bridge/server-bridge.md) and mod accounts use the game directory. After a choice Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes the accounts. The last game directory serves a start without the game.
+- For the start with the system, null means that the overlay has not registered yet, and it is on. The panel shows it only where the [package can register](../overlay/game-lifecycle.md#start-with-the-system).
 - Switching the active account disconnects, clears account state and queue, then authenticates.
 - `names` holds the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of mod accounts.
 - Sign-out saves `signedOut` at once and stops automatic sign-in until the player signs in. Only Finish in the [setup gates](#setup-gates) sets `onboarded`.
@@ -45,7 +47,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 
 ### Keybinds
 
-An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions. If Open chat input and Show / hide overlay are both unbound and there is no tray, the Keybinds tab warns that a hidden overlay stays hidden. See [Keyboard contract](#keyboard-contract).
+An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions and keys that another program or action holds or the system refuses. If Open chat input and Show / hide overlay are both unbound and there is no tray, the Keybinds tab warns that a hidden overlay stays hidden. See [Keyboard contract](#keyboard-contract).
 
 | Setting | Key under `shortcuts.keybinds` | Default |
 | --- | --- | --- |
@@ -60,7 +62,7 @@ An action or preset takes one accelerator or an empty string (unbound). The foot
 
 - Open chat input clears manual hide, expands and focuses the composer. Show / hide is a manual hide. Open settings closes the panel when it is on screen.
 - Cycling covers All, the visible channels and PM, wrapping. Clan and Global open when available or visible.
-- Toggle click-through turns automatic mode off and inverts pass-through at once.
+- Toggle click-through turns automatic mode off and inverts pass-through at once. **Click-through (always)** in the tray menu does the same. Opening the chat input or the settings turns it off.
 - Collapse has no key.
 
 | Setting | Key | Values | Default |
@@ -156,12 +158,10 @@ The panel lists All, every channel in order with visibility, move buttons, defau
 
 | Setting | Key | Values | Default |
 | --- | --- | --- | --- |
-| Start at login | `desktop.autoLaunch` | true, false or null | null |
 | Hide taskbar while in-game (KDE) | `desktop.kdePanelHideInGame` | true or false | false |
 | Debug logging (verbose) | `desktop.debugLogging` | true or false | false |
 | Cursor lock notice shown | `desktop.cursorLockPrompted` | true or false | false |
 
-- Null means the player has not chosen. The package default then applies, per the [lifecycle](../overlay/game-lifecycle.md). The tray item is disabled where the package cannot register.
 - Hide taskbar is Linux only. See [Plasma panels](../overlay/window-and-rendering.md#plasma-panels).
 - Redaction applies at every log level.
 - Rust sets the cursor lock flag once per profile, when the notice appears. See [Proton cursor lock](../overlay/window-and-rendering.md#proton-cursor-lock). The repair itself is an explicit tray action and not a setting.
@@ -199,7 +199,7 @@ Escape is not a bindable key. With no panel open, bare Escape in a focused contr
 2. The panel turns an event into a canonical accelerator and ignores every key Rust cannot register. It folds Control and Meta into `CommandOrControl`, then adds `Alt` and `Shift`. Letters are uppercase, space is `Space`, Arrow keys are `Left`, `Right`, `Up` and `Down`, and Enter is `Return`. It shows `Ctrl` on both platforms. Shifted punctuation folds into its physical key plus `Shift`. A literal plus is a key, not a separator.
 3. Rust accepts one printable ASCII character, `F1` to `F24`, `Space`, `Return`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down`, `PrintScreen`, `Numpad0` to `Numpad9` and `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal` and `NumpadEnter`. The numpad is separate from the main keys. Windows reports it without Num Lock as the ordinary Insert, Home and so on, and cannot tell its Enter from Return. Modifier-only presses and all other keys leave the capture listening.
 4. A bare Tab (Pip-Boy), Space (jump), E (interact), R (reload), Q (quick action), F (melee or take all), C (crouch), V (bash), T (voice), W, A, S or D (movement) needs confirmation, for actions and presets. The panel names the game action, warns that capture can block game input or the game may also respond, and suggests a modifier. Rust answers with a warning until the request carries the confirmation. "Keep previous" retains the old binding. A modifier removes the warning.
-5. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure.
+5. A key that another program holds keeps that state until the overlay tries it again. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure.
 6. A key fires on press only. The platform adapters suppress repeats while the key is held, and each action is throttled for 250 ms.
 
 A key is active, pending (waiting for focus or registration), suspended (not eligible now), unavailable (cannot be parsed or registered) or conflicting (duplicate, or held by another program). The panels label only unavailable and conflicting keys, because the overlay pauses other keys itself, for example while the panel has the focus. One notice names all keys held by other programs, once per key.
@@ -224,12 +224,12 @@ The [lifecycle](../overlay/game-lifecycle.md) supplies foreground and game prese
 
 ## Setup gates
 
-Setup works without the game. The head shows the name of the page between two arrows that turn the pages. Next in the footer goes on too. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true, and at a start where an account of an earlier session has no stored credential. The player can turn every page and finish without an account, for example while the game is closed. The chat then shows how to link one. When the setup opens again later, a usable account closes it.
+Setup works without the game. The head shows the name of the page between two arrows that turn the pages. Next in the footer goes on too. On the first two pages the footer also offers Quit, because the setup covers the actions menu. Closing setup early hides the overlay and leaves `onboarded` false. Setup opens while `onboarded` is false or `signedOut` is true, and at a start where an account of an earlier session has no stored credential. The player can turn every page and finish without an account, for example while the game is closed. The chat then shows how to link one. When the setup opens again later, a usable account closes it.
 
 1. **Account.** Shows the selected account, or the steps to link one with the Text Chat mod. A build with a sign-in page offers **Sign in**. The [account rules](../auth/auth-and-token-storage.md#account-and-session-states) apply. It shows the ID and source only.
    - Without an account the footer says “Waiting for your account…”. When the account becomes usable, the setup goes on to step 2 by itself. A network outage alone does not erase setup.
    - Without a usable account it also revalidates the saved folder, detects installations and offers a native folder picker. The picker accepts a folder with `Fallout76.exe` or `Project76_GamePass.exe`. Otherwise it says "Choose the folder that contains Fallout76.exe or Project76_GamePass.exe."
-2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. It also explains how to turn it on in the game: **XSCAL PLUGINS** below Settings in the main menu, then **Text Chat**. Both change the same line. A change in the game needs a restart only if the player already entered a world in this session. Before an account is linked, the page says to link it first instead. The step can be passed without a change.
+2. **Bridge mode.** Offers the [bridge mode](../bridge/server-bridge.md#bridge-mode) of the Text Chat mod and says what it changes. It offers the folder choice only while no folder is selected. The in-game path is **XSCAL PLUGINS** below Settings in the main menu, then **Text Chat**. Both change the same line. A change in the game needs a restart if the player already entered a world in this session. Players may skip this step and link the account later.
 3. **Settings.** Holds all tabs of the settings panel: General, Keybinds and Appearance. The settings apply at once, also when the player closes the setup early.
    - Finish stores `onboarded`, restores the visibility policy and shows setup status. One notice names the keys that other programs hold.
 
@@ -241,7 +241,7 @@ Rust owns one UTF-8 JSON file per profile, with camelCase field names. Installed
 | --- | --- |
 | Installed Windows | `%APPDATA%\<bundle-identifier>\settings.json` |
 | Installed Linux | `$XDG_CONFIG_HOME/<bundle-identifier>/settings.json`, falling back to `$HOME/.config/<bundle-identifier>/settings.json` |
-| Portable | `TCOData/<channel>/settings.json` beside the executable. Windows only. Unsafe or unwritable roots are refused. It never falls back to installed settings. |
+| Portable | `settings.json` in the channel's `.portable` app folder under Windows local application data. [Legacy import](../build/build-and-packaging.md#windows-installation-and-portability) copies settings from an older portable profile. |
 
 The root holds `schemaVersion` and the sections `setup`, `window`, `appearance`, `notifications`, `shortcuts`, `desktop` and `accounts`. Bounds positions are signed 32-bit integers, width and height unsigned 32-bit, opacity, intensity and volume 32-bit floats, and font size and idle seconds unsigned 8-bit. Sets are arrays and map keys are strings. `shortcuts.presets` always has eight slots.
 

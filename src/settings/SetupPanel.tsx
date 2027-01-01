@@ -93,8 +93,7 @@ export function SetupPanel() {
                 <BridgeModeSection onError={setError} />
                 {needsRegistration(account)
                   ? <p className="tco-note">
-                    Link your account first. The Text Chat mod cannot do it while bridge mode is on. You find bridge
-                    mode later under Settings, General.
+                    You can finish linking your account later. Bridge mode is under Settings, General.
                   </p>
                   : <InGameSteps />}
                 {needsRootChoice && (
@@ -107,6 +106,7 @@ export function SetupPanel() {
           </div>
           {error && <div className="tco-inline-err" role="alert">{error}</div>}
           <div className="tco-footer">
+            <button type="button" className="tco-btn" onClick={() => void run('surface', { kind: 'quit' })}>Quit</button>
             <span className="tco-spacer" />
             {page === 0 && needsRegistration(account) && <span className="tco-note" role="status">Waiting for your account…</span>}
             <button type="button" className="tco-btn tco-btn-primary" onClick={() => turn(1)}>

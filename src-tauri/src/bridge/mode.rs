@@ -1,11 +1,15 @@
 //! Switches the bridge mode of the Text Chat mod, which then writes the bridge file.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    thread,
+    time::Duration,
+};
 
 use crate::{
     ipc::types::{BridgeMode, BridgeModeOp},
     storage::{
-        files::{FileError, read_bounded, replace},
+        files::{FileError, Staged, read_bounded, remove_stale},
         installations::entries_ignoring_case,
     },
 };
@@ -15,6 +19,9 @@ const LOADER_LIST_NAME: &str = "hudmodloader.ini";
 /// The bridge mod of early test builds. Only one mod may write the bridge file.
 const OLD_MOD_NAME: &str = "TextChatServerBridge";
 const MAX_TEXT: usize = 1 << 20;
+const MAX_ATTEMPTS: usize = 3;
+/// Longer than the mod needs to save its settings.
+const SETTLE: Duration = Duration::from_millis(250);
 
 pub fn run(op: BridgeModeOp, game: &Path) -> Result<BridgeMode, FileError> {
     let Some(target) = Target::find(game) else {
@@ -82,13 +89,44 @@ fn read_text(path: &Path) -> Result<String, FileError> {
 }
 
 fn rewrite(path: &Path, edit: impl Fn(&str) -> String) -> Result<(), FileError> {
+    rewrite_settled(path, edit, || thread::sleep(SETTLE))
+}
+
+/// The game can save the same file at any time. Its version wins, and the edit starts again from it.
+fn rewrite_settled(
+    path: &Path,
+    edit: impl Fn(&str) -> String,
+    pause: impl Fn(),
+) -> Result<(), FileError> {
+    for _ in 0..MAX_ATTEMPTS {
+        match rewrite_unchanged(path, &edit, &pause) {
+            Err(FileError::Changed) => {}
+            result => return result,
+        }
+    }
+    Err(FileError::Changed)
+}
+
+/// Fails with `Changed` if the file is not the same after the pause.
+fn rewrite_unchanged(
+    path: &Path,
+    edit: impl Fn(&str) -> String,
+    pause: impl Fn(),
+) -> Result<(), FileError> {
     let text = read_text(path)?;
     let edited = edit(&text);
     if edited == text {
         return Ok(());
     }
+    if let Err(error) = remove_stale(path) {
+        log::warn!(error:?; "old copies not removed");
+    }
+    pause();
     let bytes: Vec<u8> = edited.chars().map(|character| character as u8).collect();
-    replace(path, &bytes)
+    Staged::write(path, &bytes)?.commit(|| match read_text(path)? == text {
+        true => Ok(()),
+        false => Err(FileError::Changed),
+    })
 }
 
 /// The lines before the first section.
@@ -197,6 +235,34 @@ mod tests {
                 Ok(BridgeMode::NeedsMod)
             );
         }
+    }
+
+    #[test]
+    fn a_save_of_the_game_during_the_change_is_kept() {
+        let dir = game("bridgeMode = false\n");
+        let path = dir.0.join(SETTINGS);
+        let saves = std::cell::Cell::new(0);
+        let save = |limit| {
+            if saves.get() < limit {
+                saves.set(saves.get() + 1);
+                let saved = format!("bridgeMode = false\n[chat]\nsave = {}\n", saves.get());
+                fs::write(&path, saved).unwrap();
+            }
+        };
+        fs::write(&path, "bridgeMode = false\n[ch").unwrap();
+        rewrite_settled(&path, |text| with_mode(text, true), || save(1)).unwrap();
+        assert_eq!(
+            read(&dir, SETTINGS),
+            b"bridgeMode = true\n[chat]\nsave = 1\n"
+        );
+
+        fs::write(&path, "bridgeMode = false\n").unwrap();
+        let refused = rewrite_settled(&path, |text| with_mode(text, true), || save(9));
+        assert_eq!(refused, Err(FileError::Changed));
+        assert_eq!(
+            read(&dir, SETTINGS),
+            b"bridgeMode = false\n[chat]\nsave = 4\n"
+        );
     }
 
     #[cfg(target_os = "linux")]

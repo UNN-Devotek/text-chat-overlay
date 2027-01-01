@@ -157,7 +157,7 @@ Peers with different spelling stay separate. Whisper text never appears in sugge
 | --- | --- |
 | History | At most 2,000 accepted rows per active account, whisper and playback rows included, and at most 16 MiB of their message text. The oldest arrival goes first, with its dependent indexes, badge targets and empty threads. Transcripts are not persisted |
 | Rendering | Start with the newest 100 matching rows. Shift by 100, at most 300 mounted. Measured spacers stand in for unmounted rows. The first visible row and its pixel offset stay fixed across reflow and prepends. If that row is evicted, the nearest survivor anchors |
-| Scrolling | Within 60 px of the top, reveal the older cached page. Following resumes within 80 px of the bottom. An upward scroll in that range keeps the reader's place. Every scroll that neither the overlay nor a layout change caused is the reader's, also from middle-click scrolling, text selection and keyboard focus. After a layout change the feed re-pins only while following. A focus request for the composer always returns to the newest rows. The reader's anchor is restored after hide and reveal |
+| Scrolling | Within 60 px of the top, reveal the older cached page. Following resumes within 80 px of the bottom. An upward scroll in that range keeps the reader's place. Every scroll that neither the overlay nor a layout change caused is the reader's, also from middle-click scrolling, text selection and keyboard focus. A scroll by the overlay never ends following, also while a mouse button is down or after its release was lost. After a layout change the feed re-pins only while following. A focus request for the composer always returns to the newest rows. While the reader is away from them and a newer row arrived, the button “New messages” over the end of the feed returns there. A feed that fits into the window after a resize follows the newest rows again. The reader's anchor is restored after hide and reveal |
 | Formatting | Rust parses each row once. Composer keystrokes do not rebuild rows |
 | Jumps | Move at once. An eviction would stop a smooth scroll before its target |
 
@@ -179,7 +179,7 @@ enum TextColor { Mention, Rgb(Rgb) }
 | --- | --- |
 | Text nodes | Decode HTML named and numeric references once. Normalize CRLF and CR to LF. Emit Break for each LF. Drop control characters except tab |
 | `br` | One Break |
-| `b`, `i`, `u` | Bold, italic and underlined text. They nest and can close in any order |
+| `b`, `i`, `u` | Bold, italic and underlined text. They nest and can close in any order. Bold text without a color of the relay takes the accent color |
 | `font` with `color` | Text color. The innermost valid color counts. `[[MENTION_COLOR]]`, with or without a leading `#`, is the [mention color](../settings/settings-reference.md#appearance) of the player. Other attributes and invalid colors have no effect |
 | `script`, `style`, `template`, `iframe`, `object`, `svg`, `math` | Discard the whole subtree, text included |
 | Other elements, including anchors and images | Strip tags and every attribute. Keep descendant text. Ignore comments and declarations |
@@ -225,6 +225,6 @@ Every foreground, channel colors included, needs a contrast of at least 4.5 to 1
 ## Status and notices
 
 - The header shows a dot, green after `connected` and red otherwise. Hover, focus or click opens the connection text and, in a world, “{n} observed on Server” with the names. The popup stays while the pointer is on it and scrolls when the names do not fit. It closes 250 ms after the pointer leaves. The [bridge](../bridge/server-bridge.md#overlay-state-and-send-rule) supplies them. With pinned server statistics on, the header also shows in a world `{n} Server`.
-- The actions menu offers Refresh, Settings, Minimize and, without a tray, Quit. Refresh reads the account again and replaces the connection, so the relay sends the present role of the account and the chat since the last row. The feed and the drafts stay. The close button hides the overlay.
+- The actions menu offers Refresh, Settings, Minimize and Quit. Refresh reads the account again and replaces the connection, so the relay sends the present role of the account and the chat since the last row. The feed and the drafts stay. The close button hides the overlay.
 - A local notice is one replaceable toast of 3.5 seconds, drawn above open popups and hidden while the overlay is collapsed. It never enters the feed. Below the toast these states stay as a line with their action until they end: no usable account, an unsaved renewal, a connection problem and an expiry within 5 minutes.
 - The footer shows the bound keys, `/help` and `v{version}`, plus ` [DEV]` in a Dev build. [Settings](../settings/settings-reference.md) can turn it off.

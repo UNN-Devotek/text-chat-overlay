@@ -24,6 +24,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
   const store = useStore()
   const [heights] = useState(createHeights)
   const [first, setFirst] = useState<Id | null>(null)
+  /** The newest row when the player left the end. */
+  const [seen, setSeen] = useState<Id | null>(null)
   const [, refresh] = useReducer((count: number) => count + 1, 0)
   const range = mountedRange(rows, first)
   const anchor = useRef<RowAnchor | null>(null)
@@ -32,7 +34,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
   latest.current = { rows, range, first }
 
   const read = useCallback((start: number) => {
-    const { rows } = latest.current
+    const { rows, first } = latest.current
+    if (rows.length && first === null) setSeen(rows.at(-1)!.key)
     if (rows.length) setFirst(latest.current.first = rows[start].key)
   }, [])
 
@@ -81,9 +84,11 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
 
   useLayoutEffect(() => {
     const feed = ref.current!
+    heights.keep(rows)
+    // A minimized window gives its rows no size.
+    if (!feed.clientHeight) return
     settle(feed)
     measure(feed)
-    heights.keep(rows)
     cover(feed)
   }, [ref, rows, first, heights, settle, measure, cover])
 
@@ -92,6 +97,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     const index = rows.findIndex(({ key }) => key === center)
     if (index < 0) return
     const [start, end] = range
+    if (first === null && ref.current!.scrollHeight <= ref.current!.clientHeight) return onCentered()
     if (first === null || index < start || index >= end) {
       record(ref.current!)
       read(Math.max(0, index - MOUNTED / 2))
@@ -152,8 +158,9 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
         if (place !== undefined) scrollTo(feed, place)
         return
       }
-      // A row can arrive in the same frame as a scroll by the scrollbar or by a text selection.
-      if (input || pressed || !(own || resized)) {
+      // A row can arrive in the same frame as a scroll by the scrollbar or by a text selection. The
+      // release of a press can get lost, for example when the game takes the focus in between.
+      if (!own && (input || pressed || !resized)) {
         if (returning && follow(input ? NEAR_BOTTOM : AT_END)) return
         if ((pressed || !resized) && belowView(feed) > AT_END) reading()
       }
@@ -184,6 +191,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       const reflowed = width !== feed.clientWidth
       width = feed.clientWidth
       if (reflowed) heights.clear()
+      // A feed without a scrollbar sends no scroll event that would end the reading.
+      if (latest.current.first !== null && feed.scrollHeight <= feed.clientHeight) setFirst(latest.current.first = null)
       settle(feed)
       measure(feed)
       if (reflowed) refresh()
@@ -220,5 +229,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     }
   }, [ref, store, heights, read, record, cover, scrollTo, hold, settle, measure])
 
-  return { range, heights }
+  const newest = rows.at(-1)?.key
+  const hasUnseen = first !== null && seen !== null && newest !== undefined && compareKeys(newest, seen) > 0
+  const showNewest = () => setFirst(latest.current.first = null)
+  return { range, heights, hasUnseen, showNewest }
 }

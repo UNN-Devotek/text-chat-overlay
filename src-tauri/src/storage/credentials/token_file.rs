@@ -1,6 +1,7 @@
 //! The file of the in-game mod. Only the two token fields of one account ever change.
 
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -10,7 +11,7 @@ use serde_json::Value;
 
 use super::{MAX_BYTES, Pause, Stage, StoreError};
 use crate::{
-    account::{Credential, ModAccount, SaveOutcome, Ticket},
+    account::{Credential, ModAccount, Registration, SaveOutcome, Ticket},
     ids::{PlayerId, player_name},
     storage::{
         files::{FileError, read_bounded},
@@ -158,22 +159,50 @@ fn split_notice(bytes: &[u8]) -> (&[u8], &[u8]) {
 
 /// `None` if the shape is wrong. Keys that are not canonical IDs are not selectable.
 fn accounts(document: &Value) -> Option<Vec<ModAccount>> {
-    let Some(tokens) = document.as_object()?.get("tokens") else {
-        return Some(Vec::new());
-    };
-    let mut accounts: Vec<ModAccount> = tokens
-        .as_object()?
-        .iter()
-        .filter_map(|(key, entry)| {
+    let document = document.as_object()?;
+    let mut accounts: BTreeMap<PlayerId, ModAccount> = BTreeMap::new();
+    if let Some(tokens) = document.get("tokens") {
+        accounts.extend(tokens.as_object()?.iter().filter_map(|(key, entry)| {
             let id = key.parse().ok()?;
-            Some(ModAccount {
+            Some((
                 id,
-                credential: credential(id, entry),
-            })
-        })
-        .collect();
-    accounts.sort_by_key(|account| account.id);
-    Some(accounts)
+                ModAccount {
+                    id,
+                    credential: credential(id, entry),
+                    registration: None,
+                },
+            ))
+        }));
+    }
+    if let Some(registrations) = document.get("registration").and_then(Value::as_object) {
+        for (id, registration) in registrations
+            .iter()
+            .filter_map(|(key, entry)| Some((key.parse().ok()?, registration(entry)?)))
+        {
+            accounts
+                .entry(id)
+                .or_insert(ModAccount {
+                    id,
+                    credential: None,
+                    registration: None,
+                })
+                .registration = Some(registration);
+        }
+    }
+    Some(accounts.into_values().collect())
+}
+
+fn registration(entry: &Value) -> Option<Registration> {
+    let code = entry.get("code")?.as_str()?;
+    let seconds = entry.get("expiresAt")?.as_i64()?;
+    let expires_ms = seconds.checked_mul(1000)?;
+    if expires_ms < 0 || code.trim().is_empty() || code.contains(char::is_control) {
+        return None;
+    }
+    Some(Registration {
+        code: code.into(),
+        expires_ms,
+    })
 }
 
 fn stored(document: &Value, id: PlayerId) -> Option<Credential> {

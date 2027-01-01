@@ -87,10 +87,10 @@ Playback is history without live notifications. Keep the array order. Accept equ
 
 ## Credential file
 
-**Protocol.** First use requires registration through the in-game Text Chat mod. The game-relative file `data/modsdata/textchat.json` can hold several accounts. A warning line that starts with `//` precedes the JSON. Expiry is Unix epoch milliseconds.
+**Protocol.** First use requires registration through the in-game Text Chat mod. The game-relative file `data/modsdata/textchat.json` can hold several accounts. A warning line that starts with `//` precedes the JSON.
 
 ```json
-{"tokens":{"42":{"token":"example-only","expiresAt":1900000000000.0}}}
+{"tokens":{"42":{"token":"example-only","expiresAt":1900000000000.0}},"registration":{"43":{"code":"example-code","expiresAt":1900000000}}}
 ```
 
 | Field | JSON type | Required | Constraints | Notes |
@@ -100,8 +100,13 @@ Playback is history without live notifications. Keep the array order. Accept equ
 | `name` | string | No | In-game name | Maps to `auth.name`. The mod does not write it |
 | `token` | string | Yes | Opaque | Use the selected entry |
 | `expiresAt` | number | Yes | Epoch ms | Example uses a decimal point |
+| `registration` | object | No | Keyed by the same player IDs as `tokens` | Pending registration in bridge mode |
+| `registration.<id>.code` | string | Yes per registration | Verification code | Enter on the registration page |
+| `registration.<id>.expiresAt` | integer | Yes per registration | Unix epoch seconds | The mod removes expired entries |
 
 **Client.** Keep the original key for updates. Parse a canonical unsigned decimal key with checked integer conversion. Reject ambiguous numeric aliases, invalid keys and overflow. Require a nonempty token and a finite nonnegative expiry. Accept decimals such as `.0` and truncate fractional milliseconds toward zero.
+
+The mod removes a completed registration and writes the token under the same ID in `tokens`. The overlay reads the code and waits for that token on disk. The mod owns registration and its connection. No new relay message is needed by the overlay.
 
 [Authentication and token storage](../auth/auth-and-token-storage.md) owns selection, validation, reauthentication, concurrent writes and storage errors. The overlay writes this file solely to persist `newAuthToken`. Its only other writes in the game directory [switch bridge mode](../bridge/server-bridge.md#bridge-mode).
 

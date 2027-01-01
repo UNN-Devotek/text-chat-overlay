@@ -76,7 +76,7 @@ export type Measurement = {generation: Id, width: number, height: number, region
   context: "normal" | "editor" | "menu" | "picker" | "capture"}
 export type SurfaceOp = {kind: "hide" | "minimize" | "toggleMaximize" | "returnFocus" | "expand" | "quit"}
   | {kind: "collapse", height: number} | {kind: "settled", generation: Id}
-  | {kind: "size", width: number, height: number}
+  | {kind: "size", width: number, height: number} | {kind: "startWithSystem", enabled: boolean}
 export type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"}
   | {kind: "move" | "end" | "cancel"}
 export type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",
@@ -87,14 +87,15 @@ export type State = {
     portable: boolean, profiling: boolean, update: string | null}
   account: {roots: string[], selectedRoot: string | null,
     selected: AccountRef | null, name: string | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "unregistered" | "nameNeeded" | "signedOut" | "registering", expiryMs: string | null,
+    nameEntry: string | null, registrationCode: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null, moderator: boolean}
   window: {running: boolean, visible: boolean, focused: boolean,
     mode: "expanded" | "collapsing" | "collapsed",
     pointer: "normal" | "manual" | "automatic", panel: "none" | "setup" | "account" | "settings",
-    generation: Id, collapseGeneration: Id, tray: boolean, bounds: Bounds}
+    generation: Id, collapseGeneration: Id, tray: boolean, startWithSystem: boolean | null, bounds: Bounds}
   preferences: Idle & {appearance: Appearance, notifications: Notifications,
     layout: Layout | null, presets: Preset[], keys: Key[], dirty: boolean, problem: Code | null}
   chat: {view: View, dots: number[], mentions: Id[], jump: Id | null, unread: Id[], queued: number, revealed: number[]}

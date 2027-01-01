@@ -180,7 +180,7 @@ type Measurement = {generation: Id, width: number, height: number, regions: Rect
   context: "normal" | "editor" | "menu" | "picker" | "capture"}
 type SurfaceOp = {kind: "hide" | "minimize" | "toggleMaximize" | "returnFocus" | "expand" | "quit"}
   | {kind: "collapse", height: number} | {kind: "settled", generation: Id}
-  | {kind: "size", width: number, height: number}
+  | {kind: "size", width: number, height: number} | {kind: "startWithSystem", enabled: boolean}
 type Gesture = {kind: "begin", edge: "drag" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"}
   | {kind: "move" | "end" | "cancel"}
 type Probe = {mark: "shellCommit" | "inputReady" | "rangeCommit" | "composerFocus" | "sync",
@@ -202,14 +202,15 @@ type State = {
     portable: boolean, profiling: boolean, update: string | null}
   account: {roots: string[], selectedRoot: string | null,
     selected: AccountRef | null, name: string | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "unregistered" | "nameNeeded" | "signedOut" | "registering", expiryMs: string | null,
+    nameEntry: string | null, registrationCode: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null, moderator: boolean}
   window: {running: boolean, visible: boolean, focused: boolean,
     mode: "expanded" | "collapsing" | "collapsed",
     pointer: "normal" | "manual" | "automatic", panel: "none" | "setup" | "account" | "settings",
-    generation: Id, collapseGeneration: Id, tray: boolean, bounds: Bounds}
+    generation: Id, collapseGeneration: Id, tray: boolean, startWithSystem: boolean | null, bounds: Bounds}
   preferences: Idle & {appearance: Appearance, notifications: Notifications,
     layout: Layout | null, presets: Preset[], keys: Key[], dirty: boolean, problem: Code | null}
   chat: {view: View, dots: number[], mentions: Id[], jump: Id | null, unread: Id[], queued: number, revealed: number[]}
@@ -238,9 +239,9 @@ type Update = {accountGeneration: Id} & (
 - `canSignIn` is false in a build without a sign-in page (`config::SIGN_IN_URL`), which includes every Prod build.
 - `roots` and `selectedRoot` are display labels, not paths.
 - React derives expiry warnings from the selected choice's decimal Unix milliseconds. A saved renewal emits a `renewed` notice. Only `sentCommand` carries a verb, without arguments.
-- `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
+- `startWithSystem` is null where the package cannot register. `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
 - `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule). `count` is their number. Both are empty and 0 without live data.
-- The page subscribes only on load or after `stale`, replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
+- The page subscribes on load, after `stale`, and again when the snapshot does not arrive within 3 s. Each further attempt waits twice as long. After the snapshot it also subscribes again when an update is missing 3 s after a later one arrived, because Tauri would hold back every update behind it. The end of the stream in use counts as a loss too. Each subscription releases the callback of the previous one. Rust sends nothing to an unloaded or ended page. It replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
 - Nothing is sent before the snapshot. After it, each changed section is sent once.
 
 | Update | Emission |
@@ -288,7 +289,7 @@ Choices:
 Connection and retry follow the [connection lifecycle](../api/backend-api-spec.md#connection-lifecycle), including whole-second `Retry-After`. Account storage never derives `Debug` or `Serialize` for the secret. Storage failures offer Retry. The log takes only records whose target starts with the crate name. The [log rules](../overlay/game-lifecycle.md#desktop-integration-and-failure-handling) own its content.
 
 1. A failed startup exits with code 1, a message on stderr and, on Windows, a dialog (not in a portable build with `TCO_PORTABLE_NO_DIALOG=1`). The [lifecycle](../overlay/game-lifecycle.md#start-up-failure) lists the messages.
-2. A portable build keeps all data in `TCOData/<channel>/` beside the executable, webview data in `Session` there. The folder must be writable and no link may lead out of it. Before `Builder::build`, the identifier becomes the channel identifier, a dot and the first 8 bytes of the SHA-256 of the canonical folder in hex. An installed build uses the Tauri app config and log folders.
+2. Before `Builder::build`, a portable build appends `.portable` to the channel identifier. The single-instance key and the Windows local app data folder use that identifier. Webview data uses the `Session` subdirectory. On first launch the shared profile can import an older portable copy's settings during setup. An installed build uses the Tauri app config and log folders.
 3. Setup loads settings, installs the log, creates the hidden window and clears desktop state that a crash left (`panel-recovery.json`, owned window rules). Then it starts the account, login registration and samplers. Early launch recovery waits for the first layout.
 4. Close hides. Quit runs the [shutdown rules](../overlay/game-lifecycle.md#desktop-integration-and-failure-handling) once. The account closes after the connection, because the relay can renew the token until then. The process exits when settings are saved and shortcuts, account and desktop are done, or after 12 s. The log is flushed before the tray is disposed. When Windows ends the session, the exit event saves unsaved settings.
 5. Restart is a fresh launch. The disk is revalidated and desktop state recovered before any change. A page reload keeps the socket.

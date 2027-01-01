@@ -25,9 +25,9 @@ export function Feed({ view, actions, center, onCentered }: Props) {
   const rows = useMemo(() => rowsOf(all, view, layout, revealed), [all, view, layout, revealed])
   const colors = useMemo(() => Array.from({ length: 9 }, (_, id) =>
     readable(channelColor(id, layout), palette)), [layout, palette])
-  const { range: [start, end], heights } = useFeedScroll(ref, rows, center, onCentered)
+  const { range: [start, end], heights, hasUnseen, showNewest } = useFeedScroll(ref, rows, center, onCentered)
   const isOwn = ({ channel, sender }: Row) => channel !== ALERT && sender.toLowerCase() === ownName
-  return (
+  return <>
     <div ref={ref} className="feed" role="log" aria-label="Messages" tabIndex={0}>
       {import.meta.env.MODE === 'perf-probes' && <RangeProbe rows={rows} start={start} end={end} />}
       <div>
@@ -44,5 +44,10 @@ export function Feed({ view, actions, center, onCentered }: Props) {
         <div style={{ height: heights.sum(rows, end, rows.length) }} />
       </div>
     </div>
-  )
+    {hasUnseen && (
+      <div className="newest">
+        <button type="button" className="jump button" onClick={showNewest}>New messages ↓</button>
+      </div>
+    )}
+  </>
 }

@@ -395,14 +395,9 @@ fn rejected_setup_is_atomic_and_resets_preserve_account_data() {
 }
 
 #[test]
-fn unrelated_writes_leave_start_at_login_unset() {
-    use crate::desktop::autostart::Package;
+fn unrelated_writes_leave_the_start_with_the_system_unset() {
     let dir = TestDir::new();
     let mut store = load(&dir.0, 0);
-    assert_eq!(
-        Package::StandaloneImage.desired(store.settings().desktop.auto_launch),
-        Some(false)
-    );
     let (_, write) = save(store.handle(now(0), edit(Change::ShowHints(false))));
     write.save(&dir.0).unwrap();
     let mut store = load(&dir.0, 1);

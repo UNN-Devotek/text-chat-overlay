@@ -1,7 +1,7 @@
 use std::{io, path::PathBuf, sync::Once, time::Duration};
 
 use gtk::gdk;
-use tauri::WebviewWindow;
+use tauri::{Url, WebviewWindow};
 use tokio::signal::unix::{SignalKind, signal};
 use webkit2gtk::WebViewExt;
 
@@ -30,6 +30,8 @@ use crate::{
 pub(in crate::app) const HOST: Host = Host::Linux;
 pub(in crate::app) const FOREGROUND_INTERVAL: Duration = Duration::from_millis(300);
 pub(in crate::app) const MISSING_WEBVIEW: &str = "WebKitGTK 4.1 is not installed.";
+/// A reload does nothing for a page that ended before it was there.
+const PAGE: &str = "tauri://localhost/";
 const STACKING_LIMIT: Duration = Duration::from_secs(5);
 const PANELS_LIMIT: Duration = Duration::from_secs(6);
 
@@ -103,13 +105,24 @@ impl Surface {
         change(&self.window).map_err(|_| WindowError::NotFound)
     }
 
+    /// The desktop ends a tiled state with the next placement.
+    pub(in crate::app) fn unsnap(&self) -> Result<(), WindowError> {
+        Ok(())
+    }
+
     pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
-        self.window.reload()
+        let page = Url::parse(PAGE).map_err(io::Error::other)?;
+        self.window.navigate(page)
     }
 
     pub(in crate::app) fn unload_page(&self) -> tauri::Result<()> {
         self.window
             .with_webview(|webview| WebViewExt::terminate_web_process(&webview.inner()))
+    }
+
+    /// The regular exit of the render process can crash in the NVIDIA driver.
+    pub(in crate::app) fn end_page(&self) -> tauri::Result<()> {
+        self.unload_page()
     }
 
     pub(in crate::app) fn overlay(&self) -> &impl OverlayWindow {

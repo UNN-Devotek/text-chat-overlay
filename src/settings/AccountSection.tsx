@@ -214,9 +214,17 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
       )}
 
       {mustRegister && <RegisterSteps canRetry={canRetry} onRegister={() => openPage('register')} />}
+      {account.registrationCode !== null && (
+        <div className="tco-row">
+          <p>Verification code <code className="registration-code">{account.registrationCode}</code></p>
+          <p className="tco-note">Enter the code on fo76.chat and select Link Discord. Keep Fallout 76 open.
+            The overlay connects when the mod saves your sign-in.</p>
+          <button type="button" className="tco-btn" onClick={() => openPage('register')}>Open registration page</button>
+        </div>
+      )}
 
       <div className="tco-inline-actions tco-row">
-        {account.canSignIn && account.status !== 'signingIn' && (
+        {account.canSignIn && account.status !== 'signingIn' && account.status !== 'registering' && (
           <button
             type="button"
             className="tco-btn tco-btn-primary"
