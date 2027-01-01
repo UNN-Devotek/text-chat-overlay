@@ -55,6 +55,7 @@ export function createSurface(store: Store) {
 
   // A hidden page draws no frames, but Rust shows the window only after its first measurement.
   const request = () => {
+    if (!chatElement()) return
     if (document.hidden) return send()
     if (frame) return
     frame = requestAnimationFrame(send)
