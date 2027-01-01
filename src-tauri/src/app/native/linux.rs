@@ -103,6 +103,11 @@ impl Surface {
         change(&self.window).map_err(|_| WindowError::NotFound)
     }
 
+    /// The desktop ends a tiled state with the next placement.
+    pub(in crate::app) fn unsnap(&self) -> Result<(), WindowError> {
+        Ok(())
+    }
+
     pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
         self.window.reload()
     }

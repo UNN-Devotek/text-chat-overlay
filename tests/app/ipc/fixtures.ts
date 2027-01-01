@@ -82,7 +82,7 @@ export const inputs: { [K in Command]: Commands[K][0][] } = {
     { kind: 'hide' }, { kind: 'minimize' }, { kind: 'toggleMaximize' }, { kind: 'returnFocus' },
     { kind: 'expand' }, { kind: 'quit' }, { kind: 'collapse', height: 62.5 },
     { kind: 'settled', generation: '3' }, { kind: 'size', width: 520, height: 500 },
-    { kind: 'startWithSystem', enabled: true },
+    { kind: 'startWithSystem', enabled: true }, { kind: 'clickThrough', enabled: true },
   ],
   layout: (['normal', 'editor', 'menu', 'picker', 'capture'] as const).map(context => ({
     generation: '2', width: 520.5, height: 500.5,

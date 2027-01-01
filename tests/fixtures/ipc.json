@@ -510,6 +510,10 @@
    {
     "kind": "startWithSystem",
     "enabled": true
+   },
+   {
+    "kind": "clickThrough",
+    "enabled": true
    }
   ],
   "layout": [

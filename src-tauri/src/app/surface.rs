@@ -242,6 +242,7 @@ impl App {
                 }));
             }
             Effect::Place(rect) => {
+                report(self.surface.unsnap());
                 report(self.surface.arrange(|window| {
                     if window.is_maximized()? {
                         window.unmaximize()?;

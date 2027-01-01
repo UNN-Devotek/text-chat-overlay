@@ -835,14 +835,16 @@ test('the menu offers Quit beside a tray icon', async () => {
 
 test('a change of manual click-through shows a notice', async () => {
   await act(async () => fake.set('window', { pointer: 'manual' }))
-  expect(screen.getByText('Click-through on.')).toBeTruthy()
+  expect(screen.getByText('Click-through on. Press End to turn it off.')).toBeTruthy()
+  expect(screen.getByText('Click-through (End)')).toBeTruthy()
   await act(async () => fake.set('window', { pointer: 'normal' }))
   expect(screen.getByText('Click-through off.')).toBeTruthy()
+  expect(screen.queryByText('Click-through (End)')).toBeNull()
 })
 
 test('a toast follows the composer when the window changes its size', async () => {
   await act(async () => fake.set('window', { pointer: 'manual' }))
-  const toast = screen.getByText('Click-through on.')
+  const toast = screen.getByText(/^Click-through on/)
   vi.spyOn(document.querySelector('.toast-place')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, innerHeight - 80, 0, 0))
   act(() => { dispatchEvent(new Event('resize')) })
   expect(toast.style.bottom).toBe('80px')

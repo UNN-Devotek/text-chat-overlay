@@ -49,5 +49,6 @@ export const scenarios: Record<string, (fake: Fake) => void> = {
     set('preferences', { appearance: { ...sample.preferences.appearance, showTimestamps: true } }),
   idle: ({ set }) => set('preferences', { fadeWhenIdle: true, idleCollapseSeconds: 5 }),
   idleFull: ({ set }) => set('preferences', { fadeWhenIdle: true, idleCollapseSeconds: 5, autoHideMode: 'full' }),
+  clickThrough: ({ set }) => set('window', { pointer: 'manual' }),
   notice: ({ act }) => act({ kind: 'notice', code: 'deliveryUnconfirmed', verb: null }),
 }

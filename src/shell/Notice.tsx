@@ -6,24 +6,23 @@ import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
 import { useExpiryWarning } from './expiry'
 import { chatZoom, visualRect } from './geometry'
+import { shortKey } from './Hints'
 import { accountText, messageOf, needsRegistration } from './messages'
 import { useShell } from './surface'
 
 const TOAST_MS = 3500
-const CLICK_THROUGH_MS = 1500
 
-type Toast = { text: string, duration: number }
-type Notify = (text: string, duration?: number) => void
+type Notify = (text: string) => void
 
 /** One replaceable toast. The newest text wins. */
 export function useToast() {
-  const [toast, setToast] = useState<Toast | null>(null)
+  const [toast, setToast] = useState<{ text: string } | null>(null)
   useEffect(() => {
     if (!toast) return
-    const timer = setTimeout(() => setToast(null), toast.duration)
+    const timer = setTimeout(() => setToast(null), TOAST_MS)
     return () => clearTimeout(timer)
   }, [toast])
-  const [notify] = useState((): Notify => (text, duration = TOAST_MS) => setToast({ text, duration }))
+  const [notify] = useState((): Notify => text => setToast({ text }))
   return { toast, notify }
 }
 
@@ -54,7 +53,9 @@ export function useClickThroughNotice(notify: Notify) {
     let last = manual()
     return store.watch(() => {
       const next = manual()
-      if (next !== last) notify(next ? 'Click-through on.' : 'Click-through off.', CLICK_THROUGH_MS)
+      const key = shortKey(store.get()!.state.preferences.keys, 'clickThrough')
+      const way = key ? `Press ${key} to turn it off.` : 'Turn it off in the settings.'
+      if (next !== last) notify(next ? `Click-through on. ${way}` : 'Click-through off.')
       last = next
     })
   }, [store, notify])
@@ -110,7 +111,7 @@ function ToastBox({ text }: { text: string }) {
   </>
 }
 
-export function Notice({ toast }: { toast: Toast | null }) {
+export function Notice({ toast }: { toast: { text: string } | null }) {
   const { report } = useShell()
   const persistent = usePersistent()
   if (toast) return <ToastBox text={toast.text} />

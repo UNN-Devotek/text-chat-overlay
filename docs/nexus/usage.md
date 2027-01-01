@@ -7,7 +7,7 @@
 - The overlay shows itself when Fallout 76 runs. Start it from its icon to see it without the game.
 - Press **Insert** to type, **Enter** to send and **Esc** to go back to the game.
 - **Page Up** and **Page Down** switch the tabs. **All** shows every channel together.
-- **Delete** hides and shows the overlay. **Home** opens the settings. **End** lets clicks go through to the game or stops that.
+- **Delete** hides and shows the overlay. **Home** opens the settings. **End** lets clicks go through to the game or stops that. The top of the overlay shows **Click-through** while it is on.
 - Drag the overlay by its header. Pull its edges to resize it.
 - Click a name to mention the player. Right-click a message to reply, whisper, copy or ignore.
 - Hold the mouse over the dot in the header to see your connection, and in bridge mode the players on your server.
