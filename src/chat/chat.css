@@ -273,8 +273,8 @@ button.chip:hover {
   letter-spacing: 0.03em;
 }
 .body:not(.tint) > .bold:not(.tint) {
-  --tint: var(--accent);
-  color: var(--tint);
+  --tint: var(--tco-accent);
+  color: var(--accent);
 }
 .italic {
   font-style: italic;

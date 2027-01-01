@@ -6,7 +6,7 @@ import { useProjection, useStore } from '../ipc/store'
 import type { AccountOp } from '../ipc/types'
 import { useExpiryWarning } from './expiry'
 import { chatZoom, visualRect } from './geometry'
-import { shortKey } from './Hints'
+import { releaseKey } from './Hints'
 import { accountText, messageOf, needsRegistration } from './messages'
 import { useShell } from './surface'
 
@@ -53,7 +53,7 @@ export function useClickThroughNotice(notify: Notify) {
     let last = manual()
     return store.watch(() => {
       const next = manual()
-      const key = shortKey(store.get()!.state.preferences.keys, 'clickThrough')
+      const key = releaseKey(store.get()!.state)
       const way = key ? `Press ${key} to turn it off.` : 'Turn it off in the tray menu.'
       if (next !== last) notify(next ? `Click-through on. ${way}` : 'Click-through off.')
       last = next

@@ -89,7 +89,6 @@ fn read_text(path: &Path) -> Result<String, FileError> {
 }
 
 fn rewrite(path: &Path, edit: impl Fn(&str) -> String) -> Result<(), FileError> {
-    remove_stale(path)?;
     rewrite_settled(path, edit, || thread::sleep(SETTLE))
 }
 
@@ -118,6 +117,9 @@ fn rewrite_unchanged(
     let edited = edit(&text);
     if edited == text {
         return Ok(());
+    }
+    if let Err(error) = remove_stale(path) {
+        log::warn!(error:?; "old copies not removed");
     }
     pause();
     let bytes: Vec<u8> = edited.chars().map(|character| character as u8).collect();

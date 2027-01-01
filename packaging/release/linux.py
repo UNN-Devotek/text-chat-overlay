@@ -66,7 +66,8 @@ def launch(version, product, identifier, binary, *args):
                 raise RuntimeError(f'Startup failed for {binary}')
             print(f'Verified started and page ready in {log}')
             login = config / f'autostart/{product}.desktop'
-            if not wait_until(login.exists, 10) or f'Exec="{binary}"' not in login.read_text():
+            entry = ' '.join([f'Exec="{binary}"', *args])
+            if not wait_until(lambda: login.exists() and entry in login.read_text().splitlines(), 10):
                 raise RuntimeError(f'Missing start at login for {binary}')
         finally:
             if app.poll() is None:

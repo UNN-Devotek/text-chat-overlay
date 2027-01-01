@@ -84,9 +84,11 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
 
   useLayoutEffect(() => {
     const feed = ref.current!
+    heights.keep(rows)
+    // A minimized window gives its rows no size.
+    if (!feed.clientHeight) return
     settle(feed)
     measure(feed)
-    heights.keep(rows)
     cover(feed)
   }, [ref, rows, first, heights, settle, measure, cover])
 
@@ -95,6 +97,7 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
     const index = rows.findIndex(({ key }) => key === center)
     if (index < 0) return
     const [start, end] = range
+    if (first === null && ref.current!.scrollHeight <= ref.current!.clientHeight) return onCentered()
     if (first === null || index < start || index >= end) {
       record(ref.current!)
       read(Math.max(0, index - MOUNTED / 2))

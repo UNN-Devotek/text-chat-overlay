@@ -263,7 +263,7 @@
 | LIFE-031 | Done | `src-tauri/src/desktop/tray.rs` | `stale_windows_foreground_releases_keys_without_hiding` |
 | LIFE-032 | Done | `src-tauri/src/desktop/tray.rs` | Trial |
 | LIFE-033 | Done | `src-tauri/src/desktop/tray.rs` | Trial |
-| LIFE-034 | Done | `src-tauri/src/desktop/tray.rs` | `writes_and_removes_one_quoted_entry` |
+| LIFE-034 | Done | `src-tauri/src/desktop/tray.rs` | `%s offers %s`, Trial |
 | LIFE-035 | Done | `src-tauri/src/desktop/tray.rs` | Trial |
 | LIFE-036 | Done | `src-tauri/src/desktop/tray.rs` | `records_the_original_modes_and_restores_them_after_a_crash` |
 | LIFE-037 | Done | `src-tauri/src/app/settings.rs` | Trial |

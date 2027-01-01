@@ -246,7 +246,10 @@ impl App {
         self.present(effects);
         self.identify_chat();
         self.start_account();
-        self.apply_login(self.settings.settings().desktop.auto_launch);
+        // Without the saved choice the login entry stays as it is.
+        if !self.settings.is_blocked() {
+            self.apply_login(self.settings.settings().desktop.auto_launch);
+        }
         self.samplers = Samplers::start(self.host_session, &self.poster);
     }
 }

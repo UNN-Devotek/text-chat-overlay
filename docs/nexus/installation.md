@@ -60,7 +60,11 @@ Good to know:
 
 ## Update
 
-Download the new file and run it. On Linux unpack the ZIP first. The setup replaces the old version, keeps your settings and opens the overlay again.
+Download the new file of the same kind. Your settings stay.
+
+- **Windows setup:** run it. It replaces the old version and opens the overlay again.
+- **Windows portable:** put the new EXE into the folder of the old one, beside `TCOData`, and run it there. Then delete the old EXE. In another folder the overlay starts without your settings.
+- **Linux:** unpack the ZIP. Install the .deb as before, or put the new AppImage in the place of the old one and allow it to run.
 
 ## Remove
 

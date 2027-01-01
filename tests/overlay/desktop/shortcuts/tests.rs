@@ -306,3 +306,25 @@ fn deferred_reload_keeps_commit_and_applies_other_keys_without_reply() {
         [Effect::Idle]
     );
 }
+
+#[test]
+fn a_taken_key_stays_marked_until_it_is_tried_again() {
+    let mut manager = manager();
+    let status = |manager: &Manager| {
+        let keys = manager.keys();
+        keys.iter().find(|key| key.action == FOCUS).unwrap().status
+    };
+    let game = || Event::Availability(scope(Foreground::Game));
+    let first =
+        operation(&manager.handle(now(0), Event::Reload(Box::new(manager.settings.clone()))));
+    manager.handle(
+        now(1),
+        Event::Completed(first.generation, Err(Code::Conflict)),
+    );
+    assert_eq!(status(&manager), KeyStatus::Conflicting);
+    manager.handle(now(2), Event::Availability(scope(Foreground::Other)));
+    assert_eq!(status(&manager), KeyStatus::Conflicting);
+    let second = operation(&manager.handle(now(3), game()));
+    manager.handle(now(4), Event::Completed(second.generation, Ok(())));
+    assert_eq!(status(&manager), KeyStatus::Active);
+}

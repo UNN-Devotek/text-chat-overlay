@@ -93,6 +93,8 @@ test('packets arrive in order, and a lost one is reported in spite of later traf
     receive({ index, message: 'later' })
     vi.advanceTimersByTime(1000)
   }
+  receive({ index: 2, message: 'late' })
+  vi.advanceTimersByTime(60_000)
   expect(lost).toHaveBeenCalledOnce()
   expect(got).toHaveLength(2)
 })
@@ -110,6 +112,14 @@ test('a first packet may take long, and a repeated one is no gap', () => {
   vi.advanceTimersByTime(60_000)
   expect(got).toEqual(['a', 'b'])
   expect(lost).not.toHaveBeenCalled()
+})
+
+test('the end of a stream in use counts as a loss', () => {
+  const lost = vi.fn()
+  const receive = inOrder<string>(vi.fn(), lost)
+  receive({ index: 0, message: 'a' })
+  receive({ index: 1 })
+  expect(lost).toHaveBeenCalledOnce()
 })
 
 test('a new stream releases the handler of the one before', async () => {

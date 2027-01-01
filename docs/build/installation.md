@@ -111,7 +111,7 @@ More details: [account states](../auth/auth-and-token-storage.md#account-and-ses
 
 ## Update
 
-The overlay does not look for updates. Download the new file of the same package, or run the [command](#install-with-a-command) again. You do not need to remove the old version. Settings, sign-in, position and size stay.
+The overlay shows when a newer version exists, but does not install it. Download the new file of the same package, or run the [command](#install-with-a-command) again. You do not need to remove the old version. Settings, sign-in, position and size stay.
 
 | Package | Update |
 | --- | --- |
@@ -171,6 +171,8 @@ On Linux the settings and the sign-in stay. This command deletes them:
 ```sh
 rm -r ~/.config/text-chat-overlay ~/.local/share/text-chat-overlay ~/.cache/text-chat-overlay
 ```
+
+If you install the overlay again with the old settings, turn on **Start with Linux** again.
 
 On KDE also remove a rule of the overlay, if there is one, in System Settings, Window Management, Window Rules.
 

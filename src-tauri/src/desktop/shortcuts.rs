@@ -213,9 +213,17 @@ impl Manager {
                     self.cancel_capture(&mut effects);
                 }
                 if self.availability != next {
-                    self.failed.clear();
+                    self.availability = next;
+                    // A key that is not tried again keeps its failure.
+                    let tried: Vec<_> = self
+                        .keys()
+                        .into_iter()
+                        .filter(|key| self.eligible(key.action, &key.keybind))
+                        .collect();
+                    for key in tried {
+                        self.failed.remove(&key.action);
+                    }
                 }
-                self.availability = next;
             }
             Event::Reload(settings) => {
                 if self.reply.is_some() {

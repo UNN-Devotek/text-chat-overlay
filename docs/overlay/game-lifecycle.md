@@ -123,6 +123,7 @@ Rust owns the registration. It is available for Windows MSI and NSIS installs an
 - Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray and the settings show it as off. On Linux the same applies to an entry that the player removed after the overlay had saved the choice. Selecting it there turns it on again.
 - `autoLaunch` is null before the first registration and means on. The first successful registration saves it as on. A saved choice is never overridden.
 - If the registration fails at a start, the overlay logs it and shows the present state, so that the player can still choose.
+- With settings that it cannot read the overlay changes no registration.
 - The choice is `Start with Windows` or `Start with Linux` in the tray menu and on the General tab of the settings. It and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
 
 ### Tray

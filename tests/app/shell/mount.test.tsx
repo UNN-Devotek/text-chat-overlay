@@ -880,6 +880,15 @@ test('a change of manual click-through shows a notice', async () => {
   expect(label()).toBe('Click-through')
 })
 
+test('click-through names only a key that works outside the game', async () => {
+  const label = () => document.querySelector('.click-through')?.textContent
+  await act(async () => fake.set('window', { pointer: 'manual', running: false, tray: true }))
+  expect(screen.getByText('Click-through on. Turn it off in the tray menu.')).toBeTruthy()
+  expect(label()).toBe('Click-through')
+  await act(async () => fake.set('window', { tray: false }))
+  expect(label()).toBe('Click-through (Ins)')
+})
+
 test('a toast follows the composer when the window changes its size', async () => {
   await act(async () => fake.set('window', { pointer: 'manual' }))
   const toast = screen.getByText(/^Click-through on/)

@@ -33,7 +33,7 @@ Behind the arrow **^** beside the clock, where Windows 11 puts new icons. You ca
 Quit the overlay (down arrow at the top right, **Quit**) and link your account with the Text Chat mod. Then start the overlay again. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
 
 **It says that my sign-in expired.**
-The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, the overlay cannot renew it alone. Start the game once with the Text Chat mod and xScal, then select **Retry**.
+The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, the overlay cannot renew it alone. Turn off bridge mode if it is on, quit the overlay and enter a world once with the Text Chat mod and xScal. If the in-game chat shows a verification code, link the account again. Then start the overlay.
 
 **Does it run on Steam Deck and Linux?**
 Yes, in a normal desktop session. Game Mode and gamescope are not supported.
