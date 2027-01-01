@@ -14,6 +14,8 @@ $setup = (Resolve-Path "artifacts/$product Setup $version.exe").Path
 $portable = (Resolve-Path "artifacts/$product Portable $version.exe").Path
 $installed = "$env:LOCALAPPDATA\$product"
 $profileRoot = "$env:LOCALAPPDATA\$($config.identifier)"
+$portableProfile = "$profileRoot.portable"
+$portableLog = "$portableProfile\logs\main.log"
 $roaming = "$env:APPDATA\$($config.identifier)"
 $startup = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $legacy = "$env:LOCALAPPDATA\Programs\Fallout Chat Mod"
@@ -87,16 +89,19 @@ function Wait-Until($Condition, $Seconds, $Problem) {
 }
 
 # Starts the old program, opens what the player opens for an update, and expects the new program with the same settings.
-function Test-Update($Label, $Old, $Update, $New, $Hash, $Settings, $Log) {
-    Set-Profile $Settings
-    if (Test-Path $Log) { Remove-Item -LiteralPath $Log }
+function Test-Update($Label, $Old, $Update, $New, $Hash, $Settings, $Log, $OldSettings = $Settings, $OldLog = $Log) {
+    Set-Profile $OldSettings
+    foreach ($path in @($OldLog, $Log) | Select-Object -Unique) {
+        if (Test-Path $path) { Remove-Item -LiteralPath $path }
+    }
     $running = Start-Process $Old -PassThru
-    Wait-Until { (Get-Ready $Log) -eq 1 } 60 "${Label}: the old build did not start"
+    Wait-Until { (Get-Ready $OldLog) -eq 1 } 60 "${Label}: the old build did not start"
     Start-Process $Update
     $find = { Get-Process | Where-Object { $_.Path -eq $New -and $_.Id -ne $running.Id } }
     try {
         Wait-Until { $running.HasExited } 90 "${Label}: the old build kept running"
-        Wait-Until { (& $find) -and (Get-Ready $Log) -eq 2 } 90 "${Label}: the new build did not open"
+        $readyCount = if ($OldLog -eq $Log) { 2 } else { 1 }
+        Wait-Until { (& $find) -and (Get-Ready $Log) -eq $readyCount } 90 "${Label}: the new build did not open"
         Start-Sleep 3
         if (@(& $find).Count -ne 1) { throw "${Label}: expected one running overlay" }
         if ((Get-FileHash -LiteralPath $New).Hash -ne $Hash) { throw "${Label}: the program is not the new one" }
@@ -105,12 +110,12 @@ function Test-Update($Label, $Old, $Update, $New, $Hash, $Settings, $Log) {
     } finally {
         & $find | Stop-Process -Force -PassThru | Wait-Process
     }
-    Write-Output "Verified update in place: $Label"
+    Write-Output "Verified update: $Label"
 }
 
 Assert-Package $setup
 Assert-Package $portable
-foreach ($path in $installed, $profileRoot, $roaming, $legacy) {
+foreach ($path in $installed, $profileRoot, $portableProfile, $roaming, $legacy) {
     if (Test-Path $path) { throw "Expected clean runner: $path" }
 }
 # A sentinel stands in for the legacy installation on the hosted runner.
@@ -164,14 +169,18 @@ if (!(Test-Path $marker) -or (Get-Content $sentinel) -cne 'legacy') { throw 'Rem
 
 $folder = (New-Item -Type Directory "$env:RUNNER_TEMP\portable").FullName
 Copy-Item $portable "$folder\overlay.exe"
-Test-Launch "$folder\overlay.exe" "$folder\TCOData\$Channel"
-if (!(Test-Path "$folder\TCOData\$Channel\Session")) { throw 'Missing portable session' }
+Test-Launch "$folder\overlay.exe" $portableProfile
+if (!(Test-Path "$portableProfile\Session")) { throw 'Missing portable session' }
 $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($portable))
 foreach ($part in 'NSIS, the program of the Windows setup', "$product for Windows, portable") {
     if (!$text.Contains($part)) { throw "The portable EXE lacks the document with: $part" }
 }
 
 $portableHash = (Get-FileHash -LiteralPath $portable).Hash
+$downloads = (New-Item -Type Directory "$env:RUNNER_TEMP\portable-downloads").FullName
+$newPortable = "$downloads\new.exe"
+Copy-Item $portable $newPortable
+Test-Update 'this build, portable from another folder' "$folder\overlay.exe" $newPortable $newPortable $portableHash $portableProfile $portableLog
 foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
     $folder = "$env:RUNNER_TEMP\$($release.Name)"
     Copy-Item -Recurse -LiteralPath $release.FullName $folder
@@ -183,9 +192,8 @@ foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
     if (!(Get-ItemProperty $startup).$product) { throw 'The update removed start at login' }
     Invoke-Installer $uninstaller
 
-    # The new EXE lies beside the old one and beside TCOData.
-    $newPortable = "$(Split-Path $oldPortable)\new.exe"
-    Copy-Item $portable $newPortable
-    $data = "$(Split-Path $oldPortable)\TCOData\$Channel"
-    Test-Update "$($release.Name), portable" $oldPortable $newPortable $newPortable $portableHash $data "$data\logs\main.log"
+    Remove-Item -LiteralPath $portableProfile -Recurse
+    $oldVersion = [version]$release.Name.Substring(1).Split('-')[0]
+    $oldData = if ($oldVersion -lt [version]'1.0.1') { "$(Split-Path $oldPortable)\TCOData\$Channel" } else { $portableProfile }
+    Test-Update "$($release.Name), portable from another folder" $oldPortable $newPortable $newPortable $portableHash $portableProfile $portableLog $oldData "$oldData\logs\main.log"
 }

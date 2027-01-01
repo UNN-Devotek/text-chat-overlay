@@ -1,8 +1,7 @@
 <product> for Windows, portable
 
 INSTALL
-Put the EXE into its own folder in a place where you can write, such as your
-desktop, and run it. If Microsoft Edge WebView2 is missing, select Yes to open
+Run the EXE from any local folder. If Microsoft Edge WebView2 is missing, select Yes to open
 this page, install the Evergreen Runtime from it and then run the EXE again.
 https://developer.microsoft.com/microsoft-edge/webview2/
 
@@ -11,13 +10,15 @@ Signatures. The signer must be Lance Strickland, who signs for Devotek, and
 Details must say that the signature is OK. Then select More info and Run
 anyway. If one of them differs, delete the file.
 
-The folder TCOData beside the EXE holds your settings and your sign-in. Keep
-it beside the EXE and never share it.
+The portable edition stores your settings and sign-in under %LOCALAPPDATA%
+in text-chat-overlay.portable for Prod or text-chat-overlay.dev.portable for Dev.
 
 UPDATE
-Put the new EXE beside the old one and run it. It closes the old version. Then
-delete the old EXE. If both have the same name, quit the overlay from the tray
-first and replace the EXE. Your settings, the position and the size stay.
+Run the new EXE from any local folder. It closes the previous version and
+keeps your settings, position and size. If the old version uses TCOData,
+leave it running during the first update, or run the new EXE beside that
+folder once. Keep TCOData until you verify the import.
 
 REMOVE
-Quit the overlay from the tray and delete the folder.
+Quit the overlay from the tray and delete the EXE. To remove the portable
+settings too, delete its profile folder under %LOCALAPPDATA%.

@@ -108,7 +108,7 @@ Use Tauri 2 stable and v2 plugins from Rust. Webviews have no direct lifecycle p
 
 ### Start-up failure
 
-A start-up failure prints its message to stderr and exits with code 1. Windows also shows a dialog titled "Text Chat Overlay". In the portable edition `TCO_PORTABLE_NO_DIALOG=1` suppresses only the dialog. Messages: "An X11 or XWayland display is required.", "WebKitGTK 4.1 is not installed.", "Microsoft Edge WebView2 is not installed. Get the Evergreen Runtime at https://developer.microsoft.com/microsoft-edge/webview2", "The folder of the app must be writable and hold its own TCOData folder.", "The settings folder is not available.", "The log is not available.", "The overlay window is not available." and "No monitor is available.". The portable layout is in [build and packaging](../build/build-and-packaging.md).
+A start-up failure prints its message to stderr and exits with code 1. Windows also shows a dialog titled "Text Chat Overlay". In the portable edition `TCO_PORTABLE_NO_DIALOG=1` suppresses only the dialog. The message names the missing display or runtime, inaccessible settings or logs, failed portable settings import, or unavailable overlay window or monitor. The portable layout is in [build and packaging](../build/build-and-packaging.md#windows-installation-and-portability).
 
 ### Single instance
 
@@ -177,7 +177,7 @@ Notice 2 appears once, after a game exit on Wayland, when the inspection finds t
 
 One `log::Log` implementation in `diagnostics` writes the log. The `log` feature `release_max_level_debug` removes finer levels from release builds.
 
-- The file is `main.log` in the log folder of the profile, or `TCOData/<channel>/logs` in the portable edition. Linux mode is 0600. Every line also goes to stderr.
+- The file is `main.log` in the profile's log folder. Linux mode is 0600. Every line also goes to stderr.
 - A line is `<UTC time, milliseconds> <LEVEL> <component> <event>[ key=value...] <version> <platform>`.
 - The first write after start, then every 50th write, checks the size. A file strictly over 2097152 bytes is renamed to `main.log.1`, replacing the old one. If the rename fails, the file is truncated. Writes are serialized.
 - The default level is info. Debug applies when the `debugLogging` setting is on, when `TCO_DEBUG` or `TCO_VERBOSE` is `1`, `true`, `yes`, `on`, `verbose` or `debug` (trimmed, any case), or when an argument is `--tco-debug`, `--debug` or `--verbose`. The environment or argument wins over the setting.
