@@ -53,7 +53,7 @@ export function createStore(backend: Backend) {
     retry = setTimeout(() => void start(limit * 2), limit)
     notifyAll()
     try {
-      await backend.subscribe(update => receive(current, update))
+      await backend.subscribe(update => receive(current, update), () => { if (current === stream) void start() })
     } catch {
       if (current !== stream) return
       clearTimeout(retry)

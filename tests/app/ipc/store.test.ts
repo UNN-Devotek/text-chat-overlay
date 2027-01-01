@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Backend } from '../../../src/ipc/backend'
 import { rows, state } from './fixtures'
+import { inOrder } from '../../../src/ipc/inOrder'
 import { createStore } from '../../../src/ipc/store'
 import type { Update } from '../../../src/ipc/types'
 
@@ -74,4 +75,33 @@ test('a lost snapshot is requested again, but not after it arrived', () => {
   vi.advanceTimersByTime(60_000)
   expect(streams).toHaveLength(2)
   expect(store.get()).not.toBeNull()
+})
+
+test('packets arrive in order, and a lost one is reported in spite of later traffic', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+  const got: string[] = []
+  const lost = vi.fn()
+  const receive = inOrder<string>(message => void got.push(message), lost)
+  receive({ index: 1, message: 'b' })
+  vi.advanceTimersByTime(2000)
+  receive({ index: 0, message: 'a' })
+  vi.advanceTimersByTime(60_000)
+  expect(got).toEqual(['a', 'b'])
+  expect(lost).not.toHaveBeenCalled()
+  for (const index of [3, 4, 5]) {
+    receive({ index, message: 'later' })
+    vi.advanceTimersByTime(1000)
+  }
+  expect(lost).toHaveBeenCalledOnce()
+  expect(got).toHaveLength(2)
+})
+
+test('a lost update starts one new stream', () => {
+  const lost: (() => void)[] = []
+  const store = createStore({ call: vi.fn(), subscribe: async (_, onLost) => void lost.push(onLost) })
+  void store.start()
+  lost[0]()
+  lost[0]()
+  expect(lost).toHaveLength(2)
 })

@@ -241,7 +241,7 @@ type Update = {accountGeneration: Id} & (
 - React derives expiry warnings from the selected choice's decimal Unix milliseconds. A saved renewal emits a `renewed` notice. Only `sentCommand` carries a verb, without arguments.
 - `startWithSystem` is null where the package cannot register. `layout` is null without an account. The page matches layout to `window.generation` and settlement to `window.collapseGeneration`. `dots` and `revealed` hold channel IDs. `unread` holds PM row keys.
 - `bridge.names` is the own name followed by the live [server names](../bridge/server-bridge.md#overlay-state-and-send-rule). `count` is their number. Both are empty and 0 without live data.
-- The page subscribes on load, after `stale`, and again when the snapshot does not arrive within 3 s. Each further attempt waits twice as long. It replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
+- The page subscribes on load, after `stale`, and again when the snapshot does not arrive within 3 s. Each further attempt waits twice as long. It also subscribes again when an update is missing 3 s after a later one arrived, because Tauri would hold back every update behind it. It replaces its projection atomically and ignores superseded replies. On load it resets gestures, temporary constraints and callbacks and replaces the projection before it enables input. An account change clears DOM state.
 - Nothing is sent before the snapshot. After it, each changed section is sent once.
 
 | Update | Emission |
