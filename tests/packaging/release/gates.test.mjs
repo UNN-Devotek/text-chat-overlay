@@ -54,7 +54,7 @@ test('the notes link every download to its scan and hold its installation steps'
   const notes = downloads(records, scans, '1.0.0-dev.9', 'dev')
   for (const { name } of Object.values(records)) assert(notes.includes(`/releases/download/v1.0.0-dev.9/${name})`))
   assert.equal(notes.split(`[1 of 70 scanners report it](https://www.virustotal.com/gui/file/${sha256})`).length, 5)
-  for (const step of ['Run the Setup EXE', 'its own folder', '--appimage-extract-and-run', 'sudo apt install']) assert(notes.includes(step), step)
+  for (const step of ['Run the Setup EXE', 'Run the EXE from any local folder', '--appimage-extract-and-run', 'sudo apt install']) assert(notes.includes(step), step)
   assert(notes.includes('/blob/v1.0.0-dev.9/docs/build/installation.md'))
   scans['linux-deb'] = { ...scans['linux-deb'], sha256: 'b'.repeat(64) }
   assert.throws(() => downloads(records, scans, '1.0.0-dev.9', 'dev'), /stale scan/)

@@ -241,7 +241,7 @@ Rust owns one UTF-8 JSON file per profile, with camelCase field names. Installed
 | --- | --- |
 | Installed Windows | `%APPDATA%\<bundle-identifier>\settings.json` |
 | Installed Linux | `$XDG_CONFIG_HOME/<bundle-identifier>/settings.json`, falling back to `$HOME/.config/<bundle-identifier>/settings.json` |
-| Portable | `TCOData/<channel>/settings.json` beside the executable. Windows only. Unsafe or unwritable roots are refused. It never falls back to installed settings. |
+| Portable | `settings.json` in the channel's `.portable` app folder under Windows local application data. [Legacy import](../build/build-and-packaging.md#windows-installation-and-portability) copies settings from an older portable profile. |
 
 The root holds `schemaVersion` and the sections `setup`, `window`, `appearance`, `notifications`, `shortcuts`, `desktop` and `accounts`. Bounds positions are signed 32-bit integers, width and height unsigned 32-bit, opacity, intensity and volume 32-bit floats, and font size and idle seconds unsigned 8-bit. Sets are arrays and map keys are strings. `shortcuts.presets` always has eight slots.
 

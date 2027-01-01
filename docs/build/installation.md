@@ -45,10 +45,9 @@ The overlay then starts with Windows. **Start with Windows** in the settings or 
 
 ### Windows portable
 
-1. Put the EXE into its own folder in a place where you can write, such as the desktop.
-2. Run it. Windows 11 and most Windows 10 systems have WebView2. If a message says that it is not installed, select **Yes** to open the page of Microsoft, install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and run the EXE again.
+Run the EXE from any local folder. Windows 11 and most Windows 10 systems have WebView2. If a message says that it is not installed, select **Yes** to open the page of Microsoft, install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and run the EXE again.
 
-The folder `TCOData` beside the EXE holds your settings and your sign-in. Keep it beside the EXE and never share it.
+The portable edition keeps settings in your Windows profile. All portable EXEs of the same channel share that profile on your Windows account.
 
 ### Linux AppImage
 
@@ -116,7 +115,7 @@ The overlay shows when a newer version exists, but does not install it. Download
 | Package | Update |
 | --- | --- |
 | Windows setup | Run the new Setup EXE. It closes the overlay, replaces it and opens it again without questions. It keeps the folder, the shortcuts and the choice for the start with Windows |
-| Windows portable | Put the new EXE beside the old one and run it. It closes the old one. Then delete the old EXE. If both have the same name, quit the overlay from the tray first and replace the EXE |
+| Windows portable | Run the new EXE from any local folder. It closes the previous version and reuses your settings |
 | AppImage | Replace the file and allow execution. If the new file has another name, open it, then delete the old one |
 | Debian package | Install the new package in the same way |
 
@@ -124,14 +123,14 @@ On Linux a running overlay notices that its file was replaced and opens the new 
 
 ## Move the portable version
 
-Quit the overlay from the tray. Move the whole folder with `TCOData`, then run the EXE at its new place.
+On the same Windows account, move and run the EXE on its own. On the first update from a release that uses `TCOData`, keep that old portable copy running when you open the new EXE. If the old copy is closed, run the new EXE beside its `TCOData` folder once to import the settings. Keep the original folder as a backup until you confirm the import.
 
 ## Settings and data
 
 | Package | Settings and sign-in | Logs and web data |
 | --- | --- | --- |
 | Windows setup | `%APPDATA%\text-chat-overlay` | `%LOCALAPPDATA%\text-chat-overlay` |
-| Windows portable | `TCOData\prod` beside the EXE | The same folder |
+| Windows portable | `%LOCALAPPDATA%\text-chat-overlay.portable` | The same folder |
 | AppImage and Debian package | `~/.config/text-chat-overlay` | `~/.local/share/text-chat-overlay` and `~/.cache/text-chat-overlay` |
 
 On Linux `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` change these places. **Open log folder** in the tray menu opens the logs. The account of the Text Chat mod stays in its own file in the game folder.
@@ -157,7 +156,7 @@ Turn off bridge mode first if you want the in-game chat window back. No removal 
 | Installation | Removal |
 | --- | --- |
 | Windows setup | **Settings**, **Apps**, **Installed apps**, **Text Chat Overlay**, **Uninstall**, or run `uninstall.exe` in the folder of the app. **Delete the application data** also deletes the settings and the sign-in |
-| Windows portable | Quit from the tray and delete the folder. It holds the settings and the sign-in |
+| Windows portable | Quit from the tray and delete the EXE. To remove settings and sign-in too, delete the portable profile listed above |
 | Downloaded AppImage | Turn off **Start with Linux** in the tray menu, quit and delete the file |
 | Debian package | Turn off **Start with Linux** in the tray menu, quit and run `sudo apt remove text-chat-overlay` |
 | AppImage from the [install command](#install-with-a-command) | Quit from the tray and run the command below. `sh uninstall.sh --purge` also deletes the settings and the sign-in |
@@ -185,7 +184,7 @@ A Dev build is a test build. It installs beside a release and shares nothing wit
 | Name | Text Chat Overlay | Text Chat Overlay Dev |
 | Debian package | `text-chat-overlay` | `text-chat-overlay-dev` |
 | Settings and data folders | `text-chat-overlay` | `text-chat-overlay.dev` |
-| Portable data | `TCOData\prod` | `TCOData\dev` |
+| Portable data | `%LOCALAPPDATA%\text-chat-overlay.portable` | `%LOCALAPPDATA%\text-chat-overlay.dev.portable` |
 | Chat service | Release service | Dev service. Players of one do not see messages of the other |
 | Account file of the mod | `textchat.json` | `textchat-dev.json` |
 
@@ -196,7 +195,7 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | Problem | Solution |
 | --- | --- |
 | "Microsoft Edge WebView2 is not installed." | Select **Yes** and install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
-| "The folder of the app must be writable and hold its own TCOData folder." | Move the portable folder to a place where you can write |
+| "The portable settings could not be opened or imported." | Check the permissions of the portable profile and close any older portable copies before retrying |
 | "Choose an empty folder or the registered … folder." in the Windows setup | Quit the overlay from the tray and select Retry. If the folder holds another program, choose an empty one |
 | "Quit Text Chat Overlay and retry." or "Quit Text Chat Overlay from the tray and retry." in a Linux script | Quit from the tray and run the script again |
 | "An X11 or XWayland display is required." | Turn on XWayland in your desktop or use an X11 session |

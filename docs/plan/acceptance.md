@@ -92,7 +92,7 @@ Rows that name the mock relay test only the mock. The real relay: Trial.
 | Case | Required result | Check |
 | --- | --- | --- |
 | A snapshot of 2,000 rows, a page reload during playback and denied command labels, in both packaged webviews | The snapshot arrives with isolation on. A reload during playback loses nothing. A denied command gets the label `denied` and keeps its reply callback. | `history_is_arrival_ordered_and_live_duplicates_survive` (2,000 rows in Rust), `isolation denies unknown commands without dropping the reply callback` (hook). The packaged webviews: Trial. |
-| Portable Dev and Prod copies in different folders beside an installed build | Each keeps its own `TCOData` folder, token file and relay. None touches the installed profile. | `a_portable_profile_stays_beside_the_executable`, `each_channel_keeps_its_own_relay_and_token_file`. The three builds together: Trial. |
+| Portable updates from a different folder with an installed build present | Each channel keeps its own Windows portable profile, token file and relay. The installed profile stays separate. | `portable_migration_preserves_the_shared_profile_and_the_original_files`, `each_channel_keeps_its_own_relay_and_token_file`, Windows package smoke test. |
 | Linux package check on Debian 12 and on a system without FUSE | The deb and the AppImage install and start on Debian 12. Without FUSE the installer uses `--appimage-extract-and-run` and the AppImage starts. | Trial |
 
 ## Parity
