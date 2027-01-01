@@ -105,6 +105,17 @@ describe('Panels', () => {
     expect(calls).toContainEqual({ command: 'surface', input: { kind: 'startWithSystem', enabled: false } })
   })
 
+  test('click-through can be turned off', () => {
+    const { host, calls } = renderPanels(s => {
+      s.window.panel = 'settings'
+      s.window.pointer = 'manual'
+    })
+    const toggle = within(host).getByLabelText<HTMLInputElement>('Click-through (always)')
+    expect(toggle.checked).toBe(true)
+    act(() => toggle.click())
+    expect(calls).toContainEqual({ command: 'surface', input: { kind: 'clickThrough', enabled: false } })
+  })
+
   test('a package that cannot start with the system does not offer it', () => {
     const { host } = renderPanels(s => {
       s.window.panel = 'settings'

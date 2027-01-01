@@ -24,7 +24,7 @@ use windows::{
 
 use super::{
     foreground,
-    geometry::{self, Display, Placement},
+    geometry::{self, Display, Placement, ShowState},
     hover::Hover,
     last_error, native, subclass,
     subclass::ForegroundHook,
@@ -108,6 +108,16 @@ impl WindowsOverlay {
 
     pub fn placement(&self) -> Result<Placement, WindowError> {
         geometry::placement(self.0.hwnd)
+    }
+
+    pub fn unsnap(&self) -> Result<(), WindowError> {
+        if !self.0.is_presented() || self.placement()?.state != ShowState::Snapped {
+            return Ok(());
+        }
+        let outer = self.0.passive.replace(true);
+        let result = geometry::unsnap(self.0.hwnd);
+        self.0.passive.set(outer);
+        result
     }
 
     /// Tao reports a focused webview as a blurred window.

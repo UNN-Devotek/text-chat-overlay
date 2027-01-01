@@ -3,6 +3,7 @@ import { SERVER } from '../chat/channels'
 import { useProjection, useStore } from '../ipc/store'
 import type { SurfaceOp } from '../ipc/types'
 import { visualRect } from './geometry'
+import { shortKey } from './Hints'
 import { sessionText } from './messages'
 import { Menu, Popup, type Anchor } from './Popup'
 import { useShell } from './surface'
@@ -82,12 +83,15 @@ export function HeaderControls() {
   const { report } = useShell()
   const queued = useProjection(({ state }) => state.chat.queued)
   const update = useProjection(({ state }) => state.build.update)
+  const clickThrough = useProjection(({ state }) => state.window.pointer === 'manual')
+  const key = useProjection(({ state }) => shortKey(state.preferences.keys, 'clickThrough'))
   const arrow = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<Anchor | null>(null)
   const surface = (kind: 'hide' | 'minimize' | 'quit') => () => store.call('surface', { kind } satisfies SurfaceOp).catch(report)
   return (
     <div className="header-controls" data-no-drag="">
       {queued > 0 && <span className="queued">{queued} queued</span>}
+      {clickThrough && <span className="click-through">Click-through{key && ` (${key})`}</span>}
       <Status />
       <button ref={arrow} type="button" className="header-button header-icon" title="Overlay actions"
         aria-label="Overlay actions" aria-haspopup="menu" aria-expanded={at !== null}

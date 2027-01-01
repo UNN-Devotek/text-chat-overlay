@@ -2,7 +2,10 @@ use tauri::WebviewWindow;
 use windows::Win32::{
     Foundation::{HWND, POINT, RECT},
     Graphics::Gdi::ClientToScreen,
-    UI::WindowsAndMessaging::{GetClientRect, GetWindowRect, IsIconic, IsWindowArranged, IsZoomed},
+    UI::WindowsAndMessaging::{
+        GetClientRect, GetWindowPlacement, GetWindowRect, IsIconic, IsWindowArranged, IsZoomed,
+        SW_SHOWNOACTIVATE, SetWindowPlacement, WINDOWPLACEMENT,
+    },
 };
 
 use super::{native, overlay::gone};
@@ -55,6 +58,21 @@ pub(super) fn placement(hwnd: HWND) -> Result<Placement, WindowError> {
         ShowState::Normal
     };
     Ok(Placement { bounds, state })
+}
+
+/// A snapped window stays snapped through every other move and resize. Shows a hidden window.
+pub(super) fn unsnap(hwnd: HWND) -> Result<(), WindowError> {
+    let mut placement = WINDOWPLACEMENT {
+        length: size_of::<WINDOWPLACEMENT>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: Both structures are writable, and the length of the placement is set.
+    unsafe {
+        GetWindowPlacement(hwnd, &mut placement).map_err(native)?;
+        GetWindowRect(hwnd, &mut placement.rcNormalPosition).map_err(native)?;
+        placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
+        SetWindowPlacement(hwnd, &placement).map_err(native)
+    }
 }
 
 fn client_area(hwnd: HWND) -> Result<PhysicalRect, WindowError> {

@@ -112,6 +112,10 @@ impl Surface {
         self.overlay.change(change)
     }
 
+    pub(in crate::app) fn unsnap(&self) -> Result<(), WindowError> {
+        self.overlay.unsnap()
+    }
+
     pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
         spare_memory(&self.window, false)?;
         self.navigate(PAGE)

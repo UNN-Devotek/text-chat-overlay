@@ -333,6 +333,7 @@ pub enum SurfaceOp {
     Settled { generation: Id },
     Size { width: u32, height: u32 },
     StartWithSystem { enabled: bool },
+    ClickThrough { enabled: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
