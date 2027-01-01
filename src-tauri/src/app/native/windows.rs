@@ -123,6 +123,11 @@ impl Surface {
         spare_memory(&self.window, true)
     }
 
+    /// WebView2 ends its processes with the window.
+    pub(in crate::app) fn end_page(&self) -> tauri::Result<()> {
+        Ok(())
+    }
+
     fn navigate(&self, address: &str) -> tauri::Result<()> {
         let address = Url::parse(address).map_err(std::io::Error::other)?;
         self.window.navigate(address)

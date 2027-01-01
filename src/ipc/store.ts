@@ -2,6 +2,9 @@ import { createContext, useContext, useSyncExternalStore } from 'react'
 import type { Backend } from './backend'
 import type { Command, Commands, Draft, Fault, Id, Row, State, UiAction, Update, View } from './types'
 
+/** How long the first snapshot may take. Each further attempt waits twice as long. */
+const SNAPSHOT_MS = 3000
+
 export type Projection = { generation: Id, state: State, rows: Row[], drafts: Draft[] }
 
 export const sameView = (a: View, b: View) =>
@@ -37,19 +40,23 @@ export function createStore(backend: Backend) {
   let projection: Projection | null = null
   let stream = 0
   let failed = false
+  let retry: ReturnType<typeof setTimeout>
   const listeners = new Set<(update?: Update) => void>()
   const actions = new Set<(action: UiAction) => void>()
 
   const notifyAll = (update?: Update) => listeners.forEach(notify => notify(update))
 
-  async function start() {
+  async function start(limit = SNAPSHOT_MS) {
     const current = ++stream
     failed = false
+    clearTimeout(retry)
+    retry = setTimeout(() => void start(limit * 2), limit)
     notifyAll()
     try {
       await backend.subscribe(update => receive(current, update))
     } catch {
       if (current !== stream) return
+      clearTimeout(retry)
       failed = true
       notifyAll()
     }
@@ -57,6 +64,7 @@ export function createStore(backend: Backend) {
 
   function receive(current: number, update: Update) {
     if (current !== stream) return
+    if (update.kind === 'snapshot') clearTimeout(retry)
     const next = reduce(projection, update)
     if (next !== projection) {
       projection = next
@@ -69,7 +77,7 @@ export function createStore(backend: Backend) {
 
   return {
     /** Never rejects. `failed` tells whether the page has no stream. */
-    start,
+    start: () => start(),
     failed: () => failed,
     get: () => projection,
     watch(notify: (update?: Update) => void) {

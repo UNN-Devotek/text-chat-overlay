@@ -117,6 +117,9 @@ impl App {
         if !is_done {
             log::warn!("closing before every step finished");
         }
+        if self.surface.end_page().is_err() {
+            log::warn!("page not ended");
+        }
         log::logger().flush();
         self.integration.dispose();
         self.handle.exit(0);
