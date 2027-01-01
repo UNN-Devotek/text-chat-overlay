@@ -180,6 +180,9 @@ $portableHash = (Get-FileHash -LiteralPath $portable).Hash
 $downloads = (New-Item -Type Directory "$env:RUNNER_TEMP\portable-downloads").FullName
 $newPortable = "$downloads\new.exe"
 Copy-Item $portable $newPortable
+# Make the disposable old copy distinct so the app treats this launch as an update.
+$oldCopy = [IO.File]::Open("$folder\overlay.exe", [IO.FileMode]::Append)
+try { $oldCopy.WriteByte(0) } finally { $oldCopy.Dispose() }
 Test-Update 'this build, portable from another folder' "$folder\overlay.exe" $newPortable $newPortable $portableHash $portableProfile $portableLog
 foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
     $folder = "$env:RUNNER_TEMP\$($release.Name)"
