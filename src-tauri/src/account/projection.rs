@@ -1,3 +1,5 @@
+use secrecy::ExposeSecret;
+
 use super::{
     Account,
     disk::{Save, TokenFile},
@@ -17,7 +19,8 @@ impl Account {
             .iter()
             .position(|found| Some(&found.root) == self.root.as_ref())
             .map(|index| roots[index].clone());
-        let status = self.status();
+        let code = self.registration_code();
+        let status = self.status(code.is_some());
         types::Account {
             selected_root,
             roots,
@@ -28,6 +31,9 @@ impl Account {
             status,
             expiry_ms: self.held.as_ref().map(|held| Millis(held.expires_ms)),
             name_entry: self.name_entry(status),
+            registration_code: code
+                .filter(|_| status == AccountStatus::Registering)
+                .map(str::to_owned),
             can_sign_in: self.sign_in_page.is_some(),
             sign_in_failed: self.sign_in_failed,
             refresh_unsaved: self.disk.save == Save::Failed,
@@ -35,20 +41,47 @@ impl Account {
         }
     }
 
-    fn status(&self) -> AccountStatus {
+    fn status(&self, has_registration: bool) -> AccountStatus {
         if self.sign_in.is_some() {
             return AccountStatus::SigningIn;
         }
         if self.signed_out {
             return AccountStatus::SignedOut;
         }
+        if has_registration {
+            return AccountStatus::Registering;
+        }
         match self.named() {
-            Some(held) => self.obstacle(&held).unwrap_or(AccountStatus::Ready),
+            Some(held) => self.obstacle(&held).unwrap_or_else(|| {
+                if self
+                    .registration
+                    .as_ref()
+                    .is_some_and(|pending| pending.id == held.id)
+                {
+                    AccountStatus::None
+                } else {
+                    AccountStatus::Ready
+                }
+            }),
             None if self.selects(Source::Mod) && self.disk.file == TokenFile::Unreadable => {
                 AccountStatus::Unreadable
             }
             None => AccountStatus::None,
         }
+    }
+
+    fn registration_code(&self) -> Option<&str> {
+        let id = self.registration.as_ref()?.id;
+        if self.disk.file != TokenFile::Readable {
+            return None;
+        }
+        self.disk
+            .accounts
+            .iter()
+            .find(|entry| entry.id == id)?
+            .registration
+            .as_ref()
+            .map(|registration| registration.code.expose_secret())
     }
 
     fn name_entry(&self, status: AccountStatus) -> Option<String> {

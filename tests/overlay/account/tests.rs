@@ -138,6 +138,7 @@ fn unnamed(id: u128, token: &str) -> ModAccount {
     ModAccount {
         id: PlayerId(id),
         credential: Some(credential),
+        registration: None,
     }
 }
 
@@ -159,7 +160,53 @@ fn entry(id: u128, token: &str) -> ModAccount {
     ModAccount {
         id: PlayerId(id),
         credential: Some(pair(id, token)),
+        registration: None,
     }
+}
+
+#[test]
+fn bridge_registration_waits_for_the_matching_token_and_hides_an_expired_code() {
+    let pending = ModAccount {
+        id: PlayerId(42),
+        credential: Some(pair(42, "token-old")),
+        registration: Some(Registration {
+            code: "code-1".into(),
+            expires_ms: 3000,
+        }),
+    };
+    let other = entry(7, "token-other");
+    let mut harness = Harness::started(
+        &Setup::default(),
+        None,
+        vec![other.clone(), pending.clone()],
+    );
+    let account = harness.account.projection(true);
+    assert_eq!(account.status, AccountStatus::Registering);
+    assert_eq!(account.registration_code.as_deref(), Some("code-1"));
+    assert!(!format!("{account:?}").contains("code-1"));
+    assert!(harness.account.usable().is_none());
+
+    harness.now = Now {
+        mono: Duration::from_secs(4),
+        unix_ms: 4000,
+    };
+    let read = harness.send(Event::Tick);
+    harness.finish_read(&read, None, Some(vec![other.clone(), pending.clone()]));
+    assert_eq!(harness.account.projection(true).registration_code, None);
+
+    let read = harness.send(Event::Resumed);
+    harness.finish_read(
+        &read,
+        None,
+        Some(vec![other.clone(), entry(42, "token-old")]),
+    );
+    assert!(harness.account.usable().is_none());
+    assert!(harness.account.selected.is_none());
+
+    let read = harness.send(Event::Resumed);
+    harness.finish_read(&read, None, Some(vec![other, entry(42, "token-new")]));
+    assert_eq!(harness.account.usable().unwrap().id, PlayerId(42));
+    assert_eq!(harness.status(), AccountStatus::Ready);
 }
 
 fn game(root: &str) -> Installation {
@@ -256,6 +303,7 @@ fn the_account_with_the_newest_sign_in_is_selected_until_the_game_shows_another(
     let malformed = ModAccount {
         id: PlayerId(3),
         credential: None,
+        registration: None,
     };
     let renewed = ModAccount {
         id: PlayerId(42),
@@ -263,6 +311,7 @@ fn the_account_with_the_newest_sign_in_is_selected_until_the_game_shows_another(
             expires_ms: 200,
             ..pair(42, "token-new")
         }),
+        registration: None,
     };
     let accounts = vec![malformed, renewed, entry(50, "token-old")];
     let mut harness = Harness::started(&Setup::default(), None, accounts);

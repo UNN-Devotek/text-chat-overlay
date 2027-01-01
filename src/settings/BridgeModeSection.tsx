@@ -75,10 +75,13 @@ export function BridgeModeSection({ onError }: { onError: OnError }) {
         <p className="tco-note">Fallout 76 is running. A change takes effect after you restart it.</p>
       )}
       <p className="tco-note" role="status">
-        {mustRegister
-          ? 'Bridge mode is on. The Text Chat mod can link your account only while it is off.'
-          : TEXT[mode]}
+        {TEXT[mode]}
       </p>
+      {mode === 'on' && <p className="tco-note">
+        The Text Chat mod handles its own sign-in when it reconnects. If you need to link your account, enter a
+        world and check the overlay for a verification code. With older versions of the mod, turn bridge mode off
+        and use the code in the game.
+      </p>}
       {mode === 'on' && !mustRegister && <p className="tco-note" role="status">{statusText(bridge)}</p>}
       {mode === 'needsMod' && (
         <div className="tco-inline-actions">

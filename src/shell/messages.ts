@@ -80,6 +80,7 @@ export function sessionText({ session, account }: Pick<State, 'session' | 'accou
 const ACCOUNT: Record<Exclude<State['account']['status'], 'ready'>, string> = {
   none: 'Sign in to chat.',
   signingIn: 'Finish signing in in your browser.',
+  registering: 'Finish linking your Text Chat account.',
   unreadable: 'Can’t read the Text Chat file. Check the game folder and permissions, then retry.',
   expired: 'Sign-in expired. Sign in again.',
   invalid: 'Sign-in rejected. Sign in again.',

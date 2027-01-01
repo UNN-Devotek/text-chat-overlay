@@ -65,6 +65,8 @@ impl Account {
             return;
         }
         self.root = root;
+        self.game_account = None;
+        self.registration = None;
         if self.root.is_some() && self.last != self.root {
             self.last = self.root.clone();
             self.save_setup(out);

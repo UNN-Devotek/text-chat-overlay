@@ -368,6 +368,19 @@ test('the setup goes on by itself once the account of the mod appears', async ()
   await act(async () => fake.set('window', { panel: 'none' }))
 })
 
+test('a bridge registration code opens the account panel and disappears when the mod removes it', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('account', {
+    selected: null, status: 'registering', canSignIn: false, registrationCode: '<sample>',
+  }))
+  await user.click(screen.getByRole('button', { name: 'Show code' }))
+  expect(screen.getByText('<sample>')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Open registration page' }))
+  expect(calls('open_link')).toEqual([{ kind: 'app', target: { kind: 'register' } }])
+  await act(async () => fake.set('account', { status: 'none', registrationCode: null }))
+  expect(screen.queryByText('<sample>')).toBeNull()
+})
+
 test('the player colors the help text and the line above the input', async () => {
   const { appearance } = state.preferences
   const paint = (colors: object) => act(async () => fake.set('preferences', { appearance: { ...appearance, colors } }))

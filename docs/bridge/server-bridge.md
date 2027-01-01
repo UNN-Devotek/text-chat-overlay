@@ -10,7 +10,7 @@ The player can edit the file, so the names prove neither identity nor membership
 
 ## Bridge mode
 
-[Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 and later writes the [bridge file](#bridge-file) in its bridge mode. It needs xScal 0.7.45 or later. While bridge mode is on, the mod disables its in-game chat window and opens no relay connection. The setting is the line `bridgeMode = true` before the first section of `Data/configuration/chatmod.ini`. The mod reads it when the game starts and writes the line itself if it is missing.
+[Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 and later writes the [bridge file](#bridge-file) in its bridge mode. It needs xScal 0.7.45 or later. While bridge mode is on, the mod disables its in-game chat window. Versions that support bridge registration keep their relay connection open for sign-in, auth errors and token refresh. They ignore chat messages. The setting is the line `bridgeMode = true` before the first section of `Data/configuration/chatmod.ini`. The mod reads it when the game starts and writes the line itself if it is missing.
 
 Setup and the General tab of the settings show the mode in the selected game folder. The overlay writes only when the player uses the toggle there.
 
@@ -25,7 +25,7 @@ Setup and the General tab of the settings show the mode in the selected game fol
 - Both changes are possible while the game runs, because the mod reads the file when the game starts. The section then says “Fallout 76 is running. A change takes effect after you restart it.” A change of the world is not enough: the in-game chat window then closes, but the mod writes no bridge file.
 - Replace each file in one step. First remove the temporary files that a crash of the overlay left beside it. A read-only file stops the operation.
 - The mod saves its whole settings file after a game start, when the player joins a world and when the player changes a setting in the game. Read the file, wait 250 ms and replace it only if it is still the same. Otherwise start again from the new content, at most three times in total. Then report an error and leave the file as it is.
-- Without a linked account the overlay offers only to [turn it off](../auth/auth-and-token-storage.md#account-and-session-states).
+- For a new account, check the overlay for the [bridge registration code](../auth/auth-and-token-storage.md#registration-in-bridge-mode). Older mod versions require bridge mode off to show the code in the game.
 - Say below the toggle that the in-game chat window is disabled while bridge mode is on.
 - While it is on, also show whether data arrives and the number of players on the server, including this one. Without data it tells the player to enter a world or, in a world, to restart the game.
 

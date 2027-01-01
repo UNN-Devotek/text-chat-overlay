@@ -124,6 +124,37 @@ fn a_renewal_keeps_the_warning_line_of_the_mod() {
 }
 
 #[test]
+fn reads_pending_registrations_without_tokens_and_preserves_them_on_renewal() {
+    let mut document = two_accounts();
+    document["registration"] = serde_json::json!({
+        "6": {"code": "sample-code", "expiresAt": 1900000000},
+        "08": {"code": "bad-key", "expiresAt": 1900000000},
+        "9": {"code": "bad-time", "expiresAt": 1.5}
+    });
+    let game = Game::new(&document);
+    let accounts = token_file::read(&game.dir.0, &mut |_| {}).unwrap();
+    assert_eq!(accounts.len(), 3);
+    let pending = &accounts[0];
+    assert_eq!(pending.id, PlayerId(6));
+    assert!(pending.credential.is_none());
+    assert_eq!(
+        pending.registration.as_ref().unwrap().expires_ms,
+        1_900_000_000_000
+    );
+    assert!(!format!("{pending:?}").contains("sample-code"));
+
+    let outcome = game.save(
+        &pair(42, "new", 200),
+        &pair(42, "old", 100),
+        false,
+        &ticket(),
+        |_| {},
+    );
+    assert!(matches!(outcome, SaveOutcome::Saved));
+    assert_eq!(game.document()["registration"], document["registration"]);
+}
+
+#[test]
 fn the_mod_wins_if_it_writes_after_the_baseline() {
     let game = Game::new(&two_accounts());
     let mut by_mod = two_accounts();

@@ -463,7 +463,7 @@ pub struct Build {
     pub update: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub struct Account {
@@ -478,10 +478,20 @@ pub struct Account {
     pub expiry_ms: Option<Millis>,
     /// The name to correct. Present only while the player must enter one.
     pub name_entry: Option<String>,
+    pub registration_code: Option<String>,
     pub can_sign_in: bool,
     pub sign_in_failed: bool,
     pub refresh_unsaved: bool,
     pub onboarded: bool,
+}
+
+impl std::fmt::Debug for Account {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Account")
+            .field("selected", &self.selected)
+            .field("status", &self.status)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -490,6 +500,7 @@ pub struct Account {
 pub enum AccountStatus {
     None,
     SigningIn,
+    Registering,
     Unreadable,
     Ready,
     Expired,
