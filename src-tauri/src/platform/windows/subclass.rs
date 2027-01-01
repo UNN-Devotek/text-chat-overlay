@@ -17,6 +17,7 @@ use windows::Win32::{
 use super::{
     hover, last_error,
     overlay::{OverlayEvent, RAISE_DELAY_MS, RAISE_TIMER, State},
+    taskbar,
 };
 use crate::platform::WindowError;
 
@@ -84,6 +85,7 @@ unsafe extern "system" fn procedure(
         WM_SETTINGCHANGE if wparam.0 == SPI_SETWORKAREA.0 as usize => {
             state.emit(OverlayEvent::DisplaysChanged);
         }
+        created if created == *taskbar::CREATED => taskbar::on_created(),
         _ => {}
     }
     result

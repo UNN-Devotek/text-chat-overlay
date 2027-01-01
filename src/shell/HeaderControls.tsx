@@ -91,7 +91,7 @@ export function HeaderControls() {
   return (
     <div className="header-controls" data-no-drag="">
       {queued > 0 && <span className="queued">{queued} queued</span>}
-      {clickThrough && <span className="click-through">Click-through{key && ` (${key})`}</span>}
+      {clickThrough && <span className="click-through">Click-through{key && <span className="click-through-key"> ({key})</span>}</span>}
       <Status />
       <button ref={arrow} type="button" className="header-button header-icon" title="Overlay actions"
         aria-label="Overlay actions" aria-haspopup="menu" aria-expanded={at !== null}

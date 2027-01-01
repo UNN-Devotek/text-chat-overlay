@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test, vi } from 'vitest'
-import type { Backend } from '../../../src/ipc/backend'
+import { tauriBackend, type Backend } from '../../../src/ipc/backend'
 import { rows, state } from './fixtures'
 import { inOrder } from '../../../src/ipc/inOrder'
 import { createStore } from '../../../src/ipc/store'
@@ -95,6 +95,38 @@ test('packets arrive in order, and a lost one is reported in spite of later traf
   }
   expect(lost).toHaveBeenCalledOnce()
   expect(got).toHaveLength(2)
+})
+
+test('a first packet may take long, and a repeated one is no gap', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+  const got: string[] = []
+  const lost = vi.fn()
+  const receive = inOrder<string>(message => void got.push(message), lost)
+  receive({ index: 1, message: 'b' })
+  vi.advanceTimersByTime(60_000)
+  receive({ index: 0, message: 'a' })
+  receive({ index: 0, message: 'a' })
+  vi.advanceTimersByTime(60_000)
+  expect(got).toEqual(['a', 'b'])
+  expect(lost).not.toHaveBeenCalled()
+})
+
+test('a new stream releases the handler of the one before', async () => {
+  const handlers = new Map<number, unknown>()
+  const invoke = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('window', { __TAURI_INTERNALS__: {
+    transformCallback: (handler: unknown) => {
+      handlers.set(handlers.size + invoke.mock.calls.length, handler)
+      return [...handlers.keys()].at(-1)
+    },
+    unregisterCallback: (id: number) => handlers.delete(id),
+    invoke,
+  } })
+  onTestFinished(() => void vi.unstubAllGlobals())
+  for (let count = 0; count < 3; count++) await tauriBackend.subscribe(vi.fn(), vi.fn())
+  expect(handlers.size).toBe(1)
+  expect(invoke.mock.lastCall?.[1]).toEqual({ stream: `__CHANNEL__:${[...handlers.keys()][0]}` })
 })
 
 test('a lost update starts one new stream', () => {

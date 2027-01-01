@@ -9,7 +9,7 @@ use std::{
 use crate::{
     ipc::types::{BridgeMode, BridgeModeOp},
     storage::{
-        files::{FileError, Staged, read_bounded},
+        files::{FileError, Staged, read_bounded, remove_stale},
         installations::entries_ignoring_case,
     },
 };
@@ -89,6 +89,7 @@ fn read_text(path: &Path) -> Result<String, FileError> {
 }
 
 fn rewrite(path: &Path, edit: impl Fn(&str) -> String) -> Result<(), FileError> {
+    remove_stale(path)?;
     rewrite_settled(path, edit, || thread::sleep(SETTLE))
 }
 

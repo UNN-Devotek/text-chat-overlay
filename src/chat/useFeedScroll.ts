@@ -188,6 +188,8 @@ export function useFeedScroll(ref: RefObject<HTMLDivElement | null>, rows: Row[]
       const reflowed = width !== feed.clientWidth
       width = feed.clientWidth
       if (reflowed) heights.clear()
+      // A feed without a scrollbar sends no scroll event that would end the reading.
+      if (latest.current.first !== null && feed.scrollHeight <= feed.clientHeight) setFirst(latest.current.first = null)
       settle(feed)
       measure(feed)
       if (reflowed) refresh()

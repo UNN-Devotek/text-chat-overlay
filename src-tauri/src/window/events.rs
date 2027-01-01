@@ -36,6 +36,8 @@ pub enum Event {
     Panel(Panel),
     Pointer(PointerMode),
     ToggleManual,
+    /// A page asks for its updates.
+    Subscribed,
     Layout(Measurement),
     Applied {
         generation: Id,

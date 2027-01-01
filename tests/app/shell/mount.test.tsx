@@ -9,9 +9,15 @@ import { mount } from '../../../src/shell/mount'
 
 let fake: Fake
 let unmount: () => void
+const resizes = new Set<() => void>()
 
 beforeEach(async () => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  resizes.clear()
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private notify: () => void) { resizes.add(notify) }
+    observe() {}
+    disconnect() { resizes.delete(this.notify) }
+  })
   document.body.innerHTML = '<div id="root"></div>'
   fake = createFake(20)
   vi.spyOn(fake.backend, 'call')
@@ -510,6 +516,25 @@ test('a message shows only the styles that Rust read from its markup', async () 
   document.documentElement.style.removeProperty('--tco-mention')
 })
 
+test('a feed that fits again follows the newest rows', async () => {
+  const feed = screen.getByRole('log')
+  let height = 400
+  Object.defineProperties(feed, { clientHeight: { get: () => height }, scrollHeight: { value: 2000 } })
+  const resized = () => act(async () => resizes.forEach(notify => notify()))
+  await act(async () => {
+    fireEvent.wheel(feed, { deltaY: -62 })
+    fireEvent.scroll(feed)
+    fake.arrive(1, { channel: 1, peer: null })
+  })
+  const newest = () => screen.queryByRole('button', { name: /^New messages/ })
+  height = 1000
+  await resized()
+  expect(newest()).not.toBeNull()
+  height = 2000
+  await resized()
+  expect(newest()).toBeNull()
+})
+
 test('the wheel leaves the newest rows in small steps, and only a return follows them again', async () => {
   const feed = screen.getByRole('log')
   Object.defineProperties(feed, { clientHeight: { value: 400 }, scrollHeight: { value: 2000 } })
@@ -842,10 +867,17 @@ test('the menu offers Quit beside a tray icon', async () => {
 test('a change of manual click-through shows a notice', async () => {
   await act(async () => fake.set('window', { pointer: 'manual' }))
   expect(screen.getByText('Click-through on. Press End to turn it off.')).toBeTruthy()
-  expect(screen.getByText('Click-through (End)')).toBeTruthy()
+  const label = () => document.querySelector('.click-through')?.textContent
+  expect(label()).toBe('Click-through (End)')
   await act(async () => fake.set('window', { pointer: 'normal' }))
   expect(screen.getByText('Click-through off.')).toBeTruthy()
-  expect(screen.queryByText('Click-through (End)')).toBeNull()
+  expect(label()).toBeUndefined()
+
+  const taken = state.preferences.keys.map(key => ({ ...key, status: 'conflicting' as const }))
+  await act(async () => fake.set('preferences', { keys: taken }))
+  await act(async () => fake.set('window', { pointer: 'manual' }))
+  expect(screen.getByText('Click-through on. Turn it off in the tray menu.')).toBeTruthy()
+  expect(label()).toBe('Click-through')
 })
 
 test('a toast follows the composer when the window changes its size', async () => {

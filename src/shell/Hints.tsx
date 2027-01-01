@@ -6,9 +6,12 @@ import type { Action, Key } from '../ipc/types'
 const SHORT: [RegExp, string][] = [
   [/CommandOrControl/, 'Ctrl'], [/Numpad/, 'Num '], [/PageUp/, 'PgUp'], [/PageDown/, 'PgDn'], [/Insert/, 'Ins'], [/Delete/, 'Del'],
 ]
-/** Empty without a key. */
+/** Another program or action holds the key, or the system refuses it. */
+const REFUSED: Key['status'][] = ['conflicting', 'unavailable']
+/** Empty without a key that works. */
 export const shortKey = (keys: Key[], action: Action) =>
-  SHORT.reduce((text, [pattern, short]) => text.replace(pattern, short), keys.find(key => key.action === action)?.keybind ?? '')
+  SHORT.reduce((text, [pattern, short]) => text.replace(pattern, short),
+    keys.find(({ action: bound, status }) => bound === action && !REFUSED.includes(status))?.keybind ?? '')
 
 function hintText(keys: Key[]): string {
   const bound = (action: Action) => shortKey(keys, action)

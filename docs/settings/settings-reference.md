@@ -32,7 +32,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 | Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - The [bridge](../bridge/server-bridge.md) and mod accounts use the game directory. After a choice Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes the accounts. The last game directory serves a start without the game.
-- For the start with the system, null means that the player has not chosen, and it is on. The panel shows it only where the [package can register](../overlay/game-lifecycle.md#start-with-the-system).
+- For the start with the system, null means that the overlay has not registered yet, and it is on. The panel shows it only where the [package can register](../overlay/game-lifecycle.md#start-with-the-system).
 - Switching the active account disconnects, clears account state and queue, then authenticates.
 - `names` holds the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of mod accounts.
 - Sign-out saves `signedOut` at once and stops automatic sign-in until the player signs in. Only Finish in the [setup gates](#setup-gates) sets `onboarded`.
@@ -47,7 +47,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 
 ### Keybinds
 
-An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions. If Open chat input and Show / hide overlay are both unbound and there is no tray, the Keybinds tab warns that a hidden overlay stays hidden. See [Keyboard contract](#keyboard-contract).
+An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions and keys that another program or action holds or the system refuses. If Open chat input and Show / hide overlay are both unbound and there is no tray, the Keybinds tab warns that a hidden overlay stays hidden. See [Keyboard contract](#keyboard-contract).
 
 | Setting | Key under `shortcuts.keybinds` | Default |
 | --- | --- | --- |

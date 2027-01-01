@@ -20,7 +20,7 @@ The packages are on the [releases page](https://github.com/UNN-Devotek/text-chat
 
 ## Choose a file
 
-Each release has one file per package. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
+Each release has one file per package. On Nexus Mods both Linux packages are in one ZIP. Unpack it first. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
 
 | File | Choose it for |
 | --- | --- |

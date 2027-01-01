@@ -242,7 +242,7 @@ fn is_own_page(url: &tauri::Url) -> bool {
 
 impl App {
     pub(super) fn start(&mut self) {
-        let effects = self.window.initial_effects();
+        let effects = self.window.start(self.now());
         self.present(effects);
         self.identify_chat();
         self.start_account();

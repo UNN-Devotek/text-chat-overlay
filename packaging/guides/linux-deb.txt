@@ -5,6 +5,8 @@ Open the .deb with your software installer if available. Otherwise use
 Open in Terminal in the folder of the download and run
 sudo apt install ./TextChatOverlay-*.deb
 Then start <product> from the applications menu.
+It then starts with Linux. Start with Linux in the settings or the tray
+turns this off.
 
 UPDATE
 Do the same with the newer package. A running overlay then opens the new

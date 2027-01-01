@@ -24,6 +24,7 @@ Download the **Linux** ZIP and unpack it. It holds a .deb and an AppImage, and y
 - **Every other Linux and Steam Deck:** take the AppImage, allow it to run in its properties and open it. On Steam Deck use Desktop Mode.
 - Install `kdotool` on KDE Wayland or `xdotool` on X11, so that the overlay hides together with the game.
 - Do not run the game inside gamescope.
+- The overlay starts with Linux and waits in the tray until the game runs. **Start with Linux** in the settings or the tray menu turns this off.
 
 ### The setup of the overlay
 

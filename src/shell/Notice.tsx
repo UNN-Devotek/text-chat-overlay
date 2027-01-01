@@ -54,7 +54,7 @@ export function useClickThroughNotice(notify: Notify) {
     return store.watch(() => {
       const next = manual()
       const key = shortKey(store.get()!.state.preferences.keys, 'clickThrough')
-      const way = key ? `Press ${key} to turn it off.` : 'Open the settings to turn it off.'
+      const way = key ? `Press ${key} to turn it off.` : 'Turn it off in the tray menu.'
       if (next !== last) notify(next ? `Click-through on. ${way}` : 'Click-through off.')
       last = next
     })

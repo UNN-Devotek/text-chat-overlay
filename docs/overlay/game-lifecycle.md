@@ -120,8 +120,9 @@ Rust owns the registration. It is available for Windows MSI and NSIS installs an
 
 - Windows uses `auto-launch` for the current user only, also when the overlay runs elevated.
 - Linux writes one `<product name>.desktop` file in the `autostart` folder of the user configuration folder. An AppImage registers its own path, never its temporary mount.
-- Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray and the settings show it as off. Selecting it there turns it on again.
-- `autoLaunch` stays null until the player chooses. A null value means on. A saved choice is never overridden.
+- Every start rewrites an enabled entry, so a moved program is followed. An entry that the player turned off in Task Manager, in the Windows settings or in the Linux desktop stays off, and the tray and the settings show it as off. On Linux the same applies to an entry that the player removed after the overlay had saved the choice. Selecting it there turns it on again.
+- `autoLaunch` is null before the first registration and means on. The first successful registration saves it as on. A saved choice is never overridden.
+- If the registration fails at a start, the overlay logs it and shows the present state, so that the player can still choose.
 - The choice is `Start with Windows` or `Start with Linux` in the tray menu and on the General tab of the settings. It and the saved setting change after the registration succeeds. A failed change shows an error notice and keeps the previous choice. The overlay processes one change at a time.
 
 ### Tray
@@ -153,7 +154,7 @@ Menu order, with separators where shown:
 - Open log folder opens the resolved log directory with the desktop opener.
 - On Windows a left click toggles the window, and the second click of a double click is ignored.
 - On Linux only menu actions count. Tray click events and tooltips are unreliable or unsupported. GNOME needs AppIndicator support. A successful construction does not prove that a host shows the icon.
-- On Windows the icon counts as shown only while the taskbar holds it. The overlay checks this at its start and, with each presence sample, after a new taskbar appears. It adds a missing icon again until the taskbar accepts it. A taskbar that does not answer counts as missing.
+- On Windows the icon counts as shown only while the taskbar holds it. The overlay checks this at its start and, with each presence sample, after a taskbar announced itself. Windows 10 also announces it after a change of the scale. It adds a missing icon again until the taskbar accepts it. A taskbar that does not answer counts as missing.
 - Windows 11 decides whether a shown icon is on the taskbar or behind its arrow **^**. The overlay does not change that.
 - Without a tray icon a warning is logged. Focus to chat and Toggle stay available as shortcuts, and a second launch still recovers the window.
 

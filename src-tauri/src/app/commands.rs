@@ -37,6 +37,7 @@ impl App {
         match request {
             Request::Subscribe(sink, reply) => {
                 log::info!("page subscribed");
+                self.window(window::Event::Subscribed);
                 self.stream.attach(sink);
                 self.snapshot();
                 reply.send(Ok(()));

@@ -6,6 +6,8 @@ under Permissions, then open it. If it fails because FUSE is unavailable,
 open a terminal in the folder that holds the AppImage and run
 ./TextChatOverlay-*.AppImage --appimage-extract-and-run
 On Steam Deck use Desktop Mode.
+The overlay then starts with Linux. Start with Linux in the settings or the
+tray turns this off.
 
 UPDATE
 Replace the file and allow execution. A running overlay then opens the new

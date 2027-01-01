@@ -22,9 +22,9 @@ Baseline versions are Tauri 2.13.1, tauri-runtime-wry 2.14.0, Tao 0.38.0 and Wry
 
 When the render process ends, the window ends gestures, keeps their result, ends size requests, expands, restores the normal size limits and discards the input regions. It reloads the page, but not within 5 s of the previous reload. On Windows the exit of the WebView2 browser process quits the overlay. The exit of the GPU process only raises the window.
 
-To free memory, the overlay unloads the page 60 s after the window is hidden while no game runs. The game start or a shown window loads it again. On Linux this ends the render process. On Windows an empty page replaces it and WebView2 gets the low memory target. Until the page loads again, the overlay ignores its measurements. The relay connection and the state stay in the Rust process.
+To free memory, the overlay unloads the page 60 s after the window is hidden while no game runs. The game start or a shown window loads it again. On Linux this ends the render process. On Windows an empty page replaces it and WebView2 gets the low memory target. After an unload and after each load the overlay ignores measurements until the new page subscribes, because the old page can still answer. The relay connection and the state stay in the Rust process.
 
-A page is ready with its first valid measurement. If it is not ready 20 s after a load, it loads again, because a busy computer can need more than 12 s. Each further attempt waits twice as long, up to 80 s. On Windows each load opens the address of the page, because a reload would repeat the empty page or an error page.
+A page is ready with its first valid measurement. If it is not ready 20 s after a load, it loads again, because a busy computer can need more than 12 s. Each further attempt waits twice as long, up to 80 s. Each load opens the address of the page. A reload would repeat the empty page or an error page on Windows, and do nothing on Linux for a page that ended before it was there.
 
 Under XWayland the webview's GDK window uses discrete scroll events, because the first smooth step can read zero.
 
@@ -57,7 +57,7 @@ Rust owns one policy per window. The first matching state applies. Only successf
 - On Linux without foreground detection, a running game counts as having the foreground.
 - On Linux a window without a class is not the game. KWin shows X11 programs such a window while a Wayland window is active.
 - On Linux a game on another output never makes the overlay click-through. On an unknown output it counts as on the same one. On Windows only the foreground decides.
-- Manual click-through also makes the window not focusable, so a click or Alt+Tab cannot focus it. Manual click-through and automatic hover replace each other. Both are off by default. Turning manual click-through on shows a notice with the key that turns it off, and turning it off shows "Click-through off.". While it is on, the header shows "Click-through" with that key, also in the collapsed strip.
+- Manual click-through also makes the window not focusable, so a click or Alt+Tab cannot focus it. Manual click-through and automatic hover replace each other. Both are off by default. Turning manual click-through on shows a notice with the key that turns it off, or points to the tray menu when no key works, and turning it off shows "Click-through off.". While it is on, the header shows "Click-through" with that key, also in the collapsed strip. A narrow window leaves out the key.
 - Turning manual click-through off while the game has the foreground activates the overlay. Turning it on while the overlay is focused starts the return to the game.
 
 The page reports the chat root and each open popup, menu and picker, clipped to the viewport and, while collapsed, to the strip height.

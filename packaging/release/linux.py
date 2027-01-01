@@ -39,7 +39,7 @@ def check_bundle(executable):
             check_glibc(path)
 
 
-def launch(version, identifier, binary, *args):
+def launch(version, product, identifier, binary, *args):
     with tempfile.TemporaryDirectory() as home:
         data = Path(home) / 'data'
         config = Path(home) / 'config'
@@ -65,6 +65,9 @@ def launch(version, identifier, binary, *args):
                     or not logged('started') or not logged('page ready')):
                 raise RuntimeError(f'Startup failed for {binary}')
             print(f'Verified started and page ready in {log}')
+            login = config / f'autostart/{product}.desktop'
+            if not wait_until(login.exists, 10) or f'Exec="{binary}"' not in login.read_text():
+                raise RuntimeError(f'Missing start at login for {binary}')
         finally:
             if app.poll() is None:
                 os.killpg(app.pid, signal.SIGTERM)
@@ -235,14 +238,14 @@ def smoke(channel, previous):
         check_media(Path(folder) / 'squashfs-root')
         subprocess.run(['dpkg-deb', '-x', deb, 'deb'], cwd=folder, check=True)
         check_bundle(Path(folder) / 'deb/usr/bin' / binary)
-    launch(version, identifier, image)
-    launch(version, identifier, image, '--appimage-extract-and-run')
+    launch(version, product, identifier, image)
+    launch(version, product, identifier, image, '--appimage-extract-and-run')
     installed = Path('/usr/bin') / binary
     if installed.exists():
         raise RuntimeError('Expected a clean runner')
     subprocess.run(['sudo', 'apt-get', 'install', '-y', deb], check=True)
     try:
-        if launch(version, identifier, installed) != 0:
+        if launch(version, product, identifier, installed) != 0:
             raise RuntimeError('The overlay did not exit cleanly')
     finally:
         subprocess.run(['sudo', 'apt-get', 'remove', '-y', binary], check=True)
