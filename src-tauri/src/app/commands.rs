@@ -35,8 +35,13 @@ impl App {
             return;
         }
         match request {
+            // The page that is being unloaded.
+            Request::Subscribe(_, reply) if self.window.is_unloaded() => {
+                reply.send(Err(Code::Closing.into()));
+            }
             Request::Subscribe(sink, reply) => {
                 log::info!("page subscribed");
+                self.window(window::Event::Subscribed);
                 self.stream.attach(sink);
                 self.snapshot();
                 reply.send(Ok(()));

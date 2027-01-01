@@ -242,11 +242,14 @@ fn is_own_page(url: &tauri::Url) -> bool {
 
 impl App {
     pub(super) fn start(&mut self) {
-        let effects = self.window.initial_effects();
+        let effects = self.window.start(self.now());
         self.present(effects);
         self.identify_chat();
         self.start_account();
-        self.apply_login(self.settings.settings().desktop.auto_launch);
+        // Without the saved choice the login entry stays as it is.
+        if !self.settings.is_blocked() {
+            self.apply_login(self.settings.settings().desktop.auto_launch);
+        }
         self.samplers = Samplers::start(self.host_session, &self.poster);
     }
 }

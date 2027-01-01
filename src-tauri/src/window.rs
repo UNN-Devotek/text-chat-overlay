@@ -99,6 +99,8 @@ pub struct Window {
     reloaded: Option<Duration>,
     unload: Option<Duration>,
     unloaded: bool,
+    /// The page before a load or an unload can still answer until the new one subscribes.
+    outdated: bool,
     shutdown: bool,
 }
 impl Window {
@@ -151,11 +153,12 @@ impl Window {
             page_width: None,
             repair: None,
             transition_at: Duration::ZERO,
-            reload: Some(PAGE_LIMIT),
+            reload: None,
             page_limit: PAGE_LIMIT * 2,
             reloaded: None,
             unload: None,
             unloaded: false,
+            outdated: false,
             shutdown: false,
         })
     }
@@ -199,7 +202,9 @@ impl Window {
             bounds: self.saved,
         }
     }
-    pub fn initial_effects(&self) -> Vec<Effect> {
+    /// Call when the page begins to load.
+    pub fn start(&mut self, now: Now) -> Vec<Effect> {
+        self.reload = Some(now.mono + PAGE_LIMIT);
         let mut effects = Vec::new();
         self.limits(&mut effects);
         effects.push(Effect::Place(self.placement()));
@@ -293,8 +298,11 @@ impl Window {
                 },
                 e,
             ),
-            // The page can still answer the last measurement request until the empty page replaces it.
-            Layout(_) if self.unloaded => {}
+            Subscribed => {
+                self.outdated = self.unloaded;
+                return out;
+            }
+            Layout(_) if self.outdated => {}
             Layout(layout) => self.layout(layout, e),
             Applied {
                 generation,
@@ -393,6 +401,7 @@ impl Window {
         if self.unload.is_some_and(|t| t <= now) {
             self.page_gone(now, e);
             self.unloaded = true;
+            self.outdated = true;
             e.push(Effect::Unload)
         }
         if self.guard.is_some_and(|t| t <= now) {
@@ -433,6 +442,7 @@ impl Window {
         self.reload = Some(now + self.page_limit);
         self.page_limit = MAX_PAGE_LIMIT.min(self.page_limit * 2);
         self.reloaded = Some(now);
+        self.outdated = true;
         e.push(Effect::Reload)
     }
     fn set_shared(&mut self, value: Option<bool>, e: &mut Vec<Effect>) {

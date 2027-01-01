@@ -200,7 +200,9 @@ impl App {
         match result {
             Ok(login) => {
                 self.integration.login = login;
-                if changed && login.is_some() {
+                let is_first =
+                    login == Some(true) && self.settings.settings().desktop.auto_launch.is_none();
+                if changed && login.is_some() || is_first {
                     self.change_desktop(|desktop| desktop.auto_launch = login);
                 }
             }

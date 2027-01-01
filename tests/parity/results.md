@@ -230,7 +230,7 @@
 
 | ID | Result | Code | Check |
 | --- | --- | --- | --- |
-| LIFE-001 | Done | `src-tauri/src/desktop/autostart.rs` | `packaging_defaults_never_override_an_explicit_choice` |
+| LIFE-001 | Done | `src-tauri/src/desktop/autostart.rs` | `packaging/release/windows.ps1`, `packaging/release/linux.py` |
 | LIFE-002 | Done | `src-tauri/src/desktop/autostart/linux.rs` | `writes_and_removes_one_quoted_entry` |
 | LIFE-003 | Done | `src-tauri/src/app/startup.rs` | `a_portable_profile_stays_beside_the_executable` |
 | LIFE-004 | Done | `src-tauri/src/app/surface.rs` | `startup_records_samples_without_showing_until_ready` |
@@ -263,12 +263,12 @@
 | LIFE-031 | Done | `src-tauri/src/desktop/tray.rs` | `stale_windows_foreground_releases_keys_without_hiding` |
 | LIFE-032 | Done | `src-tauri/src/desktop/tray.rs` | Trial |
 | LIFE-033 | Done | `src-tauri/src/desktop/tray.rs` | Trial |
-| LIFE-034 | Done | `src-tauri/src/desktop/tray.rs` | `packaging_defaults_never_override_an_explicit_choice` |
+| LIFE-034 | Done | `src-tauri/src/desktop/tray.rs` | `%s offers %s`, Trial |
 | LIFE-035 | Done | `src-tauri/src/desktop/tray.rs` | Trial |
 | LIFE-036 | Done | `src-tauri/src/desktop/tray.rs` | `records_the_original_modes_and_restores_them_after_a_crash` |
 | LIFE-037 | Done | `src-tauri/src/app/settings.rs` | Trial |
 | LIFE-038 | Done | `src-tauri/src/app/integration.rs` | Trial |
-| LIFE-039 | Done | `src/shell/HeaderControls.tsx` | `the menu offers Quit only without a tray` |
+| LIFE-039 | Done | `src/shell/HeaderControls.tsx` | `the menu offers Quit beside a tray icon` |
 | LIFE-040 | Done | `src-tauri/src/app/shutdown.rs` | `quit_during_grace_is_terminal` |
 | LIFE-041 | Done | `src-tauri/src/lifecycle.rs` | `grace_is_confirmed_and_never_extended` |
 | LIFE-042 | Absent | — | — |
@@ -351,7 +351,7 @@
 | SET-058 | Done | `src-tauri/src/settings/model.rs` | `the_row_keeps_the_saved_order_and_hides_channels_without_a_player` |
 | SET-059 | Absent | — | — |
 | SET-060 | Absent | — | — |
-| SET-061 | Done | `src-tauri/src/desktop/autostart.rs` | `unrelated_writes_leave_start_at_login_unset` |
+| SET-061 | Done | `src-tauri/src/desktop/autostart.rs` | `unrelated_writes_leave_the_start_with_the_system_unset` |
 | SET-062 | Done | `src-tauri/src/window/input.rs` | `input_guard_expires_and_modal_overrides_manual` |
 | SET-063 | Done | `src-tauri/src/window/input.rs` | `hover_rounds_outward_and_rejects_invalid_layout` |
 | SET-064 | Absent | — | — |
@@ -445,6 +445,6 @@
 | BLD-020 | Dropped | No package holds the bridge mod | None |
 | BLD-021 | Absent | — | — |
 | BLD-022 | Done | `packaging/release/sign.ps1` | `scan requires completed results for the exact file` |
-| BLD-023 | Done | `packaging/publish/nexus.ts` | `Nexus prefers current descriptions, skips existing versions and blocks Old files` |
+| BLD-023 | Done | `packaging/publish/nexus.ts` | `Nexus gets one upload for both Linux packages, skips existing versions and blocks Old files` |
 | BLD-024 | Done | `packaging/publish/discord.ts` | `Discord cuts at a full line, restricts mentions and retries only known failures` |
 | BLD-025 | Done | `packaging/publish/config.ts` | `reports invalid names together without credential values` |

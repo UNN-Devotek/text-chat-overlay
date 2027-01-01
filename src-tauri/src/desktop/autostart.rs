@@ -6,9 +6,9 @@ mod windows;
 #[cfg(all(feature = "desktop", target_os = "linux"))]
 pub use linux::program;
 #[cfg(all(feature = "desktop", target_os = "linux"))]
-use linux::{is_refused, login};
+use linux::{Login, is_refused, login};
 #[cfg(all(feature = "desktop", windows))]
-use windows::{is_refused, login};
+use windows::{Login, is_refused, login};
 
 /// The name of the choice in the tray menu.
 pub const LABEL: &str = if cfg!(windows) {
@@ -40,28 +40,42 @@ fn can_register(_app: &tauri::AppHandle) -> bool {
 }
 
 /// The player can also turn the entry off in the system. Only a `request` in the overlay turns it on again.
+/// Without a request a failure only reports the present state, so that the player can still choose.
 #[cfg(feature = "desktop")]
 pub fn reconcile(
     app: &tauri::AppHandle,
     saved: Option<bool>,
     request: bool,
 ) -> Result<Option<bool>, crate::ipc::types::Code> {
-    use crate::ipc::types::Code;
     if !can_register(app) {
         return Ok(None);
     }
+    let Some(login) = login(app) else {
+        return Ok(None);
+    };
     let enabled = saved.unwrap_or(true);
-    let login = login(app).ok_or(Code::Native)?;
-    if enabled && !request && is_refused(app) {
+    if enabled && !request && is_refused(app, saved) {
         return Ok(Some(false));
     }
+    match register(&login, enabled) {
+        Err(_) if !request => {
+            log::warn!("start with the system not registered");
+            Ok(Some(login.is_enabled().unwrap_or_default()))
+        }
+        result => result.map(|()| Some(enabled)),
+    }
+}
+
+#[cfg(feature = "desktop")]
+fn register(login: &Login, enabled: bool) -> Result<(), crate::ipc::types::Code> {
+    use crate::ipc::types::Code;
     if enabled {
         login.enable().map_err(|_| Code::Native)?;
     } else if login.is_enabled().map_err(|_| Code::Native)? {
         login.disable().map_err(|_| Code::Native)?;
     }
-    if login.is_enabled().map_err(|_| Code::Native)? != enabled {
-        return Err(Code::Native);
+    match login.is_enabled() {
+        Ok(result) if result == enabled => Ok(()),
+        _ => Err(Code::Native),
     }
-    Ok(Some(enabled))
 }

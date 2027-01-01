@@ -19,12 +19,21 @@ impl Stream {
         self.sent = None;
     }
 
+    /// The page is gone. Nothing is sent until the next one subscribes.
+    pub fn detach(&mut self) {
+        self.sink = None;
+        self.sent = None;
+    }
+
     /// The page received its snapshot.
     pub fn is_open(&self) -> bool {
         self.sent.is_some()
     }
 
     pub fn snapshot(&mut self, generation: Id, state: State, rows: Vec<Row>, drafts: Vec<Draft>) {
+        if self.sink.is_none() {
+            return;
+        }
         self.generation = generation;
         self.sent = Some(state.clone());
         self.send(UpdateBody::Snapshot {
@@ -35,10 +44,11 @@ impl Stream {
     }
 
     pub fn publish(&mut self, state: State) {
-        let Some(sent) = self.sent.replace(state.clone()) else {
+        let Some(sent) = &mut self.sent else {
             return;
         };
-        for change in changes(&sent, state) {
+        let before = std::mem::replace(sent, state.clone());
+        for change in changes(&before, state) {
             self.send(UpdateBody::State { change });
         }
     }
@@ -115,6 +125,11 @@ mod tests {
         state.session.phase = Phase::Backoff;
         stream.publish(state.clone());
         stream.publish(state.clone());
+
+        stream.detach();
+        stream.publish(state.clone());
+        stream.snapshot(Id(5), state.clone(), Vec::new(), Vec::new());
+        assert!(!stream.is_open());
 
         let log = log.borrow();
         assert_eq!(log.len(), 2);

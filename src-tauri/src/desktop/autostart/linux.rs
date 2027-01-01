@@ -40,9 +40,9 @@ pub(super) fn login(app: &AppHandle) -> Option<Login> {
     Login::new(folder, &app.package_info().name, program, arguments)
 }
 
-/// Whether the player turned the entry off in the settings of the desktop.
-pub(super) fn is_refused(app: &AppHandle) -> bool {
-    login(app).is_some_and(|login| login.is_turned_off())
+/// Whether the player turned the entry off or removed it in the settings of the desktop.
+pub(super) fn is_refused(app: &AppHandle, saved: Option<bool>) -> bool {
+    login(app).is_some_and(|login| login.is_refused(saved))
 }
 
 impl Login {
@@ -69,6 +69,12 @@ impl Login {
 
     pub(super) fn disable(&self) -> io::Result<()> {
         fs::remove_file(&self.file)
+    }
+
+    /// A saved start means that the entry was there.
+    fn is_refused(&self, saved: Option<bool>) -> bool {
+        let is_removed = saved == Some(true) && matches!(self.is_enabled(), Ok(false));
+        is_removed || self.is_turned_off()
     }
 
     fn is_turned_off(&self) -> bool {
@@ -127,10 +133,12 @@ mod tests {
             written.contains("\nExec=\"/opt/My App/50%%\\\\\\\\\\\\\"\\\\$x\\\\`\" --option\n"),
             "{written}"
         );
-        assert!(!login.is_turned_off());
+        assert!(!login.is_refused(Some(true)));
         fs::write(&login.file, format!("{written}Hidden=true\n")).unwrap();
-        assert!(login.is_turned_off());
+        assert!(login.is_refused(None));
         login.disable().unwrap();
         assert!(!login.is_enabled().unwrap());
+        assert!(login.is_refused(Some(true)));
+        assert!(!login.is_refused(None));
     }
 }

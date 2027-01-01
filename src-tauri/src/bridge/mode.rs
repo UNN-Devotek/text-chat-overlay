@@ -9,7 +9,7 @@ use std::{
 use crate::{
     ipc::types::{BridgeMode, BridgeModeOp},
     storage::{
-        files::{FileError, Staged, read_bounded},
+        files::{FileError, Staged, read_bounded, remove_stale},
         installations::entries_ignoring_case,
     },
 };
@@ -117,6 +117,9 @@ fn rewrite_unchanged(
     let edited = edit(&text);
     if edited == text {
         return Ok(());
+    }
+    if let Err(error) = remove_stale(path) {
+        log::warn!(error:?; "old copies not removed");
     }
     pause();
     let bytes: Vec<u8> = edited.chars().map(|character| character as u8).collect();

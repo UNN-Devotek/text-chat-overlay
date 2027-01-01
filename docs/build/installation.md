@@ -20,7 +20,7 @@ The packages are on the [releases page](https://github.com/UNN-Devotek/text-chat
 
 ## Choose a file
 
-Each release has one file per package. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
+Each release has one file per package. On Nexus Mods both Linux packages are in one ZIP. Unpack it first. `<version>` is `X.Y.Z` for a release and `X.Y.Z-dev.N` for a Dev build.
 
 | File | Choose it for |
 | --- | --- |
@@ -111,7 +111,7 @@ More details: [account states](../auth/auth-and-token-storage.md#account-and-ses
 
 ## Update
 
-The overlay does not look for updates. Download the new file of the same package, or run the [command](#install-with-a-command) again. You do not need to remove the old version. Settings, sign-in, position and size stay.
+The overlay shows when a newer version exists, but does not install it. Download the new file of the same package, or run the [command](#install-with-a-command) again. You do not need to remove the old version. Settings, sign-in, position and size stay.
 
 | Package | Update |
 | --- | --- |
@@ -171,6 +171,8 @@ On Linux the settings and the sign-in stay. This command deletes them:
 ```sh
 rm -r ~/.config/text-chat-overlay ~/.local/share/text-chat-overlay ~/.cache/text-chat-overlay
 ```
+
+If you install the overlay again with the old settings, turn on **Start with Linux** again.
 
 On KDE also remove a rule of the overlay, if there is one, in System Settings, Window Management, Window Rules.
 

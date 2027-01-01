@@ -1,4 +1,4 @@
-import { Channel, invoke, transformCallback } from '@tauri-apps/api/core'
+import { invoke, transformCallback } from '@tauri-apps/api/core'
 import { inOrder } from './inOrder'
 import type { Command, Commands, Id, Update } from './types'
 
@@ -10,13 +10,19 @@ export interface Backend {
 
 const scoped = new Set<Command>(['preferences', 'navigate', 'draft', 'submit'])
 
+/** The argument of a `Channel` in Rust. */
+const channel = (callback: number) => `__CHANNEL__:${callback}`
+
+type Internals = { __TAURI_INTERNALS__: { unregisterCallback(id: number): void } }
+let callback: number | undefined
+
 export const tauriBackend: Backend = {
   call: (command, input, accountGeneration) =>
     invoke(command, scoped.has(command) ? { input, accountGeneration } : { input }),
   async subscribe(listener, onLost) {
-    const stream = new Channel<Update>()
-    // The handler of Tauri holds back every later update without an error when one is lost.
-    stream.id = transformCallback(inOrder(listener, onLost))
-    await invoke('subscribe', { stream })
+    if (callback !== undefined) (window as unknown as Internals).__TAURI_INTERNALS__.unregisterCallback(callback)
+    // The `Channel` of Tauri holds back every later update without an error when one is lost.
+    callback = transformCallback(inOrder(listener, onLost))
+    await invoke('subscribe', { stream: channel(callback) })
   },
 }

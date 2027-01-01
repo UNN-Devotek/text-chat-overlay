@@ -1,7 +1,7 @@
 use std::{io, path::PathBuf, sync::Once, time::Duration};
 
 use gtk::gdk;
-use tauri::WebviewWindow;
+use tauri::{Url, WebviewWindow};
 use tokio::signal::unix::{SignalKind, signal};
 use webkit2gtk::WebViewExt;
 
@@ -30,6 +30,8 @@ use crate::{
 pub(in crate::app) const HOST: Host = Host::Linux;
 pub(in crate::app) const FOREGROUND_INTERVAL: Duration = Duration::from_millis(300);
 pub(in crate::app) const MISSING_WEBVIEW: &str = "WebKitGTK 4.1 is not installed.";
+/// A reload does nothing for a page that ended before it was there.
+const PAGE: &str = "tauri://localhost/";
 const STACKING_LIMIT: Duration = Duration::from_secs(5);
 const PANELS_LIMIT: Duration = Duration::from_secs(6);
 
@@ -109,7 +111,8 @@ impl Surface {
     }
 
     pub(in crate::app) fn load_page(&self) -> tauri::Result<()> {
-        self.window.reload()
+        let page = Url::parse(PAGE).map_err(io::Error::other)?;
+        self.window.navigate(page)
     }
 
     pub(in crate::app) fn unload_page(&self) -> tauri::Result<()> {

@@ -261,6 +261,7 @@ impl App {
             Effect::Unload => {
                 log::info!("page unloaded");
                 self.shortcuts(shortcuts::Event::PageExited);
+                self.stream.detach();
                 report(self.surface.unload_page());
             }
             Effect::Persist(bounds) => {
@@ -415,6 +416,7 @@ impl App {
             native::Event::RendererExited => {
                 log::error!("webview_failure");
                 self.shortcuts(shortcuts::Event::PageExited);
+                self.stream.detach();
                 self.window(window::Event::RendererExited);
             }
             native::Event::BrowserExited => {

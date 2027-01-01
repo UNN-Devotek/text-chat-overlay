@@ -32,7 +32,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 | Time format | `appearance.timestampFormat` | `12h` or `24h` | `12h` |
 
 - The [bridge](../bridge/server-bridge.md) and mod accounts use the game directory. After a choice Rust checks the [token file](../auth/auth-and-token-storage.md#locate-the-file) and refreshes the accounts. The last game directory serves a start without the game.
-- For the start with the system, null means that the player has not chosen, and it is on. The panel shows it only where the [package can register](../overlay/game-lifecycle.md#start-with-the-system).
+- For the start with the system, null means that the overlay has not registered yet, and it is on. The panel shows it only where the [package can register](../overlay/game-lifecycle.md#start-with-the-system).
 - Switching the active account disconnects, clears account state and queue, then authenticates.
 - `names` holds the [name for the sign-in](../auth/auth-and-token-storage.md#name-for-the-sign-in) of mod accounts.
 - Sign-out saves `signedOut` at once and stops automatic sign-in until the player signs in. Only Finish in the [setup gates](#setup-gates) sets `onboarded`.
@@ -47,7 +47,7 @@ The panel has the tabs General, Keybinds and Appearance. It starts on General an
 
 ### Keybinds
 
-An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions. If Open chat input and Show / hide overlay are both unbound and there is no tray, the Keybinds tab warns that a hidden overlay stays hidden. See [Keyboard contract](#keyboard-contract).
+An action or preset takes one accelerator or an empty string (unbound). The footer hints omit unbound actions and keys that another program or action holds or the system refuses. If Open chat input and Show / hide overlay are both unbound and there is no tray, the Keybinds tab warns that a hidden overlay stays hidden. See [Keyboard contract](#keyboard-contract).
 
 | Setting | Key under `shortcuts.keybinds` | Default |
 | --- | --- | --- |
@@ -199,7 +199,7 @@ Escape is not a bindable key. With no panel open, bare Escape in a focused contr
 2. The panel turns an event into a canonical accelerator and ignores every key Rust cannot register. It folds Control and Meta into `CommandOrControl`, then adds `Alt` and `Shift`. Letters are uppercase, space is `Space`, Arrow keys are `Left`, `Right`, `Up` and `Down`, and Enter is `Return`. It shows `Ctrl` on both platforms. Shifted punctuation folds into its physical key plus `Shift`. A literal plus is a key, not a separator.
 3. Rust accepts one printable ASCII character, `F1` to `F24`, `Space`, `Return`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down`, `PrintScreen`, `Numpad0` to `Numpad9` and `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal` and `NumpadEnter`. The numpad is separate from the main keys. Windows reports it without Num Lock as the ordinary Insert, Home and so on, and cannot tell its Enter from Return. Modifier-only presses and all other keys leave the capture listening.
 4. A bare Tab (Pip-Boy), Space (jump), E (interact), R (reload), Q (quick action), F (melee or take all), C (crouch), V (bash), T (voice), W, A, S or D (movement) needs confirmation, for actions and presets. The panel names the game action, warns that capture can block game input or the game may also respond, and suggests a modifier. Rust answers with a warning until the request carries the confirmation. "Keep previous" retains the old binding. A modifier removes the warning.
-5. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure.
+5. A key that another program holds keeps that state until the overlay tries it again. Rust rejects normalized duplicates across all actions and slots and names the owner. It plans the whole change before it commits. A failed registration restores the previous binding and reports the failure.
 6. A key fires on press only. The platform adapters suppress repeats while the key is held, and each action is throttled for 250 ms.
 
 A key is active, pending (waiting for focus or registration), suspended (not eligible now), unavailable (cannot be parsed or registered) or conflicting (duplicate, or held by another program). The panels label only unavailable and conflicting keys, because the overlay pauses other keys itself, for example while the panel has the focus. One notice names all keys held by other programs, once per key.

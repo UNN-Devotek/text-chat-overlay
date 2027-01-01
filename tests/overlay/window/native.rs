@@ -388,16 +388,21 @@ fn measured(w: &Window) -> Event {
 fn a_page_that_does_not_answer_loads_again_until_it_does() {
     let reloads = |effects: Vec<Effect>| effects.contains(&Effect::Reload);
     let mut w = window(Host::Windows);
-    assert!(!reloads(w.handle(at(19_999), Event::Deadline)));
-    assert!(reloads(w.handle(at(20_000), Event::Deadline)));
-    assert_eq!(w.next_deadline(), Some(at(60_000).mono));
-    assert!(reloads(w.handle(at(60_000), Event::Deadline)));
-    w.handle(at(61_000), measured(&w));
+    w.start(at(15_000));
+    assert!(!reloads(w.handle(at(34_999), Event::Deadline)));
+    assert!(reloads(w.handle(at(35_000), Event::Deadline)));
+    assert_eq!(w.next_deadline(), Some(at(75_000).mono));
+    let late = w.handle(at(36_000), measured(&w));
+    assert!(!late.contains(&Effect::Ready));
+    assert!(reloads(w.handle(at(75_000), Event::Deadline)));
+    w.handle(at(76_000), Event::Subscribed);
+    w.handle(at(76_000), measured(&w));
     assert!(!reloads(w.handle(at(300_000), Event::Deadline)));
     assert!(w.is_unloaded());
 
     assert!(reloads(w.handle(at(400_000), Event::Running(true))));
     assert!(reloads(w.handle(at(420_000), Event::Deadline)));
+    w.handle(at(421_000), Event::Subscribed);
     w.handle(at(421_000), measured(&w));
     assert!(!reloads(w.handle(at(900_000), Event::Deadline)));
 }
@@ -420,6 +425,7 @@ fn a_hidden_page_without_a_game_unloads_until_it_is_needed() {
     assert!(effects.contains(&Effect::Reload));
     assert!(!w.is_unloaded());
 
+    w.handle(at(300_000), Event::Subscribed);
     w.handle(at(300_000), measured(&w));
     w.handle(at(300_000), Event::Running(false));
     w.handle(at(300_001), visible(false));
@@ -434,6 +440,7 @@ fn a_late_measurement_does_not_make_an_unloaded_page_ready() {
         w.handle(at(60_000), Event::Deadline)
             .contains(&Effect::Unload)
     );
+    w.handle(at(60_010), Event::Subscribed);
     let late = w.handle(at(60_015), measured(&w));
     assert!(!late.contains(&Effect::Ready));
     assert_eq!(w.next_deadline(), None);
@@ -441,6 +448,7 @@ fn a_late_measurement_does_not_make_an_unloaded_page_ready() {
         w.handle(at(300_000), Event::Running(true))
             .contains(&Effect::Reload)
     );
+    w.handle(at(300_050), Event::Subscribed);
     let loaded = w.handle(at(300_100), measured(&w));
     assert!(loaded.contains(&Effect::Ready));
 }

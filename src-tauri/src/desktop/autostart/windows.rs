@@ -17,7 +17,7 @@ pub(super) fn login(app: &tauri::AppHandle) -> Option<Login> {
 }
 
 /// Whether the player turned the entry off in Task Manager or in the Windows settings.
-pub(super) fn is_refused(app: &tauri::AppHandle) -> bool {
+pub(super) fn is_refused(app: &tauri::AppHandle, _: Option<bool>) -> bool {
     let name = HSTRING::from(&app.package_info().name);
     let mut state = [0u8; 12];
     let mut size = state.len() as u32;

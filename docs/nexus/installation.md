@@ -24,6 +24,7 @@ Download the **Linux** ZIP and unpack it. It holds a .deb and an AppImage, and y
 - **Every other Linux and Steam Deck:** take the AppImage, allow it to run in its properties and open it. On Steam Deck use Desktop Mode.
 - Install `kdotool` on KDE Wayland or `xdotool` on X11, so that the overlay hides together with the game.
 - Do not run the game inside gamescope.
+- The overlay starts with Linux and waits in the tray until the game runs. **Start with Linux** in the settings or the tray menu turns this off.
 
 ### The setup of the overlay
 
@@ -59,7 +60,11 @@ Good to know:
 
 ## Update
 
-Download the new file and run it. On Linux unpack the ZIP first. The setup replaces the old version, keeps your settings and opens the overlay again.
+Download the new file of the same kind. Your settings stay.
+
+- **Windows setup:** run it. It replaces the old version and opens the overlay again.
+- **Windows portable:** put the new EXE into the folder of the old one, beside `TCOData`, and run it there. Then delete the old EXE. In another folder the overlay starts without your settings.
+- **Linux:** unpack the ZIP. Install the .deb as before, or put the new AppImage in the place of the old one and allow it to run.
 
 ## Remove
 

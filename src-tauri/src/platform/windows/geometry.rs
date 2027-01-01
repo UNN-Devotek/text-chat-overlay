@@ -1,7 +1,10 @@
 use tauri::WebviewWindow;
 use windows::Win32::{
     Foundation::{HWND, POINT, RECT},
-    Graphics::Gdi::ClientToScreen,
+    Graphics::Gdi::{
+        ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+        OffsetRect,
+    },
     UI::WindowsAndMessaging::{
         GetClientRect, GetWindowPlacement, GetWindowRect, IsIconic, IsWindowArranged, IsZoomed,
         SW_SHOWNOACTIVATE, SetWindowPlacement, WINDOWPLACEMENT,
@@ -70,9 +73,28 @@ pub(super) fn unsnap(hwnd: HWND) -> Result<(), WindowError> {
     unsafe {
         GetWindowPlacement(hwnd, &mut placement).map_err(native)?;
         GetWindowRect(hwnd, &mut placement.rcNormalPosition).map_err(native)?;
+        let (left, top) = workspace_origin(hwnd);
+        let _ = OffsetRect(&mut placement.rcNormalPosition, -left, -top);
         placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
         SetWindowPlacement(hwnd, &placement).map_err(native)
     }
+}
+
+/// A placement counts from the work area, which a taskbar at the top or the left moves.
+fn workspace_origin(hwnd: HWND) -> (i32, i32) {
+    let mut monitor = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: The structure is writable and its size is set. A failure leaves it empty.
+    let _ = unsafe {
+        GetMonitorInfoW(
+            MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+            &mut monitor,
+        )
+    };
+    let (work, screen) = (monitor.rcWork, monitor.rcMonitor);
+    (work.left - screen.left, work.top - screen.top)
 }
 
 fn client_area(hwnd: HWND) -> Result<PhysicalRect, WindowError> {

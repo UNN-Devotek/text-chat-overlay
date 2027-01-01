@@ -18,7 +18,7 @@ Text Chat Overlay is a small app for Windows and Linux that shows the chat of th
 - **Never miss your name.** Mentions, your own keywords, unread marks and a button that jumps to the mention.
 - **There when you play, gone when you do not.** It shows itself when Fallout 76 starts and hides when you quit. It can also fold to its tabs or fade out while the chat is quiet.
 - **Out of the way.** Clicks can go through to the game. Every action can have its own key, which also works while you play with a controller.
-- **Never out of date.** The dot at the top blinks red when a new version is out, and one click opens the download.
+- **Never out of date.** The dot at the top blinks red when a new version is out, and the menu beside it opens the download.
 - **All commands at hand.** Type / and pick from the list: nuke codes, Minerva, fishing, event calls, clans, giveaways, emotes and more.
 
 ## How is it different from the Text Chat mod?
