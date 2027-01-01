@@ -202,6 +202,10 @@ body {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.registration-code {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
 .toast-place {
   position: absolute;
   top: -6px;

@@ -30,10 +30,10 @@ They need bridge mode. Turn it on in one of two places:
 Behind the arrow **^** beside the clock, where Windows 11 puts new icons. You can also quit in the overlay: down arrow at the top right, **Quit**.
 
 **It says that the chat service does not know my account.**
-Quit the overlay (down arrow at the top right, **Quit**) and link your account with the Text Chat mod. Then start the overlay again. If bridge mode is on, turn it off first, because the mod cannot link an account while it is on.
+Enter a world and look for the verification code in the overlay. If your mod only shows the code in the in-game chat, turn off bridge mode, quit the overlay and restart Fallout 76 to link your account.
 
 **It says that my sign-in expired.**
-The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, the overlay cannot renew it alone. Turn off bridge mode if it is on, quit the overlay and enter a world once with the Text Chat mod and xScal. If the in-game chat shows a verification code, link the account again. Then start the overlay.
+The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, enter a world with the Text Chat mod and xScal. Follow the registration steps again if you receive a verification code.
 
 **Does it run on Steam Deck and Linux?**
 Yes, in a normal desktop session. Game Mode and gamescope are not supported.

@@ -57,6 +57,11 @@ enum Transition {
     SignOut,
 }
 
+struct PendingRegistration {
+    id: PlayerId,
+    previous: Option<Credential>,
+}
+
 struct SignIn {
     attempt: Id,
     stage: Stage,
@@ -91,6 +96,8 @@ pub struct Account {
     root: Option<PathBuf>,
     discovery: Option<Id>,
     game_running: bool,
+    game_account: Option<PlayerId>,
+    registration: Option<PendingRegistration>,
 
     selected: Option<AccountRef>,
     held: Option<Credential>,
@@ -125,6 +132,8 @@ impl Account {
             root: None,
             discovery: None,
             game_running: false,
+            game_account: None,
+            registration: None,
             selected: setup.active_account.filter(|account| {
                 !setup.signed_out && (sign_in_page.is_some() || account.source == Source::Mod)
             }),
@@ -164,7 +173,14 @@ impl Account {
     /// Send `Event::Tick` at this monotonic time.
     pub fn next_deadline(&self) -> Option<Duration> {
         const POLL: Duration = Duration::from_secs(2);
-        let polls = !self.quitting && self.root.is_some() && self.usable().is_none();
+        let different_game_account = self.game_running
+            && self.game_account.is_some()
+            && self.selects(Source::Mod)
+            && self.selected.map(|selected| selected.id) != self.game_account;
+        let polls = !self.quitting
+            && !self.signed_out
+            && self.root.is_some()
+            && (self.usable().is_none() || self.registration.is_some() || different_game_account);
         (polls && self.disk.is_idle()).then(|| self.disk.read_at + POLL)
     }
 
@@ -191,6 +207,9 @@ impl Account {
                     // A search that started before the game does not see it.
                     self.discovery = None;
                     self.discover(&mut out);
+                } else {
+                    self.game_account = None;
+                    self.registration = None;
                 }
             }
             Event::Resumed => self.disk.want_read(false),
@@ -238,6 +257,13 @@ impl Account {
             } => self.renewed(generation, credential),
             Event::Named { id, name } => {
                 self.remember_name(id, name, &mut out);
+                if self.game_account != Some(id) {
+                    self.game_account = Some(id);
+                    self.registration.take_if(|pending| pending.id != id);
+                    if self.game_running && !self.signed_out && !self.selects(Source::Service) {
+                        self.disk.want_read(false);
+                    }
+                }
                 self.follow_game(id);
             }
             Event::BrowserOpened { attempt, opened } => {
@@ -361,6 +387,7 @@ impl Account {
         };
         if self.selects(Source::Mod)
             && self.selected != Some(played)
+            && self.registration.is_none()
             && self.sign_in.is_none()
             && self.transition.is_none()
             && self.stored(played).is_some()
@@ -423,6 +450,7 @@ impl Account {
                 self.disk.want_read(false);
             }
             Transition::SignOut => {
+                self.registration = None;
                 self.switch(None, false, out);
                 // A late result would bring the deleted credential back.
                 if self.disk.is_reading() {
@@ -442,6 +470,9 @@ impl Account {
         }
         self.generation.0 += 1;
         self.selected = selected;
+        if self.selects(Source::Service) {
+            self.registration = None;
+        }
         self.held = None;
         self.rejection = None;
         self.sign_in_failed = false;
@@ -556,7 +587,14 @@ impl Account {
 
     fn usable(&self) -> Option<Credential> {
         self.named().filter(|credential| {
-            !self.signed_out && !self.quitting && self.obstacle(credential).is_none()
+            !self.signed_out
+                && !self.quitting
+                && !(self.selects(Source::Mod)
+                    && self
+                        .registration
+                        .as_ref()
+                        .is_some_and(|pending| pending.id == credential.id))
+                && self.obstacle(credential).is_none()
         })
     }
 

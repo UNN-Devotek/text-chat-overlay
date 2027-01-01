@@ -202,7 +202,8 @@ type State = {
     portable: boolean, profiling: boolean, update: string | null}
   account: {roots: string[], selectedRoot: string | null,
     selected: AccountRef | null, name: string | null, status: "none" | "signingIn" | "unreadable" | "ready" | "expired"
-      | "invalid" | "unregistered" | "nameNeeded" | "signedOut", expiryMs: string | null, nameEntry: string | null, canSignIn: boolean, signInFailed: boolean,
+      | "invalid" | "unregistered" | "nameNeeded" | "signedOut" | "registering", expiryMs: string | null,
+    nameEntry: string | null, registrationCode: string | null, canSignIn: boolean, signInFailed: boolean,
     refreshUnsaved: boolean, onboarded: boolean}
   session: {phase: "stopped" | "connecting" | "authenticating" | "connected" | "backoff"
     | "reauthenticationRequired" | "unconfigured", problem: Code | null, moderator: boolean}

@@ -342,7 +342,7 @@ describe('Panels', () => {
     })
     expect(blocked.host.textContent).toContain('Waiting for your account…')
     clickButton(blocked.host, 'Next')
-    expect(blocked.host.textContent).toContain('Link your account first.')
+    expect(blocked.host.textContent).toContain('You can finish linking your account later.')
     clickButton(blocked.host, 'Next')
     expect(blocked.host.textContent).toContain('FINISH')
 
@@ -422,7 +422,7 @@ describe('Panels', () => {
       return panel.host
     }
     const text = (await render('on')).textContent
-    expect(text).toContain('can link your account only while it is off')
+    expect(text).toContain('enter a world and check the overlay for a verification code')
     expect(text).toContain('A change takes effect after you restart it.')
     expect((await render('off')).textContent).not.toContain('Bridge mode is on.')
   })

@@ -61,12 +61,20 @@ export function useClickThroughNotice(notify: Notify) {
   }, [store, notify])
 }
 
-function usePersistent(): { text: string, action?: string, run?: () => Promise<null> } | null {
+function usePersistent(): { text: string, action?: string, run?: () => Promise<null>, registrationCode?: string } | null {
   const store = useStore()
-  const { status, canSignIn, refreshUnsaved } = useProjection(({ state }) => state.account)
+  const { status, canSignIn, refreshUnsaved, registrationCode } = useProjection(({ state }) => state.account)
   const { phase, problem } = useProjection(({ state }) => state.session)
   const expiry = useExpiryWarning()
   const account = (kind: 'retry' | 'retrySave' | 'cancelSignIn') => () => store.call('account', { kind } satisfies AccountOp)
+  if (status === 'registering' && registrationCode !== null) {
+    return {
+      text: 'Verification code',
+      registrationCode,
+      action: 'Open registration page',
+      run: () => store.call('open_link', { kind: 'app', target: { kind: 'register' } }),
+    }
+  }
   if (phase === 'unconfigured') return { text: messageOf('unconfigured')! }
   const text = accountText({ status, canSignIn })
   if (text) {
@@ -116,10 +124,10 @@ export function Notice({ toast }: { toast: { text: string } | null }) {
   const persistent = usePersistent()
   if (toast) return <ToastBox text={toast.text} />
   if (!persistent) return null
-  const { text, action, run } = persistent
+  const { text, action, run, registrationCode } = persistent
   return (
     <div className="notice" role="status">
-      <span>{text}</span>
+      <span>{text}{registrationCode && <> <code className="registration-code">{registrationCode}</code></>}</span>
       {run && <button type="button" className="button" onClick={() => run().catch(report)}>{action}</button>}
     </div>
   )

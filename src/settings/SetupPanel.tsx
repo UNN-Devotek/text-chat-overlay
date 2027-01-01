@@ -93,8 +93,7 @@ export function SetupPanel() {
                 <BridgeModeSection onError={setError} />
                 {needsRegistration(account)
                   ? <p className="tco-note">
-                    Link your account first. The Text Chat mod cannot do it while bridge mode is on. You find bridge
-                    mode later under Settings, General.
+                    You can finish linking your account later. Bridge mode is under Settings, General.
                   </p>
                   : <InGameSteps />}
                 {needsRootChoice && (

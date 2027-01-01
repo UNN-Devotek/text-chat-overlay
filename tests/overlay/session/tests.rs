@@ -208,19 +208,17 @@ fn a_refresh_ends_the_wait_after_a_failure() {
 
 #[test]
 fn rejection_wins_over_close_until_token_changes() {
-    let mut s = start();
-    s.handle(now(0), socket(1, Wire::Opened));
-    s.handle(now(1), socket(1, written()));
+    let mut s = online();
     let reject = Wire::Frame(ServerFrame::AuthError(AuthErrorCode::Other));
     assert!(matches!(
-        s.handle(now(2), socket(1, reject)).as_slice(),
+        s.handle(now(3), socket(1, reject)).as_slice(),
         [Effect::Rejected(..), Effect::Close]
     ));
-    s.handle(now(3), socket(1, Wire::Closed(Failure::Io)));
-    assert!(s.handle(now(4), account(1, "a")).is_empty());
+    s.handle(now(4), socket(1, Wire::Closed(Failure::Io)));
+    assert!(s.handle(now(5), account(1, "a")).is_empty());
     assert_eq!(s.projection().phase, Phase::ReauthenticationRequired);
     assert!(matches!(
-        s.handle(now(5), account(1, "b")).as_slice(),
+        s.handle(now(6), account(1, "b")).as_slice(),
         [Effect::Open(Id(2))]
     ));
 }

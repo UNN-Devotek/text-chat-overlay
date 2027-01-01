@@ -7,6 +7,8 @@ use std::{
     },
 };
 
+use secrecy::SecretString;
+
 use super::{Credential, sign_in::Grant};
 use crate::{
     ids::{Id, PlayerId},
@@ -21,6 +23,13 @@ use crate::{
 pub struct ModAccount {
     pub id: PlayerId,
     pub credential: Option<Credential>,
+    pub registration: Option<Registration>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Registration {
+    pub code: SecretString,
+    pub expires_ms: i64,
 }
 
 #[derive(Debug)]

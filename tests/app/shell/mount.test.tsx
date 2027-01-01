@@ -368,6 +368,29 @@ test('the setup goes on by itself once the account of the mod appears', async ()
   await act(async () => fake.set('window', { panel: 'none' }))
 })
 
+test('the bridge registration code replaces the sign-in instructions while available', async () => {
+  const user = userEvent.setup()
+  await act(async () => fake.set('account', {
+    selected: null, status: 'none', canSignIn: false, registrationCode: null,
+  }))
+  const guidance = 'Link your Fallout 76 account to start chatting.'
+  expect(screen.getByText(guidance)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Show steps' })).toBeTruthy()
+
+  await act(async () => fake.set('account', {
+    selected: null, status: 'registering', canSignIn: false, registrationCode: '<sample>',
+  }))
+  expect(screen.getByText('<sample>')).toBeTruthy()
+  expect(screen.queryByText(guidance)).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Open registration page' }))
+  expect(calls('open_link')).toEqual([{ kind: 'app', target: { kind: 'register' } }])
+  await act(async () => fake.set('account', { status: 'none', registrationCode: null }))
+  expect(screen.queryByText('<sample>')).toBeNull()
+  expect(screen.getByText(guidance)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Show steps' })).toBeTruthy()
+})
+
 test('the player colors the help text and the line above the input', async () => {
   const { appearance } = state.preferences
   const paint = (colors: object) => act(async () => fake.set('preferences', { appearance: { ...appearance, colors } }))
