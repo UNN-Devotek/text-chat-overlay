@@ -113,13 +113,19 @@ pub fn portable_source(
         (legacy_identifier(parent, identifier).ok().as_ref() == Some(name))
             .then(|| (pid, process, parent.to_owned()))
     });
-    if let Some((pid, process, source)) = running.next().filter(|_| running.next().is_none()) {
-        if !close(pid, &process) {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-        return Ok(Some(source));
+    let Some((pid, process, source)) = running.next() else {
+        return Ok(None);
+    };
+    if running.next().is_some() {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "Multiple older portable copies are running",
+        ));
     }
-    Ok(None)
+    if !close(pid, &process) {
+        return Err(io::ErrorKind::TimedOut.into());
+    }
+    Ok(Some(source))
 }
 
 unsafe extern "system" fn legacy_windows(window: HWND, list: LPARAM) -> BOOL {

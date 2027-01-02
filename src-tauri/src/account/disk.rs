@@ -178,11 +178,12 @@ impl Account {
             return;
         }
         if self.registration.is_none() {
-            let mut pending = self
-                .disk
-                .accounts
-                .iter()
-                .filter(|entry| entry.registration.is_some());
+            let mut pending = self.disk.accounts.iter().filter(|entry| {
+                entry
+                    .registration
+                    .as_ref()
+                    .is_some_and(|reg| reg.expires_ms > now.unix_ms)
+            });
             let candidate = match self.game_account {
                 Some(id) => pending.find(|entry| entry.id == id),
                 None => pending.next().filter(|_| pending.next().is_none()),

@@ -115,7 +115,7 @@ The Text Chat mod writes an optional `registration` object to the token file. Th
 
 Compatible mod builds keep the in-game registration UI visible while linking. With bridge mode on, fully close and reopen Fallout 76 after sign-in to hide the in-game chat. The overlay can sign in as soon as the token is written.
 
-The overlay waits for the registration entry to disappear and a valid token for the same account to appear. Tokens for other IDs do not complete registration. If the code disappears or expires first, the overlay shows the sign-in instructions again and continues looking for that account's token. Signing out or changing the game folder ends the wait.
+The overlay follows registrations that have a valid code when first observed. It waits for the registration entry to disappear and a valid token for the same account to appear. Tokens for other IDs do not complete registration. If the code disappears or expires first, the overlay shows the sign-in instructions again and continues looking for that account's token. Signing out or changing the game folder ends the wait.
 
 The mod handles its own resume after a reconnect or reload. The overlay informs the player and continues to use its own connection. An `authError` on that connection still requires reauthentication, including after a successful sign-in. If an older mod hides the in-game chat and no code appears, turn bridge mode off, quit the overlay and restart Fallout 76 before linking in-game.
 
