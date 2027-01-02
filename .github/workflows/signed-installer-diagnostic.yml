@@ -109,30 +109,64 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $lab = Join-Path $env:RUNNER_TEMP 'payload-control'
-          function Get-PayloadDigests($Root) {
-            Get-ChildItem $Root -Recurse -File | ForEach-Object {
-              $relative = [IO.Path]::GetRelativePath($Root, $_.FullName)
-              "$relative $((Get-FileHash $_.FullName).Hash)"
-            } | Sort-Object
-          }
           foreach ($label in 'control', 'hybrid') {
             $path = Join-Path $lab "$label.exe"
             if ((Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'NotSigned') {
               throw "Expected an unsigned wrapper for $label"
             }
+            Copy-Item -LiteralPath $path -Destination "$lab/$label-unsigned.exe"
             ./packaging/release/sign.ps1 $path
             $signature = Get-AuthenticodeSignature -LiteralPath $path
             if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -cne $env:SIGNING_PUBLISHER) {
               throw "Release signature verification failed for $label"
             }
-            $extracted = Join-Path $lab "$label-signed"
-            7z x -y "-o$extracted" $path | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "Could not extract signed $label" }
-            if (Compare-Object (Get-PayloadDigests "$lab/$label") (Get-PayloadDigests $extracted)) {
-              throw "Signing changed the payloads for $label"
-            }
-            "Verified release signature and preserved payloads for $label"
+            "Verified release signature for $label"
           }
+      - name: Verify signing preserved the installer data
+        run: |
+          @'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          import { join } from 'node:path'
+
+          function readExecutable(path) {
+            const bytes = readFileSync(path)
+            assert.equal(bytes.readUInt16LE(0), 0x5a4d)
+            const pe = bytes.readUInt32LE(0x3c)
+            assert.equal(bytes.readUInt32LE(pe), 0x4550)
+            const optional = pe + 24
+            const magic = bytes.readUInt16LE(optional)
+            assert([0x10b, 0x20b].includes(magic))
+            const checksum = optional + 64
+            const directory = optional + (magic === 0x20b ? 112 : 96) + 32
+            return {
+              bytes, checksum, directory,
+              certificateOffset: bytes.readUInt32LE(directory),
+              certificateSize: bytes.readUInt32LE(directory + 4),
+            }
+          }
+
+          const lab = join(process.env.RUNNER_TEMP, 'payload-control')
+          for (const label of ['control', 'hybrid']) {
+            const unsigned = readExecutable(join(lab, label + '-unsigned.exe'))
+            const signed = readExecutable(join(lab, label + '.exe'))
+            assert.equal(unsigned.checksum, signed.checksum)
+            assert.equal(unsigned.directory, signed.directory)
+            assert.equal(unsigned.certificateOffset + unsigned.certificateSize, 0)
+            assert(signed.certificateSize > 0)
+            assert.equal(signed.certificateOffset + signed.certificateSize, signed.bytes.length)
+            assert.equal(signed.certificateOffset, Math.ceil(unsigned.bytes.length / 8) * 8)
+            assert(signed.bytes.subarray(unsigned.bytes.length, signed.certificateOffset).every(byte => byte === 0))
+            const { checksum, directory } = unsigned
+            for (const [start, end] of [[0, checksum], [checksum + 4, directory], [directory + 8, unsigned.bytes.length]]) {
+              assert(unsigned.bytes.subarray(start, end).equals(signed.bytes.subarray(start, end)),
+                'Signing changed installer data for ' + label)
+            }
+            console.log('Verified identical installer data before and after signing ' + label)
+          }
+          '@ | Set-Content "$env:RUNNER_TEMP/verify-wrapper.mjs"
+          node "$env:RUNNER_TEMP/verify-wrapper.mjs"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Scan both signed installers on VirusTotal
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
