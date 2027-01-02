@@ -197,6 +197,6 @@ foreach ($release in Get-ChildItem -Directory -LiteralPath $Previous) {
 
     Remove-Item -LiteralPath $portableProfile -Recurse
     $oldVersion = [version]$release.Name.Substring(1).Split('-')[0]
-    $oldData = if ($oldVersion -lt [version]'1.0.1') { "$(Split-Path $oldPortable)\TCOData\$Channel" } else { $portableProfile }
+    $oldData = if ($oldVersion -lt [version]'1.1.0') { "$(Split-Path $oldPortable)\TCOData\$Channel" } else { $portableProfile }
     Test-Update "$($release.Name), portable from another folder" $oldPortable $newPortable $newPortable $portableHash $portableProfile $portableLog $oldData "$oldData\logs\main.log"
 }
