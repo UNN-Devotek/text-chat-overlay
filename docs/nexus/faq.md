@@ -12,7 +12,7 @@ Not for the overlay itself. The Text Chat mod needs xScal, so you need it to lin
 Yes. The mod and the overlay use the same chat.
 
 **Can I use both at the same time?**
-Yes. In bridge mode the chat window in the game is off and you chat in the overlay. Without bridge mode you can have both.
+Yes. With bridge mode on, compatible mod builds keep the in-game registration UI visible while you link your account. Fully close and reopen Fallout 76 after linking to hide the in-game chat. With bridge mode off, both chat windows can stay open.
 
 **Can I put it on my second monitor?**
 Yes. Drag it there. It remembers its place.
@@ -30,7 +30,7 @@ They need bridge mode. Turn it on in one of two places:
 Behind the arrow **^** beside the clock, where Windows 11 puts new icons. You can also quit in the overlay: down arrow at the top right, **Quit**.
 
 **It says that the chat service does not know my account.**
-Enter a world and look for the verification code in the overlay. If your mod only shows the code in the in-game chat, turn off bridge mode, quit the overlay and restart Fallout 76 to link your account.
+Enter a world and look for the verification code in the overlay or the in-game chat. If an older mod hides the in-game chat and no code appears, turn off bridge mode, quit the overlay and restart Fallout 76 to link your account.
 
 **It says that my sign-in expired.**
 The chat service renews your sign-in while you are connected, a little before it expires. If you were away in that time, enter a world with the Text Chat mod and xScal. Follow the registration steps again if you receive a verification code.

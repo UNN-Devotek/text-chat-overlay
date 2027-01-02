@@ -219,6 +219,7 @@ export function AccountSection({ showFolder, onError }: { showFolder: boolean, o
           <p>Verification code <code className="registration-code">{account.registrationCode}</code></p>
           <p className="tco-note">Enter the code on fo76.chat and select Link Discord. Keep Fallout 76 open.
             The overlay connects when the mod saves your sign-in.</p>
+          <p className="tco-note">After linking, fully close and reopen Fallout 76 to hide the in-game chat.</p>
           <button type="button" className="tco-btn" onClick={() => openPage('register')}>Open registration page</button>
         </div>
       )}

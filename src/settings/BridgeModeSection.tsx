@@ -11,9 +11,9 @@ const TEXT: Record<BridgeMode, string> = {
   needsMod: 'Local, Party and Server need the bridge mode of the Text Chat mod. It needs Text Chat 7.0 or later. '
     + 'Install it and start the game once. The overlay then finds it by itself.',
   off: 'In bridge mode the Text Chat mod tells the overlay your name and the players around you. Local, Party and '
-    + 'Server need it. While it is on, the in-game chat window is disabled and you chat in the overlay.',
-  on: 'Bridge mode is on. The in-game chat window of the Text Chat mod is disabled and you chat in the overlay. '
-    + 'Turn bridge mode off to get the window back.',
+    + 'Server need it. After you link your account, fully close and reopen Fallout 76 to hide the in-game chat.',
+  on: 'Bridge mode is on. Once your account is linked, the in-game chat hides the next time Fallout 76 starts. '
+    + 'Turn bridge mode off to get the in-game chat back.',
 }
 
 function statusText({ status, count }: State['bridge']): string {
@@ -72,15 +72,15 @@ export function BridgeModeSection({ onError }: { onError: OnError }) {
           onChange={value => void run(value ? 'turnOn' : 'turnOff')} />
       )}
       {mode !== 'needsMod' && isGameRunning && (
-        <p className="tco-note">Fallout 76 is running. A change takes effect after you restart it.</p>
+        <p className="tco-note">Fallout 76 is running. Fully close and reopen the game to apply changes.</p>
       )}
       <p className="tco-note" role="status">
         {TEXT[mode]}
       </p>
       {mode === 'on' && <p className="tco-note">
-        The Text Chat mod handles its own sign-in when it reconnects. If you need to link your account, enter a
-        world and check the overlay for a verification code. With older versions of the mod, turn bridge mode off
-        and use the code in the game.
+        The Text Chat mod handles its own sign-in when it reconnects. To link your account, enter a world and
+        look for the verification code in the overlay or the in-game chat. With older versions that hide the
+        in-game chat during registration, turn bridge mode off if no code appears.
       </p>}
       {mode === 'on' && !mustRegister && <p className="tco-note" role="status">{statusText(bridge)}</p>}
       {mode === 'needsMod' && (
