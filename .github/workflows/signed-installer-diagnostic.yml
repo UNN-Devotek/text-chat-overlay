@@ -1,0 +1,204 @@
+name: Signed installer payload control
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev'
+    runs-on: windows-2025
+    timeout-minutes: 28
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+      SIGNING_TIMESTAMP_URL: ${{ vars.SIGNING_TIMESTAMP_URL }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 1018220819fdf78024dec208dc7e9f6f81c9ba2b
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --silent
+      - name: Build and compare the two diagnostic installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $lab = Join-Path $env:RUNNER_TEMP 'payload-control'
+          $old = Join-Path $lab 'original'
+          $new = Join-Path $lab 'candidate'
+          gh release download v1.0.0 --repo $env:GITHUB_REPOSITORY --pattern '*Windows-Setup.exe' --dir $old
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the original Setup' }
+          gh run download 53252994664 --repo $env:GITHUB_REPOSITORY --name prod-Windows --dir $new
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the candidate Setup' }
+          function Expand-Setup($Setup, $Output) {
+            7z x -y "-o$Output" $Setup | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not extract $Setup" }
+          }
+          function Assert-Digest($Path, $Expected) {
+            if ((Get-FileHash -LiteralPath $Path).Hash -ne $Expected) { throw "Unexpected digest for $Path" }
+          }
+          $original = (Get-ChildItem "$old/*Setup*.exe").FullName
+          $candidate = (Get-ChildItem "$new/*Setup*.exe").FullName
+          Assert-Digest $original 'f1dc68cbbc64a25bf90cbbec3c4850f467f8f89ddd5432ea076bf4e5a72aa4f2'
+          Assert-Digest $candidate '0dd0373b108e24d6f4102bcf9d13098a851f091d0ab68225d3b83829ee11c4fe'
+          Expand-Setup $original "$old/extracted"
+          Expand-Setup $candidate "$new/extracted"
+          $oldDigest = '1cd422fbcb7fac46ed73603118f984ed0a21fe44a6fdf1435c2fbb2abb6b19ff'
+          $newDigest = '01232317137079f6d137e8c53a89230a6167c652d0bc6b05238d5f85795e762b'
+          Assert-Digest "$old/extracted/text-chat-overlay.exe" $oldDigest
+          Assert-Digest "$new/extracted/text-chat-overlay.exe" $newDigest
+
+          node packaging/icons.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the release icons' }
+          New-Item -ItemType Directory src-tauri/diagnostic-resources,src-tauri/target/release -Force | Out-Null
+          $config = Get-Content src-tauri/tauri.prod.conf.json -Raw | ConvertFrom-Json -AsHashtable
+          $config.bundle.resources = @{}
+          foreach ($resource in 'INSTALL.txt', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt') {
+            Copy-Item "$old/extracted/$resource" "src-tauri/diagnostic-resources/$resource"
+            $config.bundle.resources["diagnostic-resources/$resource"] = $resource
+          }
+          $config | ConvertTo-Json -Depth 30 | Set-Content src-tauri/tauri.diagnostic.json
+
+          foreach ($case in @(@{ Label='control'; Input=$old; Digest=$oldDigest }, @{ Label='hybrid'; Input=$new; Digest=$newDigest })) {
+            $label = $case.Label
+            Copy-Item "$($case.Input)/extracted/text-chat-overlay.exe" src-tauri/target/release/text-chat-overlay.exe -Force
+            node node_modules/@tauri-apps/cli/tauri.js bundle --ci --bundles nsis --features prod --no-sign --no-binary-patching --config src-tauri/tauri.diagnostic.json
+            if ($LASTEXITCODE -ne 0) { throw "Could not build $label" }
+            $bundle = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+            if ($bundle.Count -ne 1) { throw "Expected one NSIS bundle for $label" }
+            Move-Item $bundle[0].FullName "$lab/$label.exe"
+            Expand-Setup "$lab/$label.exe" "$lab/$label"
+            Assert-Digest "$lab/$label/text-chat-overlay.exe" $case.Digest
+            "Verified $label app digest $($case.Digest)"
+          }
+          function Get-OtherDigests($Root) {
+            Get-ChildItem $Root -Recurse -File | Where-Object Name -ne 'text-chat-overlay.exe' | ForEach-Object {
+              $relative = [IO.Path]::GetRelativePath($Root, $_.FullName)
+              "$relative $((Get-FileHash $_.FullName).Hash)"
+            } | Sort-Object
+          }
+          $different = Compare-Object (Get-OtherDigests "$lab/control") (Get-OtherDigests "$lab/hybrid")
+          if ($different) {
+            $different | Format-Table | Out-String | Write-Output
+            throw 'The installers differ in other file payloads'
+          }
+          'All non-app files match between the two diagnostics.'
+          Get-FileHash "$lab/control.exe","$lab/hybrid.exe" | Format-List Hash,Path
+      - name: Prepare the pinned release signer
+        run: ./packaging/release/prepare.ps1
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign both wrappers and verify the publisher and payloads
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $lab = Join-Path $env:RUNNER_TEMP 'payload-control'
+          function Get-PayloadDigests($Root) {
+            Get-ChildItem $Root -Recurse -File | ForEach-Object {
+              $relative = [IO.Path]::GetRelativePath($Root, $_.FullName)
+              "$relative $((Get-FileHash $_.FullName).Hash)"
+            } | Sort-Object
+          }
+          foreach ($label in 'control', 'hybrid') {
+            $path = Join-Path $lab "$label.exe"
+            if ((Get-AuthenticodeSignature -LiteralPath $path).Status -ne 'NotSigned') {
+              throw "Expected an unsigned wrapper for $label"
+            }
+            ./packaging/release/sign.ps1 $path
+            $signature = Get-AuthenticodeSignature -LiteralPath $path
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -cne $env:SIGNING_PUBLISHER) {
+              throw "Release signature verification failed for $label"
+            }
+            $extracted = Join-Path $lab "$label-signed"
+            7z x -y "-o$extracted" $path | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not extract signed $label" }
+            if (Compare-Object (Get-PayloadDigests "$lab/$label") (Get-PayloadDigests $extracted)) {
+              throw "Signing changed the payloads for $label"
+            }
+            "Verified release signature and preserved payloads for $label"
+          }
+      - name: Scan both signed installers on VirusTotal
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          @'
+          import assert from 'node:assert/strict'
+          import { createHash } from 'node:crypto'
+          import { createReadStream, openAsBlob } from 'node:fs'
+          import { join } from 'node:path'
+          import { setTimeout as delay } from 'node:timers/promises'
+
+          const api = 'https://www.virustotal.com/api/v3'
+          const apiKey = process.env.VT_API_KEY?.trim()
+          assert(apiKey, 'Missing VirusTotal credentials')
+          async function request(address, body) {
+            const url = new URL(address)
+            assert(['https://www.virustotal.com', 'https://bigfiles.virustotal.com'].includes(url.origin), 'Unexpected VirusTotal origin')
+            const response = await fetch(url, {
+              headers: { 'x-apikey': apiKey },
+              method: body ? 'POST' : 'GET',
+              body, redirect: 'error', signal: AbortSignal.timeout(body ? 180_000 : 30_000),
+            })
+            if (!body && (response.status === 429 || response.status >= 500)) return null
+            assert(response.ok, 'VirusTotal HTTP ' + response.status)
+            return response.json()
+          }
+
+          const pending = []
+          for (const label of ['control', 'hybrid']) {
+            const filename = 'Text Chat Overlay 1.0.0 signed diagnostic ' + label + '.exe'
+            const path = join(process.env.RUNNER_TEMP, 'payload-control', label + '.exe')
+            const digest = createHash('sha256')
+            for await (const chunk of createReadStream(path)) digest.update(chunk)
+            const sha256 = digest.digest('hex')
+            const form = new FormData()
+            form.append('file', await openAsBlob(path), filename)
+            const reply = await request(api + '/files', form)
+            const id = reply.data.id
+            assert(id, 'VirusTotal returned no analysis identifier')
+            pending.push({ label, sha256, id })
+            console.log(JSON.stringify({ label, sha256, status: 'submitted' }))
+          }
+
+          const deadline = Date.now() + 12 * 60_000
+          while (pending.length && Date.now() < deadline) {
+            await delay(35_000)
+            for (const file of [...pending]) {
+              const report = await request(api + '/analyses/' + encodeURIComponent(file.id))
+              if (report?.data?.attributes?.status !== 'completed') continue
+              assert.equal(report.meta.file_info.sha256, file.sha256)
+              const { results, stats } = report.data.attributes
+              const sophos = Object.values(results).find(engine => engine.engine_name === 'Sophos')
+              const { label, sha256 } = file
+              console.log(JSON.stringify({
+                label, sha256, status: 'completed', stats, sophos: sophos ?? null,
+                flags: Object.values(results).filter(engine => ['malicious', 'suspicious'].includes(engine.category))
+                  .map(({ engine_name, category, result }) => ({ engine_name, category, result })),
+                detection: 'https://www.virustotal.com/gui/file/' + sha256 + '/detection',
+              }))
+              pending.splice(pending.indexOf(file), 1)
+            }
+          }
+          for (const { label, sha256 } of pending) {
+            console.error(JSON.stringify({ label, sha256, status: 'timed-out' }))
+          }
+          if (pending.length) process.exitCode = 1
+          '@ | Set-Content "$env:RUNNER_TEMP/payload-scan.mjs"
+          node "$env:RUNNER_TEMP/payload-scan.mjs"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
