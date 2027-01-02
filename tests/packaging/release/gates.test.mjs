@@ -6,7 +6,7 @@ import { inspect } from '../../../packaging/release/inspect.mjs'
 import { asset, packages } from '../../../packaging/release/files.mjs'
 import { index, receipt, receipts, verifyAsset } from '../../../packaging/release/metadata.mjs'
 import { downloads } from '../../../packaging/release/notes.mjs'
-import { passed, request } from '../../../packaging/release/scan.mjs'
+import { passed, request, scanPackages } from '../../../packaging/release/scan.mjs'
 
 const sha256 = 'a'.repeat(64)
 test('index preserves GitHub names, fixed key order and one record per line', () => {
@@ -45,6 +45,21 @@ test('scan requires completed results for the exact file', () => {
   }
   report.data.attributes.stats = { ...stats, malicious: 1 }
   assert(passed(report, sha256, false))
+})
+
+test('a failed package scan does not skip the other packages or pass the release', async () => {
+  const names = { setup: 'Setup.exe', portable: 'Portable.exe' }
+  const digests = { setup: sha256, portable: 'b'.repeat(64) }
+  const calls = []
+  const scan = async (name, sha256, strict) => {
+    calls.push([name, sha256, strict])
+    if (name === names.setup) throw new Error('Rejected verdict')
+    return { sha256, flagged: 0, engines: 69 }
+  }
+  await assert.rejects(scanPackages(names, digests, true, scan), error =>
+    error instanceof AggregateError && error.errors.length === 1
+    && error.errors[0].message.includes(names.setup) && error.errors[0].cause.message === 'Rejected verdict')
+  assert.deepEqual(calls, [[names.setup, digests.setup, true], [names.portable, digests.portable, true]])
 })
 
 test('the notes link every download to its scan and hold its installation steps', () => {

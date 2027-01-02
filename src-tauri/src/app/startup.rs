@@ -100,7 +100,7 @@ fn install(
 ) -> Result<(), Box<dyn Error>> {
     let profile = match portable {
         Some(legacy_identifier) => Profile::portable(app.path(), legacy_identifier)
-            .map_err(|_| "The portable settings could not be opened or imported. Check the profile folder and close any older portable copies, then try again.")?,
+            .map_err(|_| "The portable settings could not be opened or imported. Check the profile folder. If updating, run the new EXE beside the TCOData folder you want to import.")?,
         None => {
             Profile::installed(app.path()).map_err(|_| "The settings folder is not available.")?
         }

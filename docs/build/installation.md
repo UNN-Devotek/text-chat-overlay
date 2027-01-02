@@ -195,7 +195,7 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | Problem | Solution |
 | --- | --- |
 | "Microsoft Edge WebView2 is not installed." | Select **Yes** and install the [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) |
-| "The portable settings could not be opened or imported." | Check the permissions of the portable profile and close any older portable copies before retrying |
+| "The portable settings could not be opened or imported." | Check the portable profile permissions. If updating, run the new EXE beside the `TCOData` folder you want to import |
 | "Choose an empty folder or the registered … folder." in the Windows setup | Quit the overlay from the tray and select Retry. If the folder holds another program, choose an empty one |
 | "Quit Text Chat Overlay and retry." or "Quit Text Chat Overlay from the tray and retry." in a Linux script | Quit from the tray and run the script again |
 | "An X11 or XWayland display is required." | Turn on XWayland in your desktop or use an X11 session |

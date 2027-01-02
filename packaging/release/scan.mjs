@@ -60,15 +60,27 @@ async function scan(name, sha256, strict) {
   }
 }
 
+export async function scanPackages(names, digests, strict, scanFile = scan) {
+  const results = {}
+  const failures = []
+  for (const [kind, name] of Object.entries(names)) {
+    process.stderr.write(`Scanning ${name} (${digests[kind]}) on VirusTotal\n`)
+    try {
+      const result = await scanFile(name, digests[kind], strict)
+      results[kind] = result
+      process.stderr.write(`Scan passed for ${name}: ${result.flagged} flags across ${result.engines} engines\n`)
+    } catch (cause) {
+      failures.push(new Error(`Scan failed for ${name} (${digests[kind]})`, { cause }))
+    }
+  }
+  if (failures.length) throw new AggregateError(failures, 'Package scan failed')
+  return results
+}
+
 if (import.meta.main) {
   assert(process.env.VT_API_KEY?.trim(), 'Missing VT_API_KEY')
   const [platform, channel = 'prod'] = process.argv.slice(2)
   const names = packages(platform, channel)
-  const digests = hashes(names)
-  const results = {}
-  for (const [kind, name] of Object.entries(names)) {
-    process.stderr.write(`Scanning ${name} (${digests[kind]}) on VirusTotal\n`)
-    results[kind] = await scan(name, digests[kind], channel === 'prod')
-  }
+  const results = await scanPackages(names, hashes(names), channel === 'prod')
   process.stdout.write(JSON.stringify(results))
 }

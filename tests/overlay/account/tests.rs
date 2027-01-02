@@ -211,6 +211,22 @@ fn bridge_registration_waits_for_the_matching_token_and_hides_an_expired_code() 
 }
 
 #[test]
+fn an_already_expired_registration_does_not_block_a_valid_account() {
+    let expired = ModAccount {
+        id: PlayerId(7),
+        credential: None,
+        registration: Some(Registration {
+            code: "code-1".into(),
+            expires_ms: 1000,
+        }),
+    };
+    let mut harness = Harness::new(&Setup::default());
+    harness.now.unix_ms = 2000;
+    let harness = harness.start(None, vec![expired, entry(42, "token-valid")]);
+    assert_eq!(harness.account.usable().unwrap().id, PlayerId(42));
+}
+
+#[test]
 fn missing_registration_code_shows_linking_guidance_even_with_another_account_connected() {
     let mut harness = Harness::with_mod_account();
     let mut pending = entry(7, "token-other");
