@@ -106,16 +106,18 @@ A cancelled sign-in returns to the previous state. A failed or expired one also 
 In the states none, expired, invalid and unregistered a build without a sign-in page shows these steps in the account panel, with a button for the [page of the Text Chat mod](https://www.nexusmods.com/fallout76/mods/151). The notice in the chat opens them with **Show steps**.
 
 1. Install Text Chat 7.0 or later and xScal 0.7.45 or later.
-2. Open the [registration page](https://www.fo76.chat/#reg) from the step and quit the overlay. It stays closed until the account is linked. Enter a world. The in-game chat shows a verification code. The player enters it on the page and links a Discord account. The relay then sends the token to the mod.
-3. Start the overlay again. It finds the account by itself. Retry reads the file again.
+2. Enter a world and look for a code in the overlay or in-game chat. Enter the code on the [registration page](https://www.fo76.chat/#reg) and link a Discord account. Stay in the game until registration finishes. The relay sends the token to the mod.
+3. Start the overlay if it is closed. It finds the account by itself. Retry reads the file again.
 
 ### Registration in bridge mode
 
 The Text Chat mod writes an optional `registration` object to the token file. The overlay prefers the account reported by the bridge. Without that ID it can follow a single pending registration. It shows the active verification code as soon as it is available and opens the existing registration page on request.
 
+Compatible mod builds keep the in-game registration UI visible while linking. With bridge mode on, fully close and reopen Fallout 76 after sign-in to hide the in-game chat. The overlay can sign in as soon as the token is written.
+
 The overlay waits for the registration entry to disappear and a valid token for the same account to appear. Tokens for other IDs do not complete registration. If the code disappears or expires first, the overlay shows the sign-in instructions again and continues looking for that account's token. Signing out or changing the game folder ends the wait.
 
-The mod handles its own resume after a reconnect or reload. The overlay informs the player and continues to use its own connection. An `authError` on that connection still requires reauthentication, including after a successful sign-in. For older mod versions that show the code only in the game, use the steps above with bridge mode off.
+The mod handles its own resume after a reconnect or reload. The overlay informs the player and continues to use its own connection. An `authError` on that connection still requires reauthentication, including after a successful sign-in. If an older mod hides the in-game chat and no code appears, turn bridge mode off, quit the overlay and restart Fallout 76 before linking in-game.
 
 `session` owns connection states. It shows “Signing in as {name}…” while authenticating and “Connected as {name}.” after `connected`, with the account ID until the name is known. Chat is enabled only then.
 

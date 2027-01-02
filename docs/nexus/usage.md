@@ -43,7 +43,7 @@ Under **Settings**, **General** you choose a sound for new messages and one for 
 
 ### Bridge mode
 
-In bridge mode the Text Chat mod tells the overlay who is around you, and its own chat window in the game is off. Link your account first. There are two ways to turn it on, and you need only one:
+In bridge mode the Text Chat mod tells the overlay who is around you. Compatible mod builds keep their in-game registration UI visible while you link your account. After linking, fully close and reopen Fallout 76 to hide the in-game chat. You can turn bridge mode on in either place:
 
 - **In the overlay:** select the down arrow at the top right, then **Settings**. Under **General** turn on **Use bridge mode**. If the game runs, restart it.
 - **In the game:** in the main menu select **XSCAL PLUGINS**, then **Text Chat**, and set **Bridge mode** to ON. Then enter a world. If you were already in a world, restart the game.
