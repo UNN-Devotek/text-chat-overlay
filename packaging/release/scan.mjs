@@ -66,6 +66,9 @@ if (import.meta.main) {
   const names = packages(platform, channel)
   const digests = hashes(names)
   const results = {}
-  for (const [kind, name] of Object.entries(names)) results[kind] = await scan(name, digests[kind], channel === 'prod')
+  for (const [kind, name] of Object.entries(names)) {
+    process.stderr.write(`Scanning ${name} (${digests[kind]}) on VirusTotal\n`)
+    results[kind] = await scan(name, digests[kind], channel === 'prod')
+  }
   process.stdout.write(JSON.stringify(results))
 }

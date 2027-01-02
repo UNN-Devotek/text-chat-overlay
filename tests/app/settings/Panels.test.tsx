@@ -279,6 +279,7 @@ describe('Panels', () => {
     expect(steps[1]).toContain('verification code')
     expect(steps[1]).toContain('quit the overlay')
     expect(steps[2]).toContain('If it does not, select Retry.')
+    expect(steps[2]).toContain('fully close and reopen Fallout 76 after linking')
     expect([...unknown.host.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Retry')).toBe(true)
     clickButton(unknown.host, 'fo76.chat')
     expect(unknown.calls).toContainEqual({ command: 'open_link', input: { kind: 'app', target: { kind: 'register' } } })
@@ -401,7 +402,7 @@ describe('Panels', () => {
 
     mode = 'off'
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(host.textContent).toContain('the in-game chat window is disabled')
+    expect(host.textContent).toContain('fully close and reopen Fallout 76 to hide the in-game chat')
     const toggle = () => within(host).getByRole<HTMLInputElement>('checkbox', { name: 'Use bridge mode' })
     expect(toggle().checked).toBe(false)
     await act(async () => { toggle().click() })
@@ -414,7 +415,7 @@ describe('Panels', () => {
     isBlocked = false
     await act(async () => { toggle().click() })
     expect(toggle().checked).toBe(false)
-    expect(host.textContent).toContain('A change takes effect after you restart it.')
+    expect(host.textContent).toContain('Fully close and reopen the game to apply changes.')
     const kinds = calls.filter(c => c.command === 'bridge_mode').map(c => (c.input as { kind: string }).kind)
     expect(kinds).toEqual(['check', 'check', 'turnOn', 'turnOff', 'turnOff'])
   })
@@ -429,8 +430,9 @@ describe('Panels', () => {
       return panel.host
     }
     const text = (await render('on')).textContent
-    expect(text).toContain('enter a world and check the overlay for a verification code')
-    expect(text).toContain('A change takes effect after you restart it.')
+    expect(text).toContain('look for the verification code in the overlay or the in-game chat')
+    expect(text).toContain('the in-game chat hides the next time Fallout 76 starts')
+    expect(text).toContain('Fully close and reopen the game to apply changes.')
     expect((await render('off')).textContent).not.toContain('Bridge mode is on.')
   })
 

@@ -96,13 +96,13 @@ The setup of the overlay opens at the first start. You can go through it while t
 
 1. **Account.** The overlay uses the account of the in-game Text Chat mod.
    1. Install [Text Chat](https://www.nexusmods.com/fallout76/mods/151) 7.0 or later and xScal 0.7.45 or later from Nexus Mods. Follow the instructions on their pages.
-   2. Start the game. If the dialog “xScal Address Library” asks to install a file, select **Yes** and restart the game. The game window can cover the dialog, and Alt+Tab shows it. Then enter a world. In bridge mode, the overlay shows the code as soon as the mod provides it. For older mod versions, turn bridge mode off, quit the overlay and restart the game to get the code in the in-game chat.
+   2. Start the game. If the dialog “xScal Address Library” asks to install a file, select **Yes** and restart the game. The game window can cover the dialog, and Alt+Tab shows it. Then enter a world. In bridge mode, the overlay shows the code as soon as the mod provides it. Compatible mod builds also show their in-game registration UI. If an older version hides the in-game chat and no code appears, turn bridge mode off, quit the overlay and restart the game to get the code in-game.
    3. Open [fo76.chat](https://www.fo76.chat/#reg), agree to the rules, enter the code and select **Link Discord**. Stay in the game until you are registered.
    4. Start the overlay if it is closed. It finds the account by itself and goes on to the next step. If it does not find the game, select **Choose game folder**. If it asks for your in-game name, enter the exact name of the linked account.
-2. **Bridge mode.** Local, Party and Server need it. Turn on **Use bridge mode**. If the game runs, restart it. The in-game chat window is then disabled, and you chat in the overlay.
+2. **Bridge mode.** Local, Party and Server need it. Turn on **Use bridge mode**. After you link your account, fully close and reopen Fallout 76 to hide the in-game chat and use the overlay.
 3. **Settings.** Change what you like under **General**, **Keybinds** and **Appearance**, then select **Finish**.
 
-Keep the overlay closed while linking through the in-game chat. You can change bridge mode in the overlay, with the down arrow in the header, **Settings**, **General**, or in the main menu of the game under **XSCAL PLUGINS**, **Text Chat**. If you were already in a world, restart the game.
+You can change bridge mode in the overlay, with the down arrow in the header, **Settings**, **General**, or in the main menu of the game under **XSCAL PLUGINS**, **Text Chat**. If you were already in a world, fully close and reopen the game.
 
 After the setup the overlay waits in the tray and shows itself when the game runs. Insert opens the chat input, Delete hides or shows the overlay and Home opens the settings.
 
@@ -205,6 +205,6 @@ Use the names of the Dev build in the steps above. The sign-in needs more steps,
 | No tray icon on Windows | Select the arrow **^** beside the clock. Windows 11 puts new icons there. To quit without the icon, select the down arrow at the top right of the overlay, then **Quit** |
 | No tray icon on GNOME | Install support for AppIndicator |
 | The mouse leaves the game on Wayland | Close the game and select **Fix FO76 cursor lock (Wayland)** in the tray menu. It needs protontricks |
-| No verification code in the game | Turn off bridge mode, start the game and enter a world. After a new installation of xScal answer its dialog as in [First start](#first-start) |
+| No verification code | Check the overlay and the in-game chat after entering a world. If an older version hides the in-game chat, turn bridge mode off and restart the game. After a new installation of xScal answer its dialog as in [First start](#first-start) |
 | "The chat service does not know this account." | Link the account as in [First start](#first-start), then start the overlay again. For a Dev build see `DEV-BUILD.txt` |
 | A change of bridge mode does nothing | Restart the game. If the overlay offers **Get the Text Chat mod**, install it and start the game once. The overlay finds it by itself |
