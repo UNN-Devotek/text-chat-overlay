@@ -1,0 +1,215 @@
+name: Temporary signed Setup diagnostic
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: JSON list of cases
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  case:
+    if: github.ref == 'refs/heads/dev'
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(inputs.cases) }}
+    name: ${{ matrix.case.label }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
+      SIGNING_TIMESTAMP_URL: ${{ vars.SIGNING_TIMESTAMP_URL }}
+      SIGNING_PUBLISHER: ${{ vars.SIGNING_PUBLISHER }}
+      CASE_LABEL: ${{ matrix.case.label }}
+      CASE_KIND: ${{ matrix.case.kind }}
+      CASE_APP: ${{ matrix.case.app }}
+      CASE_COMPRESSION: ${{ matrix.case.compression }}
+      CASE_HOOKS: ${{ matrix.case.hooks }}
+      CASE_WEBVIEW: ${{ matrix.case.webview }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ matrix.case.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --silent
+      - name: Check the case
+        run: |
+          if ($env:CASE_LABEL -cnotmatch '^[a-z0-9-]+$') { throw 'Invalid label' }
+          if ($env:CASE_KIND -notin 'rebuild', 'wrap') { throw 'Invalid kind' }
+          New-Item -ItemType Directory out | Out-Null
+      - name: Wrap an existing signed app in an unsigned Setup
+        if: matrix.case.kind == 'wrap'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $lab = Join-Path $env:RUNNER_TEMP 'lab'
+          if ($env:CASE_APP -eq 'original-100') {
+            gh release download v1.0.0 --repo $env:GITHUB_REPOSITORY --pattern '*Windows-Setup.exe' --dir "$lab/source"
+            $digest = '1cd422fbcb7fac46ed73603118f984ed0a21fe44a6fdf1435c2fbb2abb6b19ff'
+          } elseif ($env:CASE_APP -eq 'release-101') {
+            gh run download 53252994664 --repo $env:GITHUB_REPOSITORY --name prod-Windows --dir "$lab/source"
+            $digest = '01232317137079f6d137e8c53a89230a6167c652d0bc6b05238d5f85795e762b'
+          } else { throw 'Invalid app' }
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the source Setup' }
+          function Expand-Setup($Setup, $Output) {
+            7z x -y "-o$Output" $Setup | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not extract $Setup" }
+          }
+          function Assert-App($Root) {
+            if ((Get-FileHash -LiteralPath "$Root/text-chat-overlay.exe").Hash -ne $digest) { throw "Unexpected app in $Root" }
+          }
+          Expand-Setup (Get-ChildItem "$lab/source/*Setup*.exe").FullName "$lab/extracted"
+          Assert-App "$lab/extracted"
+
+          node packaging/icons.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the icons' }
+          New-Item -ItemType Directory src-tauri/diagnostic-resources, src-tauri/target/release -Force | Out-Null
+          $config = Get-Content src-tauri/tauri.prod.conf.json -Raw | ConvertFrom-Json -AsHashtable
+          $config.bundle.resources = @{}
+          foreach ($resource in 'INSTALL.txt', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt') {
+            Copy-Item "$lab/extracted/$resource" "src-tauri/diagnostic-resources/$resource"
+            $config.bundle.resources["diagnostic-resources/$resource"] = $resource
+          }
+          $windows = @{ nsis = @{} }
+          if ($env:CASE_COMPRESSION) { $windows.nsis.compression = $env:CASE_COMPRESSION }
+          if ($env:CASE_HOOKS -eq 'false') { $windows.nsis.installerHooks = $null }
+          if ($env:CASE_WEBVIEW) { $windows.webviewInstallMode = @{ type = $env:CASE_WEBVIEW } }
+          $config.bundle.windows = $windows
+          $config | ConvertTo-Json -Depth 30 | Set-Content src-tauri/tauri.diagnostic.json
+          Get-Content src-tauri/tauri.diagnostic.json
+
+          Copy-Item "$lab/extracted/text-chat-overlay.exe" src-tauri/target/release/text-chat-overlay.exe -Force
+          node node_modules/@tauri-apps/cli/tauri.js bundle --ci --bundles nsis --features prod --no-sign --no-binary-patching --config src-tauri/tauri.diagnostic.json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the Setup' }
+          $bundle = @(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+          if ($bundle.Count -ne 1) { throw 'Expected one Setup' }
+          Move-Item $bundle[0].FullName "out/$env:CASE_LABEL.exe"
+          Expand-Setup "out/$env:CASE_LABEL.exe" "$lab/result"
+          Assert-App "$lab/result"
+          if ((Get-AuthenticodeSignature -LiteralPath "out/$env:CASE_LABEL.exe").Status -ne 'NotSigned') { throw 'Expected an unsigned Setup' }
+      - run: ./packaging/release/prepare.ps1
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: az account get-access-token --scope https://codesigning.azure.net/.default --output none
+      - name: Rebuild the signed release from this commit
+        if: matrix.case.kind == 'rebuild'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm run package -- --prod
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the release' }
+          Move-Item (Resolve-Path 'artifacts/*Setup*.exe').Path "out/$env:CASE_LABEL.exe"
+      - name: Sign the wrapped Setup
+        if: matrix.case.kind == 'wrap'
+        run: ./packaging/release/sign.ps1 (Resolve-Path "out/$env:CASE_LABEL.exe").Path
+      - name: Verify the signature
+        run: |
+          $signature = Get-AuthenticodeSignature -LiteralPath "out/$env:CASE_LABEL.exe"
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -cne $env:SIGNING_PUBLISHER) {
+            throw 'Invalid signature or publisher'
+          }
+          Get-FileHash "out/$env:CASE_LABEL.exe" | Format-List Hash, Path
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: setup-${{ matrix.case.label }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 1
+
+  scan:
+    needs: case
+    if: ${{ !cancelled() && github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: setup-*
+          merge-multiple: true
+          path: files
+      - name: Scan the signed Setups on VirusTotal
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          cat > scan.mjs <<'EOF'
+          import assert from 'node:assert/strict'
+          import { createHash } from 'node:crypto'
+          import { openAsBlob, readdirSync, readFileSync } from 'node:fs'
+          import { setTimeout as delay } from 'node:timers/promises'
+
+          const api = 'https://www.virustotal.com/api/v3'
+          const apiKey = process.env.VT_API_KEY?.trim()
+          assert(apiKey, 'Missing VirusTotal credentials')
+          async function request(address, body) {
+            await delay(16_000)
+            const url = new URL(address)
+            assert(['https://www.virustotal.com', 'https://bigfiles.virustotal.com'].includes(url.origin), 'Unexpected VirusTotal origin')
+            const response = await fetch(url, {
+              headers: { 'x-apikey': apiKey },
+              method: body ? 'POST' : 'GET',
+              body, redirect: 'error', signal: AbortSignal.timeout(body ? 300_000 : 30_000),
+            })
+            if (!body && (response.status === 429 || response.status >= 500)) return null
+            assert(response.ok, 'VirusTotal HTTP ' + response.status)
+            return response.json()
+          }
+
+          const pending = []
+          for (const name of readdirSync('files').filter(name => name.endsWith('.exe')).sort()) {
+            const path = 'files/' + name
+            const sha256 = createHash('sha256').update(readFileSync(path)).digest('hex')
+            const form = new FormData()
+            form.append('file', await openAsBlob(path), 'Text Chat Overlay diagnostic ' + name)
+            let target = null
+            while (!target) target = await request(api + '/files/upload_url')
+            const reply = await request(target.data, form)
+            assert(reply.data.id, 'VirusTotal returned no analysis identifier')
+            pending.push({ label: name, sha256, id: reply.data.id })
+            console.log(JSON.stringify({ label: name, sha256, status: 'submitted' }))
+          }
+
+          const deadline = Date.now() + 30 * 60_000
+          while (pending.length && Date.now() < deadline) {
+            for (const file of [...pending]) {
+              const report = await request(api + '/analyses/' + encodeURIComponent(file.id))
+              if (report?.data?.attributes?.status !== 'completed') continue
+              assert.equal(report.meta.file_info.sha256, file.sha256)
+              const { results, stats } = report.data.attributes
+              const sophos = Object.values(results).find(engine => engine.engine_name === 'Sophos')
+              console.log(JSON.stringify({
+                label: file.label, sha256: file.sha256, status: 'completed', stats,
+                sophos: sophos?.result ?? sophos?.category ?? null,
+                flags: Object.values(results).filter(engine => ['malicious', 'suspicious'].includes(engine.category))
+                  .map(({ engine_name, result }) => engine_name + ': ' + result),
+              }))
+              pending.splice(pending.indexOf(file), 1)
+            }
+          }
+          for (const { label, sha256 } of pending) console.error(JSON.stringify({ label, sha256, status: 'timed-out' }))
+          if (pending.length) process.exitCode = 1
+          EOF
+          node scan.mjs
